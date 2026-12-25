@@ -35,3 +35,19 @@ def resolve(nodes: list[Entity], owner: str, kind: str, alias: str) -> Entity:
     if len(candidates) > 1:
         raise ValueError("需要澄清同名实体")
     return candidates[0]
+
+
+# ACN-102 · 关系证据
+# 关系有方向、来源和有效期。查询时必须保留方向，工作于某机构不意味着代表该机构发言。
+@dataclass(frozen=True)
+class Edge:
+    owner: str
+    subject: str
+    predicate: str
+    target: str
+    source: str
+    start: int
+    end: int | None = None
+
+    def active(self, at: int) -> bool:
+        return self.start <= at and (self.end is None or at < self.end)

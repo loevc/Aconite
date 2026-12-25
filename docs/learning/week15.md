@@ -19,3 +19,9 @@
 [memory/graph.py](../../src/aconite/memory/graph.py) · `resolve`
 
 按用户、类型和别名共同定位。找不到与同名冲突需要不同的后续处理，不能依赖列表顺序猜测。
+
+## Day 102 · ACN-102 关系证据
+
+[memory/graph.py](../../src/aconite/memory/graph.py) · `Edge`
+
+关系有方向、来源和有效期。查询时必须保留方向，工作于某机构不意味着代表该机构发言。
