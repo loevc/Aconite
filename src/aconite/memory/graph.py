@@ -13,3 +13,12 @@ class Entity:
     owner: str
     kind: str
     aliases: tuple[str, ...]
+
+
+# ACN-100 · 名称归一化
+# 统一大小写和兼容字符只用于查找候选。规范化可能让不同原文碰撞，因此保留原始名称，不自动合并实体。
+def canonical(name: str) -> str:
+    token = normalize("NFKC", name).casefold().strip()
+    if not token:
+        raise ValueError("别名为空")
+    return token

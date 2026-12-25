@@ -7,3 +7,9 @@
 [memory/graph.py](../../src/aconite/memory/graph.py) · `Entity`
 
 实体 ID 在所属用户内唯一，类型区分同名人员、项目和地点。名称改变时保留标识，避免已有关系失效。
+
+## Day 100 · ACN-100 名称归一化
+
+[memory/graph.py](../../src/aconite/memory/graph.py) · `canonical`
+
+统一大小写和兼容字符只用于查找候选。规范化可能让不同原文碰撞，因此保留原始名称，不自动合并实体。
