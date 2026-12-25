@@ -81,3 +81,12 @@ def instructions(skills: list[Skill], allowed: frozenset[str], limit: int) -> st
     if len(text) > limit:
         raise ValueError("完整技能超出字符预算")
     return text
+
+
+# ACN-112 · 激活记录
+# 返回解析后的版本集合，避免复盘时误读最新版。调用方仍须把步骤当成参考材料，不允许技能覆盖系统策略。
+def activate(catalog: dict, root: tuple, visible: set, allowed: frozenset[str], limit: int):
+    ordered = resolve(catalog, root, visible)
+    if len({s.name for s in ordered}) != len(ordered):
+        raise ValueError("依赖请求了同一技能的多个版本")
+    return tuple(s.key for s in ordered), instructions(ordered, allowed, limit)

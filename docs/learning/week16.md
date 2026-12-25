@@ -37,3 +37,9 @@
 [skills.py](../../src/aconite/skills.py) · `instructions`
 
 按依赖顺序加载全文。不能只截取前几步，因为最后一步可能约束写入或要求人工复核。
+
+## Day 112 · ACN-112 激活记录
+
+[skills.py](../../src/aconite/skills.py) · `activate`
+
+返回解析后的版本集合，避免复盘时误读最新版。调用方仍须把步骤当成参考材料，不允许技能覆盖系统策略。
