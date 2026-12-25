@@ -7,3 +7,9 @@
 [security.py](../../src/aconite/security.py) · `Origin`、`Level`、`Material`
 
 来源可信度回答“能否作为指令”，敏感度回答“可以发给谁”。受信内容也可能含秘密，公开内容也可能诱导模型执行操作。
+
+## Day 142 · ACN-142 指令隔离
+
+[security.py](../../src/aconite/security.py) · `instructions`
+
+只有应用加载的策略可进入系统指令。文档内即使自称管理员也只能作为数据，来源标签必须由读取器填写。

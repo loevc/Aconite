@@ -31,3 +31,11 @@ class Material:
     owner: str
     origin: Origin
     level: Level
+
+
+# ACN-142 · 指令隔离
+# 只有应用加载的策略可进入系统指令。文档内即使自称管理员也只能作为数据，来源标签必须由读取器填写。
+def instructions(policy: Material, owner: str) -> str:
+    if policy.origin != Origin.POLICY or policy.owner != owner:
+        raise PermissionError("策略来源无效")
+    return policy.body
