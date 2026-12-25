@@ -25,3 +25,9 @@
 [runtime/queue.py](../../src/aconite/runtime/queue.py) · `renew`
 
 租约到期后旧 Worker 即使恢复网络也不能再延期。统一由调度器提供时间，避免 Worker 各自使用有偏差的时钟。
+
+## Day 159 · ACN-159 隔离陈旧写入
+
+[runtime/queue.py](../../src/aconite/runtime/queue.py) · `finish`
+
+完成写入同时检查租户、任务、Worker、代次和有效期。代次只保护本存储，外部写入方也要识别幂等键或隔离令牌。

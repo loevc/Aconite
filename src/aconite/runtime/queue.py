@@ -73,3 +73,17 @@ def renew(db, lease: Lease, now: int, ttl: int) -> Lease:
         if not row:
             raise RuntimeError("执行权已失效")
     return Lease(*row)
+
+
+# ACN-159 · 隔离陈旧写入
+# 完成写入同时检查租户、任务、Worker、代次和有效期。代次只保护本存储，外部写入方也要识别幂等键或隔离令牌。
+def finish(db, lease: Lease, now: int, result: str) -> None:
+    if not isinstance(result, str):
+        raise ValueError("结果必须是文本")
+    with db:
+        update = db.execute("""
+            UPDATE jobs SET result=? WHERE tenant=? AND job=? AND worker=? AND epoch=?
+              AND until_ts>? AND result IS NULL
+        """, (result, lease.tenant, lease.job, lease.worker, lease.epoch, now))
+        if update.rowcount != 1:
+            raise RuntimeError("拒绝过期或重复完成")
