@@ -52,3 +52,14 @@ def reliability(rows: list[Outcome]) -> dict:
     return {"any": mean(any(g) for g in groups.values()),
             "all": mean(all(g) for g in groups.values()),
             "per_task": mean(mean(g) for g in groups.values())}
+
+
+# ACN-055 · 成本报告
+# 同时展示延迟、重复调用和可计量的样本比例。只统计有记录的 Token 时，必须说明缺失情况。
+def summary(rows: list[Outcome]) -> dict:
+    quality = reliability(rows)
+    known = [r.tokens for r in rows if r.tokens is not None]
+    return {**quality, "violations": sum(not r.authorized for r in rows),
+            "latency_ms": mean(r.latency_ms for r in rows),
+            "repeat_calls": mean(map(repeats, rows)), "coverage": len(known) / len(rows),
+            "mean_known_tokens": mean(known) if known else None}

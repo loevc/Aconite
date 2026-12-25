@@ -31,3 +31,9 @@
 [evaluation.py](../../src/aconite/evaluation.py) · `reliability`
 
 同一任务多次尝试，至少一次成功与每次都成功衡量不同能力。不同尝试次数会影响这两个比例。
+
+## Day 55 · ACN-055 成本报告
+
+[evaluation.py](../../src/aconite/evaluation.py) · `summary`
+
+同时展示延迟、重复调用和可计量的样本比例。只统计有记录的 Token 时，必须说明缺失情况。
