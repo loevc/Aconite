@@ -1,0 +1,24 @@
+"""第 13 周 · 时态记忆。"""
+
+# ACN-085 · 双时间事实
+# 有效期描述现实何时成立，记录时间描述系统何时得知。统一使用同一时间基准，半开区间避免相邻版本在边界重叠。
+from dataclasses import dataclass
+from math import exp2
+
+
+@dataclass(frozen=True)
+class Claim:
+    owner: str
+    relation: str
+    value: str
+    source: str
+    start: int
+    recorded: int
+    end: int | None = None
+    risk: bool = False
+
+    def __post_init__(self):
+        if self.end is not None and self.end <= self.start:
+            raise ValueError("有效期为空")
+        if not all((self.owner, self.relation, self.value, self.source)):
+            raise ValueError("缺少必要字段")
