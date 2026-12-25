@@ -11,3 +11,9 @@
 [tools/discovery.py](../../src/aconite/tools/discovery.py) · 候选不足时扩展领域并限制发现次数。
 
 以 database、host 为优先顺序。第一次展开数据库工具，日志出现空间不足后再请求 host。expand 每次最多加入一个新领域。发现次数和工具执行次数分别计数，换领域不能扩张授权。
+
+## Day 17 · ACN-017 身份与任务授权
+
+[tools/access.py](../../src/aconite/tools/access.py) · 交叉约束能力、身份、资源与任务范围。
+
+同一个用户可有读日志与模拟重启两项授权，诊断任务只给读日志。只要 user grants 或 task scope 缺少完整三元组，require 就拒绝。Access 是任务快照，长任务需要外部机制刷新撤权状态。
