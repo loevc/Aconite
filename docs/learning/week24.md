@@ -31,3 +31,9 @@
 [personal.py](../../src/aconite/personal.py) · `decision`
 
 只接受本轮成功读取过的引用，空引用仅用于明确弃答。引用存在说明可追溯，语义是否得到支持仍需复核。
+
+## Day 167 · ACN-167 有界研究循环
+
+[personal.py](../../src/aconite/personal.py) · `investigate`
+
+每轮调用复用第 6 天的循环与第 7 周的追踪。把输入超限与非法模型决策区分开，前者重试相同请求没有意义。

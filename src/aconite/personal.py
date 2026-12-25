@@ -102,3 +102,36 @@ def decision(raw: str, history: tuple[Observation, ...]) -> Call | Answer:
         raise ValueError("结论需要引用")
     # 保持第一周 Answer 接口，在最终交付时再解包结构化结果。
     return Answer(raw)
+
+
+# ACN-167 · 有界研究循环
+# 每轮调用复用第 6 天的循环与第 7 周的追踪。把输入超限与非法模型决策区分开，前者重试相同请求没有意义。
+def investigate(task: Research, candidates: dict[str, Passage], client: LLMClient,
+                meter: Meter, trace: Trace, limits: Limits) -> Run:
+    if not candidates:
+        return Run("no_evidence", ())
+
+    class ContextFull(Exception):
+        pass
+
+    last_history = ()
+    with trace.span("research") as parent:
+        def decide(goal, history):
+            nonlocal last_history
+            last_history = history
+            with trace.span("context", parent) as span:
+                try:
+                    messages, choices = request(task, candidates, history, meter)
+                except ValueError as exc:
+                    raise ContextFull from exc
+                context_tags(span, POLICY.revision, choices)
+            with trace.span("model", parent) as span:
+                reply = client.complete(messages)
+                model_tags(span, reply)
+                return decision(reply.content, history)
+
+        try:
+            return run(task.question, decide, reader(candidates), frozenset({"read"}), limits)
+        except ContextFull:
+            # 超限在生成下一步前发生，调用者仍需保留前面实际发生的读取。
+            return Run("context_full", last_history)
