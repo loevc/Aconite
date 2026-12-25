@@ -19,3 +19,9 @@
 [agents/delegation.py](../../src/aconite/agents/delegation.py) · `allocate`
 
 整数除法留下的余额依次分给前几个角色。父任务应先留出汇总额度，未使用份额不能同时返还和继续消费。
+
+## Day 151 · ACN-151 角色上下文
+
+[agents/delegation.py](../../src/aconite/agents/delegation.py) · `packet`
+
+先核对每条证据的实际身份与敏感度，再交给角色。传入材料应已由外层过滤，不把其他角色的对话附在任务里。

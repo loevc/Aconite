@@ -39,3 +39,15 @@ def allocate(total: int, roles: list[str], reserve: int) -> dict[str, int]:
         raise ValueError("角色或额度无效")
     base, extra = divmod(total - reserve, len(roles))
     return {role: base + int(i < extra) for i, role in enumerate(roles)}
+
+
+# ACN-151 · 角色上下文
+# 先核对每条证据的实际身份与敏感度，再交给角色。传入材料应已由外层过滤，不把其他角色的对话附在任务里。
+def packet(job: Assignment, rows: dict[str, Material], ceiling: Level) -> tuple[Material, ...]:
+    result = []
+    for ref in sorted(job.refs):
+        row = rows.get(ref)
+        if not row or row.ref != ref or row.owner != job.actor.user or row.level > ceiling:
+            raise PermissionError("证据不可交付")
+        result.append(row)
+    return tuple(result)
