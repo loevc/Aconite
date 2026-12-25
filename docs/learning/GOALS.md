@@ -46,7 +46,7 @@
 | 五 | 19 | [Model Router](week19.md) | 根据任务、能力、成本和可用性选择模型 |
 | 五 | 20 | [Agent Learning](week20.md) | 从失败轨迹提取经验，评估候选技能和策略 |
 | 六 · 系统架构 | 21 | [Advanced Agent Security](week21.md) | 信任边界、最小权限、隔离、审批与审计 |
-| 六 | 22 | Advanced Multi-Agent | 委派、上下文隔离、协作协议与冲突处理 |
+| 六 | 22 | [Advanced Multi-Agent](week22.md) | 委派、上下文隔离、协作协议与冲突处理 |
 | 六 | 23 | Distributed Agent | 任务调度、租约、配额与故障恢复 |
 | 六 | 24 | 个人智能体综合项目 | 整合能力，解释设计取舍、成本、风险和改进证据 |
 
