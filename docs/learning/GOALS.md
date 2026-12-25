@@ -32,7 +32,7 @@
 | 二 · 核心工程化 | 05 | [Context Engineering](week5.md) | 可解释的上下文选择、压缩与预算分配 |
 | 二 | 06 | [Prompt Engineering](week6.md) | 提示词模板、变量、版本、变更记录与回退 |
 | 二 | 07 | [Agent Observability](week7.md) | 串联任务、推理、工具和证据的执行轨迹 |
-| 二 | 08 | Agent Evaluation | 可复用的任务集、评估指标和版本比较 |
+| 二 | 08 | [Agent Evaluation](week8.md) | 可复用的任务集、评估指标和版本比较 |
 | 三 · 可靠运行时 | 09 | Agent Runtime | 任务状态机、执行状态与资源预算 |
 | 三 | 10 | Durable Execution | 检查点、故障恢复与重复执行防护 |
 | 三 | 11 | Human-in-the-Loop | 审批、暂停、取消、恢复与授权复核 |
