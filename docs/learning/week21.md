@@ -31,3 +31,9 @@
 [security.py](../../src/aconite/security.py) · `restrict`
 
 即使用户拥有权限，环境或任务禁止时也无法执行。资源与操作必须绑定在同一授权条目，不能拆开匹配。
+
+## Day 146 · ACN-146 工具身份固定
+
+[security.py](../../src/aconite/security.py) · `checked_call`
+
+同名工具可能被重新注册。将审核通过的不可变能力对象与当前目录比对，运行期间要求目录及处理函数由受信应用管理。

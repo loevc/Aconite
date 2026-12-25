@@ -71,3 +71,12 @@ def restrict(actor: Access, resources: frozenset[str], operations: frozenset[str
     limited = frozenset(g for g in actor.scope & actor.grants
                         if g.resource in resources and g.operation in operations)
     return Access(actor.user, actor.task, actor.grants, limited)
+
+
+# ACN-146 · 工具身份固定
+# 同名工具可能被重新注册。将审核通过的不可变能力对象与当前目录比对，运行期间要求目录及处理函数由受信应用管理。
+def checked_call(executor: Executor, actor: Access, pinned: Capability, args: dict) -> str:
+    actual = executor.catalog.entries.get(pinned.tool.name)
+    if actual is not pinned:
+        raise PermissionError("工具版本已变化")
+    return executor.execute(actor, pinned.tool.name, args)
