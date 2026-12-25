@@ -7,3 +7,9 @@
 [personal.py](../../src/aconite/personal.py) · `Research`
 
 输入是一个已经认证的用户、一份问题与授权文档版本。用户身份、窗口和模型端点由调用应用配置，不能从自然语言任务中推导权限。
+
+## Day 163 · ACN-163 资料装载
+
+[personal.py](../../src/aconite/personal.py) · `Passage`、`index`
+
+先按所有者、版本和目标数据等级过滤，再切分与召回。模型只接触短编号，应用保留原文的文档名、版本与字符偏移。

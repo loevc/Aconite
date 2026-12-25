@@ -26,3 +26,27 @@ class Research:
     def __post_init__(self):
         if not self.owner.strip() or not self.question.strip():
             raise ValueError("问题或用户缺失")
+
+
+# ACN-163 · 资料装载
+# 先按所有者、版本和目标数据等级过滤，再切分与召回。模型只接触短编号，应用保留原文的文档名、版本与字符偏移。
+@dataclass(frozen=True)
+class Passage:
+    source: Material
+    chunk: Chunk
+
+
+def index(task: Research, library: dict[tuple[str, int], Material],
+          endpoint: Destination, destinations: frozenset[str]) -> dict[str, Passage]:
+    chunks = []
+    for key in sorted(task.allowed):
+        item = library.get(key)
+        if not item or item.owner != task.owner or item.origin != Origin.DOCUMENT:
+            continue
+        if item.ref != key[0]:
+            raise ValueError("文档编号不一致")
+        # 先检查目标再触碰材料，避免日后替换编码器时越界。
+        text = release(item, endpoint, destinations)
+        chunks.extend(c for c in split(*key, text) if c.text.strip())
+    found = retrieve(task.question, chunks, set(task.allowed), k=6)
+    return {f"E{i}": Passage(library[c.ref[:2]], c) for i, c in enumerate(found, 1)}
