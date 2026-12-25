@@ -19,11 +19,14 @@ def sensors(snapshot: Mapping[str, str]) -> Registry:
                       for key, label in LABELS.items()))
 
 
-def report(evidence: Mapping[str, str]) -> str:
+def report(evidence: Mapping[str, str], *, log_source: str = "logs") -> str:
     # 证据和推断分别输出。缺少日志时，磁盘满也无法单独证明停机原因。
     if evidence.get("wsl") == "running" and evidence.get("mysql") == "running":
         conclusion = "服务运行中"
-    elif all(evidence.get(k) == v for k, v in SNAPSHOT.items()):
+    # ACN-024 允许选择归档，但输出仍引用实际传感器名。
+    elif log_source in {"logs", "archive"} and all(
+        evidence.get(log_source if k == "logs" else k) == v for k, v in SNAPSHOT.items()
+    ):
         conclusion = "疑似磁盘空间不足，建议人工核查可用空间"
     else:
         conclusion = "证据不足，需继续核查"

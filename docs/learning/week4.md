@@ -11,3 +11,9 @@
 [agents/routing.py](../../src/aconite/agents/routing.py) · 根据观察值选择后续分支，遇到未知值停止。
 
 从 ROOT 追踪两条路径。MySQL 运行时直接到 healthy，停止时才请求日志。未知状态保留为 insufficient。终止原因表示走到了哪一片叶子，报告则解释具体证据。动态路由能少读数据，但路径覆盖受分支定义限制。
+
+## Day 24 · ACN-024 受限回溯
+
+[agents/backtrack.py](../../src/aconite/agents/backtrack.py) · 证据不足时切换只读路径，共享执行预算。
+
+对比 logs 缺失和 logs 给出其他原因两种情况。前者可返回分叉点查归档，后者不应挑选有利证据。选择路径时保留真实来源名称，board.calls 仍包含失败路径。教学快照假定归档属于同一次故障，真实场景还要核对时间。
