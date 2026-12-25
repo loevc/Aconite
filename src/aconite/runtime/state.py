@@ -39,3 +39,16 @@ def transition(task: Task, target: Phase) -> Task:
     if target not in EDGES.get(task.phase, ()) or task.pending:
         raise ValueError("当前状态或未决动作阻止过渡")
     return replace(task, phase=target, version=task.version + 1)
+
+
+# ACN-059 · 资源预算
+# 使用外部传入的绝对截止时间，恢复进程时不会重新获得一整段执行时间。计量与预算需使用同一种单位。
+@dataclass(frozen=True)
+class Quota:
+    steps: int
+    tokens: int
+    deadline: float
+
+    def permits(self, task: Task, now: float, reserve: int) -> bool:
+        return (0 <= reserve <= self.tokens - task.tokens
+                and task.steps < self.steps and now < self.deadline)

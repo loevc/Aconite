@@ -13,3 +13,9 @@
 [runtime/state.py](../../src/aconite/runtime/state.py) · `transition`
 
 只列出允许的边，未列出的终态没有出口。等待中不应丢弃未决回执，撤销任务也不等于撤回外部动作。
+
+## Day 59 · ACN-059 资源预算
+
+[runtime/state.py](../../src/aconite/runtime/state.py) · `Quota`
+
+使用外部传入的绝对截止时间，恢复进程时不会重新获得一整段执行时间。计量与预算需使用同一种单位。
