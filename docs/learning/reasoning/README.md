@@ -10,3 +10,4 @@
 - [04 · 连接断开后，谁能证明任务已经交付](04-receipts.md)
 - [05 · 同名动作的迟到回执由谁识别](05-correlation.md)
 - [06 · 回答已经生成，Token 用量却未知](06-unknown-usage.md)
+- [07 · 哪些条件能保证 Token 总量不超限](07-budget.md)
