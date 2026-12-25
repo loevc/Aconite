@@ -13,3 +13,9 @@
 [context.py](../../src/aconite/context.py) · `Budget`
 
 先给生成和模板留空间，再讨论能放多少输入。估算值与服务端计数有偏差时应调整余量，不应静默削减输出。
+
+## Day 31 · ACN-031 上下文隔离
+
+[context.py](../../src/aconite/context.py) · `messages`
+
+系统约束只由应用提供。工具文本作为带编号的数据装入用户消息，序列化可以保留边界，但执行授权仍依赖程序。

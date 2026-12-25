@@ -31,3 +31,11 @@ class Budget:
         if min(self.output, self.overhead) < 0 or self.window <= self.output + self.overhead:
             raise ValueError("上下文无可用输入空间")
         return self.window - self.output - self.overhead
+
+
+# ACN-031 · 上下文隔离
+# 系统约束只由应用提供。工具文本作为带编号的数据装入用户消息，序列化可以保留边界，但执行授权仍依赖程序。
+def messages(system: str, question: str, rows: Iterable[Fragment]) -> list[dict[str, str]]:
+    data = {"evidence": [{"ref": r.ref, "text": r.text} for r in rows], "question": question}
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
