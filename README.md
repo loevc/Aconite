@@ -4,6 +4,7 @@
 
 - [长期任务目标 · 24 周 Agent 架构与研发](docs/learning/GOALS.md)
 - [24 周后架构评审 · 下一步学什么、先完善什么](docs/learning/ARCHITECTURE_REVIEW.md)
+- [持续架构推演与导师复盘](docs/learning/reasoning/README.md)
 - [第 5 至 24 周 · 逐周源码与学习笔记索引](docs/learning/GOALS.md#24-周路线)
 - [综合项目 · 只读个人研究助手](docs/learning/week24.md)
 - [前四周学习计划与代码索引](docs/learning/ROADMAP.md)
