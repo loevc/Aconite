@@ -37,3 +37,9 @@
 [runtime/state.py](../../src/aconite/runtime/state.py) · `cancel`
 
 中断只在安全边界生效。有未决外部操作时返回需要对账的信号，不能凭调用者超时断言失败。
+
+## Day 63 · ACN-063 驱动决策
+
+[runtime/state.py](../../src/aconite/runtime/state.py) · `next_action`
+
+恢复时根据同一份快照判断下一步。对账优先于新任务和预算判断，避免额度耗尽后忽略已发生的副作用。

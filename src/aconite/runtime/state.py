@@ -80,3 +80,15 @@ def cancel(task: Task) -> Task:
     if task.phase not in EDGES:
         return task
     return transition(task, Phase.CANCELLED)
+
+
+# ACN-063 · 驱动决策
+# 恢复时根据同一份快照判断下一步。对账优先于新任务和预算判断，避免额度耗尽后忽略已发生的副作用。
+def next_action(task: Task, quota: Quota, now: float) -> str:
+    if task.pending:
+        return "reconcile"
+    if task.phase not in EDGES:
+        return "stop"
+    if not quota.permits(task, now, 0):
+        return "exhausted"
+    return {Phase.NEW: "start", Phase.WAITING: "wait", Phase.RUNNING: "decide"}[task.phase]
