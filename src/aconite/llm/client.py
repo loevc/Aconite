@@ -1,0 +1,89 @@
+"""通过 Ollama 的 /api/chat 接口进行单轮、非流式对话。"""
+
+import json
+from http.client import HTTPConnection, HTTPException
+
+from .response import LLMResponse
+
+
+class LLMError(Exception):
+    """模型调用失败或服务端返回了无效响应。"""
+
+
+def _read_stat(data: dict, key: str) -> int | None:
+    value = data.get(key)
+    if value is None:
+        return None
+    if type(value) is not int or value < 0:
+        raise LLMError(f"Ollama 返回的 {key} 必须是非负整数")
+    return value
+
+
+def _parse_response(body: bytes) -> LLMResponse:
+    try:
+        data = json.loads(body)
+    except ValueError as exc:
+        raise LLMError("Ollama 未返回有效的 JSON") from exc
+
+    if not isinstance(data, dict):
+        raise LLMError("Ollama 响应必须是 JSON 对象")
+    if "error" in data:
+        raise LLMError(f"Ollama 调用失败：{data['error']}")
+    if data.get("done") is not True:
+        raise LLMError("Ollama 未返回已完成的回答")
+
+    model = data.get("model")
+    message = data.get("message")
+    if not isinstance(model, str) or not model.strip():
+        raise LLMError("Ollama 响应缺少有效的 model")
+    if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+        raise LLMError("Ollama 响应缺少有效的 message.content")
+
+    duration_ns = _read_stat(data, "total_duration")
+    return LLMResponse(
+        model_name=model,
+        content=message["content"],
+        input_tokens=_read_stat(data, "prompt_eval_count"),
+        output_tokens=_read_stat(data, "eval_count"),
+        total_duration_ms=None if duration_ns is None else duration_ns / 1_000_000,
+    )
+
+
+class LLMClient:
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 11434,
+        model: str = "qwen3:14b",
+        timeout: float = 180,
+    ) -> None:
+        self.host = host
+        self.port = port
+        self.model = model
+        self.timeout = timeout
+
+    def chat(self, prompt: str) -> LLMResponse:
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+            "think": False,
+        }
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        try:
+            conn = HTTPConnection(self.host, self.port, timeout=self.timeout)
+        except HTTPException as exc:
+            raise LLMError(f"Ollama 地址无效：{exc}") from exc
+        try:
+            conn.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
+            response = conn.getresponse()
+            if response.status != 200:
+                detail = response.read(4096).decode("utf-8", errors="replace").strip()
+                raise LLMError(f"HTTP {response.status} {response.reason} {detail}".rstrip())
+            return _parse_response(response.read())
+        except TimeoutError as exc:
+            raise LLMError(f"Ollama 连接或读写超时（{self.timeout} 秒）") from exc
+        except (OSError, HTTPException) as exc:
+            raise LLMError(f"与 Ollama 通信失败（{self.host}:{self.port}）：{exc}") from exc
+        finally:
+            conn.close()

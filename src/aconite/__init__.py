@@ -1,2 +1,4 @@
 def main() -> None:
-    print("Hello from aconite!")
+    from .cli import main as run_cli
+
+    run_cli()
