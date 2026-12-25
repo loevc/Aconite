@@ -25,3 +25,9 @@
 [prompts/versions.py](../../src/aconite/prompts/versions.py) · `Releases`
 
 同名版本只追加。新建候选不改变正在使用的版本，内存仓库仅适用于单进程教学。
+
+## Day 40 · ACN-040 变更审阅
+
+[prompts/versions.py](../../src/aconite/prompts/versions.py) · `changes`
+
+逐行对比指令并展示版本号。新增变量会影响旧配置，即便文字差别很小也需重新核对绑定。

@@ -55,3 +55,12 @@ class Releases:
         if revision < 1 or revision > len(self.history.get(name, [])):
             raise LookupError("未登记的版本")
         return self.history[name][revision - 1]
+
+
+# ACN-040 · 变更审阅
+# 逐行对比指令并展示版本号。新增变量会影响旧配置，即便文字差别很小也需重新核对绑定。
+def changes(old: Prompt, new: Prompt) -> str:
+    if old.name != new.name:
+        raise ValueError("请选择相同任务的模板")
+    return "\n".join(unified_diff(old.instructions.splitlines(), new.instructions.splitlines(),
+                                  str(old.revision), str(new.revision), lineterm=""))
