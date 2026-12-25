@@ -35,7 +35,7 @@
 | 二 | 08 | [Agent Evaluation](week8.md) | 可复用的任务集、评估指标和版本比较 |
 | 三 · 可靠运行时 | 09 | [Agent Runtime](week9.md) | 任务状态机、执行状态与资源预算 |
 | 三 | 10 | [Durable Execution](week10.md) | 检查点、故障恢复与重复执行防护 |
-| 三 | 11 | Human-in-the-Loop | 审批、暂停、取消、恢复与授权复核 |
+| 三 | 11 | [Human-in-the-Loop](week11.md) | 审批、暂停、取消、恢复与授权复核 |
 | 三 | 12 | Agent Harness | 工作空间、沙箱、终端与文件变更管理 |
 | 四 · 知识与记忆 | 13 | Advanced Memory | 时态事实、冲突解决与记忆生命周期 |
 | 四 | 14 | Advanced RAG | 文档切分、混合召回、重排序与来源引用 |

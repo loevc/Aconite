@@ -1,0 +1,26 @@
+"""第 11 周 · 人工介入。"""
+
+# ACN-071 · 暂停与范围
+# 保存待执行内容与已暂停版本。审批人看到的资源和参数必须与恢复时一致，不能让模型在恢复后替换目标。
+from dataclasses import dataclass
+from uuid import uuid4
+import json
+
+from .state import Task, Phase, transition, cancel
+from .checkpoint import save, recover
+
+
+@dataclass(frozen=True)
+class Ticket:
+    id: str
+    key: str
+    version: int
+    reviewer: str
+    payload: str
+    expires: float
+
+
+def pause(task: Task, reviewer: str, action: dict, expires: float) -> tuple[Task, Ticket]:
+    waiting = transition(task, Phase.WAITING)
+    raw = json.dumps(action, sort_keys=True, allow_nan=False)
+    return waiting, Ticket(uuid4().hex, task.key, waiting.version, reviewer, raw, expires)
