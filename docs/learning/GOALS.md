@@ -4,7 +4,9 @@
 
 课程以已有的 Java、Go、数据库、分布式系统和 Kubernetes 经验为起点。核心挑战是让具有不确定性的模型参与决策，同时让程序可靠地控制权限、状态、资源和外部副作用。
 
-## 当前起点与下一步
+## 课程进度与起点
+
+ACN-001 至 ACN-168 的源码与笔记已按天提交。按下表的主题链接可进入每周笔记。综合项目入口为 [personal.py](../../src/aconite/personal.py)。课程未运行测试，不代表生产就绪。
 
 以 `2ca9093` 为第一阶段基线。[前四周](ROADMAP.md)已经留下 28 个按天提交的源码与笔记。按当时约定未运行测试或示例。这里记录的是课程覆盖程度，个人掌握程度与运行可靠性仍要分别判断。
 
@@ -15,20 +17,20 @@
 | [第三周](week3.md) 的工具发现、权限、审批、审计与进程内 MCP 子集 | 跨进程如何恢复授权上下文？不可信文档或工具结果能否越过权限边界？ |
 | [第四周](week4.md) 的规划、回溯、依赖图、补偿与角色交接 | 哪种策略在相同条件下更可靠？任务中断后如何安全恢复？ |
 
-**下一主题为第 5 周 Context Engineering。** 从 [Conversation.context](../../src/aconite/conversation.py)、[RAG 证据打包](../../src/aconite/memory/rag.py)和[工具描述开销](../../src/aconite/tools/catalog.py)出发，比较按轮数、字符数和 Token 分配空间的差异。第一项设计问题是当所有材料放不进窗口时，谁决定保留、压缩或外置哪些信息，如何解释这一选择？
+**进阶学习从第 5 周 Context Engineering 开始。** 从 [Conversation.context](../../src/aconite/conversation.py)、[RAG 证据打包](../../src/aconite/memory/rag.py)和[工具描述开销](../../src/aconite/tools/catalog.py)出发，比较按轮数、字符数和 Token 分配空间的差异。第一项设计问题是当所有材料放不进窗口时，谁决定保留、压缩或外置哪些信息，如何解释这一选择？
 
 学习优先级依次聚焦上下文工程、能力评估、可靠运行时、执行环境、高级记忆和持续学习。下表按实现依赖排序，先建立提示词版本和可观测性，再比较不同版本的行为。
 
 ## 24 周路线
 
-每周包含 7 个学习阶段，共 168 个阶段。天和周用于划分任务，不限定日历时间。前 28 个阶段已写入仓库，后 140 个阶段按周逐日推进，以对应的源码、学习笔记和本地提交为准。
+每周包含 7 个学习阶段，共 168 个阶段。天和周用于划分任务，不限定日历时间。前 28 个阶段已写入仓库，后 140 个阶段从第 5 周推进至第 24 周，各自包含 ACN 编号、源码与学习记录。
 
 | 阶段 | 周次 | 主题 | 预期成果 |
 | --- | --- | --- | --- |
-| 一 · 核心机制 | 01 | LLM Client、Context、Agent Loop | 从单轮请求到受限工具循环 |
-| 一 | 02 | Memory、Embedding、RAG | 从原文到可追溯的记忆与检索 |
-| 一 | 03 | Tool Discovery、权限、MCP | 发现、执行、授权和审计分离 |
-| 一 | 04 | Planning、DAG、Multi-Agent | 对照多种任务编排策略 |
+| 一 · 核心机制 | 01 | [LLM Client、Context、Agent Loop](week1.md) | 从单轮请求到受限工具循环 |
+| 一 | 02 | [Memory、Embedding、RAG](week2.md) | 从原文到可追溯的记忆与检索 |
+| 一 | 03 | [Tool Discovery、权限、MCP](week3.md) | 发现、执行、授权和审计分离 |
+| 一 | 04 | [Planning、DAG、Multi-Agent](week4.md) | 对照多种任务编排策略 |
 | 二 · 核心工程化 | 05 | [Context Engineering](week5.md) | 可解释的上下文选择、压缩与预算分配 |
 | 二 | 06 | [Prompt Engineering](week6.md) | 提示词模板、变量、版本、变更记录与回退 |
 | 二 | 07 | [Agent Observability](week7.md) | 串联任务、推理、工具和证据的执行轨迹 |

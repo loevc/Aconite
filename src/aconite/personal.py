@@ -135,3 +135,41 @@ def investigate(task: Research, candidates: dict[str, Passage], client: LLMClien
         except ContextFull:
             # 超限在生成下一步前发生，调用者仍需保留前面实际发生的读取。
             return Run("context_full", last_history)
+
+
+# ACN-168 · 交付与复盘
+# 使用全部可见材料的最高敏感级别限制输出。仅把回答和引用交给获准目标，调用统计与轨迹由受信应用保存。未知 Token 用量仍保持未知。
+@dataclass(frozen=True)
+class Delivery:
+    reason: str
+    text: str | None
+    citations: tuple[tuple[str, int, int, int], ...]
+    reads: int
+    metrics: dict
+    trace_id: str
+
+
+def research(task: Research, library: dict[tuple[str, int], Material], client: LLMClient,
+             meter: Meter, model_target: Destination, output: Destination,
+             destinations: frozenset[str], trace: Trace, events: list,
+             limits: Limits = Limits()) -> Delivery:
+    """入口只接受受信应用配置的客户端、目标映射和全新任务轨迹。"""
+    if trace.spans:
+        raise ValueError("每次任务应使用独立轨迹")
+    if model_target.name != f"{client.host}:{client.port}":
+        raise PermissionError("推理目标与配置不符")
+    question = Material("question", task.question, task.owner, Origin.USER, Level.INTERNAL)
+    guard(events, trace.id, "question", lambda: release(question, model_target, destinations))
+    candidates = guard(events, trace.id, "input",
+                       lambda: index(task, library, model_target, destinations))
+    result = investigate(task, candidates, client, meter, trace, limits)
+    counts = usage(trace)
+    if result.reason != "answered":
+        return Delivery(result.reason, None, (), len(result.history), counts, trace.id)
+    data = json.loads(result.answer)
+    sources = [question] + [p.source for p in candidates.values()]
+    answer = derived("answer", data["answer"], sources, task.owner)
+    text = guard(events, trace.id, "output", lambda: release(answer, output, destinations))
+    citations = tuple(candidates[key].chunk.ref for key in dict.fromkeys(data["refs"]))
+    reason = "answered" if citations else "abstained"
+    return Delivery(reason, text, citations, len(result.history), counts, trace.id)
