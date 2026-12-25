@@ -1,0 +1,25 @@
+"""第 19 周 · 模型路由与费用。"""
+
+# ACN-127 · 候选模型
+# 按任务和模型版本保存质量、延迟与价格。路由使用目标任务上的评估数据，不能由参数量直接推断工具调用准确率。
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from math import isfinite
+
+
+@dataclass(frozen=True)
+class Candidate:
+    model: str
+    task: str
+    context: int
+    quality: float
+    latency_ms: float
+    input_per_million: Decimal
+    output_per_million: Decimal
+    local: bool
+    available: bool = True
+
+    def __post_init__(self):
+        if (not 0 <= self.quality <= 1 or not isfinite(self.latency_ms) or self.latency_ms < 0
+                or min(self.input_per_million, self.output_per_million) < 0):
+            raise ValueError("模型画像无效")
