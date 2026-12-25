@@ -52,3 +52,13 @@ class Quota:
     def permits(self, task: Task, now: float, reserve: int) -> bool:
         return (0 <= reserve <= self.tokens - task.tokens
                 and task.steps < self.steps and now < self.deadline)
+
+
+# ACN-060 · 发起动作
+# 先记录即将发生的动作，随后才交给执行器。同一快照只允许一个未决操作，避免后来的结果覆盖先前回执。
+def begin(task: Task, operation: str, quota: Quota, now: float, reserve: int = 0) -> Task:
+    if task.phase != Phase.RUNNING or task.pending or not operation.strip():
+        raise ValueError("当前不能开始动作")
+    if not quota.permits(task, now, reserve):
+        raise TimeoutError("预算耗尽")
+    return replace(task, pending=operation, steps=task.steps + 1, version=task.version + 1)

@@ -19,3 +19,9 @@
 [runtime/state.py](../../src/aconite/runtime/state.py) · `Quota`
 
 使用外部传入的绝对截止时间，恢复进程时不会重新获得一整段执行时间。计量与预算需使用同一种单位。
+
+## Day 60 · ACN-060 发起动作
+
+[runtime/state.py](../../src/aconite/runtime/state.py) · `begin`
+
+先记录即将发生的动作，随后才交给执行器。同一快照只允许一个未决操作，避免后来的结果覆盖先前回执。
