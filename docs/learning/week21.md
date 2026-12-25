@@ -13,3 +13,9 @@
 [security.py](../../src/aconite/security.py) · `instructions`
 
 只有应用加载的策略可进入系统指令。文档内即使自称管理员也只能作为数据，来源标签必须由读取器填写。
+
+## Day 143 · ACN-143 信息流传播
+
+[security.py](../../src/aconite/security.py) · `derived`
+
+摘要与回答可能复述全部输入，默认继承最严格等级。压缩、翻译或模型改写均不会自动降低敏感度。

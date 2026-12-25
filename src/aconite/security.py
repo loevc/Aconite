@@ -39,3 +39,11 @@ def instructions(policy: Material, owner: str) -> str:
     if policy.origin != Origin.POLICY or policy.owner != owner:
         raise PermissionError("策略来源无效")
     return policy.body
+
+
+# ACN-143 · 信息流传播
+# 摘要与回答可能复述全部输入，默认继承最严格等级。压缩、翻译或模型改写均不会自动降低敏感度。
+def derived(ref: str, text: str, rows: list[Material], owner: str) -> Material:
+    if not rows or any(row.owner != owner for row in rows):
+        raise PermissionError("缺少来源或跨用户混用")
+    return Material(ref, text, owner, Origin.TOOL, max(row.level for row in rows))
