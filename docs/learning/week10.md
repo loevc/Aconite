@@ -7,3 +7,9 @@
 [runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `dump`、`load`
 
 为落盘格式单独编号。旧版本字段含义改变时需要迁移，不能把代码版本、状态版本和序列化格式混用。
+
+## Day 65 · ACN-065 检查点仓库
+
+[runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `open_store`
+
+每个任务有一份最新快照和按版本排列的记录。调用者管理连接生命周期，写入使用独立的非自动提交连接。
