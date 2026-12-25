@@ -19,3 +19,9 @@
 [memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `semantic`
 
 复用第 11 天的编码器。查询与文档必须来自同一个向量空间，默认手写概念表只覆盖有限词汇。
+
+## Day 95 · ACN-095 倒数排名融合
+
+[memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `fuse`
+
+词项数量和余弦分数的量纲不同。使用倒数排名累加多路证据，每个通道对同一片段最多贡献一次。

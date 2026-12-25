@@ -51,3 +51,15 @@ def semantic(query: str, rows: list[Chunk], encode: Encoder) -> list[Chunk]:
     vector = encode(query)
     scored = [(cosine(vector, encode(c.text)), c) for c in rows]
     return [c for score, c in sorted(scored, key=lambda x: -x[0]) if score > 0]
+
+
+# ACN-095 · 倒数排名融合
+# 词项数量和余弦分数的量纲不同。使用倒数排名累加多路证据，每个通道对同一片段最多贡献一次。
+def fuse(*channels: list[Chunk], offset: int = 60) -> list[Chunk]:
+    if offset < 0:
+        raise ValueError("偏移不能为负")
+    scores = {}
+    for channel in channels:
+        for rank, row in enumerate(dict.fromkeys(channel), 1):
+            scores[row] = scores.get(row, 0.0) + 1 / (offset + rank)
+    return sorted(scores, key=scores.get, reverse=True)
