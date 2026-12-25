@@ -7,3 +7,9 @@
 [runtime/queue.py](../../src/aconite/runtime/queue.py) · `queue`
 
 同一个任务号可在不同租户下复用。任务、租约与代次放在同一行，消费方使用独立数据库连接而非共享游标。
+
+## Day 156 · ACN-156 重复投递
+
+[runtime/queue.py](../../src/aconite/runtime/queue.py) · `enqueue`
+
+重发同一任务返回已有记录，使用同一键提交不同负载则明确报错。调用方负责确定稳定的业务键。

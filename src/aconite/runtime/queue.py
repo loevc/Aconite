@@ -14,3 +14,17 @@ def queue(path: str) -> sqlite3.Connection:
             units INTEGER NOT NULL CHECK(units>0), worker TEXT, until_ts INTEGER DEFAULT 0,
             epoch INTEGER DEFAULT 0, result TEXT, PRIMARY KEY(tenant, job))""")
     return db
+
+
+# ACN-156 · 重复投递
+# 重发同一任务返回已有记录，使用同一键提交不同负载则明确报错。调用方负责确定稳定的业务键。
+def enqueue(db, tenant: str, job: str, payload: str, units: int) -> None:
+    if not tenant or not job or units <= 0:
+        raise ValueError("缺少租户、任务或资源量")
+    with db:
+        db.execute("""INSERT INTO jobs(tenant,job,payload,units) VALUES(?,?,?,?)
+                      ON CONFLICT(tenant,job) DO NOTHING""", (tenant, job, payload, units))
+        row = db.execute("SELECT payload,units FROM jobs WHERE tenant=? AND job=?",
+                         (tenant, job)).fetchone()
+        if row != (payload, units):
+            raise ValueError("任务键冲突")
