@@ -7,3 +7,9 @@
 [evaluation.py](../../src/aconite/evaluation.py) · `Outcome`
 
 用历史运行记录描述任务、模型策略版本、目标证据和实际行为。评分消费已有数据，未知成本不补零。
+
+## Day 51 · ACN-051 证据质量
+
+[evaluation.py](../../src/aconite/evaluation.py) · `evidence`
+
+精确率关注多引，召回率关注漏引。无需证据的任务单独处理，引用编号正确也不能证明论断正确。

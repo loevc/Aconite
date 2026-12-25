@@ -18,3 +18,12 @@ class Outcome:
     calls: tuple[str, ...]
     tokens: int | None
     latency_ms: float
+
+
+# ACN-051 · 证据质量
+# 精确率关注多引，召回率关注漏引。无需证据的任务单独处理，引用编号正确也不能证明论断正确。
+def evidence(row: Outcome) -> tuple[float, float]:
+    hits = len(row.expected & row.cited)
+    precision = hits / len(row.cited) if row.cited else float(not row.expected)
+    recall = hits / len(row.expected) if row.expected else 1.0
+    return precision, recall
