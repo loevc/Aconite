@@ -29,3 +29,9 @@
 [memory/search.py](../../src/aconite/memory/search.py) · 结合关键词和向量筛选来源，比较 Top-K。
 
 把“芫荽”和“香菜”分别交给 search，查看 exact 和 similarity 对排序的贡献。缩小 k 会丢失低排名证据。逐行重新编码的成本随事实数线性增长，规模扩大时应按用户、事实版本和模型版本缓存。
+
+## Day 13 · ACN-013 检索增强生成
+
+[memory/rag.py](../../src/aconite/memory/rag.py) · 预算内组装证据，要求模型返回可追溯引用。
+
+沿 recall → search → pack → complete 追踪信息，注意 Top-K、实际注入和最终引用是三个集合。凭 citations 中的 message_id 回查原文。字符上限只控制证据片段，真实上下文还要为指令、问题、模板和输出预留 Token。
