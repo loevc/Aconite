@@ -23,3 +23,9 @@
 [memory/embedding.py](../../src/aconite/memory/embedding.py) · 学习概念向量、归一化及余弦相似度。
 
 比较 concepts("喜欢香菜")、concepts("不喜欢芫荽") 的坐标。它们共享食物和喜好维度，否定仅多出一维。cosine 用于排序，不能决定事实是否冲突。可显式选择 ollama_encoder(model) 接入已部署的嵌入模型，课程不假设模型已安装。
+
+## Day 12 · ACN-012 语义召回
+
+[memory/search.py](../../src/aconite/memory/search.py) · 结合关键词和向量筛选来源，比较 Top-K。
+
+把“芫荽”和“香菜”分别交给 search，查看 exact 和 similarity 对排序的贡献。缩小 k 会丢失低排名证据。逐行重新编码的成本随事实数线性增长，规模扩大时应按用户、事实版本和模型版本缓存。
