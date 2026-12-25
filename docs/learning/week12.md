@@ -13,3 +13,9 @@
 [runtime/harness.py](../../src/aconite/runtime/harness.py) · `Workspace`
 
 只复制获准材料。工作区持有独立的字符串字典，写入草稿不影响原项目，也不会获得真实主机的访问能力。
+
+## Day 80 · ACN-080 写入策略
+
+[runtime/harness.py](../../src/aconite/runtime/harness.py) · `edit`
+
+读权限不包含写权限。写入前对完整文件检查大小，防止一次生成的大文本挤占后续处理空间。

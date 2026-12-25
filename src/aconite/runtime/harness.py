@@ -29,3 +29,13 @@ class Workspace:
 
     def read(self, name: str) -> str:
         return self.files[relative(name)]
+
+
+# ACN-080 · 写入策略
+# 读权限不包含写权限。写入前对完整文件检查大小，防止一次生成的大文本挤占后续处理空间。
+def edit(space: Workspace, name: str, text: str, limit: int = 65536) -> None:
+    if relative(name) not in space.writable:
+        raise PermissionError("文件只读")
+    if len(text.encode("utf-8")) > limit:
+        raise ValueError("草稿超限")
+    space.files[name] = text
