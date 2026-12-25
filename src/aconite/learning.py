@@ -79,3 +79,28 @@ def eligible(before: list[Outcome], after: list[Outcome]) -> bool:
     return (result["decision"] == "review" and result["delta"] > 0
             and old["coverage"] == new["coverage"] == 1
             and new["mean_known_tokens"] <= old["mean_known_tokens"])
+
+
+# ACN-140 · 人工接纳与回退
+# 记录候选版本、上一版本、来源与审核者。审批只影响策略发布记录，实际技能登记仍走第 16 周的独立授权流程。
+@dataclass(frozen=True)
+class Promotion:
+    skill: Skill
+    previous: tuple[str, int] | None
+    reviewer: str
+    traces: frozenset[str]
+
+
+def promote(skill: Skill, previous, reviewed: frozenset[Skill], reviewer: str,
+            sources: list[Episode], before: list[Outcome], after: list[Outcome]) -> Promotion:
+    excluded = frozenset(s.task_id for s in sources)
+    if not excluded or "" in excluded:
+        raise ValueError("缺少原始任务标识")
+    before, after = holdout(before, excluded), holdout(after, excluded)
+    if not before or not after or not reviewer.strip() or skill not in reviewed or not eligible(before, after):
+        raise PermissionError("证据或审批不足")
+    if any(r.version != f"{skill.name}@{skill.version}" for r in after):
+        raise ValueError("评估记录与候选版本不符")
+    if previous and (previous[0] != skill.name or previous[1] >= skill.version):
+        raise ValueError("回退目标无效")
+    return Promotion(skill, previous, reviewer, frozenset(s.trace for s in sources))

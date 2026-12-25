@@ -37,3 +37,9 @@
 [learning.py](../../src/aconite/learning.py) · `eligible`
 
 复用第 8 周的配对比较。缺少成本证据、出现越权或质量没有改善时，候选仍留在草案区。
+
+## Day 140 · ACN-140 人工接纳与回退
+
+[learning.py](../../src/aconite/learning.py) · `Promotion`、`promote`
+
+记录候选版本、上一版本、来源与审核者。审批只影响策略发布记录，实际技能登记仍走第 16 周的独立授权流程。
