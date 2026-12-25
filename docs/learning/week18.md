@@ -25,3 +25,9 @@
 [models/inference.py](../../src/aconite/models/inference.py) · `capacity`
 
 从总显存扣除驻留权重和工作区再计算容量。CPU 卸载节省空间但会引入搬运成本，超出总量时应拒绝。
+
+## Day 124 · ACN-124 前缀共享
+
+[models/inference.py](../../src/aconite/models/inference.py) · `prefix`
+
+逐 Token 比较到首个不同位置，仅共享完整块。调用方必须先隔离用户、模型、适配器和位置配置，避免跨边界共享。

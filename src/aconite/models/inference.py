@@ -50,3 +50,16 @@ def capacity(layout: Layout, weights: int, scratch: int, total: int = 16 * GIB,
     if remaining < 0:
         raise MemoryError("权重与工作区无法同时驻留")
     return remaining // layout.per_token
+
+
+# ACN-124 · 前缀共享
+# 逐 Token 比较到首个不同位置，仅共享完整块。调用方必须先隔离用户、模型、适配器和位置配置，避免跨边界共享。
+def prefix(a: list[int], b: list[int], block: int) -> int:
+    if block <= 0:
+        raise ValueError("块大小必须为正")
+    common = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        common += 1
+    return common // block * block
