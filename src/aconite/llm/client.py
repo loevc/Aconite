@@ -1,6 +1,7 @@
 """通过 Ollama 的 /api/chat 接口进行单轮、非流式对话。"""
 
 import json
+from time import perf_counter_ns
 from http.client import HTTPConnection, HTTPException
 
 from .response import LLMResponse
@@ -19,7 +20,7 @@ def _read_stat(data: dict, key: str) -> int | None:
     return value
 
 
-def _parse_response(body: bytes) -> LLMResponse:
+def _parse_response(body: bytes, elapsed_ms: float | None = None) -> LLMResponse:
     try:
         data = json.loads(body)
     except ValueError as exc:
@@ -40,12 +41,15 @@ def _parse_response(body: bytes) -> LLMResponse:
         raise LLMError("Ollama 响应缺少有效的 message.content")
 
     duration_ns = _read_stat(data, "total_duration")
+    decode_ns = _read_stat(data, "eval_duration")
     return LLMResponse(
         model_name=model,
         content=message["content"],
         input_tokens=_read_stat(data, "prompt_eval_count"),
         output_tokens=_read_stat(data, "eval_count"),
         total_duration_ms=None if duration_ns is None else duration_ns / 1_000_000,
+        generation_ms=None if decode_ns is None else decode_ns / 1_000_000,
+        round_trip_ms=elapsed_ms,
     )
 
 
@@ -75,12 +79,15 @@ class LLMClient:
         except HTTPException as exc:
             raise LLMError(f"Ollama 地址无效：{exc}") from exc
         try:
+            # ACN-001 从发起连接到读完整个响应，不含本地 JSON 解析与终端输出。
+            start = perf_counter_ns()
             conn.request("POST", "/api/chat", body, {"Content-Type": "application/json"})
             response = conn.getresponse()
             if response.status != 200:
                 detail = response.read(4096).decode("utf-8", errors="replace").strip()
                 raise LLMError(f"HTTP {response.status} {response.reason} {detail}".rstrip())
-            return _parse_response(response.read())
+            raw = response.read()
+            return _parse_response(raw, (perf_counter_ns() - start) / 1_000_000)
         except TimeoutError as exc:
             raise LLMError(f"Ollama 连接或读写超时（{self.timeout} 秒）") from exc
         except (OSError, HTTPException) as exc:
