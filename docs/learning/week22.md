@@ -37,3 +37,9 @@
 [agents/delegation.py](../../src/aconite/agents/delegation.py) · `consensus`
 
 只聚合回答同一个问题的报告。缺少证据、重复回执或意见分歧时交给人工复核，即使多数一致也不自动执行动作。
+
+## Day 154 · ACN-154 协作编排
+
+[agents/delegation.py](../../src/aconite/agents/delegation.py) · `coordinate`
+
+调度器提供受限输入和计量，角色只返回观点与引用。缺失角色不能当作同意，真实并发需独立控制超时与取消。

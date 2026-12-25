@@ -79,3 +79,20 @@ def consensus(reports: list[Report]) -> str | None:
         raise ValueError("重复报告")
     answers = {r.conclusion for r in reports}
     return answers.pop() if len(answers) == 1 else None
+
+
+# ACN-154 · 协作编排
+# 调度器提供受限输入和计量，角色只返回观点与引用。缺失角色不能当作同意，真实并发需独立控制超时与取消。
+def coordinate(jobs: list[Assignment], rows: dict, workers: dict, ceilings: dict, total: int):
+    if not jobs or sum(j.quota for j in jobs) > total:
+        raise ValueError("预算不足")
+    if len({(j.actor.user, j.objective) for j in jobs}) != 1:
+        raise ValueError("仅可合并同一用户同一目标")
+    if len({j.role for j in jobs}) != len(jobs):
+        raise ValueError("角色重复")
+    reports = []
+    for job in jobs:
+        bundle = packet(job, rows, ceilings[job.role])
+        reply, cost = workers[job.role](job.id, job.objective, bundle)
+        reports.append(receive(job, job.role, reply, cost))
+    return consensus(reports), tuple(reports)
