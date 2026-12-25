@@ -19,3 +19,9 @@
 [personal.py](../../src/aconite/personal.py) · `reader`
 
 只读工具捕获当前任务的候选映射。调用者不能传入文件路径、SQL 或用户编号，猜测未分配的引用只会得到失败观察。
+
+## Day 165 · ACN-165 推理与观察
+
+[personal.py](../../src/aconite/personal.py) · `request`
+
+先向模型展示摘要索引，再按工具观察补充完整片段。已读证据不允许悄悄裁剪，达到窗口极限时结束请求并报告原因。
