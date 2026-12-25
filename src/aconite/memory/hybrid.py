@@ -63,3 +63,14 @@ def fuse(*channels: list[Chunk], offset: int = 60) -> list[Chunk]:
         for rank, row in enumerate(dict.fromkeys(channel), 1):
             scores[row] = scores.get(row, 0.0) + 1 / (offset + rank)
     return sorted(scores, key=scores.get, reverse=True)
+
+
+# ACN-096 · 二次排序
+# 只在前若干候选中比较连续短语和查询覆盖率。稳定排序保留融合顺序作为同分依据，此处不额外调用远程模型。
+def rerank(query: str, rows: list[Chunk], depth: int = 20) -> list[Chunk]:
+    if depth < 1 or not query.strip():
+        raise ValueError("需要查询词和正的候选深度")
+    keys = terms(query)
+    def score(c: Chunk):
+        return query.casefold() in c.text.casefold(), len(keys & terms(c.text))
+    return sorted(rows[:depth], key=score, reverse=True)

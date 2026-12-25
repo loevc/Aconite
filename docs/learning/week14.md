@@ -25,3 +25,9 @@
 [memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `fuse`
 
 词项数量和余弦分数的量纲不同。使用倒数排名累加多路证据，每个通道对同一片段最多贡献一次。
+
+## Day 96 · ACN-096 二次排序
+
+[memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `rerank`
+
+只在前若干候选中比较连续短语和查询覆盖率。稳定排序保留融合顺序作为同分依据，此处不额外调用远程模型。
