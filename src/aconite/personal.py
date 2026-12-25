@@ -82,3 +82,23 @@ def request(task: Research, candidates: dict[str, Passage],
         text = "已读全文 " + seen[key] if complete else "待查摘要 " + passage.chunk.text[:80]
         fragments.append(Fragment(key, text, -i, complete))
     return build(render(POLICY, {}), task.question, fragments, task.budget, meter)
+
+
+# ACN-166 · 引用核验
+# 只接受本轮成功读取过的引用，空引用仅用于明确弃答。引用存在说明可追溯，语义是否得到支持仍需复核。
+def decision(raw: str, history: tuple[Observation, ...]) -> Call | Answer:
+    data = json.loads(raw)
+    if isinstance(data, dict) and "tool" in data:
+        return parse_action(raw)
+    if not isinstance(data, dict) or set(data) != {"answer", "refs"}:
+        raise ValueError("需要动作或带引用的回答")
+    refs, answer = data["refs"], data["answer"]
+    seen = {o.call.arguments["ref"] for o in history if not o.failed}
+    if not isinstance(answer, str) or not answer.strip() or not isinstance(refs, list):
+        raise ValueError("结论格式无效")
+    if not all(isinstance(r, str) and r in seen for r in refs):
+        raise ValueError("有未读引用")
+    if not refs and answer != "证据不足":
+        raise ValueError("结论需要引用")
+    # 保持第一周 Answer 接口，在最终交付时再解包结构化结果。
+    return Answer(raw)

@@ -25,3 +25,9 @@
 [personal.py](../../src/aconite/personal.py) · `request`
 
 先向模型展示摘要索引，再按工具观察补充完整片段。已读证据不允许悄悄裁剪，达到窗口极限时结束请求并报告原因。
+
+## Day 166 · ACN-166 引用核验
+
+[personal.py](../../src/aconite/personal.py) · `decision`
+
+只接受本轮成功读取过的引用，空引用仅用于明确弃答。引用存在说明可追溯，语义是否得到支持仍需复核。
