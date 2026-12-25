@@ -132,7 +132,7 @@
 - [126 · 报错指向 E2，新增读取的却可能是 E1](126-overflow-order.md)
 - [127 · 第一次超出 15，补 15 就够了吗](127-prefix-capacity.md)
 - [128 · 排障指南：收到 context_full 后，先查什么、向谁说明](128-diagnostic-guide.md)
-- [129 · 两批都超过人数门槛，为什么仍能认出一个任务的结果](129-batch-difference.md)
+- [129 · 两批都达到任务数门槛，为什么仍能认出一个任务的结果](129-batch-difference.md)
 - [130 · 隐藏小组后，总计还会把它补回来吗](130-hidden-row.md)
 - [131 · 只公布整数百分比，还能确定隐藏的那一票吗](131-rounded-rate.md)
 - [132 · 成员名单没变，补录一项为何仍会暴露结果](132-revisions.md)
