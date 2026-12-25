@@ -65,3 +65,23 @@ def adjacency(nodes: list[Entity], edges: list[Edge], owner: str, sources: set[s
             if edge.subject in graph and edge.target in graph:
                 graph[edge.subject].append(edge)
     return graph
+
+
+# ACN-104 · 有界路径
+# 广度优先搜索按边数找一条短路径，访问集合避免环。最短路径不一定最可信，限制深度也可能漏掉远距离关系。
+def path(graph: dict[str, list[Edge]], start: str, end: str, depth: int = 3):
+    if depth < 0 or start not in graph or end not in graph:
+        raise ValueError("查询边界无效")
+    queue = deque([(start, ())])
+    seen = {start}
+    while queue:
+        node, route = queue.popleft()
+        if node == end:
+            return route
+        if len(route) >= depth:
+            continue
+        for edge in graph[node]:
+            if edge.target not in seen:
+                seen.add(edge.target)
+                queue.append((edge.target, route + (edge,)))
+    return None

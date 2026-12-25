@@ -31,3 +31,9 @@
 [memory/graph.py](../../src/aconite/memory/graph.py) · `adjacency`
 
 只为可见的实体和许可来源建立边。过滤发生在遍历前，防止利用隐藏节点推断关系。
+
+## Day 104 · ACN-104 有界路径
+
+[memory/graph.py](../../src/aconite/memory/graph.py) · `path`
+
+广度优先搜索按边数找一条短路径，访问集合避免环。最短路径不一定最可信，限制深度也可能漏掉远距离关系。
