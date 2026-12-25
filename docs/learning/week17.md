@@ -25,3 +25,9 @@ RoPE 对查询和键使用同一频率表。这里采用相邻成对的布局，
 [models/transformer.py](../../src/aconite/models/transformer.py) · `attention`
 
 只接收截止当前位置的键值，未来位置不会出现在分母。先减去最大分数再求指数，降低数值溢出风险。
+
+## Day 117 · ACN-117 增量缓存
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `Cache`
+
+每层每会话独立持有 KV。先计算本轮输出再写入，形状错误时不推进位置。教学实现复制元组，真实推理需要专门的缓存布局。

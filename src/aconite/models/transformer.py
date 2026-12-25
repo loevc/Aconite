@@ -52,3 +52,19 @@ def attention(q: Vector, keys: Matrix, values: Matrix) -> Vector:
     weights = tuple(math.exp(s - peak) for s in scores)
     total = math.fsum(weights)
     return tuple(dot(weights, column) / total for column in zip(*values, strict=True))
+
+
+# ACN-117 · 增量缓存
+# 每层每会话独立持有 KV。先计算本轮输出再写入，形状错误时不推进位置。教学实现复制元组，真实推理需要专门的缓存布局。
+@dataclass
+class Cache:
+    keys: list[Vector] = field(default_factory=list)
+    values: list[Vector] = field(default_factory=list)
+
+    def step(self, q: Vector, k: Vector, v: Vector) -> Vector:
+        pos = len(self.keys)
+        key = rotate(k, pos)
+        out = attention(rotate(q, pos), (*self.keys, key), (*self.values, v))
+        self.keys.append(key)
+        self.values.append(v)
+        return out
