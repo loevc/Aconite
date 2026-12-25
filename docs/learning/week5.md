@@ -37,3 +37,9 @@
 [context.py](../../src/aconite/context.py) · `build`
 
 按实际渲染后的完整消息计量，避免漏算转义和分隔符。贪心策略简单可解释，不能保证总信息价值最大。
+
+## Day 35 · ACN-035 渐进披露
+
+[context.py](../../src/aconite/context.py) · `restore`
+
+将需要回看的材料按原编号提回下一轮。引用本身不授予读取权，授权范围必须来自当前任务，重新打包仍受窗口限制。

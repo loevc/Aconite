@@ -89,3 +89,14 @@ def build(system: str, question: str, rows: Iterable[Fragment], budget: Budget, 
         else:
             decisions[row.ref] = "external"
     return messages(system, question, chosen), decisions
+
+
+# ACN-035 · 渐进披露
+# 将需要回看的材料按原编号提回下一轮。引用本身不授予读取权，授权范围必须来自当前任务，重新打包仍受窗口限制。
+def restore(ref: str, archive: dict[str, Fragment], allowed: frozenset[str]) -> Fragment:
+    if ref not in allowed or ref not in archive:
+        raise PermissionError("不可读取此来源")
+    row = archive[ref]
+    if row.ref != ref:
+        raise ValueError("索引与实际来源不一致")
+    return replace(row, required=True)
