@@ -66,3 +66,18 @@ def resolve(catalog: dict, root: tuple, visible: set, limit: int = 12) -> list[S
 # 主技能所需权限可能少于依赖。合并后与当前任务能力做差集，结果仅供解释，不能代替每次执行时的实时授权。
 def missing(skills: list[Skill], allowed: frozenset[str]) -> set[str]:
     return {tool for skill in skills for tool in skill.needs} - allowed
+
+
+# ACN-111 · 延迟加载
+# 按依赖顺序加载全文。不能只截取前几步，因为最后一步可能约束写入或要求人工复核。
+def instructions(skills: list[Skill], allowed: frozenset[str], limit: int) -> str:
+    if missing(skills, allowed):
+        raise PermissionError("任务权限不足")
+    parts = []
+    for s in skills:
+        parts.append(f"[{s.name}@{s.version}]")
+        parts.extend(f"{i}. {step}" for i, step in enumerate(s.steps, 1))
+    text = "\n".join(parts)
+    if len(text) > limit:
+        raise ValueError("完整技能超出字符预算")
+    return text
