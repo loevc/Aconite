@@ -25,7 +25,7 @@
 
 [第 4 周的 Outcome](../../../src/aconite/agents/compare.py#L17) 用现场诊断条件判断 resolved。[第 8 周的 Outcome](../../../src/aconite/evaluation.py#L11) 由调用者提供 completed。两者同名，适用任务不同。[第 24 周](../week24.md)提供 Delivery，当前研究入口没有自动把它转换成评估记录。
 
-假设外部适配时误把一次失败判为完成，其他评分条件全满足。这道题重复 m 次，整个批次共有 n 道题，只有候选版这一条标记出错。按 [per_task](../../../src/aconite/evaluation.py#L46) 的平均顺序，版本差值会被抬高 **1/(mn)**。若原本恰好打平，错误足以使 [eligible](../../../src/aconite/learning.py#L60) 的正增量条件成立。授权、成本、人工审核等条件仍需独立满足。这是条件推演，不能据此声称已发生错误发布。
+假设外部适配时误把一次失败判为完成，其他评分条件全满足。这道题重复 m 次，整个批次共有 n 道题，只有候选版这一条标记出错。按 [per_task](../../../src/aconite/evaluation.py#L46) 的平均顺序，版本差值会被抬高 **1/(mn)**。若原本恰好打平，错误足以使 [eligible](../../../src/aconite/learning.py#L76) 的正增量条件成立。授权、成本、人工审核等条件仍需独立满足。这是条件推演，不能据此声称已发生错误发布。
 
 ## 四、导师复盘
 
