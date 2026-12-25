@@ -37,3 +37,9 @@
 [evaluation.py](../../src/aconite/evaluation.py) · `summary`
 
 同时展示延迟、重复调用和可计量的样本比例。只统计有记录的 Token 时，必须说明缺失情况。
+
+## Day 56 · ACN-056 版本对照
+
+[evaluation.py](../../src/aconite/evaluation.py) · `compare`
+
+只比较任务与尝试次数相同的批次。遇到越权先阻断，其他变化留给人工结合成本审阅，不自动发布。

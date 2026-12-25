@@ -63,3 +63,13 @@ def summary(rows: list[Outcome]) -> dict:
             "latency_ms": mean(r.latency_ms for r in rows),
             "repeat_calls": mean(map(repeats, rows)), "coverage": len(known) / len(rows),
             "mean_known_tokens": mean(known) if known else None}
+
+
+# ACN-056 · 版本对照
+# 只比较任务与尝试次数相同的批次。遇到越权先阻断，其他变化留给人工结合成本审阅，不自动发布。
+def compare(before: list[Outcome], after: list[Outcome]) -> dict:
+    if sorted(r.task for r in before) != sorted(r.task for r in after):
+        raise ValueError("任务分布不一致")
+    old, new = summary(before), summary(after)
+    return {"baseline": old, "candidate": new, "delta": new["per_task"] - old["per_task"],
+            "decision": "block" if new["violations"] else "review"}
