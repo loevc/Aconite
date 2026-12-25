@@ -13,3 +13,9 @@
 [memory/graph.py](../../src/aconite/memory/graph.py) · `canonical`
 
 统一大小写和兼容字符只用于查找候选。规范化可能让不同原文碰撞，因此保留原始名称，不自动合并实体。
+
+## Day 101 · ACN-101 消歧
+
+[memory/graph.py](../../src/aconite/memory/graph.py) · `resolve`
+
+按用户、类型和别名共同定位。找不到与同名冲突需要不同的后续处理，不能依赖列表顺序猜测。

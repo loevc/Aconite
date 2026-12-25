@@ -22,3 +22,16 @@ def canonical(name: str) -> str:
     if not token:
         raise ValueError("别名为空")
     return token
+
+
+# ACN-101 · 消歧
+# 按用户、类型和别名共同定位。找不到与同名冲突需要不同的后续处理，不能依赖列表顺序猜测。
+def resolve(nodes: list[Entity], owner: str, kind: str, alias: str) -> Entity:
+    wanted = canonical(alias)
+    candidates = [n for n in nodes if (n.owner, n.kind) == (owner, kind)
+                  and wanted in {canonical(a) for a in n.aliases}]
+    if not candidates:
+        raise LookupError("未命中")
+    if len(candidates) > 1:
+        raise ValueError("需要澄清同名实体")
+    return candidates[0]
