@@ -25,3 +25,9 @@
 [memory/temporal.py](../../src/aconite/memory/temporal.py) · `consolidate`
 
 相同事实只需展示一次，但每个出处要保留。先按时间筛选再合并，否则历史声明可能被当作当前证据。
+
+## Day 89 · ACN-089 衰减与必读
+
+[memory/temporal.py](../../src/aconite/memory/temporal.py) · `prioritize`
+
+半衰期控制普通记忆的排序权重，不改变事实有效期。高风险记录单独返回，不能依赖较高分数碰巧进入前几名。

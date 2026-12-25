@@ -49,3 +49,13 @@ def consolidate(rows: list[Claim]) -> dict:
         key = (row.owner, row.relation, row.value, row.risk)
         grouped.setdefault(key, set()).add(row.source)
     return grouped
+
+
+# ACN-089 · 衰减与必读
+# 半衰期控制普通记忆的排序权重，不改变事实有效期。高风险记录单独返回，不能依赖较高分数碰巧进入前几名。
+def prioritize(rows: list[Claim], now: int, half_life: float, k: int):
+    if half_life <= 0 or k < 0:
+        raise ValueError("参数超出范围")
+    required = [r for r in rows if r.risk]
+    optional = [(exp2(-max(0, now - r.recorded) / half_life), r) for r in rows if not r.risk]
+    return required, sorted(optional, key=lambda pair: -pair[0])[:k]
