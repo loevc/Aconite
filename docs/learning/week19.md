@@ -37,3 +37,9 @@
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
 
 仅在明确可重试的推理失败后重选。时间和预算必须扣除已经发生的开销，无法确认费用时先停止。
+
+## Day 133 · ACN-133 实际费用
+
+[models/router.py](../../src/aconite/models/router.py) · `settle`
+
+使用服务端返回值结算，缺失统计不等同于免费。模型名称不匹配时不能沿用之前的价目表。

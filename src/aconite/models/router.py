@@ -85,3 +85,13 @@ def fallback(models: list[Candidate], d: Demand, tried: set[str],
         if c.model not in tried:
             return c
     raise LookupError("无可用后备模型")
+
+
+# ACN-133 · 实际费用
+# 使用服务端返回值结算，缺失统计不等同于免费。模型名称不匹配时不能沿用之前的价目表。
+def settle(c: Candidate, response) -> Decimal | None:
+    if response.model_name != c.model:
+        raise ValueError("实际模型与路由不一致")
+    if response.input_tokens is None or response.output_tokens is None:
+        return None
+    return price(c, response.input_tokens, response.output_tokens)
