@@ -77,3 +77,34 @@ def admit(active: list[int], waiting: list[int], slots: int, block: int) -> int:
             return index
         used += needed
     return len(waiting)
+
+
+# ACN-126 · 性能口径
+# 并发吞吐使用统一墙钟区间，首 Token 延迟按请求记录。推测解码还要观察草稿接受率，接受率本身不能代表端到端加速。
+def metrics(first_ms: list[float], outputs: list[int], wall_ms: float,
+            drafted: int = 0, accepted: int = 0) -> dict:
+    if (not first_ms or len(first_ms) != len(outputs) or wall_ms <= 0
+            or min(first_ms) < 0 or min(outputs) < 0 or not 0 <= accepted <= drafted):
+        raise ValueError("测量数据不完整")
+    ordered = sorted(first_ms)
+    return {"mean_ttft_ms": mean(first_ms), "p95_ttft_ms": ordered[ceil(len(ordered) * .95) - 1],
+            "tokens_per_second": sum(outputs) * 1000 / wall_ms,
+            "acceptance": accepted / drafted if drafted else None}
+
+
+@dataclass(frozen=True)
+class Sampling:
+    """保存生成条件供版本比较。不同后端的种子和截断顺序未必具有相同语义。"""
+    temperature: float
+    top_k: int
+    top_p: float
+    min_p: float
+    repeat_penalty: float
+    seed: int
+    stop: tuple[str, ...]
+    max_tokens: int
+
+    def __post_init__(self):
+        if not (0 <= self.temperature and self.top_k >= 0 and 0 < self.top_p <= 1
+                and 0 <= self.min_p <= 1 and self.repeat_penalty > 0 and self.max_tokens > 0):
+            raise ValueError("采样参数超出课程约定范围")

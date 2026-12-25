@@ -37,3 +37,9 @@
 [models/inference.py](../../src/aconite/models/inference.py) · `admit`
 
 调度轮次之间移除已完成请求，再为等待队列预留整页。严格先进先出可能让大请求阻塞后面的小请求。
+
+## Day 126 · ACN-126 性能口径
+
+[models/inference.py](../../src/aconite/models/inference.py) · `metrics`、`Sampling`
+
+并发吞吐使用统一墙钟区间，首 Token 延迟按请求记录。推测解码还要观察草稿接受率，接受率本身不能代表端到端加速。
