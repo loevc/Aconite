@@ -25,3 +25,9 @@
 [agents/delegation.py](../../src/aconite/agents/delegation.py) · `packet`
 
 先核对每条证据的实际身份与敏感度，再交给角色。传入材料应已由外层过滤，不把其他角色的对话附在任务里。
+
+## Day 152 · ACN-152 结果接收
+
+[agents/delegation.py](../../src/aconite/agents/delegation.py) · `Report`、`receive`
+
+发送者身份来自可信调度器。引用必须属于委派集合，已消耗额度由执行器提供，不能由模型自行声明。

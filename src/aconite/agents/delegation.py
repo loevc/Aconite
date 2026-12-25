@@ -51,3 +51,20 @@ def packet(job: Assignment, rows: dict[str, Material], ceiling: Level) -> tuple[
             raise PermissionError("证据不可交付")
         result.append(row)
     return tuple(result)
+
+
+# ACN-152 · 结果接收
+# 发送者身份来自可信调度器。引用必须属于委派集合，已消耗额度由执行器提供，不能由模型自行声明。
+@dataclass(frozen=True)
+class Report:
+    job_id: str
+    conclusion: str
+    refs: frozenset[str]
+
+
+def receive(job: Assignment, sender: str, report: Report, consumed: int) -> Report:
+    if sender != job.role or report.job_id != job.id or not report.refs <= job.refs:
+        raise PermissionError("交接范围不符")
+    if not 0 <= consumed <= job.quota or not report.conclusion.strip():
+        raise ValueError("结果或计量无效")
+    return report
