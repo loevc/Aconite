@@ -64,3 +64,12 @@ def traced_action(trace: Trace, parent: Span, tool: str, audit_id: str, action):
     with trace.span("tool", parent) as span:
         span.tags.update(tool=tool, audit=audit_id)
         return action()
+
+
+# ACN-048 · 资源汇总
+# 只要一段推理缺少统计，完整用量就是未知。错误次数按调用段统计，同一异常冒泡时可能影响多个段。
+def usage(trace: Trace) -> dict:
+    rows = [s.tags for s in trace.spans if s.name == "model"]
+    counts = [r.get(k) for r in rows for k in ("input", "output")]
+    return {"requests": len(rows), "tokens": None if None in counts else sum(counts),
+            "failed_spans": sum(s.status not in {"ok", "running"} for s in trace.spans)}

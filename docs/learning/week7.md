@@ -31,3 +31,9 @@
 [telemetry.py](../../src/aconite/telemetry.py) · `traced_action`
 
 调用边界只接收受控工具名称和审计编号，不展开工具参数。失败也会由上层 span 记录。
+
+## Day 48 · ACN-048 资源汇总
+
+[telemetry.py](../../src/aconite/telemetry.py) · `usage`
+
+只要一段推理缺少统计，完整用量就是未知。错误次数按调用段统计，同一异常冒泡时可能影响多个段。
