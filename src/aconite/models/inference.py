@@ -63,3 +63,17 @@ def prefix(a: list[int], b: list[int], block: int) -> int:
             break
         common += 1
     return common // block * block
+
+
+# ACN-125 · 持续批处理
+# 调度轮次之间移除已完成请求，再为等待队列预留整页。严格先进先出可能让大请求阻塞后面的小请求。
+def admit(active: list[int], waiting: list[int], slots: int, block: int) -> int:
+    used, _ = pages(active, block)
+    if used * block > slots:
+        raise MemoryError("活动缓存已超限")
+    for index, length in enumerate(waiting):
+        needed, _ = pages([length], block)
+        if (used + needed) * block > slots:
+            return index
+        used += needed
+    return len(waiting)

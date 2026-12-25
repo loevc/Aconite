@@ -31,3 +31,9 @@
 [models/inference.py](../../src/aconite/models/inference.py) · `prefix`
 
 逐 Token 比较到首个不同位置，仅共享完整块。调用方必须先隔离用户、模型、适配器和位置配置，避免跨边界共享。
+
+## Day 125 · ACN-125 持续批处理
+
+[models/inference.py](../../src/aconite/models/inference.py) · `admit`
+
+调度轮次之间移除已完成请求，再为等待队列预留整页。严格先进先出可能让大请求阻塞后面的小请求。
