@@ -24,3 +24,18 @@ class Task:
     steps: int = 0
     tokens: int = 0
     pending: str | None = None
+
+
+# ACN-058 · 合法过渡
+# 只列出允许的边，未列出的终态没有出口。等待中不应丢弃未决回执，撤销任务也不等于撤回外部动作。
+EDGES = {
+    Phase.NEW: {Phase.RUNNING, Phase.CANCELLED},
+    Phase.RUNNING: {Phase.WAITING, Phase.DONE, Phase.CANCELLED, Phase.FAILED},
+    Phase.WAITING: {Phase.RUNNING, Phase.CANCELLED, Phase.FAILED},
+}
+
+
+def transition(task: Task, target: Phase) -> Task:
+    if target not in EDGES.get(task.phase, ()) or task.pending:
+        raise ValueError("当前状态或未决动作阻止过渡")
+    return replace(task, phase=target, version=task.version + 1)

@@ -7,3 +7,9 @@
 [runtime/state.py](../../src/aconite/runtime/state.py) · `Phase`、`Task`
 
 任务编号跨重试保持不变。版本表达每次状态变化，步数只统计实际开始的动作，二者不能混作幂等键。
+
+## Day 58 · ACN-058 合法过渡
+
+[runtime/state.py](../../src/aconite/runtime/state.py) · `transition`
+
+只列出允许的边，未列出的终态没有出口。等待中不应丢弃未决回执，撤销任务也不等于撤回外部动作。
