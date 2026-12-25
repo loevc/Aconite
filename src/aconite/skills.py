@@ -29,3 +29,17 @@ def register(catalog: dict, skill: Skill, reviewed: frozenset[Skill]) -> None:
     if not skill.name.strip() or not skill.steps or skill.version < 1 or skill.key in catalog:
         raise ValueError("技能描述不完整或版本重复")
     catalog[skill.key] = skill
+
+
+# ACN-108 · 元数据发现
+# 候选发现只返回摘要与版本。关键词匹配是简单路由，漏召回时允许调用方修改查询，不能自动扩大可见范围。
+def discover(catalog: dict, visible: set, query: str, k: int = 3):
+    if k < 0:
+        raise ValueError("候选数不能为负")
+    matches = []
+    for key in sorted(visible & catalog.keys()):
+        skill = catalog[key]
+        score = sum(word.casefold() in query.casefold() for word in set(skill.keywords) if word)
+        if score:
+            matches.append((score, key, skill.summary))
+    return sorted(matches, key=lambda row: -row[0])[:k]

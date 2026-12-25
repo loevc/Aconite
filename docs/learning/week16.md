@@ -13,3 +13,9 @@
 [skills.py](../../src/aconite/skills.py) · `register`
 
 审核绑定完整不可变快照，不能只核对名字。发布者在相同版本下替换步骤时，旧审核不应继续有效。
+
+## Day 108 · ACN-108 元数据发现
+
+[skills.py](../../src/aconite/skills.py) · `discover`
+
+候选发现只返回摘要与版本。关键词匹配是简单路由，漏召回时允许调用方修改查询，不能自动扩大可见范围。
