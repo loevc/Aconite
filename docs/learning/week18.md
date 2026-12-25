@@ -7,3 +7,9 @@
 [models/inference.py](../../src/aconite/models/inference.py) · `weight_bytes`
 
 参数位宽乘以数量只给出紧密存储的下界。量化分组需要附加尺度，低位宽并不意味着所有张量都同样压缩。
+
+## Day 121 · ACN-121 KV 斜率
+
+[models/inference.py](../../src/aconite/models/inference.py) · `Layout`
+
+每层同时保存键和值。GQA 按 KV 头数计量，错用查询头数会高估显存，滑动窗口模型还需按层修改有效长度。

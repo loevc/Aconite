@@ -13,3 +13,19 @@ def weight_bytes(parameters: int, bits: int, group: int = 128, metadata: int = 0
     if min(parameters, bits, group) <= 0 or metadata < 0:
         raise ValueError("无效的权重规格")
     return (parameters * bits + 7) // 8 + (parameters + group - 1) // group * metadata
+
+
+# ACN-121 · KV 斜率
+# 每层同时保存键和值。GQA 按 KV 头数计量，错用查询头数会高估显存，滑动窗口模型还需按层修改有效长度。
+@dataclass(frozen=True)
+class Layout:
+    layers: int
+    kv_heads: int
+    head_size: int
+    element_bytes: int = 2
+
+    @property
+    def per_token(self) -> int:
+        if min(self.layers, self.kv_heads, self.head_size, self.element_bytes) <= 0:
+            raise ValueError("无效的缓存形状")
+        return 2 * self.layers * self.kv_heads * self.head_size * self.element_bytes
