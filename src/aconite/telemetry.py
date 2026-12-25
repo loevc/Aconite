@@ -56,3 +56,11 @@ def model_tags(span: Span, response) -> None:
     span.tags.update(model=response.model_name, input=response.input_tokens,
                      output=response.output_tokens, server_ms=response.total_duration_ms,
                      client_ms=response.round_trip_ms)
+
+
+# ACN-047 · 工具关联
+# 调用边界只接收受控工具名称和审计编号，不展开工具参数。失败也会由上层 span 记录。
+def traced_action(trace: Trace, parent: Span, tool: str, audit_id: str, action):
+    with trace.span("tool", parent) as span:
+        span.tags.update(tool=tool, audit=audit_id)
+        return action()

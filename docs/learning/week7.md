@@ -25,3 +25,9 @@
 [telemetry.py](../../src/aconite/telemetry.py) · `model_tags`
 
 跨请求比较需注明模型名称。缺失用量保留空值，服务端总耗时与客户端等待分列。
+
+## Day 47 · ACN-047 工具关联
+
+[telemetry.py](../../src/aconite/telemetry.py) · `traced_action`
+
+调用边界只接收受控工具名称和审计编号，不展开工具参数。失败也会由上层 span 记录。
