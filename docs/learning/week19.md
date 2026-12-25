@@ -7,3 +7,9 @@
 [models/router.py](../../src/aconite/models/router.py) · `Candidate`
 
 按任务和模型版本保存质量、延迟与价格。路由使用目标任务上的评估数据，不能由参数量直接推断工具调用准确率。
+
+## Day 128 · ACN-128 请求约束
+
+[models/router.py](../../src/aconite/models/router.py) · `Demand`
+
+把隐私、本次允许的价格和最小质量作为硬约束。输入应包含工具和模板，输出按允许的最大长度预留。

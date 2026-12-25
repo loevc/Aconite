@@ -23,3 +23,21 @@ class Candidate:
         if (not 0 <= self.quality <= 1 or not isfinite(self.latency_ms) or self.latency_ms < 0
                 or min(self.input_per_million, self.output_per_million) < 0):
             raise ValueError("模型画像无效")
+
+
+# ACN-128 · 请求约束
+# 把隐私、本次允许的价格和最小质量作为硬约束。输入应包含工具和模板，输出按允许的最大长度预留。
+@dataclass(frozen=True)
+class Demand:
+    task: str
+    inputs: int
+    outputs: int
+    quality: float
+    deadline_ms: float
+    budget: Decimal
+    local_only: bool = True
+
+    def __post_init__(self):
+        if (self.inputs < 0 or self.outputs <= 0 or not 0 <= self.quality <= 1
+                or not isfinite(self.deadline_ms) or self.deadline_ms <= 0 or self.budget < 0):
+            raise ValueError("路由请求越界")
