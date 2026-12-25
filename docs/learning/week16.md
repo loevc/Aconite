@@ -19,3 +19,9 @@
 [skills.py](../../src/aconite/skills.py) · `discover`
 
 候选发现只返回摘要与版本。关键词匹配是简单路由，漏召回时允许调用方修改查询，不能自动扩大可见范围。
+
+## Day 109 · ACN-109 依赖版本
+
+[skills.py](../../src/aconite/skills.py) · `resolve`
+
+按固定版本展开依赖并检查所有下游技能。限制数量以约束递归引入的成本，循环依赖在生成步骤前拒绝。

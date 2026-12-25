@@ -43,3 +43,20 @@ def discover(catalog: dict, visible: set, query: str, k: int = 3):
         if score:
             matches.append((score, key, skill.summary))
     return sorted(matches, key=lambda row: -row[0])[:k]
+
+
+# ACN-109 · 依赖版本
+# 按固定版本展开依赖并检查所有下游技能。限制数量以约束递归引入的成本，循环依赖在生成步骤前拒绝。
+def resolve(catalog: dict, root: tuple, visible: set, limit: int = 12) -> list[Skill]:
+    todo, graph = [root], {}
+    while todo:
+        key = todo.pop()
+        if key in graph:
+            continue
+        if key not in visible or key not in catalog:
+            raise PermissionError("依赖不可见")
+        if len(graph) >= limit:
+            raise ValueError("依赖过多")
+        graph[key] = catalog[key].dependencies
+        todo.extend(graph[key])
+    return [catalog[key] for key in TopologicalSorter(graph).static_order()]
