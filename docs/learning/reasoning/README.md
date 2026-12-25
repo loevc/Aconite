@@ -142,3 +142,4 @@
 - [136 · 评审指南：怎样说明输出被拒的推理成本](136-report-review.md)
 - [137 · 周日调用、周一拒绝，推理用量算哪一周](137-week-boundary.md)
 - [138 · 两张周报差了 130 个 Token，先查哪批任务](138-open-usage.md)
+- [139 · 这周被拒的任务，用掉了这周多少推理量](139-outcome-attribution.md)
