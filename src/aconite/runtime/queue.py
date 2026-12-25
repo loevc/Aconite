@@ -93,3 +93,16 @@ def finish(db, lease: Lease, now: int, result: str) -> None:
 # 首次领取允许正常开始，接管旧任务则必须先查第 10 周的检查点。需要处理结果未知的动作，不能从头无条件重跑。
 def dispatch_mode(lease: Lease) -> str:
     return "start" if lease.epoch == 1 else "recover_and_reconcile"
+
+
+# ACN-161 · 负载观察
+# 按租户统计等待、执行、超时待接管和已完成数量。观察接口只读，不用扫描结果代替原子领取。
+def snapshot(db, tenant: str, now: int) -> dict:
+    with db:
+        rows = db.execute("""
+            SELECT CASE WHEN result IS NOT NULL THEN 'done'
+                        WHEN until_ts>? THEN 'active'
+                        WHEN epoch>0 THEN 'expired' ELSE 'queued' END AS state,
+                   count(*) FROM jobs WHERE tenant=? GROUP BY state
+        """, (now, tenant)).fetchall()
+    return dict(rows)

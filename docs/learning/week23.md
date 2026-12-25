@@ -37,3 +37,9 @@
 [runtime/queue.py](../../src/aconite/runtime/queue.py) · `dispatch_mode`
 
 首次领取允许正常开始，接管旧任务则必须先查第 10 周的检查点。需要处理结果未知的动作，不能从头无条件重跑。
+
+## Day 161 · ACN-161 负载观察
+
+[runtime/queue.py](../../src/aconite/runtime/queue.py) · `snapshot`
+
+按租户统计等待、执行、超时待接管和已完成数量。观察接口只读，不用扫描结果代替原子领取。
