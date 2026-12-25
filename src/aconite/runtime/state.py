@@ -62,3 +62,11 @@ def begin(task: Task, operation: str, quota: Quota, now: float, reserve: int = 0
     if not quota.permits(task, now, reserve):
         raise TimeoutError("预算耗尽")
     return replace(task, pending=operation, steps=task.steps + 1, version=task.version + 1)
+
+
+# ACN-061 · 结果入账
+# 回执必须对应当前动作。即使实际消耗高于预估也照实入账，下一步再阻止超额执行。
+def settle(task: Task, operation: str, used: int) -> Task:
+    if not task.pending or task.pending != operation or used < 0:
+        raise ValueError("回执不匹配")
+    return replace(task, pending=None, tokens=task.tokens + used, version=task.version + 1)

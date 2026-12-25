@@ -25,3 +25,9 @@
 [runtime/state.py](../../src/aconite/runtime/state.py) · `begin`
 
 先记录即将发生的动作，随后才交给执行器。同一快照只允许一个未决操作，避免后来的结果覆盖先前回执。
+
+## Day 61 · ACN-061 结果入账
+
+[runtime/state.py](../../src/aconite/runtime/state.py) · `settle`
+
+回执必须对应当前动作。即使实际消耗高于预估也照实入账，下一步再阻止超额执行。
