@@ -50,3 +50,14 @@ def index(task: Research, library: dict[tuple[str, int], Material],
         chunks.extend(c for c in split(*key, text) if c.text.strip())
     found = retrieve(task.question, chunks, set(task.allowed), k=6)
     return {f"E{i}": Passage(library[c.ref[:2]], c) for i, c in enumerate(found, 1)}
+
+
+# ACN-164 · 最小工具面
+# 只读工具捕获当前任务的候选映射。调用者不能传入文件路径、SQL 或用户编号，猜测未分配的引用只会得到失败观察。
+def reader(candidates: dict[str, Passage]) -> Registry:
+    def read(ref: str) -> str:
+        if ref not in candidates:
+            raise LookupError("来源不在本任务中")
+        return candidates[ref].chunk.text
+
+    return Registry(Tool("read", "按当前证据编号读取完整片段", (("ref", str),), read))

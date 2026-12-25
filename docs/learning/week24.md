@@ -13,3 +13,9 @@
 [personal.py](../../src/aconite/personal.py) · `Passage`、`index`
 
 先按所有者、版本和目标数据等级过滤，再切分与召回。模型只接触短编号，应用保留原文的文档名、版本与字符偏移。
+
+## Day 164 · ACN-164 最小工具面
+
+[personal.py](../../src/aconite/personal.py) · `reader`
+
+只读工具捕获当前任务的候选映射。调用者不能传入文件路径、SQL 或用户编号，猜测未分配的引用只会得到失败观察。
