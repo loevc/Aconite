@@ -35,3 +35,9 @@
 [agents/loop.py](../../src/aconite/agents/loop.py) · 累计调用、重复、重试和时间预算，支持取消。
 
 把 model_policy 返回的决策函数传入 run，阅读每轮决策、行动、观察与终止分支。重试只统计失败，成功但重复的调用另行计数。总步数限制包括直接回答，调用额度用尽后仍可回答。历史不断增长，真实长任务还需要上下文预算。
+
+## Day 7 · ACN-007 模拟故障诊断
+
+[agents/diagnosis.py](../../src/aconite/agents/diagnosis.py) · 用只读证据定位数据库停机，复盘循环。
+
+从 investigate(SNAPSHOT) 看 WSL、MySQL、日志和磁盘四次观察。规则策略按返回值提前结束，也可将 run 的决策函数换为 Day 5 的 model_policy。工具只有读取能力。第一周复盘时区分两件事，循环正常退出不保证结论可靠，短期历史也不能跨进程保存。
