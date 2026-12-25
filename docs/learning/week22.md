@@ -13,3 +13,9 @@
 [agents/delegation.py](../../src/aconite/agents/delegation.py) · `delegate`
 
 子任务只能使用父任务有效权限的子集。执行身份沿用原用户，委派编号进入任务标识，使原任务审批不能直接复用。
+
+## Day 150 · ACN-150 预算划分
+
+[agents/delegation.py](../../src/aconite/agents/delegation.py) · `allocate`
+
+整数除法留下的余额依次分给前几个角色。父任务应先留出汇总额度，未使用份额不能同时返还和继续消费。

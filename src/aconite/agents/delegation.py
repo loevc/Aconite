@@ -30,3 +30,12 @@ def delegate(parent: Access, role: str, objective: str, grants: frozenset[Grant]
     key = uuid4().hex
     actor = Access(parent.user, f"{parent.task}/{key}", grants, grants)
     return Assignment(key, role, objective, actor, refs, quota)
+
+
+# ACN-150 · 预算划分
+# 整数除法留下的余额依次分给前几个角色。父任务应先留出汇总额度，未使用份额不能同时返还和继续消费。
+def allocate(total: int, roles: list[str], reserve: int) -> dict[str, int]:
+    if not roles or len(set(roles)) != len(roles) or not 0 <= reserve <= total - len(roles):
+        raise ValueError("角色或额度无效")
+    base, extra = divmod(total - reserve, len(roles))
+    return {role: base + int(i < extra) for i, role in enumerate(roles)}
