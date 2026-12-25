@@ -37,3 +37,9 @@
 [memory/graph.py](../../src/aconite/memory/graph.py) · `path`
 
 广度优先搜索按边数找一条短路径，访问集合避免环。最短路径不一定最可信，限制深度也可能漏掉远距离关系。
+
+## Day 105 · ACN-105 解释路径
+
+[memory/graph.py](../../src/aconite/memory/graph.py) · `explain`
+
+空路径代表起点与终点相同，找不到路径仅表明当前范围没有证据。逐边呈现来源，不能自动把多跳关系当成传递事实。

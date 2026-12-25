@@ -85,3 +85,13 @@ def path(graph: dict[str, list[Edge]], start: str, end: str, depth: int = 3):
                 seen.add(edge.target)
                 queue.append((edge.target, route + (edge,)))
     return None
+
+
+# ACN-105 · 解释路径
+# 空路径代表起点与终点相同，找不到路径仅表明当前范围没有证据。逐边呈现来源，不能自动把多跳关系当成传递事实。
+def explain(route: tuple[Edge, ...] | None) -> str:
+    if route is None:
+        return "在可见范围和深度内未找到路径"
+    if not route:
+        return "同一实体"
+    return "\n".join(f"{e.subject} -{e.predicate}-> {e.target} [{e.source}]" for e in route)
