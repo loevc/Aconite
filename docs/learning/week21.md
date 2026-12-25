@@ -37,3 +37,9 @@
 [security.py](../../src/aconite/security.py) · `checked_call`
 
 同名工具可能被重新注册。将审核通过的不可变能力对象与当前目录比对，运行期间要求目录及处理函数由受信应用管理。
+
+## Day 147 · ACN-147 安全事件
+
+[security.py](../../src/aconite/security.py) · `SecurityEvent`、`guard`
+
+按任务记录阶段和允许或拒绝，不复制文档、凭据或异常正文。拒绝必须向上层传播，不能把失败转换为空结果后继续执行。

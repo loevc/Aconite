@@ -80,3 +80,25 @@ def checked_call(executor: Executor, actor: Access, pinned: Capability, args: di
     if actual is not pinned:
         raise PermissionError("工具版本已变化")
     return executor.execute(actor, pinned.tool.name, args)
+
+
+# ACN-147 · 安全事件
+# 按任务记录阶段和允许或拒绝，不复制文档、凭据或异常正文。拒绝必须向上层传播，不能把失败转换为空结果后继续执行。
+@dataclass(frozen=True)
+class SecurityEvent:
+    task: str
+    boundary: str
+    outcome: str
+
+
+def guard(events: list[SecurityEvent], task: str, boundary: str, action):
+    try:
+        result = action()
+    except PermissionError:
+        events.append(SecurityEvent(task, boundary, "denied"))
+        raise
+    except Exception:
+        events.append(SecurityEvent(task, boundary, "error"))
+        raise
+    events.append(SecurityEvent(task, boundary, "allowed"))
+    return result
