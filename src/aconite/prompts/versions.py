@@ -35,3 +35,23 @@ def render(prompt: Prompt, settings: dict[str, str]) -> str:
     if settings.keys() != variables(prompt) or not all(v.strip() for v in settings.values()):
         raise ValueError("模板配置不匹配")
     return Template(prompt.instructions).substitute(settings)
+
+
+# ACN-039 · 版本仓库
+# 同名版本只追加。新建候选不改变正在使用的版本，内存仓库仅适用于单进程教学。
+class Releases:
+    def __init__(self):
+        self.history: dict[str, list[Prompt]] = {}
+        self.active: dict[str, int] = {}
+
+    def add(self, prompt: Prompt) -> None:
+        variables(prompt)
+        rows = self.history.setdefault(prompt.name, [])
+        if prompt.revision != len(rows) + 1:
+            raise ValueError("需要连续版本")
+        rows.append(prompt)
+
+    def get(self, name: str, revision: int) -> Prompt:
+        if revision < 1 or revision > len(self.history.get(name, [])):
+            raise LookupError("未登记的版本")
+        return self.history[name][revision - 1]

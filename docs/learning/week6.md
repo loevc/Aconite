@@ -19,3 +19,9 @@
 [prompts/versions.py](../../src/aconite/prompts/versions.py) · `render`
 
 只绑定受信配置并一次替换。遗漏变量或拼写错误会改变约束，不允许用空字符串静默代替。
+
+## Day 39 · ACN-039 版本仓库
+
+[prompts/versions.py](../../src/aconite/prompts/versions.py) · `Releases`
+
+同名版本只追加。新建候选不改变正在使用的版本，内存仓库仅适用于单进程教学。
