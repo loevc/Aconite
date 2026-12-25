@@ -28,3 +28,32 @@ def enqueue(db, tenant: str, job: str, payload: str, units: int) -> None:
                          (tenant, job)).fetchone()
         if row != (payload, units):
             raise ValueError("任务键冲突")
+
+
+# ACN-157 · 租户配额
+# 在一条更新语句内计算活动额度并领取可容纳的任务。允许跳过大任务提高利用率，但长期满载时大任务可能饥饿。
+@dataclass(frozen=True)
+class Lease:
+    tenant: str
+    job: str
+    worker: str
+    epoch: int
+    payload: str
+    until: int
+
+
+def claim(db, tenant: str, worker: str, quota: int, now: int, ttl: int) -> Lease | None:
+    if not worker or min(quota, ttl) <= 0 or now < 0:
+        raise ValueError("领取条件无效")
+    with db:
+        row = db.execute("""
+            UPDATE jobs SET worker=:worker, until_ts=:expiry, epoch=epoch+1
+            WHERE rowid = (
+              SELECT rowid FROM jobs WHERE tenant=:tenant AND result IS NULL
+                AND until_ts<=:now AND units<=:quota-(
+                  SELECT COALESCE(SUM(units),0) FROM jobs
+                  WHERE tenant=:tenant AND result IS NULL AND until_ts>:now
+                ) ORDER BY epoch,rowid LIMIT 1
+            ) RETURNING tenant,job,worker,epoch,payload,until_ts
+        """, dict(tenant=tenant, worker=worker, now=now, expiry=now+ttl, quota=quota)).fetchone()
+    return Lease(*row) if row else None

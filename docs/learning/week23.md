@@ -13,3 +13,9 @@
 [runtime/queue.py](../../src/aconite/runtime/queue.py) · `enqueue`
 
 重发同一任务返回已有记录，使用同一键提交不同负载则明确报错。调用方负责确定稳定的业务键。
+
+## Day 157 · ACN-157 租户配额
+
+[runtime/queue.py](../../src/aconite/runtime/queue.py) · `Lease`、`claim`
+
+在一条更新语句内计算活动额度并领取可容纳的任务。允许跳过大任务提高利用率，但长期满载时大任务可能饥饿。
