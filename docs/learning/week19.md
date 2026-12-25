@@ -31,3 +31,9 @@
 [models/router.py](../../src/aconite/models/router.py) · `rank`
 
 合格集合内先比较预估费用，再比较延迟和质量。名称打破平局，减少配置遍历顺序带来的抖动。
+
+## Day 132 · ACN-132 有界回退
+
+[models/router.py](../../src/aconite/models/router.py) · `fallback`
+
+仅在明确可重试的推理失败后重选。时间和预算必须扣除已经发生的开销，无法确认费用时先停止。

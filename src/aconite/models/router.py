@@ -72,3 +72,16 @@ def exclusion(c: Candidate, d: Demand) -> str | None:
 def rank(models: list[Candidate], d: Demand) -> list[Candidate]:
     return sorted((c for c in models if exclusion(c, d) is None),
                   key=lambda c: (price(c, d.inputs, d.outputs), c.latency_ms, -c.quality, c.model))
+
+
+# ACN-132 · 有界回退
+# 仅在明确可重试的推理失败后重选。时间和预算必须扣除已经发生的开销，无法确认费用时先停止。
+def fallback(models: list[Candidate], d: Demand, tried: set[str],
+             spent: Decimal, elapsed_ms: float) -> Candidate:
+    if spent < 0 or elapsed_ms < 0:
+        raise ValueError("无效扣减")
+    remaining = replace(d, deadline_ms=d.deadline_ms - elapsed_ms, budget=d.budget - spent)
+    for c in rank(models, remaining):
+        if c.model not in tried:
+            return c
+    raise LookupError("无可用后备模型")
