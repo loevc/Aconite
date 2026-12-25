@@ -1,0 +1,29 @@
+$ git clone https://github.com/loevc/Aconite.git
+Cloning into 'Aconite'...
+warning: You appear to have cloned an empty repository.
+
+$ cd Aconite/
+
+$ ls
+
+$ uv init
+Initialized project `aconite`
+
+$ ls
+README.md  main.py  pyproject.toml  src/
+
+$ uv python install 3.12
+Python 3.12 is already installed
+
+$ uv python pin 3.12
+Pinned `.python-version` to `3.12`
+
+$ touch command/init
+touch: cannot touch 'command/init': No such file or directory
+
+$ mkdir command
+
+$ touch command/init
+
+
+

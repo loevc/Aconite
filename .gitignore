@@ -1,0 +1,3 @@
+# Share only the JetBrains project icon.
+/.idea/*
+!/.idea/icon.svg
