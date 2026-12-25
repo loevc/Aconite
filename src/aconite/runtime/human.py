@@ -41,3 +41,10 @@ def decide(ticket: Ticket, user: str, approved: bool, now: float) -> Decision:
     if now >= ticket.expires:
         raise TimeoutError("申请过期")
     return Decision(ticket, approved, now)
+
+
+# ACN-073 · 防止陈旧确认
+# 只允许待审批的同一任务版本被恢复。另一端已经取消、拒绝或处理后，旧审批必须失效。
+def require_waiting(task: Task, ticket: Ticket) -> None:
+    if (task.key, task.version, task.phase) != (ticket.key, ticket.version, Phase.WAITING):
+        raise RuntimeError("审批与当前任务不一致")

@@ -13,3 +13,9 @@
 [runtime/human.py](../../src/aconite/runtime/human.py) · `Decision`、`decide`
 
 由已认证入口提供身份和选择，模型文本中的同意不算授权。受信应用保存决定，数据类本身无法证明身份。
+
+## Day 73 · ACN-073 防止陈旧确认
+
+[runtime/human.py](../../src/aconite/runtime/human.py) · `require_waiting`
+
+只允许待审批的同一任务版本被恢复。另一端已经取消、拒绝或处理后，旧审批必须失效。
