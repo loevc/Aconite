@@ -86,3 +86,13 @@ def fetch(db, ticket_id: str) -> Ticket:
     if not row:
         raise LookupError("审批不存在")
     return Ticket(*row)
+
+
+# ACN-077 · 一次性消费
+# 保存新版本成功才交还动作。并发审批只能有一个版本写入成功，实际发送仍需按第 10 周流程先记录未决操作。
+def resolve(db, ticket_id: str, user: str, approved: bool, now: float, allowed):
+    ticket = fetch(db, ticket_id)
+    task = recover(db, ticket.key)
+    updated = resume(task, decide(ticket, user, approved, now), now, allowed)
+    save(db, updated, ("approved:" if approved else "denied:") + ticket.id)
+    return updated, json.loads(ticket.payload) if approved else None

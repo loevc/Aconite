@@ -37,3 +37,9 @@
 [runtime/human.py](../../src/aconite/runtime/human.py) · `fetch`
 
 只从数据库恢复参数，外部回复只携带编号和选择。可追溯记录包含参数，实际部署需限制读取并控制保留期。
+
+## Day 77 · ACN-077 一次性消费
+
+[runtime/human.py](../../src/aconite/runtime/human.py) · `resolve`
+
+保存新版本成功才交还动作。并发审批只能有一个版本写入成功，实际发送仍需按第 10 周流程先记录未决操作。
