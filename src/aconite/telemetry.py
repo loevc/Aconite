@@ -42,3 +42,9 @@ class Trace:
             raise
         finally:
             row.elapsed_ms = (perf_counter_ns() - start) / 1_000_000
+
+
+# ACN-045 · 材料追踪
+# 只留由应用分配的来源编号、去留和模板版本。原始文档可能带有敏感信息，按权限回查而不直接复制。
+def context_tags(span: Span, revision: int, choices: dict[str, str]) -> None:
+    span.tags.update(prompt=revision, sources=dict(choices))

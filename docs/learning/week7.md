@@ -13,3 +13,9 @@
 [telemetry.py](../../src/aconite/telemetry.py) · `Trace`
 
 使用单调时钟计算耗时，异常只留类型并继续向上传递。父级时间含子调用，直接求和会重复统计。
+
+## Day 45 · ACN-045 材料追踪
+
+[telemetry.py](../../src/aconite/telemetry.py) · `context_tags`
+
+只留由应用分配的来源编号、去留和模板版本。原始文档可能带有敏感信息，按权限回查而不直接复制。
