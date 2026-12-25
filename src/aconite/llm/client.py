@@ -67,9 +67,14 @@ class LLMClient:
         self.timeout = timeout
 
     def chat(self, prompt: str) -> LLMResponse:
+        # ACN-002 保留单轮调用方，共享同一份 HTTP 和错误处理逻辑。
+        return self.complete([{"role": "user", "content": prompt}])
+
+    def complete(self, messages: list[dict[str, str]]) -> LLMResponse:
+        """调用方决定上下文，客户端不在不同用户之间复用历史。"""
         payload = {
             "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "stream": False,
             "think": False,
         }
