@@ -41,3 +41,11 @@ class Demand:
         if (self.inputs < 0 or self.outputs <= 0 or not 0 <= self.quality <= 1
                 or not isfinite(self.deadline_ms) or self.deadline_ms <= 0 or self.budget < 0):
             raise ValueError("路由请求越界")
+
+
+# ACN-129 · 费用预估
+# 输入和输出可能独立计价。统一按每百万 Token 的同币种价格估算，真实费用还可能涉及缓存折扣和计费粒度。
+def price(c: Candidate, inputs: int, outputs: int) -> Decimal:
+    if min(inputs, outputs) < 0:
+        raise ValueError("用量不能为负")
+    return (inputs * c.input_per_million + outputs * c.output_per_million) / 1_000_000

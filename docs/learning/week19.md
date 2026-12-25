@@ -13,3 +13,9 @@
 [models/router.py](../../src/aconite/models/router.py) · `Demand`
 
 把隐私、本次允许的价格和最小质量作为硬约束。输入应包含工具和模板，输出按允许的最大长度预留。
+
+## Day 129 · ACN-129 费用预估
+
+[models/router.py](../../src/aconite/models/router.py) · `price`
+
+输入和输出可能独立计价。统一按每百万 Token 的同币种价格估算，真实费用还可能涉及缓存折扣和计费粒度。
