@@ -25,3 +25,9 @@
 [memory/graph.py](../../src/aconite/memory/graph.py) · `Edge`
 
 关系有方向、来源和有效期。查询时必须保留方向，工作于某机构不意味着代表该机构发言。
+
+## Day 103 · ACN-103 邻接视图
+
+[memory/graph.py](../../src/aconite/memory/graph.py) · `adjacency`
+
+只为可见的实体和许可来源建立边。过滤发生在遍历前，防止利用隐藏节点推断关系。

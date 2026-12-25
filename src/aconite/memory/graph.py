@@ -51,3 +51,17 @@ class Edge:
 
     def active(self, at: int) -> bool:
         return self.start <= at and (self.end is None or at < self.end)
+
+
+# ACN-103 · 邻接视图
+# 只为可见的实体和许可来源建立边。过滤发生在遍历前，防止利用隐藏节点推断关系。
+def adjacency(nodes: list[Entity], edges: list[Edge], owner: str, sources: set[str], at: int):
+    keys = [n.key for n in nodes if n.owner == owner]
+    graph = {key: [] for key in keys}
+    if len(graph) != len(keys):
+        raise ValueError("同一用户下的实体编号重复")
+    for edge in edges:
+        if edge.owner == owner and edge.source in sources and edge.active(at):
+            if edge.subject in graph and edge.target in graph:
+                graph[edge.subject].append(edge)
+    return graph
