@@ -37,3 +37,9 @@
 [runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `reconcile`
 
 查询回执只读执行，不在未知时重试写入。已确认的零用量有效，None 则保留原状态交由人工核查。
+
+## Day 70 · ACN-070 追溯版本
+
+[runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `timeline`
+
+按版本读取历史以定位首次异常。这里保存每版完整快照换取简单恢复，存储成本高于差量事件，回放期间不调用工具。

@@ -75,3 +75,11 @@ def reconcile(db: sqlite3.Connection, task: Task, lookup) -> Task:
     updated = settle(task, task.pending, used)
     save(db, updated, "receipt")
     return updated
+
+
+# ACN-070 · 追溯版本
+# 按版本读取历史以定位首次异常。这里保存每版完整快照换取简单恢复，存储成本高于差量事件，回放期间不调用工具。
+def timeline(db: sqlite3.Connection, key: str) -> list[tuple[str, Task]]:
+    with db:
+        rows = db.execute("SELECT event,body FROM revisions WHERE k=? ORDER BY v", (key,)).fetchall()
+    return [(event, load(body)) for event, body in rows]
