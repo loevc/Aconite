@@ -48,3 +48,17 @@ def decide(ticket: Ticket, user: str, approved: bool, now: float) -> Decision:
 def require_waiting(task: Task, ticket: Ticket) -> None:
     if (task.key, task.version, task.phase) != (ticket.key, ticket.version, Phase.WAITING):
         raise RuntimeError("审批与当前任务不一致")
+
+
+# ACN-074 · 恢复前复权
+# 审批通过与当前有权执行是两个条件。恢复时再次读取实时授权，在最终执行入口仍需保留第三周的检查。
+def resume(task: Task, decision: Decision, now: float, allowed) -> Task:
+    ticket = decision.ticket
+    require_waiting(task, ticket)
+    if not decision.approved:
+        return cancel(task)
+    if not decision.at <= now < ticket.expires:
+        raise TimeoutError("确认已失效")
+    if not allowed(json.loads(ticket.payload)):
+        raise PermissionError("当前权限已变化")
+    return transition(task, Phase.RUNNING)

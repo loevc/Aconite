@@ -19,3 +19,9 @@
 [runtime/human.py](../../src/aconite/runtime/human.py) · `require_waiting`
 
 只允许待审批的同一任务版本被恢复。另一端已经取消、拒绝或处理后，旧审批必须失效。
+
+## Day 74 · ACN-074 恢复前复权
+
+[runtime/human.py](../../src/aconite/runtime/human.py) · `resume`
+
+审批通过与当前有权执行是两个条件。恢复时再次读取实时授权，在最终执行入口仍需保留第三周的检查。
