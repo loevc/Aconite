@@ -35,3 +35,9 @@
 [memory/rag.py](../../src/aconite/memory/rag.py) · 预算内组装证据，要求模型返回可追溯引用。
 
 沿 recall → search → pack → complete 追踪信息，注意 Top-K、实际注入和最终引用是三个集合。凭 citations 中的 message_id 回查原文。字符上限只控制证据片段，真实上下文还要为指令、问题、模板和输出预留 Token。
+
+## Day 14 · ACN-014 风险约束与回顾
+
+[memory/advice.py](../../src/aconite/memory/advice.py) · 让约束独立于排序，处理偏好反转与遗漏。
+
+阅读 preference_story。问题只召回花生，约束列表仍能保留香菜记录。第二周复盘时分清两个失败点，召回遗漏可以由必读通道补救，采集阶段未识别的风险则需要人工核对。记录相互独立，喜欢与过敏并存时不自动消解。
