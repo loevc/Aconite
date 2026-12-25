@@ -25,3 +25,9 @@
 [security.py](../../src/aconite/security.py) · `Destination`、`release`
 
 仅对应用登记的目标释放内容。检查在模型调用前和结果送出前分别执行，未知目标默认拒绝。
+
+## Day 145 · ACN-145 能力收缩
+
+[security.py](../../src/aconite/security.py) · `restrict`
+
+即使用户拥有权限，环境或任务禁止时也无法执行。资源与操作必须绑定在同一授权条目，不能拆开匹配。

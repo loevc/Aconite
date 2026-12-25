@@ -63,3 +63,11 @@ def release(row: Material, destination: Destination, allowed: frozenset[str]) ->
             or row.level > destination.ceiling):
         raise PermissionError("目标不允许接收此材料")
     return row.body
+
+
+# ACN-145 · 能力收缩
+# 即使用户拥有权限，环境或任务禁止时也无法执行。资源与操作必须绑定在同一授权条目，不能拆开匹配。
+def restrict(actor: Access, resources: frozenset[str], operations: frozenset[str]) -> Access:
+    limited = frozenset(g for g in actor.scope & actor.grants
+                        if g.resource in resources and g.operation in operations)
+    return Access(actor.user, actor.task, actor.grants, limited)
