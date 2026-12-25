@@ -7,3 +7,9 @@
 [skills.py](../../src/aconite/skills.py) · `Skill`
 
 技能记录目标、触发提示、所需能力和步骤。声明与执行器分开，模型只能读取指导文本，不能在加载时运行任意脚本。
+
+## Day 107 · ACN-107 审核登记
+
+[skills.py](../../src/aconite/skills.py) · `register`
+
+审核绑定完整不可变快照，不能只核对名字。发布者在相同版本下替换步骤时，旧审核不应继续有效。
