@@ -18,3 +18,27 @@ class Span:
     elapsed_ms: float | None = None
     status: str = "running"
     tags: dict = field(default_factory=dict)
+
+
+# ACN-044 · 耗时与异常
+# 使用单调时钟计算耗时，异常只留类型并继续向上传递。父级时间含子调用，直接求和会重复统计。
+@dataclass
+class Trace:
+    id: str = field(default_factory=lambda: uuid4().hex)
+    spans: list[Span] = field(default_factory=list)
+
+    @contextmanager
+    def span(self, name: str, parent: Span | None = None):
+        if parent and parent.trace != self.id:
+            raise ValueError("父节点不属于本任务")
+        row = Span(self.id, name, parent.id if parent else None)
+        self.spans.append(row)
+        start = perf_counter_ns()
+        try:
+            yield row
+            row.status = "ok"
+        except BaseException as exc:
+            row.status = type(exc).__name__
+            raise
+        finally:
+            row.elapsed_ms = (perf_counter_ns() - start) / 1_000_000

@@ -7,3 +7,9 @@
 [telemetry.py](../../src/aconite/telemetry.py) · `Span`
 
 一次任务共享 trace，每段工作单独拥有 span。父编号表示调用关系，不能用时间先后推断因果。
+
+## Day 44 · ACN-044 耗时与异常
+
+[telemetry.py](../../src/aconite/telemetry.py) · `Trace`
+
+使用单调时钟计算耗时，异常只留类型并继续向上传递。父级时间含子调用，直接求和会重复统计。
