@@ -19,3 +19,9 @@ RMSNorm 按单个位置的隐藏维度计算尺度，不减均值。分母加入
 [models/transformer.py](../../src/aconite/models/transformer.py) · `rotate`
 
 RoPE 对查询和键使用同一频率表。这里采用相邻成对的布局，与分半布局的权重不可直接混用。
+
+## Day 116 · ACN-116 缩放点积注意力
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `attention`
+
+只接收截止当前位置的键值，未来位置不会出现在分母。先减去最大分数再求指数，降低数值溢出风险。

@@ -40,3 +40,15 @@ def rotate(x: Vector, position: int, base: float = 10000.0) -> Vector:
         a, b = x[i:i + 2]
         out.extend((a * c - b * s, a * s + b * c))
     return tuple(out)
+
+
+# ACN-116 · 缩放点积注意力
+# 只接收截止当前位置的键值，未来位置不会出现在分母。先减去最大分数再求指数，降低数值溢出风险。
+def attention(q: Vector, keys: Matrix, values: Matrix) -> Vector:
+    if not keys or len(keys) != len(values):
+        raise ValueError("缺少配对键值")
+    scores = [dot(q, k) / math.sqrt(len(q)) for k in keys]
+    peak = max(scores)
+    weights = tuple(math.exp(s - peak) for s in scores)
+    total = math.fsum(weights)
+    return tuple(dot(weights, column) / total for column in zip(*values, strict=True))
