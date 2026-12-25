@@ -17,3 +17,17 @@ class Fragment:
     def __post_init__(self):
         if not self.ref.strip() or not self.text.strip():
             raise ValueError("来源与内容均不能为空")
+
+
+# ACN-030 · 输出预留
+# 先给生成和模板留空间，再讨论能放多少输入。估算值与服务端计数有偏差时应调整余量，不应静默削减输出。
+@dataclass(frozen=True)
+class Budget:
+    window: int
+    output: int
+    overhead: int = 0
+
+    def available(self) -> int:
+        if min(self.output, self.overhead) < 0 or self.window <= self.output + self.overhead:
+            raise ValueError("上下文无可用输入空间")
+        return self.window - self.output - self.overhead

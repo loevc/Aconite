@@ -7,3 +7,9 @@
 [context.py](../../src/aconite/context.py) · `Fragment`
 
 把来源编号、内容和优先级放在一起。相同文字可能来自不同权限域，去重前必须保留出处。
+
+## Day 30 · ACN-030 输出预留
+
+[context.py](../../src/aconite/context.py) · `Budget`
+
+先给生成和模板留空间，再讨论能放多少输入。估算值与服务端计数有偏差时应调整余量，不应静默削减输出。
