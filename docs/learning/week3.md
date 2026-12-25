@@ -35,3 +35,9 @@
 [tools/mcp.py](../../src/aconite/tools/mcp.py) · 手写初始化、列举与调用的本地协议子集。
 
 按 initialize → notifications/initialized → tools/list → tools/call 阅读。请求 ID 用于匹配响应，审计 trace 用于追踪内部调用，两者职责不同。参考 MCP 2025-06-18 的[生命周期](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle)与[工具接口](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)。这里只实现消息子集，未提供完整服务端。
+
+## Day 21 · ACN-021 受控工具链
+
+[tools/gateway.py](../../src/aconite/tools/gateway.py) · 通过同一策略接入本地工具与协议入口。
+
+沿 exchange 阅读数据库日志、补充发现主机工具、读取磁盘和模拟越权请求。对照返回消息与 executor.events。第三周复盘时区分发现、授权、确认与审计。协议编号不是幂等键，同一请求重复送达仍需单独处理。
