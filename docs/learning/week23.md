@@ -19,3 +19,9 @@
 [runtime/queue.py](../../src/aconite/runtime/queue.py) · `Lease`、`claim`
 
 在一条更新语句内计算活动额度并领取可容纳的任务。允许跳过大任务提高利用率，但长期满载时大任务可能饥饿。
+
+## Day 158 · ACN-158 心跳续期
+
+[runtime/queue.py](../../src/aconite/runtime/queue.py) · `renew`
+
+租约到期后旧 Worker 即使恢复网络也不能再延期。统一由调度器提供时间，避免 Worker 各自使用有偏差的时钟。

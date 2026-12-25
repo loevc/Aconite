@@ -57,3 +57,19 @@ def claim(db, tenant: str, worker: str, quota: int, now: int, ttl: int) -> Lease
             ) RETURNING tenant,job,worker,epoch,payload,until_ts
         """, dict(tenant=tenant, worker=worker, now=now, expiry=now+ttl, quota=quota)).fetchone()
     return Lease(*row) if row else None
+
+
+# ACN-158 · 心跳续期
+# 租约到期后旧 Worker 即使恢复网络也不能再延期。统一由调度器提供时间，避免 Worker 各自使用有偏差的时钟。
+def renew(db, lease: Lease, now: int, ttl: int) -> Lease:
+    if ttl <= 0:
+        raise ValueError("续期长度无效")
+    with db:
+        row = db.execute("""
+            UPDATE jobs SET until_ts=max(until_ts,?)
+            WHERE tenant=? AND job=? AND worker=? AND epoch=? AND until_ts>? AND result IS NULL
+            RETURNING tenant,job,worker,epoch,payload,until_ts
+        """, (now + ttl, lease.tenant, lease.job, lease.worker, lease.epoch, now)).fetchone()
+        if not row:
+            raise RuntimeError("执行权已失效")
+    return Lease(*row)
