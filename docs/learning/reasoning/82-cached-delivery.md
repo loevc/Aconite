@@ -4,7 +4,7 @@
 
 ## 一、沿原始交付路径找判断依据
 
-[research](../../../src/aconite/personal.py#L152) 先把问题标记为 INTERNAL，随后把问题与所有候选来源交给 [derived](../../../src/aconite/security.py#L46)。它检查所有者，并把最高敏感等级赋给派生答案。[release](../../../src/aconite/security.py#L60) 核对目标名称是否获准、所有者是否匹配，以及目标是否允许接收该等级。
+[research](../../../src/aconite/personal.py#L152) 先把问题标记为 INTERNAL，随后把问题与所有候选来源交给 [derived](../../../src/aconite/security.py#L46)。它检查所有者，并把最高敏感等级赋给派生答案。[release](../../../src/aconite/security.py#L61) 核对目标名称是否获准、所有者是否匹配，以及目标是否允许接收该等级。
 
 [Delivery](../../../src/aconite/personal.py#L143) 返回正文、引用、观察条数、统计、结束原因和追踪编号。它没有直接携带派生答案的敏感等级、所有者和完整候选清单。追踪编号可以帮助应用回查其他受控记录，单凭编号本身无法推算这些属性。
 
@@ -19,7 +19,7 @@
 
 B 即使没有出现在最终引用中，也参与了这套保守的等级计算。只拿正文和最终引用重新算一次，会在第二行漏掉 B。反过来，今天重新检索恰好没有找到 B，也不能证明旧答案生成时没有接触过这批材料。
 
-[guard](../../../src/aconite/security.py#L93) 记录的 allowed 属于当时那次边界检查。它可以帮助解释上次调用经过了什么判断，不能替今天的不同目标授予权限。
+[guard](../../../src/aconite/security.py#L94) 记录的 allowed 属于当时那次边界检查。它可以帮助解释上次调用经过了什么判断，不能替今天的不同目标授予权限。
 
 ## 三、导师建议
 
