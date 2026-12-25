@@ -31,3 +31,9 @@
 [runtime/human.py](../../src/aconite/runtime/human.py) · `request`
 
 用户可能隔天回复。把待审批单放入单独的表，与暂停快照同一事务提交，避免只有状态没有审批材料。
+
+## Day 76 · ACN-076 根据编号恢复
+
+[runtime/human.py](../../src/aconite/runtime/human.py) · `fetch`
+
+只从数据库恢复参数，外部回复只携带编号和选择。可追溯记录包含参数，实际部署需限制读取并控制保留期。

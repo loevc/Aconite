@@ -76,3 +76,13 @@ def request(db, task: Task, reviewer: str, action: dict, expires: float) -> Tick
         # save 的连接上下文会提交事务，所以它必须是最后一次写入。
         save(db, waiting, "waiting")
     return ticket
+
+
+# ACN-076 · 根据编号恢复
+# 只从数据库恢复参数，外部回复只携带编号和选择。可追溯记录包含参数，实际部署需限制读取并控制保留期。
+def fetch(db, ticket_id: str) -> Ticket:
+    with db:
+        row = db.execute("SELECT * FROM tickets WHERE id=?", (ticket_id,)).fetchone()
+    if not row:
+        raise LookupError("审批不存在")
+    return Ticket(*row)
