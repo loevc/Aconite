@@ -77,3 +77,22 @@ def grouped(queries: Matrix, groups: list[tuple[Matrix, Matrix]]) -> Matrix:
         raise ValueError("查询头无法均分")
     width = len(queries) // len(groups)
     return tuple(attention(q, *groups[i // width]) for i, q in enumerate(queries))
+
+
+# ACN-119 · 门控前馈与残差
+# SwiGLU 用一支投影控制另一支的通过量。稀疏专家按门控分数选取部分前馈网络，激活量下降不等于驻留权重同步下降。
+def swiglu(x: Vector, gate: Matrix, up: Matrix, down: Matrix) -> Vector:
+    g, u = project(x, gate), project(x, up)
+    hidden = tuple(a * b / (1 + math.exp(-a)) if a > -700 else 0.0
+                   for a, b in zip(g, u, strict=True))
+    return project(hidden, down)
+
+
+def experts(x: Vector, scores: Vector, networks: list, k: int) -> Vector:
+    if len(scores) != len(networks) or not 1 <= k <= len(scores):
+        raise ValueError("专家路由范围无效")
+    chosen = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)[:k]
+    # 只在选中集合内重新归一化，最后把混合输出加回原始残差流。
+    weights = tuple(math.exp(scores[i] - scores[chosen[0]]) for i in chosen)
+    columns = zip(*(networks[i](x) for i in chosen), strict=True)
+    return tuple(v + dot(weights, col) / sum(weights) for v, col in zip(x, columns, strict=True))

@@ -37,3 +37,9 @@ RoPE 对查询和键使用同一频率表。这里采用相邻成对的布局，
 [models/transformer.py](../../src/aconite/models/transformer.py) · `grouped`
 
 多头注意力每个查询头独占一组 KV，MQA 只有一组，GQA 在两者之间。共享缓存时同一步不能为每个查询头重复追加键值。
+
+## Day 119 · ACN-119 门控前馈与残差
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `swiglu`、`experts`
+
+SwiGLU 用一支投影控制另一支的通过量。稀疏专家按门控分数选取部分前馈网络，激活量下降不等于驻留权重同步下降。
