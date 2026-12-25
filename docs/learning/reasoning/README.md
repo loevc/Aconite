@@ -155,3 +155,4 @@
 - [149 · 甲分摊了三元，少接甲能省三元吗](149-avoidable-cost.md)
 - [150 · 总量都是一千个 Token，哪次报价更低](150-token-price.md)
 - [151 · 按最大输出选中乙，结算更贵就说明选错了吗](151-reservation.md)
+- [152 · 首选调用失败，剩余预算还能交给谁](152-fallback-budget.md)
