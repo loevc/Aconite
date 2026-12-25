@@ -19,3 +19,9 @@
 [models/inference.py](../../src/aconite/models/inference.py) · `pages`
 
 分页按块申请。先分别向上取整再求和，才能反映多条短请求的尾页浪费。这里暂不共享跨请求页面。
+
+## Day 123 · ACN-123 显存准入
+
+[models/inference.py](../../src/aconite/models/inference.py) · `capacity`
+
+从总显存扣除驻留权重和工作区再计算容量。CPU 卸载节省空间但会引入搬运成本，超出总量时应拒绝。

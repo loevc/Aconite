@@ -38,3 +38,15 @@ def pages(lengths: list[int], block: int) -> tuple[int, int]:
         raise ValueError("页大小或长度无效")
     allocated = sum((n + block - 1) // block for n in lengths)
     return allocated, allocated * block - sum(lengths)
+
+
+# ACN-123 · 显存准入
+# 从总显存扣除驻留权重和工作区再计算容量。CPU 卸载节省空间但会引入搬运成本，超出总量时应拒绝。
+def capacity(layout: Layout, weights: int, scratch: int, total: int = 16 * GIB,
+             offloaded: int = 0) -> int:
+    if not 0 <= offloaded <= weights or scratch < 0 or total <= 0:
+        raise ValueError("显存参数无效")
+    remaining = total - (weights - offloaded) - scratch
+    if remaining < 0:
+        raise MemoryError("权重与工作区无法同时驻留")
+    return remaining // layout.per_token
