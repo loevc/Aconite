@@ -25,3 +25,9 @@
 [skills.py](../../src/aconite/skills.py) · `resolve`
 
 按固定版本展开依赖并检查所有下游技能。限制数量以约束递归引入的成本，循环依赖在生成步骤前拒绝。
+
+## Day 110 · ACN-110 权限预检
+
+[skills.py](../../src/aconite/skills.py) · `missing`
+
+主技能所需权限可能少于依赖。合并后与当前任务能力做差集，结果仅供解释，不能代替每次执行时的实时授权。

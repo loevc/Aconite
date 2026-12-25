@@ -60,3 +60,9 @@ def resolve(catalog: dict, root: tuple, visible: set, limit: int = 12) -> list[S
         graph[key] = catalog[key].dependencies
         todo.extend(graph[key])
     return [catalog[key] for key in TopologicalSorter(graph).static_order()]
+
+
+# ACN-110 · 权限预检
+# 主技能所需权限可能少于依赖。合并后与当前任务能力做差集，结果仅供解释，不能代替每次执行时的实时授权。
+def missing(skills: list[Skill], allowed: frozenset[str]) -> set[str]:
+    return {tool for skill in skills for tool in skill.needs} - allowed
