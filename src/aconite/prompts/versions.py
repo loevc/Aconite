@@ -1,0 +1,20 @@
+"""第 6 周 · 提示词工程。"""
+
+# ACN-036 · 模板快照
+# 为每份指令保存名称、递增版本与变更理由。冻结快照避免回看旧轨迹时意外读到新指令，修改需创建新版本。
+from dataclasses import dataclass
+from string import Template
+from difflib import unified_diff
+import json
+
+
+@dataclass(frozen=True)
+class Prompt:
+    name: str
+    revision: int
+    instructions: str
+    change: str
+
+    def __post_init__(self):
+        if self.revision < 1 or not all(s.strip() for s in (self.name, self.instructions, self.change)):
+            raise ValueError("版本或说明无效")
