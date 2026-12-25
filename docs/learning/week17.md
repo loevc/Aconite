@@ -7,3 +7,9 @@
 [models/transformer.py](../../src/aconite/models/transformer.py) · `dot`、`project`
 
 约定权重每行对应一个输出维度。维度不相同时拒绝计算，避免普通 zip 静默截断导致注意力分数看似合理。
+
+## Day 114 · ACN-114 均方根归一化
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `rms`
+
+RMSNorm 按单个位置的隐藏维度计算尺度，不减均值。分母加入正数防止零向量导致除零。

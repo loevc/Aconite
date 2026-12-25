@@ -17,3 +17,12 @@ def dot(a: Vector, b: Vector) -> float:
 
 def project(x: Vector, weights: Matrix) -> Vector:
     return tuple(dot(row, x) for row in weights)
+
+
+# ACN-114 · 均方根归一化
+# RMSNorm 按单个位置的隐藏维度计算尺度，不减均值。分母加入正数防止零向量导致除零。
+def rms(x: Vector, gain: Vector, eps: float = 1e-6) -> Vector:
+    if eps <= 0:
+        raise ValueError("需要正的稳定项")
+    scale = math.sqrt(dot(x, x) / len(x) + eps)
+    return tuple(v / scale * g for v, g in zip(x, gain, strict=True))
