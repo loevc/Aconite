@@ -11,3 +11,9 @@
 [memory/journal.py](../../src/aconite/memory/journal.py) · 把提取结果关联到原文，幂等写入。
 
 先由 Journal.append 保存消息，再用 Day 3 的 extract 获取候选，最后调用 project(message.id, facts)。同一条消息可产生多个事实，所以引用由消息 ID 和分句序号组成。原文提交与投影相互独立，提取失败不会擦掉源数据。
+
+## Day 10 · ACN-010 事实更新与冲突
+
+[memory/current.py](../../src/aconite/memory/current.py) · 按来源顺序投影偏好，独立保留风险。
+
+将“我不喜欢香菜”“我对香菜过敏”“我现在喜欢香菜”依次写入。current(journal.records()) 中应同时保留最新喜好与过敏来源，旧偏好仍可追溯。这里只处理明确的当前陈述，历史回忆、别名和风险解除不能按新消息直接覆盖。
