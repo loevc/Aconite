@@ -23,3 +23,9 @@
 [tools/approval.py](../../src/aconite/tools/approval.py) · 为高风险操作绑定一次性审批，拒绝越权。
 
 按 bind、人工确认、consume 的顺序阅读。审批绑定用户、任务、能力和冻结参数，无法补齐缺失权限。60 秒只是教学值。票据保存在单个进程里，未使用的过期票据需在长期服务中清理。
+
+## Day 19 · ACN-019 审计轨迹
+
+[tools/audit.py](../../src/aconite/tools/audit.py) · 串联请求、拒绝、失败和成功，限制记录内容。
+
+追踪 execute 的 requested 与终态事件，按 trace 关联一次执行。越权和缺少确认记录 denied，参数或处理函数异常记录 failed。若只有开始记录，可能是进程中断，不能据此推断操作未发生或盲目重试。
