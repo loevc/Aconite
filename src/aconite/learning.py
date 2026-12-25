@@ -69,3 +69,13 @@ def draft(pattern: Pattern, names: frozenset[str], name: str, version: int) -> S
 # 同一任务的多次轨迹不能同时进入经验提炼与评估。按任务族内的原始任务标识排除重叠，不能只比较轨迹编号。
 def holdout(records: list[Outcome], source_tasks: frozenset[str]) -> list[Outcome]:
     return [row for row in records if row.task not in source_tasks]
+
+
+# ACN-139 · 改进门槛
+# 复用第 8 周的配对比较。缺少成本证据、出现越权或质量没有改善时，候选仍留在草案区。
+def eligible(before: list[Outcome], after: list[Outcome]) -> bool:
+    result = compare(before, after)
+    old, new = result["baseline"], result["candidate"]
+    return (result["decision"] == "review" and result["delta"] > 0
+            and old["coverage"] == new["coverage"] == 1
+            and new["mean_known_tokens"] <= old["mean_known_tokens"])

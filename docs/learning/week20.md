@@ -31,3 +31,9 @@
 [learning.py](../../src/aconite/learning.py) · `holdout`
 
 同一任务的多次轨迹不能同时进入经验提炼与评估。按任务族内的原始任务标识排除重叠，不能只比较轨迹编号。
+
+## Day 139 · ACN-139 改进门槛
+
+[learning.py](../../src/aconite/learning.py) · `eligible`
+
+复用第 8 周的配对比较。缺少成本证据、出现越权或质量没有改善时，候选仍留在草案区。
