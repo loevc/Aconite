@@ -49,3 +49,19 @@ def price(c: Candidate, inputs: int, outputs: int) -> Decimal:
     if min(inputs, outputs) < 0:
         raise ValueError("用量不能为负")
     return (inputs * c.input_per_million + outputs * c.output_per_million) / 1_000_000
+
+
+# ACN-130 · 解释拒绝
+# 先过滤无权接收数据的后端，再考虑窗口、质量和成本。保留原因便于解释为什么没有可用模型。
+def exclusion(c: Candidate, d: Demand) -> str | None:
+    if d.local_only and not c.local:
+        return "privacy"
+    if c.task != d.task or not c.available:
+        return "unavailable"
+    if c.context < d.inputs + d.outputs:
+        return "context"
+    if c.quality < d.quality or c.latency_ms > d.deadline_ms:
+        return "service_level"
+    if price(c, d.inputs, d.outputs) > d.budget:
+        return "budget"
+    return None

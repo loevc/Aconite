@@ -19,3 +19,9 @@
 [models/router.py](../../src/aconite/models/router.py) · `price`
 
 输入和输出可能独立计价。统一按每百万 Token 的同币种价格估算，真实费用还可能涉及缓存折扣和计费粒度。
+
+## Day 130 · ACN-130 解释拒绝
+
+[models/router.py](../../src/aconite/models/router.py) · `exclusion`
+
+先过滤无权接收数据的后端，再考虑窗口、质量和成本。保留原因便于解释为什么没有可用模型。
