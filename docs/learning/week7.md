@@ -19,3 +19,9 @@
 [telemetry.py](../../src/aconite/telemetry.py) · `context_tags`
 
 只留由应用分配的来源编号、去留和模板版本。原始文档可能带有敏感信息，按权限回查而不直接复制。
+
+## Day 46 · ACN-046 推理统计
+
+[telemetry.py](../../src/aconite/telemetry.py) · `model_tags`
+
+跨请求比较需注明模型名称。缺失用量保留空值，服务端总耗时与客户端等待分列。

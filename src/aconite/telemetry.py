@@ -48,3 +48,11 @@ class Trace:
 # 只留由应用分配的来源编号、去留和模板版本。原始文档可能带有敏感信息，按权限回查而不直接复制。
 def context_tags(span: Span, revision: int, choices: dict[str, str]) -> None:
     span.tags.update(prompt=revision, sources=dict(choices))
+
+
+# ACN-046 · 推理统计
+# 跨请求比较需注明模型名称。缺失用量保留空值，服务端总耗时与客户端等待分列。
+def model_tags(span: Span, response) -> None:
+    span.tags.update(model=response.model_name, input=response.input_tokens,
+                     output=response.output_tokens, server_ms=response.total_duration_ms,
+                     client_ms=response.round_trip_ms)
