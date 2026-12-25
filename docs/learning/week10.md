@@ -19,3 +19,9 @@
 [runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `save`
 
 写快照和记录事件必须同成同败。首版只允许插入，后续按预期版本更新，旧执行者不能覆盖已推进的任务。
+
+## Day 67 · ACN-067 重启读取
+
+[runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `recover`
+
+使用任务键恢复。读取结束即释放事务，不要持有数据库锁等待外部模型或人工确认。

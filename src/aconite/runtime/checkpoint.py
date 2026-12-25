@@ -46,3 +46,13 @@ def save(db: sqlite3.Connection, task: Task, event: str) -> None:
             if changed.rowcount != 1:
                 raise RuntimeError("快照冲突，重新读取后再决策")
         db.execute("INSERT INTO revisions VALUES(?,?,?,?)", (task.key, task.version, event, body))
+
+
+# ACN-067 · 重启读取
+# 使用任务键恢复。读取结束即释放事务，不要持有数据库锁等待外部模型或人工确认。
+def recover(db: sqlite3.Connection, key: str) -> Task:
+    with db:
+        row = db.execute("SELECT body FROM heads WHERE k=?", (key,)).fetchone()
+    if row is None:
+        raise LookupError(key)
+    return load(row[0])
