@@ -39,3 +39,16 @@ def edit(space: Workspace, name: str, text: str, limit: int = 65536) -> None:
     if len(text.encode("utf-8")) > limit:
         raise ValueError("草稿超限")
     space.files[name] = text
+
+
+# ACN-081 · 文件差异
+# 用原始快照而非上一次修改作为比较基准。保留换行以发现末尾差异，展示结果只用于阅读。
+def changes(space: Workspace) -> dict[str, str]:
+    result = {}
+    for name, text in space.files.items():
+        before = space.original.get(name)
+        if before != text:
+            diff = unified_diff((before or "").splitlines(True), text.splitlines(True),
+                                name if before is not None else "/dev/null", name)
+            result[name] = "".join(diff) or "新增空文件"
+    return result

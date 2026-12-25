@@ -19,3 +19,9 @@
 [runtime/harness.py](../../src/aconite/runtime/harness.py) · `edit`
 
 读权限不包含写权限。写入前对完整文件检查大小，防止一次生成的大文本挤占后续处理空间。
+
+## Day 81 · ACN-081 文件差异
+
+[runtime/harness.py](../../src/aconite/runtime/harness.py) · `changes`
+
+用原始快照而非上一次修改作为比较基准。保留换行以发现末尾差异，展示结果只用于阅读。
