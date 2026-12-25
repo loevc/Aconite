@@ -31,3 +31,9 @@
 [memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `rerank`
 
 只在前若干候选中比较连续短语和查询覆盖率。稳定排序保留融合顺序作为同分依据，此处不额外调用远程模型。
+
+## Day 97 · ACN-097 重叠去重
+
+[memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `overlaps`
+
+同一版本中高度重叠的片段会浪费上下文。按较短片段计算覆盖率，不同文档即使内容相似也保留独立来源。

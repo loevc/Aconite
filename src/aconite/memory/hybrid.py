@@ -74,3 +74,12 @@ def rerank(query: str, rows: list[Chunk], depth: int = 20) -> list[Chunk]:
     def score(c: Chunk):
         return query.casefold() in c.text.casefold(), len(keys & terms(c.text))
     return sorted(rows[:depth], key=score, reverse=True)
+
+
+# ACN-097 · 重叠去重
+# 同一版本中高度重叠的片段会浪费上下文。按较短片段计算覆盖率，不同文档即使内容相似也保留独立来源。
+def overlaps(a: Chunk, b: Chunk) -> bool:
+    if a.ref[:2] != b.ref[:2]:
+        return False
+    shared = min(a.ref[-1], b.ref[-1]) - max(a.start, b.start)
+    return shared > min(len(a.text), len(b.text)) / 2
