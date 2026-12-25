@@ -31,3 +31,9 @@
 [runtime/queue.py](../../src/aconite/runtime/queue.py) · `finish`
 
 完成写入同时检查租户、任务、Worker、代次和有效期。代次只保护本存储，外部写入方也要识别幂等键或隔离令牌。
+
+## Day 160 · ACN-160 故障接管
+
+[runtime/queue.py](../../src/aconite/runtime/queue.py) · `dispatch_mode`
+
+首次领取允许正常开始，接管旧任务则必须先查第 10 周的检查点。需要处理结果未知的动作，不能从头无条件重跑。

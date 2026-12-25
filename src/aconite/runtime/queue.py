@@ -87,3 +87,9 @@ def finish(db, lease: Lease, now: int, result: str) -> None:
         """, (result, lease.tenant, lease.job, lease.worker, lease.epoch, now))
         if update.rowcount != 1:
             raise RuntimeError("拒绝过期或重复完成")
+
+
+# ACN-160 · 故障接管
+# 首次领取允许正常开始，接管旧任务则必须先查第 10 周的检查点。需要处理结果未知的动作，不能从头无条件重跑。
+def dispatch_mode(lease: Lease) -> str:
+    return "start" if lease.epoch == 1 else "recover_and_reconcile"
