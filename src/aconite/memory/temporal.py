@@ -39,3 +39,13 @@ def conflicts(rows: list[Claim], exclusive: set[str]) -> dict:
         if row.relation in exclusive:
             grouped.setdefault((row.owner, row.relation), set()).add(row.value)
     return {k: values for k, values in grouped.items() if len(values) > 1}
+
+
+# ACN-088 · 记忆整合
+# 相同事实只需展示一次，但每个出处要保留。先按时间筛选再合并，否则历史声明可能被当作当前证据。
+def consolidate(rows: list[Claim]) -> dict:
+    grouped = {}
+    for row in rows:
+        key = (row.owner, row.relation, row.value, row.risk)
+        grouped.setdefault(key, set()).add(row.source)
+    return grouped

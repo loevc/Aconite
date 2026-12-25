@@ -19,3 +19,9 @@
 [memory/temporal.py](../../src/aconite/memory/temporal.py) · `conflicts`
 
 仅对单值关系做冲突检测。两个同时有效的居住地需要澄清，多个出差目的地可以并存。
+
+## Day 88 · ACN-088 记忆整合
+
+[memory/temporal.py](../../src/aconite/memory/temporal.py) · `consolidate`
+
+相同事实只需展示一次，但每个出处要保留。先按时间筛选再合并，否则历史声明可能被当作当前证据。
