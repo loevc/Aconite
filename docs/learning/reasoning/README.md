@@ -129,3 +129,4 @@
 - [123 · 精确排障和隐藏阅读选择，什么时候不能同时做到](123-diagnostic-limit.md)
 - [124 · 收到 context_full 就该扩大窗口吗](124-context-failure.md)
 - [125 · 上一轮还装得下，这次失败前一定读了新片段吗](125-late-failure.md)
+- [126 · 报错指向 E2，新增读取的却可能是 E1](126-overflow-order.md)
