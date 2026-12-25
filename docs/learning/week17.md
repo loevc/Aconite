@@ -1,0 +1,9 @@
+# 第17周 · Transformer 内部机制
+
+用 Python 元组观察单个位置如何利用已生成的前缀。把同一个隐藏向量分别投影成 Q、K、V，跟踪旋转位置和缓存增长。本周展示核心算子，不加载模型权重或训练网络。
+
+## Day 113 · ACN-113 向量与投影
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `dot`、`project`
+
+约定权重每行对应一个输出维度。维度不相同时拒绝计算，避免普通 zip 静默截断导致注意力分数看似合理。
