@@ -43,3 +43,11 @@ def lexical(query: str, rows: list[Chunk]) -> list[Chunk]:
     keys = terms(query)
     scored = [(len(terms(c.text) & keys), c) for c in rows]
     return [c for score, c in sorted(scored, key=lambda x: -x[0]) if score]
+
+
+# ACN-094 · 向量候选
+# 复用第 11 天的编码器。查询与文档必须来自同一个向量空间，默认手写概念表只覆盖有限词汇。
+def semantic(query: str, rows: list[Chunk], encode: Encoder) -> list[Chunk]:
+    vector = encode(query)
+    scored = [(cosine(vector, encode(c.text)), c) for c in rows]
+    return [c for score, c in sorted(scored, key=lambda x: -x[0]) if score > 0]

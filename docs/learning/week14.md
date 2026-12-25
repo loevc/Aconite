@@ -13,3 +13,9 @@
 [memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `terms`、`lexical`
 
 中文按字和相邻双字建立词项，英文保留完整标识符。短词命中可能误报，所以只用于构造候选。
+
+## Day 94 · ACN-094 向量候选
+
+[memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `semantic`
+
+复用第 11 天的编码器。查询与文档必须来自同一个向量空间，默认手写概念表只覆盖有限词汇。
