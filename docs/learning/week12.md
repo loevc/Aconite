@@ -31,3 +31,9 @@
 [runtime/harness.py](../../src/aconite/runtime/harness.py) · `command`
 
 用命令名和参数代替 shell 字符串。只解释内存中的列举、读取、差异三个动词，任何其他请求都拒绝。
+
+## Day 83 · ACN-083 输出外置
+
+[runtime/harness.py](../../src/aconite/runtime/harness.py) · `Session`
+
+返回有限预览和位置标识，后续按需读取。编号不能跨会话访问，停止会话后应释放完整输出。

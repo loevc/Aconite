@@ -64,3 +64,24 @@ def command(space: Workspace, verb: str, arg: str = "") -> str:
     if verb == "diff" and not arg:
         return "\n".join(changes(space).values())
     raise PermissionError("不支持的虚拟命令")
+
+
+# ACN-083 · 输出外置
+# 返回有限预览和位置标识，后续按需读取。编号不能跨会话访问，停止会话后应释放完整输出。
+@dataclass
+class Session:
+    space: Workspace
+    outputs: dict[str, str] = field(default_factory=dict)
+    closed: bool = False
+
+    def issue(self, verb: str, arg: str = "") -> tuple[str, str]:
+        if self.closed:
+            raise RuntimeError("会话已关闭")
+        key = uuid4().hex
+        self.outputs[key] = command(self.space, verb, arg)
+        return key, self.outputs[key][:512]
+
+    def page(self, key: str, offset: int) -> str:
+        if self.closed or offset < 0:
+            raise ValueError("会话状态或位置无效")
+        return self.outputs[key][offset:offset + 512]
