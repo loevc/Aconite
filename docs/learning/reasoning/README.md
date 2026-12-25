@@ -11,3 +11,4 @@
 - [05 · 同名动作的迟到回执由谁识别](05-correlation.md)
 - [06 · 回答已经生成，Token 用量却未知](06-unknown-usage.md)
 - [07 · 哪些条件能保证 Token 总量不超限](07-budget.md)
+- [08 · 一个任务只交付一次，为什么可能消耗两次](08-takeover.md)
