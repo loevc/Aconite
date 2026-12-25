@@ -64,3 +64,13 @@ def changes(old: Prompt, new: Prompt) -> str:
         raise ValueError("请选择相同任务的模板")
     return "\n".join(unified_diff(old.instructions.splitlines(), new.instructions.splitlines(),
                                   str(old.revision), str(new.revision), lineterm=""))
+
+
+# ACN-041 · 发布与回退
+# 回退只移动指针，历史继续保留。先用目标配置渲染，再比较预期旧版本，防止基于过期信息发布。
+def activate(repo: Releases, name: str, target: int, expected: int | None, settings: dict) -> None:
+    render(repo.get(name, target), settings)
+    if repo.active.get(name) != expected:
+        raise RuntimeError("活动版本已变化")
+    # 多进程部署需将比较与更新放在同一个存储事务。
+    repo.active[name] = target

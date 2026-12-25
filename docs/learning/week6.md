@@ -31,3 +31,9 @@
 [prompts/versions.py](../../src/aconite/prompts/versions.py) · `changes`
 
 逐行对比指令并展示版本号。新增变量会影响旧配置，即便文字差别很小也需重新核对绑定。
+
+## Day 41 · ACN-041 发布与回退
+
+[prompts/versions.py](../../src/aconite/prompts/versions.py) · `activate`
+
+回退只移动指针，历史继续保留。先用目标配置渲染，再比较预期旧版本，防止基于过期信息发布。
