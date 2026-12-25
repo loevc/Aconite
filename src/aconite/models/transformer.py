@@ -68,3 +68,12 @@ class Cache:
         self.keys.append(key)
         self.values.append(v)
         return out
+
+
+# ACN-118 · 分组查询
+# 多头注意力每个查询头独占一组 KV，MQA 只有一组，GQA 在两者之间。共享缓存时同一步不能为每个查询头重复追加键值。
+def grouped(queries: Matrix, groups: list[tuple[Matrix, Matrix]]) -> Matrix:
+    if not groups or not queries or len(queries) % len(groups):
+        raise ValueError("查询头无法均分")
+    width = len(queries) // len(groups)
+    return tuple(attention(q, *groups[i // width]) for i, q in enumerate(queries))

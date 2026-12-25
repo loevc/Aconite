@@ -31,3 +31,9 @@ RoPE 对查询和键使用同一频率表。这里采用相邻成对的布局，
 [models/transformer.py](../../src/aconite/models/transformer.py) · `Cache`
 
 每层每会话独立持有 KV。先计算本轮输出再写入，形状错误时不推进位置。教学实现复制元组，真实推理需要专门的缓存布局。
+
+## Day 118 · ACN-118 分组查询
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `grouped`
+
+多头注意力每个查询头独占一组 KV，MQA 只有一组，GQA 在两者之间。共享缓存时同一步不能为每个查询头重复追加键值。
