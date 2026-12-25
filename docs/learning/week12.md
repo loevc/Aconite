@@ -37,3 +37,9 @@
 [runtime/harness.py](../../src/aconite/runtime/harness.py) · `Session`
 
 返回有限预览和位置标识，后续按需读取。编号不能跨会话访问，停止会话后应释放完整输出。
+
+## Day 84 · ACN-084 结束与交接
+
+[runtime/harness.py](../../src/aconite/runtime/harness.py) · `finish`
+
+清理输出并返回可审阅的差异。关闭会话不表示授权写入主机，真实执行器还需要操作系统隔离和资源限制。

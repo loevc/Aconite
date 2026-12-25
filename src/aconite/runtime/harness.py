@@ -85,3 +85,11 @@ class Session:
         if self.closed or offset < 0:
             raise ValueError("会话状态或位置无效")
         return self.outputs[key][offset:offset + 512]
+
+
+# ACN-084 · 结束与交接
+# 清理输出并返回可审阅的差异。关闭会话不表示授权写入主机，真实执行器还需要操作系统隔离和资源限制。
+def finish(session: Session) -> dict[str, str]:
+    session.closed = True
+    session.outputs.clear()
+    return changes(session.space)
