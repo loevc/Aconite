@@ -11,3 +11,9 @@
 [conversation.py](../../src/aconite/conversation.py) · 按轮截取历史，保留系统指令，清空会话。
 
 创建 Conversation(LLMClient(), system="简洁回答")，连续 ask 介绍姓名、职业并追问。clear 后查看 context 中的角色。历史与上下文分开，最近一轮 input_tokens 表示该请求的用量，不能把每轮用量相加当成窗口长度。长会话的完整历史仍会占用内存。
+
+## Day 3 · ACN-003 结构化输出
+
+[facts.py](../../src/aconite/facts.py) · 从原文核对偏好与过敏事实，有限纠错。
+
+以“我喜欢吃香菜，但是我对花生过敏”为例。先看 JSON 能否解析，再检查字段集合与类型，最后比较两个有序分句。手写校验相当于很小的 Schema 子集。这里的规则刻意限制语言范围，空结果不证明没有风险。
