@@ -23,3 +23,13 @@ class Episode:
     def __post_init__(self):
         if not self.trace or self.resolved == bool(self.failure):
             raise ValueError("成功与失败描述不一致")
+
+
+# ACN-135 · 失败归因
+# 只使用经过复核的归因标签。超时可能由服务、排队或重试引起，未知原因保留待查，不能自动归罪于提示词。
+def breakdown(rows: list[Episode]) -> dict:
+    buckets = defaultdict(set)
+    for row in rows:
+        if not row.resolved:
+            buckets[(row.family, row.policy, row.failure)].add(row.trace)
+    return {key: len(refs) for key, refs in buckets.items()}

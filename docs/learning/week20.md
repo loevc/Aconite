@@ -7,3 +7,9 @@
 [learning.py](../../src/aconite/learning.py) · `Episode`
 
 从可观察轨迹提取任务类型、策略版本和结果。保留受控引用而非完整对话，避免二次传播私密数据。
+
+## Day 135 · ACN-135 失败归因
+
+[learning.py](../../src/aconite/learning.py) · `breakdown`
+
+只使用经过复核的归因标签。超时可能由服务、排队或重试引起，未知原因保留待查，不能自动归罪于提示词。
