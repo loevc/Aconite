@@ -25,3 +25,9 @@
 [models/router.py](../../src/aconite/models/router.py) · `exclusion`
 
 先过滤无权接收数据的后端，再考虑窗口、质量和成本。保留原因便于解释为什么没有可用模型。
+
+## Day 131 · ACN-131 确定性排序
+
+[models/router.py](../../src/aconite/models/router.py) · `rank`
+
+合格集合内先比较预估费用，再比较延迟和质量。名称打破平局，减少配置遍历顺序带来的抖动。

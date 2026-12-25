@@ -65,3 +65,10 @@ def exclusion(c: Candidate, d: Demand) -> str | None:
     if price(c, d.inputs, d.outputs) > d.budget:
         return "budget"
     return None
+
+
+# ACN-131 · 确定性排序
+# 合格集合内先比较预估费用，再比较延迟和质量。名称打破平局，减少配置遍历顺序带来的抖动。
+def rank(models: list[Candidate], d: Demand) -> list[Candidate]:
+    return sorted((c for c in models if exclusion(c, d) is None),
+                  key=lambda c: (price(c, d.inputs, d.outputs), c.latency_ms, -c.quality, c.model))
