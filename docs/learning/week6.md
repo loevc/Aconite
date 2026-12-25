@@ -13,3 +13,9 @@
 [prompts/versions.py](../../src/aconite/prompts/versions.py) · `variables`
 
 从美元占位符提取变量，用双美元符号表达字面量。占位符解析发生在渲染前，避免缺失配置到在线调用才暴露。
+
+## Day 38 · ACN-038 严格绑定
+
+[prompts/versions.py](../../src/aconite/prompts/versions.py) · `render`
+
+只绑定受信配置并一次替换。遗漏变量或拼写错误会改变约束，不允许用空字符串静默代替。

@@ -27,3 +27,11 @@ def variables(prompt: Prompt) -> set[str]:
     if not template.is_valid():
         raise ValueError("模板占位符语法无效")
     return set(template.get_identifiers())
+
+
+# ACN-038 · 严格绑定
+# 只绑定受信配置并一次替换。遗漏变量或拼写错误会改变约束，不允许用空字符串静默代替。
+def render(prompt: Prompt, settings: dict[str, str]) -> str:
+    if settings.keys() != variables(prompt) or not all(v.strip() for v in settings.values()):
+        raise ValueError("模板配置不匹配")
+    return Template(prompt.instructions).substitute(settings)
