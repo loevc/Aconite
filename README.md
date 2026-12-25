@@ -3,6 +3,7 @@
 通过手写模型客户端、上下文管理、工具调用和执行循环，学习并逐步构建 Agent。
 
 - [长期任务目标 · 24 周 Agent 架构与研发](docs/learning/GOALS.md)
+- [第 5 周 · 上下文工程](docs/learning/week5.md)
 - [前四周学习计划与代码索引](docs/learning/ROADMAP.md)
 - [第一周 · 从请求到行动](docs/learning/week1.md)
 - [第二周 · 记忆与检索](docs/learning/week2.md)
