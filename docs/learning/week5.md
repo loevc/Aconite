@@ -19,3 +19,9 @@
 [context.py](../../src/aconite/context.py) · `messages`
 
 系统约束只由应用提供。工具文本作为带编号的数据装入用户消息，序列化可以保留边界，但执行授权仍依赖程序。
+
+## Day 32 · ACN-032 稳定排序
+
+[context.py](../../src/aconite/context.py) · `rank`
+
+必读材料在前，同级材料按最近加入优先。不同内容复用同一编号会让引用失真，因此明确拒绝。

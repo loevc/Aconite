@@ -39,3 +39,12 @@ def messages(system: str, question: str, rows: Iterable[Fragment]) -> list[dict[
     data = {"evidence": [{"ref": r.ref, "text": r.text} for r in rows], "question": question}
     return [{"role": "system", "content": system},
             {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
+
+
+# ACN-032 · 稳定排序
+# 必读材料在前，同级材料按最近加入优先。不同内容复用同一编号会让引用失真，因此明确拒绝。
+def rank(rows: Iterable[Fragment]) -> list[Fragment]:
+    items = list(rows)
+    if len({r.ref for r in items}) != len(items):
+        raise ValueError("重复来源")
+    return sorted(reversed(items), key=lambda r: (r.required, r.priority), reverse=True)
