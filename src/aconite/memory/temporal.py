@@ -22,3 +22,10 @@ class Claim:
             raise ValueError("有效期为空")
         if not all((self.owner, self.relation, self.value, self.source)):
             raise ValueError("缺少必要字段")
+
+
+# ACN-086 · 历史视图
+# 回顾过去的决策时不能引入后来才知道的证据。按用户过滤放在召回与冲突处理之前，避免跨用户混杂。
+def as_of(rows: list[Claim], owner: str, effective: int, known: int) -> list[Claim]:
+    return [r for r in rows if r.owner == owner and r.recorded <= known
+            and r.start <= effective and (r.end is None or effective < r.end)]

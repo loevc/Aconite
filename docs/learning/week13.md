@@ -7,3 +7,9 @@
 [memory/temporal.py](../../src/aconite/memory/temporal.py) · `Claim`
 
 有效期描述现实何时成立，记录时间描述系统何时得知。统一使用同一时间基准，半开区间避免相邻版本在边界重叠。
+
+## Day 86 · ACN-086 历史视图
+
+[memory/temporal.py](../../src/aconite/memory/temporal.py) · `as_of`
+
+回顾过去的决策时不能引入后来才知道的证据。按用户过滤放在召回与冲突处理之前，避免跨用户混杂。
