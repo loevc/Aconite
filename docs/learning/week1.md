@@ -23,3 +23,9 @@
 [tools/registry.py](../../src/aconite/tools/registry.py) · 用白名单、参数校验和权限边界包围处理函数。
 
 阅读 basic_tools 的三次注册。新增工具时只添加描述和处理函数，调度器无需认识业务。比较 describe 与 call 两次过滤的目的。这里仅适用于可信、短时的本地函数，白名单无法隔离恶意处理函数。
+
+## Day 5 · ACN-005 模型选择工具
+
+[agents/decision.py](../../src/aconite/agents/decision.py) · 区分直接回答和调用，关联观察结果。
+
+用 model_policy 构建决策函数，比较“现在几点”和“解释时区”。前者可提出 Call，后者可直接 Answer。act 产生 Observation，下一次决策带回结果。提示词只约束输出意图，不能授权。这里先不自动循环。
