@@ -25,3 +25,9 @@
 [runtime/human.py](../../src/aconite/runtime/human.py) · `resume`
 
 审批通过与当前有权执行是两个条件。恢复时再次读取实时授权，在最终执行入口仍需保留第三周的检查。
+
+## Day 75 · ACN-075 持久化暂停
+
+[runtime/human.py](../../src/aconite/runtime/human.py) · `request`
+
+用户可能隔天回复。把待审批单放入单独的表，与暂停快照同一事务提交，避免只有状态没有审批材料。

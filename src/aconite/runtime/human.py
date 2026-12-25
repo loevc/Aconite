@@ -62,3 +62,17 @@ def resume(task: Task, decision: Decision, now: float, allowed) -> Task:
     if not allowed(json.loads(ticket.payload)):
         raise PermissionError("当前权限已变化")
     return transition(task, Phase.RUNNING)
+
+
+# ACN-075 · 持久化暂停
+# 用户可能隔天回复。把待审批单放入单独的表，与暂停快照同一事务提交，避免只有状态没有审批材料。
+def request(db, task: Task, reviewer: str, action: dict, expires: float) -> Ticket:
+    waiting, ticket = pause(task, reviewer, action, expires)
+    with db:
+        db.execute("""CREATE TABLE IF NOT EXISTS tickets(
+            id TEXT PRIMARY KEY, k TEXT, v INTEGER, reviewer TEXT, payload TEXT, expires REAL)""")
+        db.execute("INSERT INTO tickets VALUES(?,?,?,?,?,?)",
+                   (ticket.id, ticket.key, ticket.version, reviewer, ticket.payload, expires))
+        # save 的连接上下文会提交事务，所以它必须是最后一次写入。
+        save(db, waiting, "waiting")
+    return ticket
