@@ -7,3 +7,9 @@
 [agents/delegation.py](../../src/aconite/agents/delegation.py) · `Assignment`
 
 每份委派显式携带任务、接收者、允许访问的证据和执行额度。使用独立编号防止相同任务下不同角色的结果串线。
+
+## Day 149 · ACN-149 最小委派
+
+[agents/delegation.py](../../src/aconite/agents/delegation.py) · `delegate`
+
+子任务只能使用父任务有效权限的子集。执行身份沿用原用户，委派编号进入任务标识，使原任务审批不能直接复用。

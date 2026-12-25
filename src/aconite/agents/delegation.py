@@ -17,3 +17,16 @@ class Assignment:
     actor: Access
     refs: frozenset[str]
     quota: int
+
+
+# ACN-149 · 最小委派
+# 子任务只能使用父任务有效权限的子集。执行身份沿用原用户，委派编号进入任务标识，使原任务审批不能直接复用。
+def delegate(parent: Access, role: str, objective: str, grants: frozenset[Grant],
+             refs: frozenset[str], quota: int) -> Assignment:
+    if quota <= 0 or not role.strip() or not objective.strip():
+        raise ValueError("委派信息不完整")
+    if not grants <= parent.grants & parent.scope:
+        raise PermissionError("禁止扩权")
+    key = uuid4().hex
+    actor = Access(parent.user, f"{parent.task}/{key}", grants, grants)
+    return Assignment(key, role, objective, actor, refs, quota)
