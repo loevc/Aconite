@@ -18,3 +18,12 @@ class Prompt:
     def __post_init__(self):
         if self.revision < 1 or not all(s.strip() for s in (self.name, self.instructions, self.change)):
             raise ValueError("版本或说明无效")
+
+
+# ACN-037 · 模板变量
+# 从美元占位符提取变量，用双美元符号表达字面量。占位符解析发生在渲染前，避免缺失配置到在线调用才暴露。
+def variables(prompt: Prompt) -> set[str]:
+    template = Template(prompt.instructions)
+    if not template.is_valid():
+        raise ValueError("模板占位符语法无效")
+    return set(template.get_identifiers())

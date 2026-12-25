@@ -7,3 +7,9 @@
 [prompts/versions.py](../../src/aconite/prompts/versions.py) · `Prompt`
 
 为每份指令保存名称、递增版本与变更理由。冻结快照避免回看旧轨迹时意外读到新指令，修改需创建新版本。
+
+## Day 37 · ACN-037 模板变量
+
+[prompts/versions.py](../../src/aconite/prompts/versions.py) · `variables`
+
+从美元占位符提取变量，用双美元符号表达字面量。占位符解析发生在渲染前，避免缺失配置到在线调用才暴露。
