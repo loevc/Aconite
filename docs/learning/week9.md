@@ -31,3 +31,9 @@
 [runtime/state.py](../../src/aconite/runtime/state.py) · `settle`
 
 回执必须对应当前动作。即使实际消耗高于预估也照实入账，下一步再阻止超额执行。
+
+## Day 62 · ACN-062 取消边界
+
+[runtime/state.py](../../src/aconite/runtime/state.py) · `cancel`
+
+中断只在安全边界生效。有未决外部操作时返回需要对账的信号，不能凭调用者超时断言失败。

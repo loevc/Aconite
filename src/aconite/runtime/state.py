@@ -70,3 +70,13 @@ def settle(task: Task, operation: str, used: int) -> Task:
     if not task.pending or task.pending != operation or used < 0:
         raise ValueError("回执不匹配")
     return replace(task, pending=None, tokens=task.tokens + used, version=task.version + 1)
+
+
+# ACN-062 · 取消边界
+# 中断只在安全边界生效。有未决外部操作时返回需要对账的信号，不能凭调用者超时断言失败。
+def cancel(task: Task) -> Task:
+    if task.pending:
+        raise RuntimeError("请先核实未决操作")
+    if task.phase not in EDGES:
+        return task
+    return transition(task, Phase.CANCELLED)
