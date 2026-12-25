@@ -24,3 +24,20 @@ def pause(task: Task, reviewer: str, action: dict, expires: float) -> tuple[Task
     waiting = transition(task, Phase.WAITING)
     raw = json.dumps(action, sort_keys=True, allow_nan=False)
     return waiting, Ticket(uuid4().hex, task.key, waiting.version, reviewer, raw, expires)
+
+
+# ACN-072 · 人工决定
+# 由已认证入口提供身份和选择，模型文本中的同意不算授权。受信应用保存决定，数据类本身无法证明身份。
+@dataclass(frozen=True)
+class Decision:
+    ticket: Ticket
+    approved: bool
+    at: float
+
+
+def decide(ticket: Ticket, user: str, approved: bool, now: float) -> Decision:
+    if not user or user != ticket.reviewer or type(approved) is not bool:
+        raise PermissionError("审批人或决定无效")
+    if now >= ticket.expires:
+        raise TimeoutError("申请过期")
+    return Decision(ticket, approved, now)

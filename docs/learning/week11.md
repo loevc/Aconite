@@ -7,3 +7,9 @@
 [runtime/human.py](../../src/aconite/runtime/human.py) · `Ticket`、`pause`
 
 保存待执行内容与已暂停版本。审批人看到的资源和参数必须与恢复时一致，不能让模型在恢复后替换目标。
+
+## Day 72 · ACN-072 人工决定
+
+[runtime/human.py](../../src/aconite/runtime/human.py) · `Decision`、`decide`
+
+由已认证入口提供身份和选择，模型文本中的同意不算授权。受信应用保存决定，数据类本身无法证明身份。
