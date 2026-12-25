@@ -13,3 +13,9 @@
 [models/inference.py](../../src/aconite/models/inference.py) · `Layout`
 
 每层同时保存键和值。GQA 按 KV 头数计量，错用查询头数会高估显存，滑动窗口模型还需按层修改有效长度。
+
+## Day 122 · ACN-122 页式缓存
+
+[models/inference.py](../../src/aconite/models/inference.py) · `pages`
+
+分页按块申请。先分别向上取整再求和，才能反映多条短请求的尾页浪费。这里暂不共享跨请求页面。

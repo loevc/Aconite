@@ -29,3 +29,12 @@ class Layout:
         if min(self.layers, self.kv_heads, self.head_size, self.element_bytes) <= 0:
             raise ValueError("无效的缓存形状")
         return 2 * self.layers * self.kv_heads * self.head_size * self.element_bytes
+
+
+# ACN-122 · 页式缓存
+# 分页按块申请。先分别向上取整再求和，才能反映多条短请求的尾页浪费。这里暂不共享跨请求页面。
+def pages(lengths: list[int], block: int) -> tuple[int, int]:
+    if block <= 0 or any(n < 0 for n in lengths):
+        raise ValueError("页大小或长度无效")
+    allocated = sum((n + block - 1) // block for n in lengths)
+    return allocated, allocated * block - sum(lengths)
