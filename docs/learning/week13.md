@@ -37,3 +37,9 @@
 [memory/temporal.py](../../src/aconite/memory/temporal.py) · `partition`
 
 可信来源由应用维护。可疑记录进入待核查集合，不能被自动编入系统指令，未核实的风险也需要提示人工查看。
+
+## Day 91 · ACN-091 主动遗忘
+
+[memory/temporal.py](../../src/aconite/memory/temporal.py) · `withdraw`
+
+移除指定用户来源并列出受影响的关系供重建。此操作只清理当前投影，原始库、向量索引和备份需独立执行保留策略。

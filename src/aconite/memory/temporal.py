@@ -69,3 +69,10 @@ def partition(rows: list[Claim], trusted: set[tuple[str, str]]):
         bucket = accepted if (row.owner, row.source) in trusted else pending
         bucket.append(row)
     return accepted, pending
+
+
+# ACN-091 · 主动遗忘
+# 移除指定用户来源并列出受影响的关系供重建。此操作只清理当前投影，原始库、向量索引和备份需独立执行保留策略。
+def withdraw(rows: list[Claim], owner: str, source: str):
+    removed = {r for r in rows if r.owner == owner and r.source == source}
+    return [r for r in rows if r not in removed], {r.relation for r in removed}
