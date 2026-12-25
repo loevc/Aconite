@@ -31,3 +31,9 @@
 [context.py](../../src/aconite/context.py) · `compact`
 
 长记录只取完整首尾行并标明省略。中间可能含关键否定词，必读材料禁止这样裁剪，原件由调用方留存。
+
+## Day 34 · ACN-034 预算装箱
+
+[context.py](../../src/aconite/context.py) · `build`
+
+按实际渲染后的完整消息计量，避免漏算转义和分隔符。贪心策略简单可解释，不能保证总信息价值最大。

@@ -58,3 +58,34 @@ def compact(row: Fragment) -> Fragment:
         return row
     short = f"{lines[0]}\n…中间省略，按来源回查…\n{lines[-1]}"
     return replace(row, text=short) if len(short) < len(row.text) else row
+
+
+# ACN-034 · 预算装箱
+# 按实际渲染后的完整消息计量，避免漏算转义和分隔符。贪心策略简单可解释，不能保证总信息价值最大。
+Meter = Callable[[list[dict[str, str]]], int]
+
+
+def build(system: str, question: str, rows: Iterable[Fragment], budget: Budget, measure: Meter):
+    limit = budget.available()
+    chosen, decisions = [], {}
+
+    def fits(items):
+        cost = measure(messages(system, question, items))
+        if cost < 0:
+            raise ValueError("计量结果无效")
+        return cost <= limit
+
+    if not fits([]):
+        raise ValueError("基础指令与问题超限")
+    for row in rank(rows):
+        if fits(chosen + [row]):
+            chosen.append(row)
+            decisions[row.ref] = "full"
+        elif row.required:
+            raise ValueError(f"必读材料超限 {row.ref}")
+        elif fits(chosen + [compact(row)]):
+            chosen.append(compact(row))
+            decisions[row.ref] = "short"
+        else:
+            decisions[row.ref] = "external"
+    return messages(system, question, chosen), decisions
