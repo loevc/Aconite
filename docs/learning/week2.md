@@ -17,3 +17,9 @@
 [memory/current.py](../../src/aconite/memory/current.py) · 按来源顺序投影偏好，独立保留风险。
 
 将“我不喜欢香菜”“我对香菜过敏”“我现在喜欢香菜”依次写入。current(journal.records()) 中应同时保留最新喜好与过敏来源，旧偏好仍可追溯。这里只处理明确的当前陈述，历史回忆、别名和风险解除不能按新消息直接覆盖。
+
+## Day 11 · ACN-011 文本向量
+
+[memory/embedding.py](../../src/aconite/memory/embedding.py) · 学习概念向量、归一化及余弦相似度。
+
+比较 concepts("喜欢香菜")、concepts("不喜欢芫荽") 的坐标。它们共享食物和喜好维度，否定仅多出一维。cosine 用于排序，不能决定事实是否冲突。可显式选择 ollama_encoder(model) 接入已部署的嵌入模型，课程不假设模型已安装。
