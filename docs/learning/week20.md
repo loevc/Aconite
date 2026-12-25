@@ -13,3 +13,9 @@
 [learning.py](../../src/aconite/learning.py) · `breakdown`
 
 只使用经过复核的归因标签。超时可能由服务、排队或重试引起，未知原因保留待查，不能自动归罪于提示词。
+
+## Day 136 · ACN-136 经验候选
+
+[learning.py](../../src/aconite/learning.py) · `Pattern`、`patterns`
+
+按任务族、策略和动作序列归并。多次重复同一轨迹不增加置信度，失败反例与成功来源同时保存。

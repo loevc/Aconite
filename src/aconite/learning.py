@@ -33,3 +33,21 @@ def breakdown(rows: list[Episode]) -> dict:
         if not row.resolved:
             buckets[(row.family, row.policy, row.failure)].add(row.trace)
     return {key: len(refs) for key, refs in buckets.items()}
+
+
+# ACN-136 · 经验候选
+# 按任务族、策略和动作序列归并。多次重复同一轨迹不增加置信度，失败反例与成功来源同时保存。
+@dataclass(frozen=True)
+class Pattern:
+    family: str
+    policy: str
+    actions: tuple[str, ...]
+    support: frozenset[str]
+    exceptions: frozenset[str]
+
+
+def patterns(rows: list[Episode]) -> list[Pattern]:
+    groups = defaultdict(lambda: (set(), set()))
+    for r in rows:
+        groups[r.family, r.policy, r.actions][int(not r.resolved)].add(r.trace)
+    return [Pattern(*key, frozenset(ok), frozenset(bad)) for key, (ok, bad) in groups.items()]
