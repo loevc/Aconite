@@ -13,3 +13,9 @@
 [memory/temporal.py](../../src/aconite/memory/temporal.py) · `as_of`
 
 回顾过去的决策时不能引入后来才知道的证据。按用户过滤放在召回与冲突处理之前，避免跨用户混杂。
+
+## Day 87 · ACN-087 冲突保留
+
+[memory/temporal.py](../../src/aconite/memory/temporal.py) · `conflicts`
+
+仅对单值关系做冲突检测。两个同时有效的居住地需要澄清，多个出差目的地可以并存。

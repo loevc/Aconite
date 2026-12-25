@@ -29,3 +29,13 @@ class Claim:
 def as_of(rows: list[Claim], owner: str, effective: int, known: int) -> list[Claim]:
     return [r for r in rows if r.owner == owner and r.recorded <= known
             and r.start <= effective and (r.end is None or effective < r.end)]
+
+
+# ACN-087 · 冲突保留
+# 仅对单值关系做冲突检测。两个同时有效的居住地需要澄清，多个出差目的地可以并存。
+def conflicts(rows: list[Claim], exclusive: set[str]) -> dict:
+    grouped = {}
+    for row in rows:
+        if row.relation in exclusive:
+            grouped.setdefault((row.owner, row.relation), set()).add(row.value)
+    return {k: values for k, values in grouped.items() if len(values) > 1}
