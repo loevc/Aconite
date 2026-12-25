@@ -37,3 +37,9 @@
 [memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `overlaps`
 
 同一版本中高度重叠的片段会浪费上下文。按较短片段计算覆盖率，不同文档即使内容相似也保留独立来源。
+
+## Day 98 · ACN-098 授权检索链
+
+[memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `retrieve`
+
+先按应用提供的文档及版本白名单隔离，再调用编码器。最终附上精确引用，模型只能使用当前返回集合中的编号。

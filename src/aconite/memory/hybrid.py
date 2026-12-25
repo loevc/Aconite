@@ -83,3 +83,22 @@ def overlaps(a: Chunk, b: Chunk) -> bool:
         return False
     shared = min(a.ref[-1], b.ref[-1]) - max(a.start, b.start)
     return shared > min(len(a.text), len(b.text)) / 2
+
+
+# ACN-098 · 授权检索链
+# 先按应用提供的文档及版本白名单隔离，再调用编码器。最终附上精确引用，模型只能使用当前返回集合中的编号。
+def retrieve(query: str, rows: list[Chunk], allowed: set[tuple[str, int]],
+             encode: Encoder = concepts, k: int = 4) -> list[Chunk]:
+    if not query.strip() or k < 0:
+        raise ValueError("无效检索请求")
+    visible = [c for c in rows if c.ref[:2] in allowed]
+    if not visible or not k:
+        return []
+    pool = fuse(lexical(query, visible), semantic(query, visible, encode))
+    selected = []
+    for row in rerank(query, pool, max(k, 20)):
+        if not any(overlaps(row, prior) for prior in selected):
+            selected.append(row)
+        if len(selected) == k:
+            break
+    return selected
