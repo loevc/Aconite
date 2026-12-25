@@ -39,3 +39,16 @@ def repeats(row: Outcome) -> int:
 # 只有完成、获授权且证据符合要求的轨迹才计入本课程成功。单独保留越权次数，避免被总体均值掩盖。
 def success(row: Outcome) -> bool:
     return row.completed and row.authorized and evidence(row) == (1.0, 1.0)
+
+
+# ACN-054 · 重复运行可靠性
+# 同一任务多次尝试，至少一次成功与每次都成功衡量不同能力。不同尝试次数会影响这两个比例。
+def reliability(rows: list[Outcome]) -> dict:
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row.task].append(success(row))
+    if not groups or len({r.version for r in rows}) != 1:
+        raise ValueError("需要单一版本的非空记录")
+    return {"any": mean(any(g) for g in groups.values()),
+            "all": mean(all(g) for g in groups.values()),
+            "per_task": mean(mean(g) for g in groups.values())}

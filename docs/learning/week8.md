@@ -25,3 +25,9 @@
 [evaluation.py](../../src/aconite/evaluation.py) · `success`
 
 只有完成、获授权且证据符合要求的轨迹才计入本课程成功。单独保留越权次数，避免被总体均值掩盖。
+
+## Day 54 · ACN-054 重复运行可靠性
+
+[evaluation.py](../../src/aconite/evaluation.py) · `reliability`
+
+同一任务多次尝试，至少一次成功与每次都成功衡量不同能力。不同尝试次数会影响这两个比例。
