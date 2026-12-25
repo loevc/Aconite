@@ -29,3 +29,9 @@
 [tools/audit.py](../../src/aconite/tools/audit.py) · 串联请求、拒绝、失败和成功，限制记录内容。
 
 追踪 execute 的 requested 与终态事件，按 trace 关联一次执行。越权和缺少确认记录 denied，参数或处理函数异常记录 failed。若只有开始记录，可能是进程中断，不能据此推断操作未发生或盲目重试。
+
+## Day 20 · ACN-020 MCP 消息边界
+
+[tools/mcp.py](../../src/aconite/tools/mcp.py) · 手写初始化、列举与调用的本地协议子集。
+
+按 initialize → notifications/initialized → tools/list → tools/call 阅读。请求 ID 用于匹配响应，审计 trace 用于追踪内部调用，两者职责不同。参考 MCP 2025-06-18 的[生命周期](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle)与[工具接口](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)。这里只实现消息子集，未提供完整服务端。
