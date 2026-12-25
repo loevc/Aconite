@@ -7,3 +7,9 @@
 [runtime/harness.py](../../src/aconite/runtime/harness.py) · `relative`
 
 只接受显式相对路径，禁止父目录、驱动器和空段。这里使用内存映射，不能把同一规则直接当作真实文件系统的防护。
+
+## Day 79 · ACN-079 工作区视图
+
+[runtime/harness.py](../../src/aconite/runtime/harness.py) · `Workspace`
+
+只复制获准材料。工作区持有独立的字符串字典，写入草稿不影响原项目，也不会获得真实主机的访问能力。

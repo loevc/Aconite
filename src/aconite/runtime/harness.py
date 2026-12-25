@@ -13,3 +13,19 @@ def relative(name: str) -> str:
     if any(part in ("", ".", "..") for part in name.split("/")):
         raise ValueError("需要规范的相对路径")
     return name
+
+
+# ACN-079 · 工作区视图
+# 只复制获准材料。工作区持有独立的字符串字典，写入草稿不影响原项目，也不会获得真实主机的访问能力。
+@dataclass
+class Workspace:
+    original: dict[str, str]
+    writable: frozenset[str]
+    files: dict[str, str] = field(init=False)
+
+    def __post_init__(self):
+        self.original = {relative(k): v for k, v in self.original.items()}
+        self.files = self.original.copy()
+
+    def read(self, name: str) -> str:
+        return self.files[relative(name)]
