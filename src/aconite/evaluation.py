@@ -27,3 +27,9 @@ def evidence(row: Outcome) -> tuple[float, float]:
     precision = hits / len(row.cited) if row.cited else float(not row.expected)
     recall = hits / len(row.expected) if row.expected else 1.0
     return precision, recall
+
+
+# ACN-052 · 轨迹成本
+# 调用标识应包含规范化参数。重复数是诊断信号，轮询和重试也可能产生合理重复。
+def repeats(row: Outcome) -> int:
+    return len(row.calls) - len(set(row.calls))

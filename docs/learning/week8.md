@@ -13,3 +13,9 @@
 [evaluation.py](../../src/aconite/evaluation.py) · `evidence`
 
 精确率关注多引，召回率关注漏引。无需证据的任务单独处理，引用编号正确也不能证明论断正确。
+
+## Day 52 · ACN-052 轨迹成本
+
+[evaluation.py](../../src/aconite/evaluation.py) · `repeats`
+
+调用标识应包含规范化参数。重复数是诊断信号，轮询和重试也可能产生合理重复。
