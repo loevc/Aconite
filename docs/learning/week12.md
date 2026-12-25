@@ -25,3 +25,9 @@
 [runtime/harness.py](../../src/aconite/runtime/harness.py) · `changes`
 
 用原始快照而非上一次修改作为比较基准。保留换行以发现末尾差异，展示结果只用于阅读。
+
+## Day 82 · ACN-082 受限终端
+
+[runtime/harness.py](../../src/aconite/runtime/harness.py) · `command`
+
+用命令名和参数代替 shell 字符串。只解释内存中的列举、读取、差异三个动词，任何其他请求都拒绝。

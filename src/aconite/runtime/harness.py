@@ -52,3 +52,15 @@ def changes(space: Workspace) -> dict[str, str]:
                                 name if before is not None else "/dev/null", name)
             result[name] = "".join(diff) or "新增空文件"
     return result
+
+
+# ACN-082 · 受限终端
+# 用命令名和参数代替 shell 字符串。只解释内存中的列举、读取、差异三个动词，任何其他请求都拒绝。
+def command(space: Workspace, verb: str, arg: str = "") -> str:
+    if verb == "read":
+        return space.read(arg)
+    if verb == "list" and not arg:
+        return "\n".join(sorted(space.files))
+    if verb == "diff" and not arg:
+        return "\n".join(changes(space).values())
+    raise PermissionError("不支持的虚拟命令")
