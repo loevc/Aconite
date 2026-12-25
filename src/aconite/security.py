@@ -47,3 +47,19 @@ def derived(ref: str, text: str, rows: list[Material], owner: str) -> Material:
     if not rows or any(row.owner != owner for row in rows):
         raise PermissionError("缺少来源或跨用户混用")
     return Material(ref, text, owner, Origin.TOOL, max(row.level for row in rows))
+
+
+# ACN-144 · 目标边界
+# 仅对应用登记的目标释放内容。检查在模型调用前和结果送出前分别执行，未知目标默认拒绝。
+@dataclass(frozen=True)
+class Destination:
+    name: str
+    owner: str
+    ceiling: Level
+
+
+def release(row: Material, destination: Destination, allowed: frozenset[str]) -> str:
+    if (destination.name not in allowed or row.owner != destination.owner
+            or row.level > destination.ceiling):
+        raise PermissionError("目标不允许接收此材料")
+    return row.body

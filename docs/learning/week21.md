@@ -19,3 +19,9 @@
 [security.py](../../src/aconite/security.py) · `derived`
 
 摘要与回答可能复述全部输入，默认继承最严格等级。压缩、翻译或模型改写均不会自动降低敏感度。
+
+## Day 144 · ACN-144 目标边界
+
+[security.py](../../src/aconite/security.py) · `Destination`、`release`
+
+仅对应用登记的目标释放内容。检查在模型调用前和结果送出前分别执行，未知目标默认拒绝。
