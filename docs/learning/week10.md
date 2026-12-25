@@ -13,3 +13,9 @@
 [runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `open_store`
 
 每个任务有一份最新快照和按版本排列的记录。调用者管理连接生命周期，写入使用独立的非自动提交连接。
+
+## Day 66 · ACN-066 原子提交
+
+[runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `save`
+
+写快照和记录事件必须同成同败。首版只允许插入，后续按预期版本更新，旧执行者不能覆盖已推进的任务。

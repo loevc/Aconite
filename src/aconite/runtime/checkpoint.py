@@ -31,3 +31,18 @@ def open_store(path: str) -> sqlite3.Connection:
         db.execute("""CREATE TABLE IF NOT EXISTS revisions(
             k TEXT, v INTEGER, event TEXT, body TEXT, PRIMARY KEY(k,v))""")
     return db
+
+
+# ACN-066 · 原子提交
+# 写快照和记录事件必须同成同败。首版只允许插入，后续按预期版本更新，旧执行者不能覆盖已推进的任务。
+def save(db: sqlite3.Connection, task: Task, event: str) -> None:
+    body = dump(task)
+    with db:
+        if task.version == 0:
+            db.execute("INSERT INTO heads VALUES(?,?,?)", (task.key, 0, body))
+        else:
+            changed = db.execute("UPDATE heads SET v=?,body=? WHERE k=? AND v=?",
+                                 (task.version, body, task.key, task.version - 1))
+            if changed.rowcount != 1:
+                raise RuntimeError("快照冲突，重新读取后再决策")
+        db.execute("INSERT INTO revisions VALUES(?,?,?,?)", (task.key, task.version, event, body))
