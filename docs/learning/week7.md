@@ -37,3 +37,9 @@
 [telemetry.py](../../src/aconite/telemetry.py) · `usage`
 
 只要一段推理缺少统计，完整用量就是未知。错误次数按调用段统计，同一异常冒泡时可能影响多个段。
+
+## Day 49 · ACN-049 受控导出
+
+[telemetry.py](../../src/aconite/telemetry.py) · `export`
+
+导出已结束的段并限制扩展字段。白名单约束键名，值仍须由受信应用填入，不能将私密内容拼进名称。

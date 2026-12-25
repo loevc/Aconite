@@ -73,3 +73,16 @@ def usage(trace: Trace) -> dict:
     counts = [r.get(k) for r in rows for k in ("input", "output")]
     return {"requests": len(rows), "tokens": None if None in counts else sum(counts),
             "failed_spans": sum(s.status not in {"ok", "running"} for s in trace.spans)}
+
+
+# ACN-049 · 受控导出
+# 导出已结束的段并限制扩展字段。白名单约束键名，值仍须由受信应用填入，不能将私密内容拼进名称。
+def export(trace: Trace) -> str:
+    allowed = {"prompt", "sources", "model", "input", "output", "server_ms", "client_ms", "tool", "audit"}
+    records = []
+    for span in trace.spans:
+        if span.elapsed_ms is not None:
+            data = asdict(span)
+            data["tags"] = {k: v for k, v in data["tags"].items() if k in allowed}
+            records.append(json.dumps(data, ensure_ascii=False))
+    return "\n".join(records)
