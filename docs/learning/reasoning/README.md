@@ -134,3 +134,4 @@
 - [128 · 排障指南：收到 context_full 后，先查什么、向谁说明](128-diagnostic-guide.md)
 - [129 · 两批都超过人数门槛，为什么仍能认出一个任务的结果](129-batch-difference.md)
 - [130 · 隐藏小组后，总计还会把它补回来吗](130-hidden-row.md)
+- [131 · 只公布整数百分比，还能确定隐藏的那一票吗](131-rounded-rate.md)
