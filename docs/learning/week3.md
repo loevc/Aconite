@@ -17,3 +17,9 @@
 [tools/access.py](../../src/aconite/tools/access.py) · 交叉约束能力、身份、资源与任务范围。
 
 同一个用户可有读日志与模拟重启两项授权，诊断任务只给读日志。只要 user grants 或 task scope 缺少完整三元组，require 就拒绝。Access 是任务快照，长任务需要外部机制刷新撤权状态。
+
+## Day 18 · ACN-018 风险策略
+
+[tools/approval.py](../../src/aconite/tools/approval.py) · 为高风险操作绑定一次性审批，拒绝越权。
+
+按 bind、人工确认、consume 的顺序阅读。审批绑定用户、任务、能力和冻结参数，无法补齐缺失权限。60 秒只是教学值。票据保存在单个进程里，未使用的过期票据需在长期服务中清理。
