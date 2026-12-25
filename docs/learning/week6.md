@@ -37,3 +37,9 @@
 [prompts/versions.py](../../src/aconite/prompts/versions.py) · `activate`
 
 回退只移动指针，历史继续保留。先用目标配置渲染，再比较预期旧版本，防止基于过期信息发布。
+
+## Day 42 · ACN-042 固定请求版本
+
+[prompts/versions.py](../../src/aconite/prompts/versions.py) · `request`
+
+任务启动时解析一次活动指针。后续步骤复用返回的版本与文本，避免执行中途发生提示漂移。

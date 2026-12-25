@@ -74,3 +74,13 @@ def activate(repo: Releases, name: str, target: int, expected: int | None, setti
         raise RuntimeError("活动版本已变化")
     # 多进程部署需将比较与更新放在同一个存储事务。
     repo.active[name] = target
+
+
+# ACN-042 · 固定请求版本
+# 任务启动时解析一次活动指针。后续步骤复用返回的版本与文本，避免执行中途发生提示漂移。
+def request(repo: Releases, name: str, settings: dict, payload: dict):
+    p = repo.get(name, repo.active[name])
+    return p.revision, [
+        {"role": "system", "content": render(p, settings)},
+        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+    ]
