@@ -31,3 +31,9 @@
 [memory/temporal.py](../../src/aconite/memory/temporal.py) · `prioritize`
 
 半衰期控制普通记忆的排序权重，不改变事实有效期。高风险记录单独返回，不能依赖较高分数碰巧进入前几名。
+
+## Day 90 · ACN-090 来源隔离
+
+[memory/temporal.py](../../src/aconite/memory/temporal.py) · `partition`
+
+可信来源由应用维护。可疑记录进入待核查集合，不能被自动编入系统指令，未核实的风险也需要提示人工查看。

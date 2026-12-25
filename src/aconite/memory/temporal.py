@@ -59,3 +59,13 @@ def prioritize(rows: list[Claim], now: int, half_life: float, k: int):
     required = [r for r in rows if r.risk]
     optional = [(exp2(-max(0, now - r.recorded) / half_life), r) for r in rows if not r.risk]
     return required, sorted(optional, key=lambda pair: -pair[0])[:k]
+
+
+# ACN-090 · 来源隔离
+# 可信来源由应用维护。可疑记录进入待核查集合，不能被自动编入系统指令，未核实的风险也需要提示人工查看。
+def partition(rows: list[Claim], trusted: set[tuple[str, str]]):
+    accepted, pending = [], []
+    for row in rows:
+        bucket = accepted if (row.owner, row.source) in trusted else pending
+        bucket.append(row)
+    return accepted, pending
