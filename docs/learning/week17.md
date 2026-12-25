@@ -13,3 +13,9 @@
 [models/transformer.py](../../src/aconite/models/transformer.py) · `rms`
 
 RMSNorm 按单个位置的隐藏维度计算尺度，不减均值。分母加入正数防止零向量导致除零。
+
+## Day 115 · ACN-115 位置旋转
+
+[models/transformer.py](../../src/aconite/models/transformer.py) · `rotate`
+
+RoPE 对查询和键使用同一频率表。这里采用相邻成对的布局，与分半布局的权重不可直接混用。

@@ -26,3 +26,17 @@ def rms(x: Vector, gain: Vector, eps: float = 1e-6) -> Vector:
         raise ValueError("需要正的稳定项")
     scale = math.sqrt(dot(x, x) / len(x) + eps)
     return tuple(v / scale * g for v, g in zip(x, gain, strict=True))
+
+
+# ACN-115 · 位置旋转
+# RoPE 对查询和键使用同一频率表。这里采用相邻成对的布局，与分半布局的权重不可直接混用。
+def rotate(x: Vector, position: int, base: float = 10000.0) -> Vector:
+    if not x or len(x) % 2 or position < 0 or base <= 0:
+        raise ValueError("旋转维度、位置或频率基数无效")
+    out = []
+    for i in range(0, len(x), 2):
+        angle = position / base ** (i / len(x))
+        c, s = math.cos(angle), math.sin(angle)
+        a, b = x[i:i + 2]
+        out.extend((a * c - b * s, a * s + b * c))
+    return tuple(out)
