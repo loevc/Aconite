@@ -42,7 +42,7 @@
 | 四 | 15 | [Knowledge Graph](week15.md) | 实体消歧、关系建模和可追溯查询 |
 | 四 | 16 | [Skills System](week16.md) | 技能描述、发现、加载、版本与权限边界 |
 | 五 · 模型与成长 | 17 | [Transformer](week17.md) | 从注意力、位置编码到推理缓存的原理实践 |
-| 五 | 18 | Inference Engineering | 显存预算、吞吐、延迟与推理优化 |
+| 五 | 18 | [Inference Engineering](week18.md) | 显存预算、吞吐、延迟与推理优化 |
 | 五 | 19 | Model Router | 根据任务、能力、成本和可用性选择模型 |
 | 五 | 20 | Agent Learning | 从失败轨迹提取经验，评估候选技能和策略 |
 | 六 · 系统架构 | 21 | Advanced Agent Security | 信任边界、最小权限、隔离、审批与审计 |
