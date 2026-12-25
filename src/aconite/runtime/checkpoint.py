@@ -64,3 +64,14 @@ def operation_id(task: Task) -> str:
     if not task.pending:
         raise ValueError("没有待核实动作")
     return json.dumps([task.key, task.steps, task.pending], separators=(",", ":"))
+
+
+# ACN-069 · 结果未知
+# 查询回执只读执行，不在未知时重试写入。已确认的零用量有效，None 则保留原状态交由人工核查。
+def reconcile(db: sqlite3.Connection, task: Task, lookup) -> Task:
+    used = lookup(operation_id(task))
+    if used is None:
+        return task
+    updated = settle(task, task.pending, used)
+    save(db, updated, "receipt")
+    return updated

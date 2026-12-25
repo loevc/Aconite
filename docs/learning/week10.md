@@ -31,3 +31,9 @@
 [runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `operation_id`
 
 将任务、步骤序号与动作名称共同编码。重启后复用同一标识，只有外部接收方支持去重时才可据此安全重发。
+
+## Day 69 · ACN-069 结果未知
+
+[runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `reconcile`
+
+查询回执只读执行，不在未知时重试写入。已确认的零用量有效，None 则保留原状态交由人工核查。
