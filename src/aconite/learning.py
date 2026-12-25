@@ -63,3 +63,9 @@ def draft(pattern: Pattern, names: frozenset[str], name: str, version: int) -> S
         raise PermissionError("含未知能力")
     return Skill(name, version, pattern.family, (pattern.family,), needs,
                  tuple(f"检查授权与参数后考虑使用 {tool}" for tool in pattern.actions))
+
+
+# ACN-138 · 训练与评估隔离
+# 同一任务的多次轨迹不能同时进入经验提炼与评估。按任务族内的原始任务标识排除重叠，不能只比较轨迹编号。
+def holdout(records: list[Outcome], source_tasks: frozenset[str]) -> list[Outcome]:
+    return [row for row in records if row.task not in source_tasks]

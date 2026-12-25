@@ -25,3 +25,9 @@
 [learning.py](../../src/aconite/learning.py) · `draft`
 
 只对已知工具名和无冲突的重复模式生成草案。历史动作不能直接当成可执行脚本，最低样本量也不能证明因果。
+
+## Day 138 · ACN-138 训练与评估隔离
+
+[learning.py](../../src/aconite/learning.py) · `holdout`
+
+同一任务的多次轨迹不能同时进入经验提炼与评估。按任务族内的原始任务标识排除重叠，不能只比较轨迹编号。
