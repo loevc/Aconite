@@ -29,3 +29,9 @@
 [agents/decision.py](../../src/aconite/agents/decision.py) · 区分直接回答和调用，关联观察结果。
 
 用 model_policy 构建决策函数，比较“现在几点”和“解释时区”。前者可提出 Call，后者可直接 Answer。act 产生 Observation，下一次决策带回结果。提示词只约束输出意图，不能授权。这里先不自动循环。
+
+## Day 6 · ACN-006 Agent Loop
+
+[agents/loop.py](../../src/aconite/agents/loop.py) · 累计调用、重复、重试和时间预算，支持取消。
+
+把 model_policy 返回的决策函数传入 run，阅读每轮决策、行动、观察与终止分支。重试只统计失败，成功但重复的调用另行计数。总步数限制包括直接回答，调用额度用尽后仍可回答。历史不断增长，真实长任务还需要上下文预算。
