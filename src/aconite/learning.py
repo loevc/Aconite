@@ -51,3 +51,15 @@ def patterns(rows: list[Episode]) -> list[Pattern]:
     for r in rows:
         groups[r.family, r.policy, r.actions][int(not r.resolved)].add(r.trace)
     return [Pattern(*key, frozenset(ok), frozenset(bad)) for key, (ok, bad) in groups.items()]
+
+
+# ACN-137 · 提炼候选技能
+# 只对已知工具名和无冲突的重复模式生成草案。历史动作不能直接当成可执行脚本，最低样本量也不能证明因果。
+def draft(pattern: Pattern, names: frozenset[str], name: str, version: int) -> Skill:
+    if len(pattern.support) < 2 or pattern.exceptions or not pattern.actions:
+        raise ValueError("需要更多证据或人工分析反例")
+    needs = frozenset(pattern.actions)
+    if not needs <= names:
+        raise PermissionError("含未知能力")
+    return Skill(name, version, pattern.family, (pattern.family,), needs,
+                 tuple(f"检查授权与参数后考虑使用 {tool}" for tool in pattern.actions))

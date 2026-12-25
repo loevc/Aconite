@@ -19,3 +19,9 @@
 [learning.py](../../src/aconite/learning.py) · `Pattern`、`patterns`
 
 按任务族、策略和动作序列归并。多次重复同一轨迹不增加置信度，失败反例与成功来源同时保存。
+
+## Day 137 · ACN-137 提炼候选技能
+
+[learning.py](../../src/aconite/learning.py) · `draft`
+
+只对已知工具名和无冲突的重复模式生成草案。历史动作不能直接当成可执行脚本，最低样本量也不能证明因果。
