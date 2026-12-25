@@ -31,3 +31,9 @@
 [agents/delegation.py](../../src/aconite/agents/delegation.py) · `Report`、`receive`
 
 发送者身份来自可信调度器。引用必须属于委派集合，已消耗额度由执行器提供，不能由模型自行声明。
+
+## Day 153 · ACN-153 分歧处理
+
+[agents/delegation.py](../../src/aconite/agents/delegation.py) · `consensus`
+
+只聚合回答同一个问题的报告。缺少证据、重复回执或意见分歧时交给人工复核，即使多数一致也不自动执行动作。

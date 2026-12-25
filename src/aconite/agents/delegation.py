@@ -68,3 +68,14 @@ def receive(job: Assignment, sender: str, report: Report, consumed: int) -> Repo
     if not 0 <= consumed <= job.quota or not report.conclusion.strip():
         raise ValueError("结果或计量无效")
     return report
+
+
+# ACN-153 · 分歧处理
+# 只聚合回答同一个问题的报告。缺少证据、重复回执或意见分歧时交给人工复核，即使多数一致也不自动执行动作。
+def consensus(reports: list[Report]) -> str | None:
+    if not reports or any(not r.refs for r in reports):
+        return None
+    if len({r.job_id for r in reports}) != len(reports):
+        raise ValueError("重复报告")
+    answers = {r.conclusion for r in reports}
+    return answers.pop() if len(answers) == 1 else None
