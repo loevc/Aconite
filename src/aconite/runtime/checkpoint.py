@@ -56,3 +56,11 @@ def recover(db: sqlite3.Connection, key: str) -> Task:
     if row is None:
         raise LookupError(key)
     return load(row[0])
+
+
+# ACN-068 · 外部操作标识
+# 将任务、步骤序号与动作名称共同编码。重启后复用同一标识，只有外部接收方支持去重时才可据此安全重发。
+def operation_id(task: Task) -> str:
+    if not task.pending:
+        raise ValueError("没有待核实动作")
+    return json.dumps([task.key, task.steps, task.pending], separators=(",", ":"))

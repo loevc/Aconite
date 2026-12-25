@@ -25,3 +25,9 @@
 [runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `recover`
 
 使用任务键恢复。读取结束即释放事务，不要持有数据库锁等待外部模型或人工确认。
+
+## Day 68 · ACN-068 外部操作标识
+
+[runtime/checkpoint.py](../../src/aconite/runtime/checkpoint.py) · `operation_id`
+
+将任务、步骤序号与动作名称共同编码。重启后复用同一标识，只有外部接收方支持去重时才可据此安全重发。
