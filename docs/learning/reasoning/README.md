@@ -132,3 +132,4 @@
 - [126 · 报错指向 E2，新增读取的却可能是 E1](126-overflow-order.md)
 - [127 · 第一次超出 15，补 15 就够了吗](127-prefix-capacity.md)
 - [128 · 排障指南：收到 context_full 后，先查什么、向谁说明](128-diagnostic-guide.md)
+- [129 · 两批都超过人数门槛，为什么仍能认出一个任务的结果](129-batch-difference.md)
