@@ -27,3 +27,19 @@ def split(document: str, revision: int, text: str, width: int = 400, overlap: in
         yield Chunk(document, revision, start, text[start:start + width])
         if start + width >= len(text):
             break
+
+
+# ACN-093 · 关键词召回
+# 中文按字和相邻双字建立词项，英文保留完整标识符。短词命中可能误报，所以只用于构造候选。
+def terms(text: str) -> set[str]:
+    words = set(re.findall(r"[a-z0-9_]+", text.lower()))
+    for run in re.findall(r"[\u4e00-\u9fff]+", text):
+        words.update(run)
+        words.update(run[i:i + 2] for i in range(len(run) - 1))
+    return words
+
+
+def lexical(query: str, rows: list[Chunk]) -> list[Chunk]:
+    keys = terms(query)
+    scored = [(len(terms(c.text) & keys), c) for c in rows]
+    return [c for score, c in sorted(scored, key=lambda x: -x[0]) if score]

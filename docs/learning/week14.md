@@ -7,3 +7,9 @@
 [memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `Chunk`、`split`
 
 切分时保留文档版本和字符区间，重叠窗口减少跨边界的信息损失。检查步幅避免重叠量等于窗口造成死循环。
+
+## Day 93 · ACN-093 关键词召回
+
+[memory/hybrid.py](../../src/aconite/memory/hybrid.py) · `terms`、`lexical`
+
+中文按字和相邻双字建立词项，英文保留完整标识符。短词命中可能误报，所以只用于构造候选。
