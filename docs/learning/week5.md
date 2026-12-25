@@ -25,3 +25,9 @@
 [context.py](../../src/aconite/context.py) · `rank`
 
 必读材料在前，同级材料按最近加入优先。不同内容复用同一编号会让引用失真，因此明确拒绝。
+
+## Day 33 · ACN-033 有损压缩
+
+[context.py](../../src/aconite/context.py) · `compact`
+
+长记录只取完整首尾行并标明省略。中间可能含关键否定词，必读材料禁止这样裁剪，原件由调用方留存。

@@ -48,3 +48,13 @@ def rank(rows: Iterable[Fragment]) -> list[Fragment]:
     if len({r.ref for r in items}) != len(items):
         raise ValueError("重复来源")
     return sorted(reversed(items), key=lambda r: (r.required, r.priority), reverse=True)
+
+
+# ACN-033 · 有损压缩
+# 长记录只取完整首尾行并标明省略。中间可能含关键否定词，必读材料禁止这样裁剪，原件由调用方留存。
+def compact(row: Fragment) -> Fragment:
+    lines = row.text.splitlines()
+    if row.required or len(lines) < 3:
+        return row
+    short = f"{lines[0]}\n…中间省略，按来源回查…\n{lines[-1]}"
+    return replace(row, text=short) if len(short) < len(row.text) else row
