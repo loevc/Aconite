@@ -199,6 +199,7 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     # 迟到或失败不会撤销已消耗的 Token。用量只统计一次，不跟随时限口径重复分组。
     report["task_tokens"] = _task_tokens(grouped, include_tasks)
     report["tokens_by_transition"] = {name: _token_movement(group) for name, group in by_result.items()}
+    report["improved_added_share"] = _improved_added_share(report["tokens_by_transition"])
     if timely is not None:
         if deadline_ms is not None:
             report["deadline_ms"] = deadline_ms
@@ -242,6 +243,24 @@ def _token_movement(pairs: list[tuple[Trial, Trial]]) -> dict:
         "saved_upper": None if extra_saved is None else saved + extra_saved,
         "delta": added - saved if known == len(pairs) else None,
     }
+
+
+def _improved_added_share(movements: dict[str, dict]) -> dict:
+    """按新增量计算改善组份额。分母可能为零时不报告无条件比例。"""
+    improved = movements["improved"]
+    others = [row for name, row in movements.items() if name != "improved"]
+    a_min, a_max = improved["added_known"], improved["added_upper"]
+    b_min = sum(row["added_known"] for row in others)
+    upper_limits = [row["added_upper"] for row in others]
+    b_max = None if None in upper_limits else sum(upper_limits)
+    if a_min + b_min == 0:
+        status = "zero" if a_max == b_max == 0 else "possibly_zero"
+        return {"denominator": status, "bounds": None}
+
+    # 分子 A 也出现在分母 A+B 中。上下界分别固定同一个 A，避免组合互斥场景。
+    lower = 0.0 if b_max is None else a_min / (a_min + b_max)
+    upper = 1.0 if a_max is None else a_max / (a_max + b_min)
+    return {"denominator": "positive", "bounds": (lower, upper)}
 
 
 def _task_changes(groups: dict[str, list[tuple[Trial, Trial]]],
