@@ -56,6 +56,7 @@ class Policies:
     delta: Callable | None = None
     enqueue: Callable | None = None
     claim: Callable | None = None
+    ack: Callable | None = None
 
 
 class SelectionStopped(Exception):

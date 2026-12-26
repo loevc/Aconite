@@ -64,6 +64,7 @@ def publish(policy: Policies, path: Path, *, interrupt=False):
 CASES = {
     "outbox": (34,), "abort-report": (34,),
     "leased": (34, 35), "takeover": (34, 35),
+    "late-ack": (34, 35, 36), "same-worker": (34, 35, 36),
 }
 
 
@@ -78,6 +79,29 @@ def claim(policy: Policies, path: Path, worker: str, now: int) -> int | None:
         return generation
 
 
+def acknowledge(policy: Policies, path: Path, worker: str, generation: int, now: int) -> bool:
+    if policy.ack is None:
+        raise ValueError("确认投递需要 LAB-36")
+    with store(path) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        result = policy.ack(db, "DB-7", 1, worker, generation, now)
+        if type(result) is not bool:
+            raise ValueError("确认策略必须返回布尔值")
+        return result
+
+
+def race(policy: Policies, path: Path, replacement: str) -> tuple[str, ...]:
+    old = claim(policy, path, "A", 10)
+    new = claim(policy, path, replacement, 15)
+    if old is None or new is None:
+        raise ValueError("无法建立两代租约")
+    late = acknowledge(policy, path, "A", old, 16)
+    current = acknowledge(policy, path, replacement, new, 17)
+    with store(path) as db:
+        sent, generation = db.execute("SELECT sent,generation FROM outbox").fetchone()
+    return (f"旧确认 {late}，新确认 {current}", f"发送标记 {sent}，保留代次 {generation}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with TemporaryDirectory() as root:
         path = Path(root) / "reports.db"
@@ -87,6 +111,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             status = "事务中断"
         else:
             status = "事务完成"
+        if case in ("late-ack", "same-worker"):
+            return race(policy, path, "A" if case == "same-worker" else "B")
         if case in ("leased", "takeover"):
             first = claim(policy, path, "A", 10)
             second = claim(policy, path, "B", 14 if case == "leased" else 15)

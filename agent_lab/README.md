@@ -48,6 +48,7 @@
 | 33 | [恢复后增量写回](lab33_delta.py) | 日志前缀一致性 |
 | 34 | [报告与投递意图一起提交](lab34_enqueue.py) | Transactional Outbox |
 | 35 | [限时领取待发送报告](lab35_claim.py) | 租约与代次 |
+| 36 | [拒绝过期发送者的确认](lab36_ack.py) | 条件更新与代次校验 |
 
 ## 故障演练
 
@@ -129,8 +130,12 @@
 | abort-report | 34 | 提交前模拟故障，重连后两表均为空 |
 | leased | 34、35 | A 在 10 领取，B 在 14 领取失败 |
 | takeover | 34、35 | B 在 15 接管，获得第 2 代租约 |
+| late-ack | 34–36 | B 接管后 A 的迟到确认无效，B 确认成功 |
+| same-worker | 34–36 | 两次进程都叫 A，只有第 2 代可确认 |
 
 ### 报告投递
+
+用 `python -m agent_lab 36` 单练，再比较 `python -m agent_lab practice late-ack` 和 same-worker。新进程在时刻 15 接管，旧回执于 16 到达，新回执于 17 到达。此处模拟回执，重点检查发送端的数据库状态。
 
 用 `python -m agent_lab 35` 单练，再比较 `python -m agent_lab practice leased` 和 takeover。两个发送者通过独立连接按固定顺序争用同一行，租期为 5 个虚拟时间单位。先画出有效区间，再解释为什么领取成功仍不能证明外部接收者只看见一次报告。
 
