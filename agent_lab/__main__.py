@@ -9,7 +9,7 @@ from .memory import Citation, recall, render_quotes, search
 from .planning import CYCLIC, DIAGNOSIS, MISSING, execute
 from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
-from . import catalog, streaming, team
+from . import catalog, journal, streaming, team
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -18,6 +18,7 @@ CLAIMS = {
     "mismatch": (Citation("m4", "logs disk"), Citation("m4", "quota")),
 }
 SCENARIOS = {
+    **{name: {} for name in journal.CASES},
     **{name: {} for name in catalog.CASES},
     **{name: {} for name in streaming.CASES},
     **{name: {} for name in team.CASES},
@@ -48,6 +49,8 @@ SCENARIOS = {
 def lesson_numbers(scenario: str) -> set[int]:
     """导入前按场景筛选，避免不相关的半成品中断联调。"""
     options = SCENARIOS[scenario]
+    if scenario in journal.CASES:
+        return set(journal.CASES[scenario])
     if scenario in catalog.CASES:
         return catalog.lessons(catalog.CASES[scenario])
     if scenario in streaming.CASES:
@@ -139,6 +142,13 @@ def main(command="demo", scenario=None):
             setattr(policies, lesson.HOOK, lesson.solve)
     scenario = scenario or "normal"
     if command in ("demo", "practice"):
+        if scenario in journal.CASES:
+            try:
+                print(*journal.play(policies, scenario), sep="\n")
+            except ValueError as exc:
+                print(exc)
+                return 1
+            return 0
         if scenario in catalog.CASES or scenario in streaming.CASES or scenario in team.CASES:
             try:
                 if scenario in catalog.CASES:

@@ -1,0 +1,38 @@
+"""只测试存储基础设施和场景编排，SQL 补全由各题 check 验收。"""
+
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock
+
+from .journal import Entry, connect, play, read
+from .runtime import Event, Policies
+
+
+class JournalTest(unittest.TestCase):
+    def test_reopen_orders_and_scopes_records(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.db"
+            with connect(path) as db:
+                db.executemany("INSERT INTO journal VALUES (?, ?, ?, ?)", [
+                    ("A", 2, "logs", "中文"), ("B", 1, "disk", "full"), ("A", 1, "status", "off")])
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute("INSERT INTO journal VALUES ('A', 1, 'status', 'on')")
+            with connect(path) as db:
+                self.assertEqual(read(db, "A"), (Entry("A", 1, Event("status", "off")),
+                                                 Entry("A", 2, Event("logs", "中文"))))
+
+    def test_delivery_uses_separate_write_transactions(self):
+        def capture(db, item):
+            self.assertTrue(db.in_transaction)
+            return "observed"
+
+        for case in ("journal", "collision"):
+            append = Mock(side_effect=capture)
+            play(Policies(append=append), case)
+            first, second = append.call_args_list
+            self.assertIsNot(first.args[0], second.args[0])
+            self.assertEqual(first.args[1] == second.args[1], case == "journal")
+            self.assertEqual(first.args[1].task, second.args[1].task)
+            self.assertEqual(first.args[1].seq, second.args[1].seq)

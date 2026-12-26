@@ -49,6 +49,7 @@ class Policies:
     expand: Callable | None = None
     permit: Callable | None = None
     audit: Callable | None = None
+    append: Callable | None = None
 
 
 class SelectionStopped(Exception):

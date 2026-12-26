@@ -41,6 +41,7 @@
 | 26 | [根据观察有界地扩展领域](lab26_expand.py) | 路由表与循环检测 |
 | 27 | [执行前重新检查授权](lab27_permit.py) | 资源授权与有效期 |
 | 28 | [核对执行审计轨迹](lab28_audit.py) | 按步骤关联事件 |
+| 29 | [幂等写入观察日志](lab29_append.py) | SQLite 主键与事务 |
 
 ## 故障演练
 
@@ -108,6 +109,12 @@
 | audit | 25–28 | 日志被拒绝，记录完整，审计无异常 |
 | audit-failure | 25–28 | 已发出日志调用但工具报错，审计仍完整 |
 | audit-gap | 25–28 | 三次调用成功，导出时丢失第 2 步 dispatch，审计异常 |
+| journal | 29 | 重连后重投同一条观察，数据库只保留一行 |
+| collision | 29 | 同一序号收到不同的状态，保留旧值 stopped |
+
+### SQLite 断点恢复
+
+先读 [journal.py](journal.py) 的表结构。用 `python -m agent_lab 29` 单练，再比较 `python -m agent_lab practice journal` 和 collision。单题使用内存数据库，联调用临时文件和独立连接模拟重连。每次命令退出时清理临时目录，练习进度仍由你的源码决定。SQL 由运行时调用，模型只提出动作。
 
 ### 工具发现
 
