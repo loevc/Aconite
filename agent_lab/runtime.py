@@ -1,0 +1,82 @@
+"""固定样本只覆盖演示路径，练习策略通过钩子接入。"""
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+
+@dataclass(frozen=True)
+class Event:
+    tool: str
+    value: str
+
+
+@dataclass
+class Policies:
+    decode: Callable | None = None
+    allow: Callable | None = None
+    repeat: Callable | None = None
+    report: Callable | None = None
+    window: Callable | None = None
+    retry: Callable | None = None
+
+
+@dataclass
+class Run:
+    events: list[Event] = field(default_factory=list)
+    attempts: list[str] = field(default_factory=list)
+    result: str = "步数耗尽"
+
+
+SAMPLES = {"status": "stopped", "logs": "no space", "disk": "100%"}
+SCRIPT = {
+    None: ('{"tool":"status"}', "status"),
+    Event("status", "stopped"): ('{"tool":"logs"}', "logs"),
+    Event("logs", "no space"): ('{"tool":"disk"}', "disk"),
+    Event("disk", "100%"): ('{"finish":true}', None),
+}
+
+
+def run(policy: Policies, *, decide=None, failures=None, limit=6) -> Run:
+    """decide 接收观察快照，返回原始决策。failures 按工具注入一次故障。"""
+    state = Run()
+    pending = dict(failures or {})
+    for _ in range(limit):
+        history = tuple(state.events)
+        view = policy.window(history, 2) if policy.window else history
+        if decide is None:
+            pair = SCRIPT.get(view[-1] if view else None)
+            if pair is None:
+                state.result = "无匹配脚本"
+                break
+            raw, tool = pair
+        else:
+            if not policy.decode:
+                raise ValueError("自定义决策需要解码器")
+            raw = decide(view)
+        if policy.decode:
+            try:
+                tool = policy.decode(raw)
+            except ValueError:
+                state.result = "决策无效"
+                break
+        if tool is None:
+            state.result = policy.report(history) if policy.report else "脚本结束"
+            break
+        if policy.allow and not policy.allow(tool, frozenset(SAMPLES)):
+            state.result = "策略拒绝"
+            break
+        if type(tool) is not str or tool not in SAMPLES:
+            state.result = "无此模拟工具"
+            break
+        if policy.repeat and policy.repeat(tuple(state.attempts), tool, 2):
+            state.result = "重复调用"
+            break
+        state.attempts.append(tool)
+        error = pending.pop(tool, None)
+        if error:
+            if policy.retry and policy.retry(error, state.attempts.count(tool), 2):
+                continue
+            state.result = "工具失败"
+            break
+        state.events.append(Event(tool, SAMPLES[tool]))
+    return state
