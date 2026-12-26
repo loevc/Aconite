@@ -7,6 +7,17 @@ from decimal import Decimal
 from math import isfinite
 
 
+def _valid_amount(value: Decimal | int) -> bool:
+    # 先判断有限性，再比较大小，避免把 NaN 送入 Decimal 的有序比较。
+    if type(value) is int:
+        return value >= 0
+    return isinstance(value, Decimal) and value.is_finite() and value >= 0
+
+
+def _valid_count(value: int) -> bool:
+    return type(value) is int and value >= 0
+
+
 @dataclass(frozen=True)
 class Candidate:
     model: str
@@ -21,7 +32,8 @@ class Candidate:
 
     def __post_init__(self):
         if (not 0 <= self.quality <= 1 or not isfinite(self.latency_ms) or self.latency_ms < 0
-                or min(self.input_per_million, self.output_per_million) < 0):
+                or not _valid_count(self.context)
+                or not _valid_amount(self.input_per_million) or not _valid_amount(self.output_per_million)):
             raise ValueError("模型画像无效")
 
 
@@ -38,17 +50,18 @@ class Demand:
     local_only: bool = True
 
     def __post_init__(self):
-        if (self.inputs < 0 or self.outputs <= 0 or not 0 <= self.quality <= 1
-                or not isfinite(self.deadline_ms) or self.deadline_ms <= 0 or self.budget < 0):
+        if (not _valid_count(self.inputs) or not _valid_count(self.outputs) or self.outputs == 0
+                or not 0 <= self.quality <= 1 or not isfinite(self.deadline_ms)
+                or self.deadline_ms <= 0 or not _valid_amount(self.budget)):
             raise ValueError("路由请求越界")
 
 
 # ACN-129 · 费用预估
 # 输入和输出可能独立计价。统一按每百万 Token 的同币种价格估算，真实费用还可能涉及缓存折扣和计费粒度。
 def price(c: Candidate, inputs: int, outputs: int) -> Decimal:
-    if min(inputs, outputs) < 0:
-        raise ValueError("用量不能为负")
-    return (inputs * c.input_per_million + outputs * c.output_per_million) / 1_000_000
+    if not _valid_count(inputs) or not _valid_count(outputs):
+        raise ValueError("用量必须为非负整数")
+    return (Decimal(inputs) * c.input_per_million + Decimal(outputs) * c.output_per_million) / 1_000_000
 
 
 # ACN-130 · 解释拒绝
@@ -78,8 +91,10 @@ def rank(models: list[Candidate], d: Demand) -> list[Candidate]:
 # ACN-132 · 有界回退
 # 仅在明确可重试的推理失败后重选。时间和预算必须扣除已经发生的开销，无法确认费用时先停止。
 def fallback(models: list[Candidate], d: Demand, tried: set[str],
-             spent: Decimal, elapsed_ms: float) -> Candidate:
-    if spent < 0 or elapsed_ms < 0:
+             spent: Decimal | None, elapsed_ms: float) -> Candidate:
+    if spent is None:
+        raise ValueError("回退前需要确认已发生的费用")
+    if not _valid_amount(spent) or not isfinite(elapsed_ms) or elapsed_ms < 0:
         raise ValueError("无效扣减")
     remaining = replace(d, deadline_ms=d.deadline_ms - elapsed_ms, budget=d.budget - spent)
     for c in rank(models, remaining):

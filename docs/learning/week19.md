@@ -40,6 +40,8 @@
 
 仅在明确可重试的推理失败后重选。时间和预算必须扣除已经发生的开销，无法确认费用时先停止。
 
+[第 163 轮](reasoning/163-finite-routing.md)区分零费用、计数缺失和无效金额。使用有限非负的 Decimal 或整数表示金额。
+
 ## Day 133 · ACN-133 实际费用
 
 [models/router.py](../../src/aconite/models/router.py) · `settle`
