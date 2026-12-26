@@ -2,11 +2,11 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
+from fractions import Fraction
 from math import isfinite
 from statistics import mean
 
 from .telemetry import GenerationCounts, Trace, generation_counts
-
 # ACN-050 · 评估已有记录中的任务、版本、目标证据和实际行为。未知成本不补零。
 @dataclass(frozen=True)
 class Outcome:
@@ -291,19 +291,50 @@ def _length_transitions(before: list[str], after: list[str]) -> dict:
     return {"transitions": table, **bounds}
 
 
+def _change_direction(lower: int | Fraction, upper: int | Fraction) -> str:
+    if lower > 0:
+        return "increased"
+    if upper < 0:
+        return "decreased"
+    if lower == upper == 0:
+        return "unchanged"
+    return "unresolved"
+
+
+def _task_length_change(tasks: list[str], before: list[str], after: list[str]) -> dict:
+    """同一批配对先按任务归组，每个任务贡献一次比例区间。任务标识只供受信评估方查看。"""
+    groups = defaultdict(list)
+    for task, old, new in zip(tasks, before, after, strict=True):
+        groups[task].append((old, new))
+
+    by_task = {}
+    lower = upper = Fraction(0)
+    for task, rows in groups.items():
+        old = _length_bounds([a for a, _ in rows])
+        new = _length_bounds([b for _, b in rows])
+        low = new["lower"] - old["upper"]
+        high = new["upper"] - old["lower"]
+        size = len(rows)
+        # 先保留精确分数，避免不同分母的变化恰好抵消时，被舍入误差判成增加或减少。
+        lower += Fraction(low, size)
+        upper += Fraction(high, size)
+        by_task[task] = {
+            "trials": size, "delta_trials": (low, high), "delta_rate": (low / size, high / size),
+            "direction": _change_direction(low, high),
+        }
+    count = len(groups)
+    return {
+        "tasks": count, "by_task": by_task, "direction": _change_direction(lower, upper),
+        "delta_rate": (float(lower / count), float(upper / count)),
+    }
+
+
 def _length_change(before: list[str], after: list[str]) -> dict:
     """输入按试次一一对应。用计数判断方向，展示时才换算成相同分母的比例。"""
     old, new = _length_bounds(before), _length_bounds(after)
     lower = new["lower"] - old["upper"]
     upper = new["upper"] - old["lower"]
-    if lower > 0:
-        direction = "increased"
-    elif upper < 0:
-        direction = "decreased"
-    elif lower == upper == 0:
-        direction = "unchanged"
-    else:
-        direction = "unresolved"
+    direction = _change_direction(lower, upper)
     total = len(before)
     return {
         "baseline": old, "candidate": new, "direction": direction,
@@ -348,6 +379,7 @@ def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> di
             groups["neither"].append(pair)
 
     report = _length_change(baseline, candidate)
+    report["task_weighted"] = _task_length_change([task for task, _ in keys], baseline, candidate)
     # 全部试次仍保留在主报告。没有共同调用时，不能把无可比数据写成没有变化。
     report["both_invoked"] = _length_change(shared_before, shared_after) if shared_before else None
     report["outcomes_by_invocation"] = {name: _transitions(group) for name, group in groups.items()}

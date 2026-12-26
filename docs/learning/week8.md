@@ -68,3 +68,5 @@
 [第 191 轮](reasoning/191-shared-model-trials.md)分开观察全量和两版都进入过模型的试次，并按是否进入模型核对任务评估结果。
 
 [第 192 轮](reasoning/192-regression-overlap.md)在评估退化的试次内核对新增长度限制。共同出现只能提供排查线索。
+
+[第 193 轮](reasoning/193-task-length-weight.md)并列计算全量试次与任务等权的长度限制变化，保留每个任务的配对数和变化区间。

@@ -196,3 +196,4 @@
 - [190 · 截断总数没有变化，哪些试次换了结果](190-length-transitions.md)
 - [191 · 截断少了，是否只是因为更少任务进入模型](191-shared-model-trials.md)
 - [192 · 新增截断和评估退化发生在同一对试次上吗](192-regression-overlap.md)
+- [193 · 截断少了一次，为什么每个任务平均反而更容易触及限制](193-task-length-weight.md)
