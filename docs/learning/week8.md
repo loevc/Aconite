@@ -74,3 +74,5 @@
 [第 194 轮](reasoning/194-task-coverage.md)为共同调用和退化子组保留任务覆盖率与任务内配对数，区分未入组和无变化。
 
 [第 195 轮](reasoning/195-task-regressions.md)区分出现过退化的任务与净下降的任务。成功率对照显式传入 include_tasks=True 才返回任务明细。
+
+[第 196 轮](reasoning/196-exact-score.md)用精确分数计算任务等权成功率变化，避免中间舍入让持平的版本通过严格改善条件。

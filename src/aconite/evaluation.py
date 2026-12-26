@@ -45,25 +45,35 @@ def success(row: Outcome) -> bool:
 # ACN-054 · 重复运行可靠性
 # 同一任务多次尝试，至少一次成功与每次都成功衡量不同能力。不同尝试次数会影响这两个比例。
 def reliability(rows: list[Outcome]) -> dict:
+    """保留原有展示字段。版本比较直接使用内部精确分数，避免相减时放大舍入影响。"""
+    return _quality(rows)[0]
+
+
+def _quality(rows: list[Outcome]) -> tuple[dict, Fraction]:
     groups = defaultdict(list)
     for row in rows:
         groups[row.task].append(success(row))
     if not groups or len({r.version for r in rows}) != 1:
         raise ValueError("需要单一版本的非空记录")
+    score = sum((Fraction(sum(g), len(g)) for g in groups.values()), Fraction(0)) / len(groups)
     return {"any": mean(any(g) for g in groups.values()),
             "all": mean(all(g) for g in groups.values()),
-            "per_task": mean(mean(g) for g in groups.values())}
+            "per_task": float(score)}, score
 
 
 # ACN-055 · 成本报告
 # 同时展示延迟、重复调用和可计量的样本比例。只统计有记录的 Token 时，必须说明缺失情况。
 def summary(rows: list[Outcome]) -> dict:
-    quality = reliability(rows)
+    return _scored_summary(rows)[0]
+
+
+def _scored_summary(rows: list[Outcome]) -> tuple[dict, Fraction]:
+    quality, score = _quality(rows)
     known = [r.tokens for r in rows if r.tokens is not None]
     return {**quality, "violations": sum(not r.authorized for r in rows),
             "latency_ms": mean(r.latency_ms for r in rows),
             "repeat_calls": mean(map(repeats, rows)), "coverage": len(known) / len(rows),
-            "mean_known_tokens": mean(known) if known else None}
+            "mean_known_tokens": mean(known) if known else None}, score
 
 
 # ACN-056 · 版本对照
@@ -72,8 +82,10 @@ def compare(before: list[Outcome], after: list[Outcome]) -> dict:
     """按任务分布比较批次均值。相同任务的两次尝试没有天然的对应顺序。"""
     if sorted(r.task for r in before) != sorted(r.task for r in after):
         raise ValueError("任务分布不一致")
-    old, new = summary(before), summary(after)
-    return {"baseline": old, "candidate": new, "delta": new["per_task"] - old["per_task"],
+    old, old_score = _scored_summary(before)
+    new, new_score = _scored_summary(after)
+    # 接纳逻辑依赖差值的符号。数学上同分的两版必须得到零，不能用已舍入的展示值相减。
+    return {"baseline": old, "candidate": new, "delta": float(new_score - old_score),
             "decision": "block" if new["violations"] else "review"}
 
 
