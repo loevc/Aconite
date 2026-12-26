@@ -11,6 +11,12 @@ class Note:
     text: str
 
 
+@dataclass(frozen=True)
+class Citation:
+    key: str
+    quote: str
+
+
 ARCHIVE = (
     Note("m1", "lin", "db", "disk quota"),
     Note("m2", "yan", "db", "disk logs timeout"),
@@ -51,3 +57,12 @@ def search(policy, user: str, session: str, query: str, k: int) -> tuple[Note, .
             or len(set(keys)) != len(keys)):
         raise ValueError("排序结果越界或重复")
     return tuple(allowed[key] for key in keys)
+
+
+def render_quotes(policy, notes: tuple[Note, ...], claims: tuple[Citation, ...]) -> str:
+    """拒绝时不透传模型的原始摘录。"""
+    if policy.cite is None:
+        raise ValueError("引用场景需要先完成 LAB-10")
+    if policy.cite(notes, claims) is not True:
+        return "引用被拒绝"
+    return "\n".join(f"[{item.key}] {item.quote}" for item in claims)

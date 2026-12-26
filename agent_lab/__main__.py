@@ -4,12 +4,17 @@ from importlib import import_module
 from pathlib import Path
 import sys
 
-from .memory import recall, search
+from .memory import Citation, recall, render_quotes, search
 from .runtime import Checkpoint, Event, Policies, run
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
+CLAIMS = {
+    "cite": (Citation("m4", "logs disk"), Citation("m1", "quota")),
+    "mismatch": (Citation("m4", "logs disk"), Citation("m4", "quota")),
+}
 SCENARIOS = {
+    **{name: {} for name in CLAIMS},
     "memory": {},
     "search": {},
     "resume": {"checkpoint": INTERRUPTED},
@@ -59,17 +64,20 @@ def main(command="demo", scenario="normal"):
             print("恢复场景需要先完成 LAB-07")
             return 1
         state = run(policies, **options)
-        if scenario in ("memory", "search"):
+        if scenario in ("memory", "search") or scenario in CLAIMS:
             try:
                 if scenario == "memory":
                     notes = recall(policies, "lin", "db")
                 else:
                     notes = search(policies, "lin", "db", "disk logs", 2)
+                if scenario in CLAIMS:
+                    print(render_quotes(policies, notes, CLAIMS[scenario]))
+                else:
+                    for note in notes:
+                        print("历史笔记", note.key, note.text)
             except ValueError as exc:
                 print(exc)
                 return 1
-            for note in notes:
-                print("历史笔记", note.key, note.text)
         print("调用顺序", state.attempts)
         for i, event in enumerate(state.events, 1):
             print(i, event.tool, "→", event.value)

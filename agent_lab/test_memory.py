@@ -3,11 +3,26 @@
 import unittest
 from unittest.mock import Mock
 
-from .memory import ARCHIVE, recall, search
+from .__main__ import CLAIMS
+from .memory import ARCHIVE, recall, render_quotes, search
 from .runtime import Policies
 
 
 class MemoryTest(unittest.TestCase):
+    def test_citation_gate_uses_only_retrieved_notes(self):
+        policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
+                          rank=Mock(return_value=("m4", "m1")), cite=Mock(return_value=True))
+        notes = search(policy, "lin", "db", "disk logs", 2)
+        result = render_quotes(policy, notes, CLAIMS["cite"])
+        policy.cite.assert_called_once_with((ARCHIVE[3], ARCHIVE[0]), CLAIMS["cite"])
+        self.assertEqual(result, "[m4] logs disk\n[m1] quota")
+
+    def test_rejected_quotes_are_not_echoed(self):
+        for decision in (False, None, 1):
+            policy = Policies(cite=Mock(return_value=decision))
+            result = render_quotes(policy, (ARCHIVE[3], ARCHIVE[0]), CLAIMS["mismatch"])
+            self.assertEqual(result, "引用被拒绝")
+
     def test_ranker_only_sees_selected_candidates(self):
         policy = Policies(visible=Mock(return_value=("m1", "m4")),
                           rank=Mock(return_value=("m4",)))

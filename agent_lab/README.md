@@ -20,7 +20,8 @@
 | 07 | [恢复跨中断的步数预算](lab07_remaining.py) | 消息消费与重投 |
 | 08 | [按用户和会话隔离记忆](lab08_visible.py) | 缓存键与数据权限 |
 | 09 | [对候选记忆做 Top-K 排序](lab09_rank.py) | 倒排检索与稳定排序 |
-| 后续 | 引用校验、回放评估 | 来源追踪、回归验证 |
+| 10 | [核对摘录与原始来源](lab10_cite.py) | 外键与字段一致性 |
+| 后续 | 回放评估 | 回归验证 |
 
 ## 故障演练
 
@@ -39,12 +40,16 @@
 | tight | 07 | 总上限降至四步，有三条证据但没机会提交报告 |
 | memory | 08 | 只显示 lin 在 db 会话的 m1、m4、m5，当前观察仍从 status 开始 |
 | search | 08、09 | 查询 disk logs，依次得到 m4、m1 |
+| cite | 08–10 | 两段历史摘录分别指向 m4、m1 |
+| mismatch | 08–10 | 第二段误引 m4，整组摘录被拒绝，现场观察仍保留 |
 
 ### 历史和现场冲突时
 
 运行 `python -m agent_lab 08`，通过后执行 `python -m agent_lab practice memory`。对照 [内存归档](memory.py) 逐条说明选择依据。历史 m5 写着 running，本次 status 得到 stopped。旧记录可以帮助提出假设，不能替换当前工单的证据。此阶段仅展示两组数据，不把归档注入模型或 LAB-04。
 
 单练检索时用 `python -m agent_lab 09`。联调用 `python -m agent_lab practice search`。如果把排序提前到权限过滤之前，m2 和 m3 都会挤进前两名。此时再过滤，合法候选 m4 和 m1 都丢失了。检索器接收哪些数据会直接影响召回率。
+
+用 `python -m agent_lab 10` 单练引用校验，再比较 `python -m agent_lab practice cite` 和 `python -m agent_lab practice mismatch`。两次只有一个 ID 改变。尝试构造一条每个词都在原文里、顺序却被调换的摘录，检查你的判断。这里的引用只保证文本可回查，未验证语义或时效。
 
 ### 中断后还能做什么
 
