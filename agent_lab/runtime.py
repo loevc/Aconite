@@ -72,6 +72,7 @@ class Policies:
     route: Callable | None = None
     match: Callable | None = None
     verdict: Callable | None = None
+    consume: Callable | None = None
 
 
 class SelectionStopped(Exception):

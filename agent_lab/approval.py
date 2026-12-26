@@ -1,11 +1,16 @@
 """诊断报告的人工介入演练，身份和时钟由本地场景注入。"""
 
 from dataclasses import dataclass, replace
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from src.aconite.runtime.human import decide, pause, resume
+from src.aconite.runtime.human import Ticket, decide, pause, resume
 from src.aconite.runtime.state import Phase, Task
 
+from .outbox import Interrupted, store
 from .runtime import Event, Policies, run
+from .team import Delivery
 
 
 @dataclass(frozen=True)
@@ -21,11 +26,64 @@ class Source:
 
 
 CASES = {
+    "once": (34, 49, 50, 51, 52),
+    "review-rollback": (34, 49, 50, 51, 52),
     **{name: (49, 50, 51) for name in (
         "approve", "decline", "review-expired", "review-stale", "review-revoked", "wrong-reviewer")},
     "summary-only": (49,), "review-logs": (49,), "outside": (49,),
     "snapshot": (49, 50), "edited": (49, 50), "retarget": (49, 50),
 }
+
+
+REVIEWS = """
+CREATE TABLE reviews (
+    id TEXT PRIMARY KEY NOT NULL, task TEXT NOT NULL, version INTEGER NOT NULL,
+    reviewer TEXT NOT NULL, payload TEXT NOT NULL, expires REAL NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0, 1))
+);
+"""
+
+
+def register(db, ticket: Ticket):
+    db.execute("INSERT INTO reviews VALUES (?, ?, ?, ?, ?, ?, 0)",
+               (ticket.id, ticket.key, ticket.version, ticket.reviewer, ticket.payload, ticket.expires))
+
+
+def consume_once(policy: Policies, path: Path, ticket: Ticket, now: float, interrupt: bool) -> str:
+    with store(path) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if policy.consume(db, ticket, now) is not True:
+            db.rollback()
+            return "拒绝消费"
+        action = json.loads(ticket.payload)
+        if action["destination"] != "local" or not db.in_transaction:
+            raise ValueError("投递目标或事务状态错误")
+        item = Delivery(ticket.key, ticket.version, action["body"], tuple(action["refs"]), 1)
+        policy.enqueue(db, item)
+        if not db.in_transaction:
+            raise ValueError("入队策略提前结束了事务")
+        if interrupt:
+            raise Interrupted
+        return "消费并入队"
+
+
+def replay_approval(policy: Policies, ticket: Ticket, now: float, fault: bool) -> tuple[str, ...]:
+    if policy.consume is None or policy.enqueue is None:
+        raise ValueError("审批消费需要 LAB-34、52")
+    with TemporaryDirectory() as root:
+        path = Path(root) / "approval.db"
+        with store(path) as db:
+            db.executescript(REVIEWS)
+            register(db, ticket)
+        try:
+            first = consume_once(policy, path, ticket, now, fault)
+        except Interrupted:
+            first = "模拟中断"
+        second = consume_once(policy, path, ticket, now + 1, False)
+        with store(path) as db:
+            used = db.execute("SELECT used FROM reviews").fetchone()[0]
+            pending = db.execute("SELECT count(*) FROM outbox WHERE sent=0").fetchone()[0]
+        return (f"第一次 {first}，第二次 {second}", f"消费标记 {used}，待投递 {pending}")
 
 
 def classify(events: tuple[Event, ...]) -> tuple[Source, ...]:
@@ -81,4 +139,7 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         updated = resume(current, decision, now, lambda _: allowed)
     except (RuntimeError, PermissionError, TimeoutError) as exc:
         raise ValueError("项目运行时拒绝本次恢复") from exc
-    return lines + (f"工单 {updated.phase.value}，版本 {updated.version}",)
+    lines += (f"工单 {updated.phase.value}，版本 {updated.version}",)
+    if 52 in CASES[case] and updated.phase == Phase.RUNNING:
+        lines += replay_approval(policy, ticket, now, case == "review-rollback")
+    return lines

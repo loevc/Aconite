@@ -9,6 +9,38 @@ from .runtime import Event, Policies
 
 
 class ApprovalTest(unittest.TestCase):
+    def test_consumption_and_delivery_share_rollback_boundary(self):
+        for case, snapshots in (("once", [0, 1]), ("review-rollback", [0, 0])):
+            observed = []
+
+            def probe(db, ticket, now):
+                self.assertTrue(db.in_transaction)
+                observed.append(db.execute("SELECT used FROM reviews").fetchone()[0])
+                if len(observed) == 2 and case == "once":
+                    return False
+                db.execute("UPDATE reviews SET used=1")
+                return True
+
+            def enqueue(db, item):
+                self.assertTrue(db.in_transaction)
+                self.assertEqual((item.ticket, item.version, item.refs), ("DB-7", 2, (1, 2, 3)))
+                self.assertEqual(item.body, "stopped，no space，100%")
+                db.execute("INSERT INTO reports VALUES ('DB-7',2,'fixture','[]')")
+                db.execute("INSERT INTO outbox(ticket,version) VALUES ('DB-7',2)")
+
+            policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),
+                              verdict=Mock(return_value="resume"), consume=probe, enqueue=enqueue)
+            lines = play(policy, case)
+            self.assertEqual(observed, snapshots)
+            self.assertEqual(lines[-1], "消费标记 1，待投递 1")
+
+    def test_invalid_snapshot_never_reaches_outbox(self):
+        policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=False),
+                          consume=Mock(), enqueue=Mock())
+        play(policy, "once")
+        policy.consume.assert_not_called()
+        policy.enqueue.assert_not_called()
+
     def test_approved_and_declined_transitions(self):
         for case, verdict, phase in (("approve", "resume", "running"), ("decline", "cancel", "cancelled")):
             policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),

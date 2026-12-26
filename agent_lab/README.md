@@ -64,6 +64,7 @@
 | 49 | [决定何时暂停等待人工复核](lab49_route.py) | 权限边界与风险分级 |
 | 50 | [审批快照与恢复动作比对](lab50_match.py) | JSON 类型与值语义 |
 | 51 | [解释人工决定并恢复工单](lab51_verdict.py) | 状态机守卫与实时授权 |
+| 52 | [一次性消费批准并入队](lab52_consume.py) | 条件更新与事务发件箱 |
 
 ## 故障演练
 
@@ -188,8 +189,12 @@
 | review-expired | 49–51 | 在时刻 20 恢复，已到期，返回 renew |
 | review-stale | 49–51 | 任务版本已改变，返回 stale |
 | review-revoked | 49–51 | 暂停期间撤权，返回 denied |
+| once | 34、49–52 | 连续两次消费同一批准，第二次被拒绝 |
+| review-rollback | 34、49–52 | 入队后提交前中断，第二次成功，最终只保留一条任务 |
 
 ### 人工介入
+
+用 `python -m agent_lab 52` 单练，比较 `python -m agent_lab practice once` 和 review-rollback。审批消费和报告入队共用一个 SQLite 事务，报告内容来自已批准的快照。报告版本取快照版本 2，内存里的任务恢复后为版本 3。演练仅在临时库中重放两次消费请求，假设期间权限不变，不模拟跨进程的任务状态持久化。
 
 单练 `python -m agent_lab 51`，再比较 `python -m agent_lab practice approve` 和 review-expired、review-stale、review-revoked。场景用固定身份模拟已认证入口，在时刻 12 作出决定，通常在 15 恢复。运行时再次校验允许执行的转换，renew 只表示需要新申请，不会自动批准。
 
