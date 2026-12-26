@@ -54,6 +54,7 @@
 | 39 | [关联乱序工具响应](lab39_correlate.py) | RPC 调用 ID |
 | 40 | [组装角色消息](lab40_messages.py) | 结构化 DTO 与不可信正文 |
 | 41 | [保留完整工具回合](lab41_trim.py) | 上下文预算与连续后缀 |
+| 42 | [判断模型响应是否可执行](lab42_accept.py) | 协议解析与业务验收 |
 
 ## 故障演练
 
@@ -149,8 +150,14 @@
 | noisy-log | 39、40 | 日志含换行与伪造的角色字段，输出仍只有五条消息 |
 | trim | 39–41 | 预算 17，丢弃旧状态回合，完整保留并行调用 |
 | too-large | 39–41 | 预算 16，最新回合也放不下，停止推理 |
+| model-loop | 01、39–42 | 打印四轮消息，依次读取 status、logs、disk |
+| model-length | 01、39–42 | 第二轮动作完整但生成被截断，停在 status |
+| model-unknown | 01、39–42 | 第二轮缺少停止原因，拒绝交付 |
+| model-switch | 01、39–42 | 第二轮模型标识改变，拒绝交付 |
 
 ### 工具结果如何进入下一轮模型输入
+
+用 `python -m agent_lab 42` 单练，再运行 `python -m agent_lab practice model-loop`。脚本只看实际送入的消息，构造本地响应字节，交由仓库 [Ollama 客户端解析器](../src/aconite/llm/client.py) 处理，无网络连接。预算 19 只容纳两个完整工具回合。观察第四轮输入已无 status，但 LAB-04 的报告仍可引用它。模型标识、用量和停止原因均为模拟值。该场景由 LAB-41 独立裁剪，不加载 LAB-05。
 
 单练 `python -m agent_lab 41`，再比较 `python -m agent_lab practice trim` 和 too-large。系统与问题占 5 个单位，预留输出 4 个单位，两个回合分别占 5 和 8。这里采用固定教学费用，不代表真实模型的分词结果。
 

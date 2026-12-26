@@ -4,11 +4,38 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from .dialogue import CALLS, RESULTS, NOISY, SYSTEM, Message, play
+from src.aconite.llm.response import DoneReason
+
+from .dialogue import CALLS, RESULTS, NOISY, SYSTEM, Message, offline_reply, play
 from .runtime import Policies
 
 
 class DialogueTest(unittest.TestCase):
+    def test_real_parser_reads_recorded_stop_reasons(self):
+        view = (Message("tool", "stopped", "call-1", "status"),)
+        for case, reason in (("model-loop", DoneReason.STOP), ("model-length", DoneReason.LENGTH),
+                             ("model-unknown", DoneReason.UNKNOWN)):
+            reply = offline_reply(view, case, 2)
+            self.assertEqual(reply.done_reason, reason)
+            self.assertEqual(json.loads(reply.content), {"tool": "logs"})
+        self.assertEqual(offline_reply(view, "model-switch", 2).model_name, "other")
+
+    def test_invalid_turn_never_reaches_decoder(self):
+        policy = Policies(decode=Mock(return_value="status"), trim=Mock(return_value=0),
+                          messages=Mock(side_effect=[(), (Message("tool", "stopped", "call-1", "status"),)]),
+                          correlate=Mock(return_value=()), accept=Mock(side_effect=["first", ValueError()]))
+        lines = play(policy, "model-length")
+        policy.decode.assert_called_once_with("first")
+        self.assertEqual(lines[-2:], ("调用顺序 ['status']", "模型回合无效"))
+        self.assertIn("响应 lab length", lines)
+
+    def test_model_uses_rendered_view_not_hidden_events(self):
+        policy = Policies(decode=Mock(side_effect=["status", None]), trim=Mock(return_value=0),
+                          messages=Mock(side_effect=[(), (Message("tool", "100%", "x", "disk"),)]),
+                          correlate=Mock(return_value=()), accept=Mock(side_effect=["first", "second"]))
+        play(policy, "model-loop")
+        self.assertEqual(json.loads(policy.accept.call_args.args[0].content), {"finish": True})
+
     def test_trim_before_rendering_preserves_complete_tool_batch(self):
         policy = Policies(correlate=Mock(return_value=RESULTS[::-1]), trim=Mock(return_value=1),
                           messages=Mock(return_value=()))
