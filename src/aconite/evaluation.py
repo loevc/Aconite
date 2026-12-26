@@ -118,3 +118,23 @@ def pair_trials(before: list[Trial], after: list[Trial]) -> list[tuple[Trial, Tr
         if old.outcome.expected != candidate[key].outcome.expected:
             raise ValueError("同一试次的目标证据不一致")
     return [(old, candidate[key]) for key, old in baseline.items()]
+
+
+# 推演 159 · 试次等权与任务等权。保留 compare 的质量门槛，另列逐次变化供人工复盘。
+def compare_trials(before: list[Trial], after: list[Trial]) -> dict:
+    """比较完整的配对批次。仅候选成功表示评估差异，不能据此认定发生了在线回退。"""
+    pairs = pair_trials(before, after)
+    report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
+    transitions = {"both_success": 0, "improved": 0, "regressed": 0, "both_failed": 0}
+    for old, new in pairs:
+        was_successful = success(old.outcome)
+        is_successful = success(new.outcome)
+        if was_successful:
+            key = "both_success" if is_successful else "regressed"
+        else:
+            key = "improved" if is_successful else "both_failed"
+        transitions[key] += 1
+
+    # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
+    net = transitions["improved"] - transitions["regressed"]
+    return {**report, "transitions": transitions, "per_trial_delta": net / len(pairs)}
