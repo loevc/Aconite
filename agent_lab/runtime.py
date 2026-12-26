@@ -61,6 +61,7 @@ class Policies:
     backoff: Callable | None = None
     correlate: Callable | None = None
     messages: Callable | None = None
+    trim: Callable | None = None
 
 
 class SelectionStopped(Exception):

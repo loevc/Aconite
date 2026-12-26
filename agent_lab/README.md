@@ -53,6 +53,7 @@
 | 38 | [计算下一次重投时刻](lab38_backoff.py) | 指数退避与绝对截止时间 |
 | 39 | [关联乱序工具响应](lab39_correlate.py) | RPC 调用 ID |
 | 40 | [组装角色消息](lab40_messages.py) | 结构化 DTO 与不可信正文 |
+| 41 | [保留完整工具回合](lab41_trim.py) | 上下文预算与连续后缀 |
 
 ## 故障演练
 
@@ -146,8 +147,12 @@
 | swapped | 39 | 两个调用的工具名对调，拒绝整批 |
 | messages | 39、40 | 依次显示系统、用户、助手提议与两条工具消息 |
 | noisy-log | 39、40 | 日志含换行与伪造的角色字段，输出仍只有五条消息 |
+| trim | 39–41 | 预算 17，丢弃旧状态回合，完整保留并行调用 |
+| too-large | 39–41 | 预算 16，最新回合也放不下，停止推理 |
 
 ### 工具结果如何进入下一轮模型输入
+
+单练 `python -m agent_lab 41`，再比较 `python -m agent_lab practice trim` 和 too-large。系统与问题占 5 个单位，预留输出 4 个单位，两个回合分别占 5 和 8。这里采用固定教学费用，不代表真实模型的分词结果。
 
 用 `python -m agent_lab 40` 单练，比较 `python -m agent_lab practice messages` 和 noisy-log。这里的 Message 是教学协议，终端每行展示一个 JSON 对象。检查外层 role 的实际值，区分日志中的文字与真正的系统指令。角色隔离不能保证模型一定忽略错误指令。
 
