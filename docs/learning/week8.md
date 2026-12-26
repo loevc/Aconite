@@ -64,3 +64,5 @@
 [第 189 轮](reasoning/189-length-delta.md)在配对试次上计算候选减基线的长度限制变化范围。区间包含零时保留持平的可能。
 
 [第 190 轮](reasoning/190-length-transitions.md)逐对计算新增、消失与改变的试次数范围。两种相反变化的上界未必能同时实现。
+
+[第 191 轮](reasoning/191-shared-model-trials.md)分开观察全量和两版都进入过模型的试次，并按是否进入模型核对任务评估结果。

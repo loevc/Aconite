@@ -325,4 +325,24 @@ def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> di
         counts = _execution_counts(set(keys), batch.trace_ids, batch.traces)
         return [_length_evidence(counts[key]) for key in keys]
 
-    return _length_change(states(before), states(after))
+    baseline, candidate = states(before), states(after)
+    # 共同分母必须按同一个试次选取。分别删除零调用行会破坏原先的配对关系。
+    groups = {name: [] for name in ("both", "baseline_only", "candidate_only", "neither")}
+    shared_before, shared_after = [], []
+    for pair, old, new in zip(pairs, baseline, candidate, strict=True):
+        if old != "no_model" and new != "no_model":
+            groups["both"].append(pair)
+            shared_before.append(old)
+            shared_after.append(new)
+        elif old != "no_model":
+            groups["baseline_only"].append(pair)
+        elif new != "no_model":
+            groups["candidate_only"].append(pair)
+        else:
+            groups["neither"].append(pair)
+
+    report = _length_change(baseline, candidate)
+    # 全部试次仍保留在主报告。没有共同调用时，不能把无可比数据写成没有变化。
+    report["both_invoked"] = _length_change(shared_before, shared_after) if shared_before else None
+    report["outcomes_by_invocation"] = {name: _transitions(group) for name, group in groups.items()}
+    return report
