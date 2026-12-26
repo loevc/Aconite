@@ -43,3 +43,11 @@
 [evaluation.py](../../src/aconite/evaluation.py) · `compare`
 
 只比较任务与尝试次数相同的批次。遇到越权先阻断，其他变化留给人工结合成本审阅，不自动发布。
+
+## 进阶阅读 · 同一任务的多次尝试如何对应
+
+仅有任务名和尝试次数时，沿用上面的批次比较。若评估方在运行前分配了两版共享的试次标识，可进一步使用 [pair_trials 与 compare_trials](../../src/aconite/evaluation.py#L83)。
+
+1. [先核对试次](reasoning/158-trial-identity.md)，确认每个任务下的标识唯一、两侧集合相同、目标证据一致。
+2. [再解释改善与退化](reasoning/159-paired-delta.md)，区分每个任务一票和每次尝试一票。
+3. [最后单独观察时限](reasoning/160-paired-deadline.md)，仅在计时范围一致且适用同一截止值时使用 deadline_ms。时限统计不会更改原有发布判断。
