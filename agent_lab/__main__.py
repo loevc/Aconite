@@ -38,21 +38,50 @@ SCENARIOS = {
 }
 
 
+def lesson_numbers(scenario: str) -> set[int]:
+    """导入前按场景筛选，避免不相关的半成品中断联调。"""
+    options = SCENARIOS[scenario]
+    if "plan" in options:
+        if options["plan"] != DIAGNOSIS:
+            return {13}
+        numbers = {2, 3, 4, 12, 13}
+        if options.get("isolate"):
+            numbers.add(14)
+    else:
+        numbers = {1, 2, 3, 4, 5}
+        if "checkpoint" in options:
+            numbers.add(7)
+        if scenario == "replay":
+            numbers.update((6, 11))
+        if scenario in ("memory", "search") or scenario in CLAIMS:
+            numbers.add(8)
+        if scenario == "search" or scenario in CLAIMS:
+            numbers.add(9)
+        if scenario in CLAIMS:
+            numbers.add(10)
+    if "failures" in options:
+        numbers.add(6)
+    return numbers
+
+
 def main(command="demo", scenario="normal"):
     if scenario not in SCENARIOS or (scenario != "normal" and command != "practice"):
         print("可用场景 python -m agent_lab practice", " | ".join(SCENARIOS))
         return 2
     policies = Policies()
     paths = sorted(Path(__file__).parent.glob("lab[0-9][0-9]_*.py"))
-    if command not in ("demo", "practice", "next"):
+    if command == "practice":
+        numbers = lesson_numbers(scenario)
+        paths = [p for p in paths if int(p.name[3:5]) in numbers]
+    elif command not in ("demo", "next"):
         paths = [p for p in paths if p.name[3:5] == command]
         if not paths:
             print("请使用 demo、practice、next 或两位题号")
             return 2
     if command != "demo":
         for path in paths:
-            lesson = import_module(f".{path.stem}", __package__)
             try:
+                lesson = import_module(f".{path.stem}", __package__)
                 lesson.check()
             except NotImplementedError:
                 print("待补全", path.name)
