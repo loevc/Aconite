@@ -6,6 +6,8 @@
 
 ## 每次有 20 分钟时
 
+隔一段时间回来，运行 `python -m agent_lab progress` 汇总全部单题，或用 `python -m agent_lab progress audit` 只看审计场景涉及的题目，含可选策略。命令逐题导入模块并执行公开验收，不运行演练或保存进度。统计反映当前代码，出现未通过时返回非零，只有待补全时仍可正常查看。单题与 next 的待补全退出码仍为 1。
+
 1. 在仓库根目录运行 `python -m agent_lab`，看一次完整轨迹。再用 `python -m agent_lab next` 定位首道未通过题。
 2. 打开对应编号的 Python 文件，先预测示例和边界，再写 TODO。每题的 check 函数是公开验收，用 `python -m agent_lab 01` 单独运行。尚未动笔会显示待补全并返回非零。
 3. 补一个自己的反例，解释如果漏掉这条检查，下一步会出现什么错误。通过后用 `python -m agent_lab practice` 联调默认诊断，或在后面追加下表的场景名，再跑 next。单题通过只代表公开样例满足要求。

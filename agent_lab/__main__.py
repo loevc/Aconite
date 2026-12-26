@@ -2,6 +2,7 @@
 
 from importlib import import_module
 from pathlib import Path
+import re
 import sys
 
 from .memory import Citation, recall, render_quotes, search
@@ -78,35 +79,65 @@ def lesson_numbers(scenario: str) -> set[int]:
     return numbers
 
 
-def main(command="demo", scenario="normal"):
-    if scenario not in SCENARIOS or (scenario != "normal" and command != "practice"):
+def lesson_paths(folder: Path) -> list[tuple[int, Path]]:
+    items = []
+    for path in folder.glob("lab*.py"):
+        match = re.fullmatch(r"lab([0-9]{2,})_.+\.py", path.name)
+        if match:
+            items.append((int(match[1]), path))
+    return sorted(items)
+
+
+def check_lesson(path: Path):
+    try:
+        lesson = import_module(f".{path.stem}", __package__)
+        lesson.check()
+    except NotImplementedError:
+        print("待补全", path.name)
+        return "pending", None
+    except Exception as exc:
+        print("未通过", path.name, type(exc).__name__, exc)
+        return "failed", None
+    print("通过", path.name)
+    return "passed", lesson
+
+
+def main(command="demo", scenario=None):
+    if scenario is not None and (scenario not in SCENARIOS or command not in ("practice", "progress")):
         print("可用场景 python -m agent_lab practice", " | ".join(SCENARIOS))
         return 2
     policies = Policies()
-    paths = sorted(Path(__file__).parent.glob("lab[0-9][0-9]_*.py"))
-    if command == "practice":
+    paths = lesson_paths(Path(__file__).parent)
+    if command == "practice" or (command == "progress" and scenario is not None):
+        scenario = scenario or "normal"
         numbers = lesson_numbers(scenario)
-        paths = [p for p in paths if int(p.name[3:5]) in numbers]
-    elif command not in ("demo", "next"):
-        paths = [p for p in paths if p.name[3:5] == command]
+        paths = [(n, p) for n, p in paths if n in numbers]
+    elif command not in ("demo", "next", "progress"):
+        paths = [(n, p) for n, p in paths if f"{n:02d}" == command]
         if not paths:
-            print("请使用 demo、practice、next 或两位题号")
+            print("请使用 demo、practice、next、progress 或题号")
             return 2
+    if command == "progress":
+        counts = dict(passed=0, pending=0, failed=0)
+        first = None
+        for number, path in paths:
+            status, _ = check_lesson(path)
+            counts[status] += 1
+            if first is None and status != "passed":
+                first = number
+        print(f"共 {len(paths)} 题，通过 {counts['passed']}，待补全 {counts['pending']}，未通过 {counts['failed']}")
+        if first is not None:
+            print(f"建议单练 python -m agent_lab {first:02d}")
+        return int(counts["failed"] > 0)
     if command != "demo":
-        for path in paths:
-            try:
-                lesson = import_module(f".{path.stem}", __package__)
-                lesson.check()
-            except NotImplementedError:
-                print("待补全", path.name)
-                if command == "practice":
-                    continue
+        for _, path in paths:
+            status, lesson = check_lesson(path)
+            if status == "pending" and command == "practice":
+                continue
+            if status != "passed":
                 return 1
-            except Exception as exc:
-                print("未通过", path.name, type(exc).__name__, exc)
-                return 1
-            print("通过", path.name)
             setattr(policies, lesson.HOOK, lesson.solve)
+    scenario = scenario or "normal"
     if command in ("demo", "practice"):
         if scenario in catalog.CASES or scenario in streaming.CASES or scenario in team.CASES:
             try:
@@ -171,5 +202,5 @@ if __name__ == "__main__":
     if not __debug__:
         sys.exit("公开验收依赖 assert，请关闭 Python 优化模式")
     if len(sys.argv) > 3:
-        sys.exit("用法 python -m agent_lab [题号|next|demo|practice] [场景]")
+        sys.exit("用法 python -m agent_lab [题号|next|demo|practice|progress] [场景]")
     sys.exit(main(*sys.argv[1:]))
