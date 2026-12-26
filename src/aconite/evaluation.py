@@ -151,7 +151,8 @@ def _transitions(pairs: list[tuple[Trial, Trial]],
 # 推演 159、160 · 保留任务等权评分，另外展示试次等权变化和同一时限下的交付变化。
 def compare_trials(before: list[Trial], after: list[Trial], *,
                    deadline_ms: float | None = None,
-                   trial_deadlines_ms: dict[TrialKey, float] | None = None) -> dict:
+                   trial_deadlines_ms: dict[TrialKey, float] | None = None,
+                   include_tasks: bool = False) -> dict:
     """统一时限与按 (任务, 试次) 指定的时限二选一。两侧计时范围须一致，达到截止值即超时。"""
     if deadline_ms is not None and trial_deadlines_ms is not None:
         raise ValueError("不能同时指定统一时限和逐次时限")
@@ -171,16 +172,39 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     # 在计算均值之前核对每一行的延迟，保留可诊断的失败原因。
     timely = _transitions(pairs, deadlines) if deadlines is not None else None
     report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
+    grouped = defaultdict(list)
+    for pair in pairs:
+        grouped[pair[0].outcome.task].append(pair)
+    report["task_changes"] = _task_changes(grouped, None, include_tasks)
     if timely is not None:
         if deadline_ms is not None:
             report["deadline_ms"] = deadline_ms
         else:
             report["deadline_scope"] = "per_trial"
         report["timely_transitions"] = timely
+        report["timely_task_changes"] = _task_changes(grouped, deadlines, include_tasks)
 
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
     net = transitions["improved"] - transitions["regressed"]
     return {**report, "transitions": transitions, "per_trial_delta": net / len(pairs)}
+
+
+def _task_changes(groups: dict[str, list[tuple[Trial, Trial]]],
+                  deadlines: dict[TrialKey, float] | None, include_tasks: bool) -> dict:
+    """区分出现过退化和净下降。只有显式请求时才把任务标识加入成功率报告。"""
+    affected = declined = 0
+    details = {}
+    for task, pairs in groups.items():
+        transitions = _transitions(pairs, deadlines)
+        net = transitions["improved"] - transitions["regressed"]
+        affected += int(transitions["regressed"] > 0)
+        declined += int(net < 0)
+        if include_tasks is True:
+            details[task] = {"trials": len(pairs), "transitions": transitions, "delta": net / len(pairs)}
+    result: dict = {"tasks": len(groups), "with_regressions": affected, "net_declines": declined}
+    if include_tasks is True:
+        result["by_task"] = details
+    return result
 
 
 def _execution_counts(keys: set[TrialKey], trace_ids: dict[TrialKey, str],
