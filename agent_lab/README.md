@@ -89,6 +89,7 @@
 | 74 | [处理改口、撤销条件和取消](lab74_revise.py) | 增量更新与终止语义 |
 | 75 | [决定追问、执行或停止](lab75_clarify.py) | 对话预算与唯一目标校验 |
 | 76 | [选择有能力完成请求的模型](lab76_eligible.py) | 上下文容量和输出限制 |
+| 77 | [按成本和时限排列候选](lab77_shortlist.py) | 输入输出分别计价与稳定排序 |
 
 ## 故障演练
 
@@ -271,8 +272,13 @@
 | clarify-conflict | 72–75 | 用户指定不存在的组合，报告冲突 |
 | model-short | 76 | swift 和 steady 可用，plain 不支持工具 |
 | model-long | 76 | 长输入只剩 steady，不能省掉输出空间 |
+| model-fast | 76、77 | 两者都可用，优先 swift |
+| model-cheap | 76、77 | 预算只允许 steady |
+| model-tight | 76、77 | 金额和时间无法同时满足 |
 
 ### 模型路由
+
+单练 `python -m agent_lab 77`，再比较 `python -m agent_lab practice model-fast`、model-cheap 和 model-tight。swift 输入输出单价为 2 和 3 点，steady 为 1 和 2 点。每次候选报价均按输出上限计算，时间估计不保证实际响应一定按时到达。
 
 单练 `python -m agent_lab 76`，比较 `python -m agent_lab practice model-short` 和 model-long。目录中的模型名、计价点数和时间均为离线教学数据。为简化比较，所有模型使用相同的分词方式，每次请求都预留 20 个输出 token。
 

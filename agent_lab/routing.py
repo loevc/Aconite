@@ -5,6 +5,35 @@ from dataclasses import dataclass
 from .runtime import Policies
 
 CASES = {"model-short": (76,), "model-long": (76,)}
+LIMITS = {"model-fast": (220, 80), "model-cheap": (120, 80), "model-tight": (120, 79)}
+CASES.update({case: (76, 77) for case in LIMITS})
+
+
+@dataclass(frozen=True)
+class Quote:
+    name: str
+    points: int
+    ms: int
+
+
+# 每个输入 token 点数、每个输出 token 点数、预计响应毫秒数
+RATES = {"swift": (2, 3, 30), "steady": (1, 2, 80)}
+
+
+def shortlist(policy, names, tokens, budget, remaining):
+    if policy.shortlist is None:
+        raise ValueError("需要 LAB-77")
+    quotes = tuple(Quote(name, tokens * RATES[name][0] + 20 * RATES[name][1], RATES[name][2])
+                   for name in names)
+    ranked = policy.shortlist(quotes, budget, remaining)
+    by_name = {q.name: q for q in quotes}
+    if not isinstance(ranked, tuple) or any(type(n) is not str or n not in by_name for n in ranked):
+        raise ValueError("模型超出候选范围")
+    if len(set(ranked)) != len(ranked):
+        raise ValueError("重复报价")
+    if any(by_name[n].points > budget or by_name[n].ms > remaining for n in ranked):
+        raise ValueError("报价超限")
+    return tuple(by_name[n] for n in ranked)
 
 
 @dataclass(frozen=True)
@@ -37,4 +66,9 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         model = catalog[name]
         if not TOOLS <= model.features or model.context < tokens + 20 or model.max_output < 20:
             raise ValueError("模型无法承载请求")
-    return (f"input={tokens} reserve=20", "eligible=" + ",".join(names))
+    trace = (f"input={tokens} reserve=20", "eligible=" + ",".join(names))
+    if case in LIMITS:
+        budget, remaining = LIMITS[case]
+        ranked = shortlist(policy, names, tokens, budget, remaining)
+        trace += (f"budget={budget} ms={remaining}", "ranked=" + ",".join(q.name for q in ranked))
+    return trace

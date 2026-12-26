@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .routing import MODELS, TOOLS, play
+from .routing import MODELS, TOOLS, Quote, play
 from .runtime import Policies
 
 
@@ -17,3 +17,16 @@ class RoutingTests(TestCase):
         for names in (("plain",), ("swift",), ("steady", "steady"), ("other",), []):
             with self.assertRaises(ValueError):
                 play(Policies(eligible=Mock(return_value=names)), "model-long")
+
+    def test_quote_inputs(self):
+        policy = Policies(eligible=Mock(return_value=("swift", "steady")),
+                          shortlist=Mock(side_effect=[("steady",), ()]))
+        self.assertEqual(play(policy, "model-cheap")[-1], "ranked=steady")
+        policy.shortlist.assert_called_with((Quote("swift", 220, 30), Quote("steady", 120, 80)), 120, 80)
+        self.assertEqual(play(policy, "model-tight")[-1], "ranked=")
+
+    def test_reject_unaffordable_route(self):
+        for ranked in (("plain",), ("swift",), ("steady",)):
+            with self.assertRaises(ValueError):
+                play(Policies(eligible=Mock(return_value=("swift", "steady")),
+                              shortlist=Mock(return_value=ranked)), "model-tight")
