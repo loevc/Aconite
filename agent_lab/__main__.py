@@ -7,7 +7,21 @@ import sys
 from .runtime import Policies, run
 
 
-def main(command="demo"):
+SCENARIOS = {
+    "normal": {},
+    "timeout": {"failures": {"logs": "timeout"}},
+    "denied": {"failures": {"logs": "denied"}},
+    "repeat": {"decide": lambda _: '{"tool":"status"}'},
+    "write": {"decide": lambda _: '{"tool":"restart"}'},
+    "early": {"decide": lambda _: '{"finish":true}'},
+    "invalid": {"decide": lambda _: '{"finish":1}'},
+}
+
+
+def main(command="demo", scenario="normal"):
+    if scenario not in SCENARIOS or (scenario != "normal" and command != "practice"):
+        print("可用场景 python -m agent_lab practice", " | ".join(SCENARIOS))
+        return 2
     policies = Policies()
     paths = sorted(Path(__file__).parent.glob("lab[0-9][0-9]_*.py"))
     if command not in ("demo", "practice", "next"):
@@ -31,7 +45,12 @@ def main(command="demo"):
             print("通过", path.name)
             setattr(policies, lesson.HOOK, lesson.solve)
     if command in ("demo", "practice"):
-        state = run(policies)
+        options = SCENARIOS[scenario]
+        if "decide" in options and not policies.decode:
+            print("自定义决策场景需要先完成 LAB-01")
+            return 1
+        state = run(policies, **options)
+        print("调用顺序", state.attempts)
         for i, event in enumerate(state.events, 1):
             print(i, event.tool, "→", event.value)
         print(state.result, "尝试次数", len(state.attempts))
@@ -41,4 +60,6 @@ def main(command="demo"):
 if __name__ == "__main__":
     if not __debug__:
         sys.exit("公开验收依赖 assert，请关闭 Python 优化模式")
+    if len(sys.argv) > 3:
+        sys.exit("用法 python -m agent_lab [题号|next|demo|practice] [场景]")
     sys.exit(main(*sys.argv[1:]))
