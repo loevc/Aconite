@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from .memory import Citation, recall, render_quotes, search
-from .planning import DIAGNOSIS, execute
+from .planning import CYCLIC, DIAGNOSIS, MISSING, execute
 from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
 
@@ -17,6 +17,8 @@ CLAIMS = {
 }
 SCENARIOS = {
     "plan": {"plan": DIAGNOSIS},
+    "cycle": {"plan": CYCLIC},
+    "missing": {"plan": MISSING},
     "plan-timeout": {"plan": DIAGNOSIS, "failures": {"disk": "timeout"}},
     **{name: {} for name in CLAIMS},
     "memory": {},

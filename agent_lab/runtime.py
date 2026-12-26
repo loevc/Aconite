@@ -33,6 +33,7 @@ class Policies:
     cite: Callable | None = None
     regressions: Callable | None = None
     ready: Callable | None = None
+    validate: Callable | None = None
 
 
 @dataclass

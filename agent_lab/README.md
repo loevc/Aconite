@@ -23,6 +23,7 @@
 | 10 | [核对摘录与原始来源](lab10_cite.py) | 外键与字段一致性 |
 | 11 | [回放故障并查找轨迹差异](lab11_regressions.py) | 表驱动回归测试 |
 | 12 | [调度就绪节点](lab12_ready.py) | 依赖图与任务队列 |
+| 13 | [提前拒绝无效计划](lab13_validate.py) | 拓扑排序与配置校验 |
 
 ## 故障演练
 
@@ -46,8 +47,12 @@
 | replay | 11、06 | 并排比较正常、超时和拒绝三次运行的预期与实测轨迹 |
 | plan | 12 | status → disk → logs，最后提交报告 |
 | plan-timeout | 12、06 | disk 首次超时，成功重试后才继续 logs |
+| cycle | 13 | logs 与 disk 相互依赖，零次调用 |
+| missing | 13 | logs 依赖未声明的 network，零次调用 |
 
 ### 从固定脚本切换到依赖图
+
+运行 `python -m agent_lab 13` 后，分别试 `python -m agent_lab practice cycle` 与 `python -m agent_lab practice missing`。两张图都有可执行的 status，但计划应整体拒绝。错误图可以单独练，不依赖 LAB-12。仅内置的合法诊断图在 LAB-13 尚未完成时可直接调度。
 
 先运行 `python -m agent_lab 12`，再比较 `python -m agent_lab practice plan` 与默认演示。[诊断计划](planning.py) 把磁盘与日志设为两个独立检查，都依赖状态。运行时每轮选就绪队列的第一个，串行执行。两者同时就绪不保证并发。
 

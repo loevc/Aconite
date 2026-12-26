@@ -3,11 +3,30 @@
 import unittest
 from unittest.mock import Mock
 
-from .planning import DIAGNOSIS, execute
+from .planning import CYCLIC, DIAGNOSIS, MISSING, execute
 from .runtime import Policies, run
 
 
 class PlanTest(unittest.TestCase):
+    def test_preflight_rejects_before_first_decision(self):
+        for plan, verdict in [(CYCLIC, "cycle"), (MISSING, "missing")]:
+            policy = Policies(validate=Mock(return_value=verdict), ready=Mock(), allow=Mock())
+            result = execute(policy, plan)
+            policy.validate.assert_called_once_with(plan)
+            self.assertEqual(result.result, "计划拒绝 " + verdict)
+            self.assertEqual((result.steps, result.attempts), (0, []))
+            policy.ready.assert_not_called()
+            policy.allow.assert_not_called()
+
+    def test_custom_plan_requires_explicit_verdict(self):
+        for validate in [None, Mock(return_value=True), Mock(return_value="unknown")]:
+            with self.subTest(validate=validate), self.assertRaises(ValueError):
+                execute(Policies(validate=validate), CYCLIC)
+
+    def test_valid_plan_enters_scheduler(self):
+        policy = Policies(validate=Mock(return_value="ok"), ready=Mock(return_value=("status",)))
+        self.assertEqual(execute(policy, DIAGNOSIS, limit=1).attempts, ["status"])
+
     def test_scheduler_sees_full_history_and_report_uses_execution_order(self):
         policy = Policies(ready=Mock(side_effect=[("status",), ("disk", "logs"), ("logs",)]),
                           decode=Mock(), window=Mock(), report=Mock(return_value="ok"))
