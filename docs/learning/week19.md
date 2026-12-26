@@ -71,3 +71,5 @@
 [第 174 轮](reasoning/174-approved-budget.md)区分输出预留、报价金额与复核时获批的预算。三个比较可以给出不同结论。
 
 [第 175 轮](reasoning/175-cost-floor.md)解释如何用已知费用下界证明超支。计数缺失时仍不能据此计算回退余额。
+
+需要响应与费用时直接选择 [complete_quoted_with_usage](reasoning/176-quoted-result.md)。旧入口仍只返回响应，两者共用同一条实现路径。

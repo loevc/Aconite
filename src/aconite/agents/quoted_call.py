@@ -1,7 +1,7 @@
 """带报价的单次模型调用。受信应用负责当前权限和目标配置，本模块不做自动回退。"""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from time import monotonic_ns
 
@@ -19,6 +19,19 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
                     remaining: Demand, meters: dict[str, Meter],
                     authorize: Callable[[RequestQuote], bool], trace: Trace,
                     events: list[SecurityEvent]) -> LLMResponse:
+    """保留只返回响应的接口。需要核算摘要时直接选择 complete_quoted_with_usage。"""
+    return complete_quoted_with_usage(
+        quoted, client, current=current, target=target, models=models, remaining=remaining,
+        meters=meters, authorize=authorize, trace=trace, events=events,
+    ).reply
+
+
+def complete_quoted_with_usage(
+    quoted: RequestQuote, client: LLMClient, *,
+    current: MessageSnapshot, target: Destination, models: list[Candidate],
+    remaining: Demand, meters: dict[str, Meter],
+    authorize: Callable[[RequestQuote], bool], trace: Trace, events: list[SecurityEvent],
+) -> "QuotedResult":
     """仅显式调用时发起一次推理。调用方需独占客户端配置，并在授权时复核材料与当前任务。
 
     remaining.deadline_ms 是进入本函数时的余量。调用前的排队时间由上游扣除。
@@ -51,9 +64,10 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
 
     # 模型段已完成，任务却可能到期。按入口时钟结算时间，避免遗漏复核与解析开销。
     # 保留对应本次调用的用量证据，阻止调用方沿正常返回路径使用迟到的正文。
-    if (monotonic_ns() - started) / 1_000_000 >= remaining.deadline_ms:
-        raise LateQuotedReply(reconcile_usage(approved, reply))
-    return reply
+    usage = reconcile_usage(approved, reply)
+    if (monotonic_ns() - started) / 1_000_000 >= approved.demand.deadline_ms:
+        raise LateQuotedReply(usage)
+    return QuotedResult(reply, usage)
 
 
 @dataclass(frozen=True)
@@ -88,6 +102,14 @@ class UsageVariance:
         if self.settled_cost is None:
             return None
         return self.settled_cost - self.estimated_cost
+
+
+@dataclass(frozen=True)
+class QuotedResult:
+    """单次调用的响应和费用。默认展示省略正文，序列化时仍须显式筛选字段。"""
+
+    reply: LLMResponse = field(repr=False)
+    usage: UsageVariance
 
 
 class LateQuotedReply(TimeoutError):
