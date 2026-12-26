@@ -89,6 +89,7 @@ class Policies:
     reliability: Callable | None = None
     gate: Callable | None = None
     trip: Callable | None = None
+    admit: Callable | None = None
 
 
 class SelectionStopped(Exception):

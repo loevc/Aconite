@@ -4,7 +4,15 @@ from dataclasses import dataclass
 
 from .runtime import Policies, run
 
-CASES = {"trip-logs": (68,), "trip-disk": (68,)}
+CASES = {"trip-logs": (68,), "trip-disk": (68,),
+         "half-race": (68, 69), "half-expiry": (68, 69)}
+
+
+@dataclass(frozen=True)
+class Circuit:
+    until: int | None = None
+    probe: str | None = None
+    expires: int | None = None
 
 
 @dataclass(frozen=True)
@@ -34,4 +42,20 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if type(opened) is not bool:
         raise ValueError("熔断决策必须为布尔值")
     trace = tuple(f"{s.at} {s.tool} {s.outcome}" for s in samples)
-    return trace + (f"{tool} open={opened}",)
+    trace += (f"{tool} open={opened}",)
+    if 69 not in CASES[case]:
+        return trace
+    if policy.admit is None:
+        raise ValueError("需要 LAB-69")
+    state = Circuit(13) if opened else Circuit()
+    requests = ((12, "early"), (13, "A"), (13, "B"))
+    if case == "half-expiry":
+        requests += ((15, "C"),)
+    for now, key in requests:
+        action = policy.admit(state, now)
+        if action not in ("call", "block", "probe"):
+            raise ValueError("无效准入动作")
+        if action == "probe":
+            state = Circuit(state.until, key, now + 2)
+        trace += (f"{now} {key} {action}",)
+    return trace

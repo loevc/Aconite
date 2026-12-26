@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .breaker import history, play
+from .breaker import Circuit, history, play
 from .runtime import Policies
 
 
@@ -18,3 +18,17 @@ class BreakerTests(TestCase):
     def test_invalid_trip(self):
         with self.assertRaisesRegex(ValueError, "布尔"):
             play(Policies(trip=Mock(return_value=1)), "trip-logs")
+
+    def test_probe_reservation(self):
+        policy = Policies(trip=Mock(return_value=True),
+                          admit=Mock(side_effect=["block", "probe", "block", "probe"]))
+        self.assertEqual(play(policy, "half-expiry")[-4:],
+                         ("12 early block", "13 A probe", "13 B block", "15 C probe"))
+        self.assertEqual([c.args for c in policy.admit.call_args_list],
+                         [(Circuit(13), 12), (Circuit(13), 13),
+                          (Circuit(13, "A", 15), 13), (Circuit(13, "A", 15), 15)])
+
+    def test_closed_circuit(self):
+        policy = Policies(trip=Mock(return_value=False), admit=Mock(return_value="call"))
+        self.assertEqual(play(policy, "half-race")[-1], "13 B call")
+        policy.admit.assert_called_with(Circuit(), 13)
