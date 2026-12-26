@@ -5,11 +5,27 @@ import unittest
 from unittest.mock import AsyncMock, Mock
 
 from .dialogue import Call, Result
-from .parallel import BATCH, Probe, exercise
+from .parallel import BATCH, Outcome, Probe, exercise
 from .runtime import Policies
 
 
 class ParallelTest(unittest.IsolatedAsyncioTestCase):
+    async def test_timeout_not_counted_as_evidence(self):
+        policy = Policies(timed=AsyncMock(return_value=Outcome(BATCH[0], None)))
+        lines = await exercise(policy, "single-timeout")
+        self.assertIn("可用观察 []", lines[-1])
+        self.assertEqual(policy.timed.await_args.args[2], 0.05)
+
+    async def test_batch_keeps_unaffected_observations(self):
+        async def fixed_batch(calls, invoke, limit):
+            self.assertEqual(limit, 2)
+            return (await invoke(calls[0]), await invoke(calls[1]))
+
+        policy = Policies(batch=fixed_batch, timed=AsyncMock(side_effect=[
+            Outcome(BATCH[0], None), Outcome(BATCH[1], Result("b", "disk", "100%"))]))
+        lines = await exercise(policy, "slow-batch")
+        self.assertIn("可用观察 ['b']", lines[-1])
+
     async def test_probe_reports_actual_overlap(self):
         probe = Probe()
         logs = asyncio.create_task(probe.invoke(BATCH[0]))

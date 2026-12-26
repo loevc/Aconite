@@ -57,6 +57,7 @@
 | 42 | [判断模型响应是否可执行](lab42_accept.py) | 协议解析与业务验收 |
 | 43 | [统计被拒绝回合的用量](lab43_usage.py) | 缺失值与对账 |
 | 44 | [限制异步工具并发](lab44_batch.py) | Semaphore 与完成顺序 |
+| 45 | [隔离单个工具超时](lab45_timeout.py) | 超时来源与资源释放 |
 
 ## 故障演练
 
@@ -162,8 +163,12 @@
 | serial | 44 | 四条调用，并发峰值 1 |
 | parallel | 44 | 同一批调用，峰值 2，按完成顺序交接 |
 | ordered | 39、44 | 并发执行后按原始调用顺序交接 |
+| single-timeout | 45 | 调用 a 等待超时，无可用观察，活跃数归零 |
+| slow-batch | 44、45 | a 超时后仍保留 b、c、d 三条观察 |
 
 ### 异步工具执行
+
+单练 `python -m agent_lab 45`，再比较 `python -m agent_lab practice single-timeout` 和 slow-batch。a 等待一个永远不会置位的事件，期限为 50 毫秒。看超时列表、实际收到取消的列表和仍在运行的调用数。此处使用事件循环的真实时间，所有工具都支持协作取消。
 
 单练 `python -m agent_lab 44`，再比较 `python -m agent_lab practice serial`、parallel 和 ordered。这里实际创建 asyncio 协程，工具从内存读取结果。日志工具比其他工具多让出几次执行权，便于观察完成顺序与调用顺序的差异。验收关注真实并发峰值和探针记录，避免把某一次调度顺序写死在代码中。
 
