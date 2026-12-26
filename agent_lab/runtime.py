@@ -52,6 +52,7 @@ class Policies:
     append: Callable | None = None
     advance: Callable | None = None
     atomic: Callable | None = None
+    restore: Callable | None = None
 
 
 class SelectionStopped(Exception):

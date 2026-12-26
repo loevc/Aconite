@@ -44,6 +44,7 @@
 | 29 | [幂等写入观察日志](lab29_append.py) | SQLite 主键与事务 |
 | 30 | [按预期版本推进工单](lab30_advance.py) | 乐观锁与受影响行数 |
 | 31 | [将观察与版本原子提交](lab31_atomic.py) | 事务边界与异常传播 |
+| 32 | [跨进程恢复运行时检查点](lab32_restore.py) | 事件重放与序号校验 |
 
 ## 故障演练
 
@@ -118,8 +119,12 @@
 | commit-step | 29–31 | 写入序号 1，版本与日志条数都为 1 |
 | rollback | 29–31 | 跳到序号 2，预期版本 1 不匹配，回滚日志 |
 | write-fault | 29–31 | 在日志写入与版本更新之间抛异常，重连后两者均为 0 |
+| restart-db | 07、32 | 子进程写入两条观察后退出，恢复后只新增 disk 调用 |
+| damaged-db | 07、32 | 版本为 2 但缺少第一条记录，拒绝恢复 |
 
 ### SQLite 断点恢复
+
+用 `python -m agent_lab 32` 单练，再比较 `python -m agent_lab practice restart-db` 与 damaged-db。独立子进程使用固定样本写入临时库，退出后主进程在同一读事务中读取版本和日志。该场景可跳过 LAB-29 至 31。成功样本只有已完成的工具步骤，不涉及崩溃中的未决调用，恢复后的新增观察仅保留在内存中。
 
 用 `python -m agent_lab 31` 单练，验收使用独立探针表模拟两个写入回调。联调时比较 `python -m agent_lab practice commit-step`、rollback 与 write-fault。观察编号从 1 开始，编号 n 只能基于版本 n−1 追加。两个失败场景都不应留下孤立记录，但一个正常返回 stale，另一个通过异常退出事务。
 

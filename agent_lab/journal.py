@@ -4,9 +4,11 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
-from .runtime import Event, Policies, run
+from .runtime import Checkpoint, Event, Policies, run
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,7 @@ def version(db, task: str) -> int | None:
 
 
 CASES = {
+    "restart-db": (7, 32), "damaged-db": (7, 32),
     "journal": (29,), "collision": (29,), "stale": (30,), "refresh": (30,),
     "commit-step": (29, 30, 31), "rollback": (29, 30, 31), "write-fault": (29, 30, 31),
 }
@@ -103,7 +106,30 @@ def compete(policy: Policies, path: Path, refresh: bool) -> tuple[str, ...]:
                 f"最终版本 {version(left, 'DB-7')}")
 
 
+def recover(policy: Policies, path: Path, gap: bool) -> tuple[str, ...]:
+    if policy.restore is None or policy.remaining is None:
+        raise ValueError("跨进程恢复需要 LAB-07、32")
+    subprocess.run([sys.executable, "-m", "agent_lab.seed_journal", str(path.resolve()),
+                    "gap" if gap else "normal"], cwd=Path(__file__).resolve().parent.parent,
+                   check=True, timeout=15)
+    with connect(path) as db, db:
+        db.execute("BEGIN")
+        head, rows = version(db, "DB-7"), read(db, "DB-7")
+    try:
+        checkpoint = policy.restore("DB-7", head, rows, 4)
+    except ValueError:
+        return ("检查点校验失败，未恢复",)
+    if not isinstance(checkpoint, Checkpoint):
+        raise ValueError("恢复策略必须返回 Checkpoint")
+    state = run(policy, checkpoint=checkpoint, limit=4)
+    new_calls = state.attempts[len(checkpoint.attempts):]
+    return (f"恢复版本 {head}，新增调用 {new_calls}", f"{state.result}，累计步数 {state.steps}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in ("restart-db", "damaged-db"):
+        with TemporaryDirectory() as folder:
+            return recover(policy, Path(folder) / "agent.db", case == "damaged-db")
     if case in ("commit-step", "rollback", "write-fault"):
         with TemporaryDirectory() as folder:
             return commit_step(policy, Path(folder) / "agent.db", case)

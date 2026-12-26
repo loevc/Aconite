@@ -7,10 +7,28 @@ import unittest
 from unittest.mock import Mock
 
 from .journal import Entry, WriteFault, connect, play, read, save, version
-from .runtime import Event, Policies
+from .runtime import Checkpoint, Event, Policies
 
 
 class JournalTest(unittest.TestCase):
+    def test_restart_reads_committed_child_data_and_resumes(self):
+        first = Event("status", "stopped")
+        second = Event("logs", "no space")
+        snapshot = Checkpoint((first, second), ("status", "logs"), 2, 4)
+        policy = Policies(restore=Mock(return_value=snapshot), remaining=Mock(return_value=2))
+        lines = play(policy, "restart-db")
+        policy.restore.assert_called_once_with("DB-7", 2,
+                                               (Entry("DB-7", 1, first), Entry("DB-7", 2, second)), 4)
+        policy.remaining.assert_called_once_with(snapshot, 4)
+        self.assertEqual(lines, ("恢复版本 2，新增调用 ['disk']", "脚本结束，累计步数 4"))
+
+    def test_invalid_snapshot_stops_before_runtime(self):
+        policy = Policies(restore=Mock(side_effect=ValueError), remaining=Mock())
+        lines = play(policy, "damaged-db")
+        self.assertEqual(lines, ("检查点校验失败，未恢复",))
+        self.assertEqual(policy.restore.call_args.args[2], (Entry("DB-7", 2, Event("logs", "no space")),))
+        policy.remaining.assert_not_called()
+
     def test_step_binds_both_operations_to_same_connection_and_version(self):
         policy = Policies(atomic=Mock(), append=Mock(), advance=Mock())
         item = Entry("DB-7", 2, Event("logs", "no space"))
