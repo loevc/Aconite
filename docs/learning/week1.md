@@ -38,6 +38,8 @@
 
 把 model_policy 返回的决策函数传入 run，阅读每轮决策、行动、观察与终止分支。重试只统计失败，成功但重复的调用另行计数。总步数限制包括直接回答，调用额度用尽后仍可回答。历史不断增长，真实长任务还需要上下文预算。
 
+[第 179 轮](reasoning/179-truncated-decision.md)在解析决策前检查长度截断。output_truncated 保留已发生的观察，不触发格式重试。
+
 ## Day 7 · ACN-007 模拟故障诊断
 
 [agents/diagnosis.py](../../src/aconite/agents/diagnosis.py) · 用只读证据定位数据库停机，复盘循环。

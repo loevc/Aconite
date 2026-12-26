@@ -9,6 +9,7 @@ from time import monotonic
 from ..llm.client import LLMError
 from ..tools.registry import Registry, ToolError
 from .decision import Answer, Call, Observation, act
+from .generation import GenerationTruncated
 
 Policy = Callable[[str, tuple[Observation, ...]], Answer | Call]
 
@@ -47,6 +48,9 @@ def run(goal: str, decide: Policy, tools: Registry, allowed: frozenset[str],
             return Run(reason, history)
         try:
             action = decide(goal, history)
+        except GenerationTruncated:
+            # 已经发生了模型调用。保留历史，避免把长度限制误作语法错误反复重试。
+            return Run("output_truncated", history)
         except ValueError:
             failures += 1
             if failures > limits.retries:

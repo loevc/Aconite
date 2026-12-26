@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import json
 
 from .agents.decision import Answer, Call, Observation, parse_action
+from .agents.generation import checked_content
 from .agents.loop import Limits, Run, run
 from .context import Budget, Fragment, Meter, build
 from .llm.client import LLMClient
@@ -128,7 +129,8 @@ def investigate(task: Research, candidates: dict[str, Passage], client: LLMClien
             with trace.span("model", parent) as span:
                 reply = client.complete(messages)
                 model_tags(span, reply)
-                return decision(reply.content, history)
+                # 先记录实际产生的计数，再决定本轮正文能否成为工具提议或最终回答。
+                return decision(checked_content(reply), history)
 
         try:
             return run(task.question, decide, reader(candidates), frozenset({"read"}), limits)

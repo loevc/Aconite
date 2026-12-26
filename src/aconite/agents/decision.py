@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ..llm.client import LLMClient
 from ..tools.registry import Registry
+from .generation import checked_content
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ def model_policy(client: LLMClient, registry: Registry, allowed: frozenset[str])
             )},
             {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
         ])
-        return parse_action(reply.content)
+        return parse_action(checked_content(reply))
 
     return decide
 
