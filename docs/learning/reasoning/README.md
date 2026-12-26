@@ -201,3 +201,4 @@
 - [195 · 同一任务既有修复又有退化，报告该保留哪一项](195-task-regressions.md)
 - [196 · 两版都是 15%，为什么改进门槛可能被放行](196-exact-score.md)
 - [197 · 平均成本不增加，为什么可以直接比较 Token 总数](197-exact-eligibility.md)
+- [198 · 整批少用了 Token，谁却付出了双倍成本](198-task-token-change.md)

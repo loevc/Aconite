@@ -195,6 +195,8 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     for pair in pairs:
         grouped[pair[0].outcome.task].append(pair)
     report["task_changes"] = _task_changes(grouped, None, include_tasks)
+    # 迟到或失败不会撤销已消耗的 Token。用量只统计一次，不跟随时限口径重复分组。
+    report["task_tokens"] = _task_tokens(grouped, include_tasks)
     if timely is not None:
         if deadline_ms is not None:
             report["deadline_ms"] = deadline_ms
@@ -221,6 +223,34 @@ def _task_changes(groups: dict[str, list[tuple[Trial, Trial]]],
         if include_tasks is True:
             details[task] = {"trials": len(pairs), "transitions": transitions, "delta": net / len(pairs)}
     result: dict = {"tasks": len(groups), "with_regressions": affected, "net_declines": declined}
+    if include_tasks is True:
+        result["by_task"] = details
+    return result
+
+
+def _task_tokens(groups: dict[str, list[tuple[Trial, Trial]]], include_tasks: bool) -> dict:
+    """仅处理 compare 已校验的用量。每个任务两侧试次数相同，按整数总量判断方向。"""
+    def total(rows: list[tuple[Trial, Trial]], side: int) -> int | None:
+        amount = 0
+        for pair in rows:
+            tokens = pair[side].outcome.tokens
+            if tokens is None:
+                return None
+            amount += tokens
+        return amount
+
+    result: dict = dict.fromkeys(("increased", "decreased", "unchanged", "unknown"), 0)
+    details = {}
+    for task, pairs in groups.items():
+        old, new = total(pairs, 0), total(pairs, 1)
+        delta = None if old is None or new is None else new - old
+        direction = "unknown" if delta is None else _change_direction(delta, delta)
+        result[direction] += 1
+        if include_tasks is True:
+            details[task] = {
+                "trials": len(pairs), "baseline": old, "candidate": new, "delta": delta,
+                "mean_delta": None if delta is None else delta / len(pairs),
+            }
     if include_tasks is True:
         result["by_task"] = details
     return result
