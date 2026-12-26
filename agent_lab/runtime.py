@@ -63,6 +63,7 @@ class Policies:
     messages: Callable | None = None
     trim: Callable | None = None
     accept: Callable | None = None
+    usage: Callable | None = None
 
 
 class SelectionStopped(Exception):

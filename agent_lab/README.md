@@ -55,6 +55,7 @@
 | 40 | [组装角色消息](lab40_messages.py) | 结构化 DTO 与不可信正文 |
 | 41 | [保留完整工具回合](lab41_trim.py) | 上下文预算与连续后缀 |
 | 42 | [判断模型响应是否可执行](lab42_accept.py) | 协议解析与业务验收 |
+| 43 | [统计被拒绝回合的用量](lab43_usage.py) | 缺失值与对账 |
 
 ## 故障演练
 
@@ -154,8 +155,13 @@
 | model-length | 01、39–42 | 第二轮动作完整但生成被截断，停在 status |
 | model-unknown | 01、39–42 | 第二轮缺少停止原因，拒绝交付 |
 | model-switch | 01、39–42 | 第二轮模型标识改变，拒绝交付 |
+| usage | 01、39–43 | 四轮共 54 个输入、16 个输出 token |
+| usage-cut | 01、39–43 | 第二轮截断，只执行一次工具，仍统计两轮 18 入、8 出 |
+| usage-missing | 01、39–43 | 第二轮缺输入统计，已知 42 入、16 出，列出轮次 2 |
 
 ### 工具结果如何进入下一轮模型输入
+
+用 `python -m agent_lab 43` 单练，再比较 `python -m agent_lab practice usage`、usage-cut 与 usage-missing。模拟客户端按每条输入消息 3 个 token、每次响应 4 个 token 返回统计。正常四轮分别发送 2、4、6、6 条消息。这里统计客户端实际返回的字段，与 LAB-41 的裁剪估价分开。遗漏统计时只报告已知部分。
 
 用 `python -m agent_lab 42` 单练，再运行 `python -m agent_lab practice model-loop`。脚本只看实际送入的消息，构造本地响应字节，交由仓库 [Ollama 客户端解析器](../src/aconite/llm/client.py) 处理，无网络连接。预算 19 只容纳两个完整工具回合。观察第四轮输入已无 status，但 LAB-04 的报告仍可引用它。模型标识、用量和停止原因均为模拟值。该场景由 LAB-41 独立裁剪，不加载 LAB-05。
 

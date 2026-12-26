@@ -6,11 +6,29 @@ from unittest.mock import Mock
 
 from src.aconite.llm.response import DoneReason
 
-from .dialogue import CALLS, RESULTS, NOISY, SYSTEM, Message, offline_reply, play
+from .dialogue import CALLS, RESULTS, NOISY, SYSTEM, Message, Usage, offline_reply, play
 from .runtime import Policies
 
 
 class DialogueTest(unittest.TestCase):
+    def test_meter_receives_truncated_response_even_when_not_accepted(self):
+        policy = Policies(decode=Mock(return_value="status"), trim=Mock(return_value=0),
+                          messages=Mock(return_value=()), correlate=Mock(return_value=()),
+                          accept=Mock(side_effect=["status", ValueError()]),
+                          usage=Mock(return_value=Usage(0, 8, ())))
+        lines = play(policy, "usage-cut")
+        first, last = policy.usage.call_args.args[0]
+        self.assertEqual(first.done_reason, DoneReason.STOP)
+        self.assertEqual(last.done_reason, DoneReason.LENGTH)
+        self.assertEqual(last.output_tokens, 4)
+        self.assertEqual(lines[-1], "模型回合无效")
+        self.assertEqual(policy.decode.call_count, 1)
+
+    def test_missing_input_stat_survives_parsing(self):
+        reply = offline_reply((), "usage-missing", 2)
+        self.assertIsNone(reply.input_tokens)
+        self.assertEqual(reply.output_tokens, 4)
+
     def test_real_parser_reads_recorded_stop_reasons(self):
         view = (Message("tool", "stopped", "call-1", "status"),)
         for case, reason in (("model-loop", DoneReason.STOP), ("model-length", DoneReason.LENGTH),
