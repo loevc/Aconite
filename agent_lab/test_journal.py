@@ -6,11 +6,26 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
-from .journal import Entry, connect, play, read
+from .journal import Entry, connect, play, read, version
 from .runtime import Event, Policies
 
 
 class JournalTest(unittest.TestCase):
+    def test_second_writer_can_refresh_after_first_commit(self):
+        def first_commit(db, task, expected):
+            self.assertTrue(db.in_transaction)
+            if version(db, task) == 0:
+                db.execute("UPDATE heads SET version = 1")
+            return True
+
+        for case, expected in (("stale", 0), ("refresh", 1)):
+            advance = Mock(side_effect=first_commit)
+            play(Policies(advance=advance), case)
+            a, b = advance.call_args_list
+            self.assertIsNot(a.args[0], b.args[0])
+            self.assertEqual(a.args[2], 0)
+            self.assertEqual(b.args[2], expected)
+
     def test_reopen_orders_and_scopes_records(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "test.db"

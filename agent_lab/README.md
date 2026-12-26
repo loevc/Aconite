@@ -42,6 +42,7 @@
 | 27 | [执行前重新检查授权](lab27_permit.py) | 资源授权与有效期 |
 | 28 | [核对执行审计轨迹](lab28_audit.py) | 按步骤关联事件 |
 | 29 | [幂等写入观察日志](lab29_append.py) | SQLite 主键与事务 |
+| 30 | [按预期版本推进工单](lab30_advance.py) | 乐观锁与受影响行数 |
 
 ## 故障演练
 
@@ -111,8 +112,12 @@
 | audit-gap | 25–28 | 三次调用成功，导出时丢失第 2 步 dispatch，审计异常 |
 | journal | 29 | 重连后重投同一条观察，数据库只保留一行 |
 | collision | 29 | 同一序号收到不同的状态，保留旧值 stopped |
+| stale | 30 | A、B 都读到 0，只有 A 推进成功，最终版本 1 |
+| refresh | 30 | B 在 A 提交后重新读取版本，两次推进成功，最终版本 2 |
 
 ### SQLite 断点恢复
+
+用 `python -m agent_lab 30` 单练，再比较 `python -m agent_lab practice stale` 和 refresh。两条连接按固定顺序读写，便于复现过期版本。这里仅推进版本号，真实任务还需重新计算基于最新状态的动作，不能只替换版本号重试。
 
 先读 [journal.py](journal.py) 的表结构。用 `python -m agent_lab 29` 单练，再比较 `python -m agent_lab practice journal` 和 collision。单题使用内存数据库，联调用临时文件和独立连接模拟重连。每次命令退出时清理临时目录，练习进度仍由你的源码决定。SQL 由运行时调用，模型只提出动作。
 

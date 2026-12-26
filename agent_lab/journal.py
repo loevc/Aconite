@@ -17,6 +17,10 @@ class Entry:
 
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS heads (
+    task TEXT PRIMARY KEY NOT NULL,
+    version INTEGER NOT NULL CHECK (version >= 0)
+);
 CREATE TABLE IF NOT EXISTS journal (
     task TEXT NOT NULL,
     seq INTEGER NOT NULL CHECK (seq > 0),
@@ -39,10 +43,36 @@ def read(db, task: str) -> tuple[Entry, ...]:
     return tuple(Entry(task, seq, Event(tool, value)) for seq, tool, value in rows)
 
 
-CASES = {"journal": (29,), "collision": (29,)}
+def version(db, task: str) -> int | None:
+    row = db.execute("SELECT version FROM heads WHERE task = ?", (task,)).fetchone()
+    return row[0] if row else None
+
+
+CASES = {"journal": (29,), "collision": (29,), "stale": (30,), "refresh": (30,)}
+
+
+def compete(policy: Policies, path: Path, refresh: bool) -> tuple[str, ...]:
+    if policy.advance is None:
+        raise ValueError("版本推进需要 LAB-30")
+    with connect(path) as left, connect(path) as right:
+        left.execute("INSERT INTO heads VALUES ('DB-7', 0)")
+        a, b = version(left, "DB-7"), version(right, "DB-7")
+        with left:
+            left.execute("BEGIN IMMEDIATE")
+            first = policy.advance(left, "DB-7", a)
+        if refresh:
+            b = version(right, "DB-7")
+        with right:
+            right.execute("BEGIN IMMEDIATE")
+            second = policy.advance(right, "DB-7", b)
+        return (f"A 预期 {a} 结果 {first}", f"B 预期 {b} 结果 {second}",
+                f"最终版本 {version(left, 'DB-7')}")
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in ("stale", "refresh"):
+        with TemporaryDirectory() as folder:
+            return compete(policy, Path(folder) / "agent.db", case == "refresh")
     if policy.append is None:
         raise ValueError("日志写入需要 LAB-29")
     first = Entry("DB-7", 1, run(Policies(), limit=1).events[0])
