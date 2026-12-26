@@ -10,7 +10,7 @@ from .planning import CYCLIC, DIAGNOSIS, MISSING, execute
 from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
 from . import (approval, breaker, catalog, clarify, dialogue, evaluation, journal, outbox,
-               parallel, retrieval, streaming, team, timeline)
+               parallel, retrieval, routing, streaming, team, timeline)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -19,7 +19,7 @@ CLAIMS = {
     "mismatch": (Citation("m4", "logs disk"), Citation("m4", "quota")),
 }
 MODULES = {name: module for module in (journal, outbox, dialogue, evaluation, parallel,
-                                        approval, retrieval, timeline, breaker, clarify)
+                                        approval, retrieval, timeline, breaker, clarify, routing)
            for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},

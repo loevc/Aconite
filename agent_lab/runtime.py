@@ -96,6 +96,7 @@ class Policies:
     question: Callable | None = None
     revise: Callable | None = None
     clarify: Callable | None = None
+    eligible: Callable | None = None
 
 
 class SelectionStopped(Exception):

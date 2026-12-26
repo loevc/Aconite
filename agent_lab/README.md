@@ -88,6 +88,7 @@
 | 73 | [选择最能缩小范围的追问](lab73_question.py) | 最坏情况与稳定决胜 |
 | 74 | [处理改口、撤销条件和取消](lab74_revise.py) | 增量更新与终止语义 |
 | 75 | [决定追问、执行或停止](lab75_clarify.py) | 对话预算与唯一目标校验 |
+| 76 | [选择有能力完成请求的模型](lab76_eligible.py) | 上下文容量和输出限制 |
 
 ## 故障演练
 
@@ -268,6 +269,12 @@
 | clarify-limit | 72–75 | 只有一次追问机会，仍不明确时停止 |
 | clarify-cancel | 72–75 | 第二次回答取消，零调用 |
 | clarify-conflict | 72–75 | 用户指定不存在的组合，报告冲突 |
+| model-short | 76 | swift 和 steady 可用，plain 不支持工具 |
+| model-long | 76 | 长输入只剩 steady，不能省掉输出空间 |
+
+### 模型路由
+
+单练 `python -m agent_lab 76`，比较 `python -m agent_lab practice model-short` 和 model-long。目录中的模型名、计价点数和时间均为离线教学数据。为简化比较，所有模型使用相同的分词方式，每次请求都预留 20 个输出 token。
 
 ### 多轮澄清
 
