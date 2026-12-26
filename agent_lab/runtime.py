@@ -76,6 +76,7 @@ class Policies:
     quorum: Callable | None = None
     cosine: Callable | None = None
     fuse: Callable | None = None
+    measure: Callable | None = None
 
 
 class SelectionStopped(Exception):

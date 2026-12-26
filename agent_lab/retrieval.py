@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from math import isfinite
+from statistics import fmean
 
 from .memory import Note, recall
 from .runtime import Policies
@@ -10,6 +11,13 @@ from .runtime import Policies
 Vector = tuple[float, ...]
 # 手工标注的三个概念维度依次为存储、日志、运行状态。
 VECTORS = {"m1": (1., 0., 0.), "m4": (3., 4., 0.), "m5": (0., 0., 1.)}
+
+
+@dataclass(frozen=True)
+class Scores:
+    precision: float
+    recall: float
+    reciprocal_rank: float
 
 
 @dataclass(frozen=True)
@@ -23,8 +31,11 @@ QUERIES = (
     Query("storage full", (1., 0., 0.), frozenset({"m1", "m4"})),
     Query("storage logs", (3., 1., 0.), frozenset({"m1", "m4"})),
     Query("running", (0., 0., 1.), frozenset({"m5"})),
+    # 故意加入一个向量偏向磁盘的日志查询，观察首屏误排。
+    Query("logs", (4., 1., 0.), frozenset({"m4"})),
 )
 CASES = {
+    "eval-one": (8, 9, 54, 55, 56), "eval-two": (8, 9, 54, 55, 56),
     "semantic": (8, 54), "synonym": (8, 9, 54),
     "fusion": (8, 9, 54, 55), "fusion-one": (8, 9, 54, 55),
 }
@@ -67,8 +78,33 @@ def combine(policy: Policies, lexical: tuple[str, ...], dense: tuple[str, ...], 
     return keys
 
 
+def evaluate(policy: Policies, notes: tuple[Note, ...], k: int) -> tuple[str, ...]:
+    if policy.measure is None:
+        raise ValueError("检索评估需要 LAB-56")
+    scores = {"关键词": [], "向量": [], "融合": []}
+    lines = []
+    for query in QUERIES:
+        dense = semantic(policy, notes, query)
+        lexical = keywords(policy, notes, query)
+        fused = combine(policy, lexical, dense, k)
+        lines.append(f"{query.text} 标注 {sorted(query.relevant)}")
+        for label, keys in (("关键词", lexical), ("向量", dense), ("融合", fused)):
+            metric = policy.measure(keys, query.relevant, k)
+            if not isinstance(metric, Scores):
+                raise ValueError("评估结果类型错误")
+            scores[label].append(metric)
+            lines.append(f"  {label} {keys[:k]}，RR {metric.reciprocal_rank:.3f}")
+    for label, rows in scores.items():
+        lines.append(f"{label} P@{k} {fmean(r.precision for r in rows):.3f}，"
+                     f"R@{k} {fmean(r.recall for r in rows):.3f}，"
+                     f"MRR@{k} {fmean(r.reciprocal_rank for r in rows):.3f}")
+    return tuple(lines)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     notes = recall(policy, "lin", "db")
+    if case in ("eval-one", "eval-two"):
+        return evaluate(policy, notes, 1 if case == "eval-one" else 2)
     query = QUERIES[1] if case.startswith("fusion") else QUERIES[0]
     dense = semantic(policy, notes, query)
     lines = (f"查询 {query.text}", f"向量召回 {dense}")

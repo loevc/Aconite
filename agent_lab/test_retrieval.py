@@ -3,11 +3,20 @@
 import unittest
 from unittest.mock import Mock
 
-from .retrieval import VECTORS, play
+from .retrieval import QUERIES, Scores, VECTORS, play
 from .runtime import Policies
 
 
 class RetrievalTest(unittest.TestCase):
+    def test_eval_includes_empty_rankings_and_weights_queries_equally(self):
+        policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
+                          cosine=Mock(return_value=0.), rank=Mock(return_value=()), fuse=Mock(return_value=()),
+                          measure=Mock(side_effect=[Scores(1, 1, 1)] * 3 + [Scores(0, 0, 0)] * 9))
+        lines = play(policy, "eval-two")
+        self.assertEqual(policy.measure.call_count, 3 * len(QUERIES))
+        self.assertEqual(policy.measure.call_args.args, ((), QUERIES[-1].relevant, 2))
+        self.assertEqual(lines[-1], "融合 P@2 0.250，R@2 0.250，MRR@2 0.250")
+
     def test_cutoff_applies_after_fusion(self):
         policy = Policies(visible=Mock(return_value=("m1", "m4")), cosine=Mock(side_effect=[0.9, 0.8]),
                           rank=Mock(return_value=("m4",)), fuse=Mock(return_value=("m4",)))

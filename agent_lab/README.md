@@ -68,6 +68,7 @@
 | 53 | [按独立身份汇总复核意见](lab53_quorum.py) | 去重计票与否决优先 |
 | 54 | [计算笔记向量相似度](lab54_cosine.py) | 余弦相似度与数值边界 |
 | 55 | [融合两份检索排名](lab55_fuse.py) | Reciprocal Rank Fusion |
+| 56 | [用标注集评估检索](lab56_measure.py) | Precision、Recall、MRR |
 
 ## 故障演练
 
@@ -201,8 +202,12 @@
 | synonym | 08、09、54 | 同一查询下关键词无命中，向量召回两条 |
 | fusion | 08、09、54、55 | storage logs 的向量首选 m1，融合后 m4 排第一 |
 | fusion-one | 08、09、54、55 | 两路完整排名融合后，仅保留 m4 |
+| eval-one | 08、09、54–56 | 比较四个查询的首条命中，向量路径在 logs 上误排 |
+| eval-two | 08、09、54–56 | 查看第二个位置带来的召回增量与空位成本 |
 
 ### 混合检索
+
+单练 `python -m agent_lab 56`，比较 `python -m agent_lab practice eval-one` 和 eval-two。逐个查询计分后做等权平均，零命中也计入。手工样本中 logs 的向量偏向磁盘，m1 会排在标注答案 m4 前面。观察增大 k 能否改善首次命中的位置。四个样本只能解释指标，不能证明哪条路径在生产中更好。
 
 用 `python -m agent_lab 55` 单练，再比较 `python -m agent_lab practice fusion` 与 fusion-one。查询 storage logs 时，向量更接近存储配额笔记 m1，关键词 logs 只命中 m4。两条路径均命中的 m4 能从融合中获益。尝试在纸上将两路各截为一条再合并，看看丢了哪一份排名信息。
 
