@@ -9,7 +9,7 @@ from .memory import Citation, recall, render_quotes, search
 from .planning import CYCLIC, DIAGNOSIS, MISSING, execute
 from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
-from . import approval, catalog, dialogue, journal, outbox, parallel, retrieval, streaming, team
+from . import approval, catalog, dialogue, journal, outbox, parallel, retrieval, streaming, team, timeline
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -17,7 +17,7 @@ CLAIMS = {
     "cite": (Citation("m4", "logs disk"), Citation("m1", "quota")),
     "mismatch": (Citation("m4", "logs disk"), Citation("m4", "quota")),
 }
-MODULES = {name: module for module in (journal, outbox, dialogue, parallel, approval, retrieval)
+MODULES = {name: module for module in (journal, outbox, dialogue, parallel, approval, retrieval, timeline)
            for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},

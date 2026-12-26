@@ -79,6 +79,7 @@ class Policies:
     measure: Callable | None = None
     spans: Callable | None = None
     boost: Callable | None = None
+    asof: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -1,0 +1,43 @@
+"""离线故障回放。时间是从同一原点起算的整数分钟。"""
+
+from dataclasses import dataclass
+
+from .runtime import Policies
+
+CASES = {"as-known": (59,), "late-event": (59,)}
+
+
+@dataclass(frozen=True)
+class Record:
+    key: str
+    field: str
+    value: str
+    effective: int
+    recorded: int
+
+
+HISTORY = (
+    Record("s1", "status", "running", 5, 6),
+    Record("s2", "status", "stopped", 9, 12),
+    Record("s3", "status", "running", 20, 8),
+)
+
+
+def subset(rows, keys):
+    by_key = {r.key: r for r in rows}
+    if not isinstance(keys, tuple) or any(type(k) is not str or k not in by_key for k in keys):
+        raise ValueError("需要候选范围内的 ID 元组")
+    if len(set(keys)) != len(keys):
+        raise ValueError("重复 ID")
+    return tuple(by_key[k] for k in keys)
+
+
+def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if policy.asof is None:
+        raise ValueError("需要 LAB-59")
+    at, known = 10, 10 if case == "as-known" else 14
+    rows = subset(HISTORY, policy.asof(HISTORY, at, known))
+    if any(r.effective > at or r.recorded > known for r in rows):
+        raise ValueError("越过时间边界")
+    trace = (f"at={at} known={known}", "visible=" + ",".join(r.key for r in rows))
+    return trace
