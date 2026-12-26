@@ -4,13 +4,14 @@ from importlib import import_module
 from pathlib import Path
 import sys
 
-from .memory import recall
+from .memory import recall, search
 from .runtime import Checkpoint, Event, Policies, run
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
 SCENARIOS = {
     "memory": {},
+    "search": {},
     "resume": {"checkpoint": INTERRUPTED},
     "tight": {"checkpoint": INTERRUPTED, "limit": 4},
     "normal": {},
@@ -58,9 +59,12 @@ def main(command="demo", scenario="normal"):
             print("恢复场景需要先完成 LAB-07")
             return 1
         state = run(policies, **options)
-        if scenario == "memory":
+        if scenario in ("memory", "search"):
             try:
-                notes = recall(policies, "lin", "db")
+                if scenario == "memory":
+                    notes = recall(policies, "lin", "db")
+                else:
+                    notes = search(policies, "lin", "db", "disk logs", 2)
             except ValueError as exc:
                 print(exc)
                 return 1

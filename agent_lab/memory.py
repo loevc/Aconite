@@ -37,3 +37,17 @@ def recall(policy, user: str, session: str) -> tuple[Note, ...]:
             raise ValueError("拒绝读取未知或越界的记忆")
         selected.append(note)
     return tuple(selected)
+
+
+def search(policy, user: str, session: str, query: str, k: int) -> tuple[Note, ...]:
+    """排序器只接触已获准的候选，返回 ID 仍需复核。"""
+    candidates = recall(policy, user, session)
+    if policy.rank is None:
+        raise ValueError("排序场景需要先完成 LAB-09")
+    keys = policy.rank(candidates, query, k)
+    allowed = {note.key: note for note in candidates}
+    if (type(keys) is not tuple or len(keys) > k
+            or any(type(key) is not str or key not in allowed for key in keys)
+            or len(set(keys)) != len(keys)):
+        raise ValueError("排序结果越界或重复")
+    return tuple(allowed[key] for key in keys)

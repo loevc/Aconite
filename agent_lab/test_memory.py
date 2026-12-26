@@ -3,11 +3,25 @@
 import unittest
 from unittest.mock import Mock
 
-from .memory import ARCHIVE, recall
+from .memory import ARCHIVE, recall, search
 from .runtime import Policies
 
 
 class MemoryTest(unittest.TestCase):
+    def test_ranker_only_sees_selected_candidates(self):
+        policy = Policies(visible=Mock(return_value=("m1", "m4")),
+                          rank=Mock(return_value=("m4",)))
+        result = search(policy, "lin", "db", "logs", 1)
+        policy.rank.assert_called_once_with((ARCHIVE[0], ARCHIVE[3]), "logs", 1)
+        self.assertEqual(result, (ARCHIVE[3],))
+
+    def test_ranker_cannot_widen_scope(self):
+        for keys in [("m2",), ("m5",), ("m1", "m1"), ("m1", "m4")]:
+            policy = Policies(visible=Mock(return_value=("m1", "m4")),
+                              rank=Mock(return_value=keys))
+            with self.subTest(keys=keys), self.assertRaises(ValueError):
+                search(policy, "lin", "db", "logs", 2 if keys == ("m1", "m1") else 1)
+
     def test_rehydrate_original_notes(self):
         visible = Mock(return_value=("m1", "m4"))
         result = recall(Policies(visible=visible), "lin", "db")
