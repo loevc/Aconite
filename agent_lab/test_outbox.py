@@ -11,6 +11,26 @@ from .runtime import Policies
 
 
 class OutboxTest(unittest.TestCase):
+    def test_retry_is_scheduled_against_persisted_lease(self):
+        def seed(db, _):
+            db.execute("INSERT INTO reports VALUES ('DB-7',1,'sample','[1]')")
+            db.execute("INSERT INTO outbox VALUES ('DB-7',1,'A',20,1,0)")
+
+        for case, scheduled, deadline in (("retry-window", 20, 21), ("retry-cutoff", None, 20)):
+            policy = Policies(enqueue=seed, claim=Mock(side_effect=[1, 2, 3]),
+                              delivery=Mock(return_value="duplicate"), ack=Mock(return_value=True),
+                              receipt=Mock(side_effect=[False, True]), backoff=Mock(return_value=scheduled))
+            lines = play(policy, case)
+            policy.backoff.assert_called_once_with("stale", 2, 16, 20, deadline)
+            if scheduled is None:
+                self.assertIn("停止重投", lines)
+                self.assertEqual(policy.claim.call_count, 2)
+                policy.ack.assert_not_called()
+            else:
+                self.assertEqual(policy.claim.call_args.args[3:], ("C", 20, 5))
+                self.assertEqual(policy.ack.call_args.args[3:], ("C", 3, 20))
+                self.assertEqual(policy.delivery.call_args.args[1].attempt, 3)
+
     def test_child_delivery_survives_missing_ack(self):
         def seed(db, _):
             db.execute("""INSERT INTO reports VALUES ('DB-7',1,'诊断摘要','[3, 1]')""")
