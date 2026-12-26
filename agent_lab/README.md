@@ -94,6 +94,7 @@
 | 79 | [判断能否切换备用模型](lab79_reroute.py) | 已展示输出与重试边界 |
 | 80 | [选择接管后的有效响应](lab80_winner.py) | 迟到响应、批内去重与冲突 |
 | 81 | [跨批次处理重复动作](lab81_redelivery.py) | 调用前占位与结果未知 |
+| 82 | [并发争取工具调用权](lab82_acquire.py) | SQLite 原子占位和同名重启 |
 
 ## 故障演练
 
@@ -292,6 +293,13 @@
 | again-done | 01、42、76–81 | 第二批复用已保存的日志观察 |
 | again-unknown | 01、42、76–81 | 调用后丢失结果，第二批要求对账 |
 | again-changed | 01、42、76–81 | 同一请求改查状态，拒绝冲突动作 |
+| reserve-race | 82 | 两个执行器争取同一个请求，只有一方调用日志工具 |
+| reserve-mismatch | 82 | B 请求未登记的磁盘工具，只能由 A 获胜 |
+| reserve-restart | 82 | A 已占位，同名执行器重启也不能重发 |
+
+### 并发占位
+
+单练 `python -m agent_lab 82`，再运行 `python -m agent_lab practice reserve-race`，对照 reserve-mismatch 和 reserve-restart。两个线程各自打开连接，在屏障处会合。第一种场景不规定赢家，核对 tools 行只有一次 logs。第三种场景预置旧占位来模拟重启，结果未知时转入对账。每次使用独立临时数据库，模拟器在两个线程结束并核验占位后才调用工具。此练习不保证跨进程崩溃后的恰好一次执行。
 
 ### 模型路由
 

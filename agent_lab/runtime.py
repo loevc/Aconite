@@ -102,6 +102,7 @@ class Policies:
     reroute: Callable | None = None
     winner: Callable | None = None
     redelivery: Callable | None = None
+    acquire: Callable | None = None
 
 
 class SelectionStopped(Exception):
