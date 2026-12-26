@@ -6,6 +6,7 @@ from .runtime import Policies, run
 
 CASES = {"order-free": (64,), "order-early": (64,)}
 CASES.update({case: (64, 65) for case in ("grade-guess", "grade-early", "grade-clean")})
+CASES.update({name: (64, 65, 66, 67) for name in ("gate-risk", "gate-gain")})
 REPEATS = {"repeat-one": 1, "repeat-two": 2}
 CASES.update({name: (64, 65, 66) for name in REPEATS})
 REPORT = {"status": "stopped", "logs": "no space", "disk": "100%"}
@@ -54,7 +55,28 @@ def measure_runs(policy: Policies, scripts: tuple[tuple[str, ...], ...], k: int)
     return (f"runs={outcomes} k={k}", f"any={rates[0]} all={rates[1]}"), rates
 
 
+def compare(policy: Policies, case: str) -> tuple[str, ...]:
+    stable = (FREE,) * 3
+    unstable = (FREE, EARLY, FREE)
+    baseline = {"critical": stable, "routine": (("status", "logs"),) * 3}
+    candidate = {"routine": stable, "critical": unstable if case == "gate-risk" else stable}
+
+    def scores(suite):
+        return {name: measure_runs(policy, scripts, 2)[1][1] for name, scripts in suite.items()}
+
+    old, new = scores(baseline), scores(candidate)
+    if policy.gate is None:
+        raise ValueError("需要 LAB-67")
+    decision = policy.gate(old.copy(), new.copy(), frozenset({"critical"}))
+    if decision not in ("reject", "hold", "promote"):
+        raise ValueError("无效评测建议")
+    changes = tuple(f"{name} {old[name]} -> {new[name]}" for name in old)
+    return changes + (f"decision={decision}",)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if 67 in CASES[case]:
+        return compare(policy, case)
     if case in REPEATS:
         return measure_runs(policy, (FREE, EARLY, ("status", "logs", "disk")), REPEATS[case])[0]
     script = EARLY if case in ("order-early", "grade-early") else FREE

@@ -79,6 +79,7 @@
 | 64 | [检查轨迹的先后约束](lab64_violations.py) | 允许独立步骤换序 |
 | 65 | [逐项核验诊断报告](lab65_grounding.py) | 必需字段与最新证据 |
 | 66 | [估计重复运行的可靠性](lab66_reliability.py) | 无放回抽样与精确分数 |
+| 67 | [比较两个版本的关键任务](lab67_gate.py) | 配对评测与发布条件 |
 
 ## 故障演练
 
@@ -237,8 +238,12 @@
 | grade-clean | 64、65 | 报告和过程均通过 |
 | repeat-one | 64–66 | 三次中选一次，两项概率均为 2/3 |
 | repeat-two | 64–66 | 三次中选两次，至少一次通过为 1，全部通过为 1/3 |
+| gate-risk | 64–67 | 平均分上升，但关键任务退步 |
+| gate-gain | 64–67 | 关键任务持平，普通任务改善 |
 
 ### 轨迹评测
+
+单练 `python -m agent_lab 67`，比较 `python -m agent_lab practice gate-risk` 和 gate-gain。每个版本每项任务各三条脚本，比较抽两条都通过的概率。critical 只标注本地教学任务的重要性。输出仅是评测建议，不会发布任何版本。
 
 单练 `python -m agent_lab 66`，比较 `python -m agent_lab practice repeat-one` 和 repeat-two。把同一任务的三次模拟运行看作有限样本，每个下标组合等可能。这里算的是抽取已录轨迹的概率，不预测线上独立请求。
 

@@ -87,6 +87,7 @@ class Policies:
     violations: Callable | None = None
     grounding: Callable | None = None
     reliability: Callable | None = None
+    gate: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -48,3 +48,16 @@ class EvaluationTests(TestCase):
                               reliability=Mock(return_value=rates))
             with self.assertRaisesRegex(ValueError, "概率"):
                 play(policy, "repeat-one")
+
+    def test_gate_receives_all_pass_rates_by_name(self):
+        one, zero, third = Fraction(1), Fraction(0), Fraction(1, 3)
+        policy = Policies(violations=Mock(return_value=()), grounding=Mock(return_value=()),
+                          reliability=Mock(side_effect=[(one, one), (zero, zero),
+                                                        (one, one), (one, third)]),
+                          gate=Mock(return_value="reject"))
+        trace = play(policy, "gate-risk")
+        policy.gate.assert_called_once_with({"critical": one, "routine": zero},
+                                            {"critical": third, "routine": one},
+                                            frozenset({"critical"}))
+        self.assertEqual(trace, ("critical 1 -> 1/3", "routine 0 -> 1", "decision=reject"))
+        self.assertEqual(policy.grounding.call_count, 12)
