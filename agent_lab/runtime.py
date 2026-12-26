@@ -44,6 +44,7 @@ class Policies:
     frames: Callable | None = None
     assemble: Callable | None = None
     bound: Callable | None = None
+    deadline: Callable | None = None
 
 
 class InvalidTurn(ValueError):

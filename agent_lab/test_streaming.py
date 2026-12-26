@@ -8,6 +8,27 @@ from .streaming import CASES, END, TEXT, WIRE, Frame, parse_frame, play, run_str
 
 
 class StreamTest(unittest.TestCase):
+    def test_deadline_spans_multiple_model_turns(self):
+        timing = Mock(side_effect=["read", "read", "read", "cancel"])
+        policy = Policies(deadline=timing, bound=lambda source, *_: source,
+                          frames=lambda source, _: tuple(source), assemble=Mock(return_value="first"),
+                          decode=Mock(return_value="status"))
+        result = run_stream(policy, CASES["cancel"])
+        self.assertEqual(timing.call_args_list[2].args, (4, 7, 10, 5, 10))
+        self.assertEqual(timing.call_args_list[3].args, (7, 10, 10, 5, 10))
+        self.assertEqual(result.result, "读取终止 cancel")
+        self.assertEqual(result.attempts, ["status"])
+        policy.decode.assert_called_once_with("first")
+
+    def test_idle_stops_before_reading_next_turn(self):
+        timing = Mock(side_effect=["read", "idle"])
+        policy = Policies(deadline=timing, bound=lambda source, *_: source,
+                          frames=lambda source, _: tuple(source), assemble=Mock(), decode=Mock())
+        result = run_stream(policy, CASES["idle"])
+        self.assertEqual(result.result, "读取终止 idle")
+        self.assertEqual(result.attempts, [])
+        policy.assemble.assert_not_called()
+
     def test_interrupted_turn_preserves_previous_observation(self):
         policy = Policies(bound=Mock(side_effect=[iter(()), iter(())]), frames=Mock(return_value=()),
                           assemble=Mock(side_effect=["first", ValueError()]),

@@ -27,6 +27,8 @@ class StreamCase:
     chunks: tuple[bytes, ...]
     assemble: bool = False
     following: tuple[tuple[bytes, ...], ...] = ()
+    arrivals: tuple[int, ...] = ()
+    cancel: int | None = None
 
 
 # 首条内容在一个汉字中间分块，第二块末尾还有半个换行符。
@@ -40,6 +42,10 @@ STOP = END.encode() + b"\n"
 LOGS = json.dumps({"delta": '{"tool":"logs"}'}).encode() + b"\n"
 FINISH = json.dumps({"delta": '{"finish":true}'}).encode() + b"\n"
 CASES = {
+    "on-time": StreamCase((ACTION, STOP), True, ((FINISH, STOP),), (2, 4, 6, 8)),
+    "idle": StreamCase((ACTION, STOP), True, ((FINISH, STOP),), (2, 7, 8, 9)),
+    "deadline": StreamCase((ACTION, STOP), True, ((LOGS, STOP),), (2, 4, 7, 10)),
+    "cancel": StreamCase((ACTION, STOP), True, ((LOGS, STOP),), (2, 4, 7, 10), 10),
     "stream": StreamCase((ACTION, STOP), True, ((LOGS, STOP), (FINISH, STOP))),
     "lost": StreamCase((ACTION, STOP), True, ((LOGS,),)),
     "flood": StreamCase((b"",) * 8 + (ACTION, STOP), True, ((FINISH, STOP),)),
@@ -55,25 +61,54 @@ CASES = {
 
 def lessons(case: StreamCase) -> set[int]:
     if case.following:
-        return {1, 2, 3, 4, 5, 21, 22, 23}
+        numbers = {1, 2, 3, 4, 5, 21, 22, 23}
+        if case.arrivals:
+            numbers.add(24)
+        return numbers
     return {21, 22} if case.assemble else {21}
 
 
 def run_stream(policy: Policies, case: StreamCase) -> Run:
     if not (policy.frames and policy.assemble and policy.bound and policy.decode):
         raise ValueError("流式执行需要 LAB-01、21、22、23")
-    turns = iter((case.chunks, *case.following))
+    batches = (case.chunks, *case.following)
+    if case.arrivals:
+        if policy.deadline is None:
+            raise ValueError("定时回放需要完成 LAB-24")
+        if len(case.arrivals) != sum(map(len, batches)):
+            raise ValueError("到达时刻与块数量不符")
+    turns = iter(batches)
+    clock = iter(case.arrivals)
+    previous = 0
+    interrupted = None
+
+    def timed(chunks):
+        nonlocal previous, interrupted
+        for chunk in chunks:
+            arrival = next(clock)
+            action = policy.deadline(previous, arrival, 10, 5, case.cancel)
+            if action != "read":
+                if action not in ("cancel", "deadline", "idle"):
+                    raise ValueError("无效时间策略")
+                interrupted = action
+                raise InvalidTurn
+            previous = arrival
+            yield chunk
 
     def decide(_view):
         try:
             chunks = next(turns)
-            bounded = policy.bound(iter(chunks), 1024, 8)
+            source = timed(chunks) if case.arrivals else iter(chunks)
+            bounded = policy.bound(source, 1024, 8)
             lines = policy.frames(bounded, 256)
             return policy.assemble(map(parse_frame, lines), 512)
         except (StopIteration, ValueError) as exc:
             raise InvalidTurn from exc
 
-    return run(policy, decide=decide)
+    result = run(policy, decide=decide)
+    if interrupted is not None:
+        result.result = f"读取终止 {interrupted}"
+    return result
 
 
 def play(policy: Policies, case: StreamCase) -> tuple[str, ...]:
