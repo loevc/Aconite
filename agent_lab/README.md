@@ -87,6 +87,7 @@
 | 72 | [保留所有符合意图的诊断方案](lab72_narrow.py) | 字段内并集与跨字段交集 |
 | 73 | [选择最能缩小范围的追问](lab73_question.py) | 最坏情况与稳定决胜 |
 | 74 | [处理改口、撤销条件和取消](lab74_revise.py) | 增量更新与终止语义 |
+| 75 | [决定追问、执行或停止](lab75_clarify.py) | 对话预算与唯一目标校验 |
 
 ## 故障演练
 
@@ -263,8 +264,14 @@
 | edit-target | 72–74 | 改查 worker，保留日志选择 |
 | edit-clear | 72–74 | 清除工具偏好后重新询问 |
 | edit-stop | 72–74 | 用户取消，忽略随后到达的回答 |
+| clarify-run | 72–75 | 先问工具再问服务，只调用一次 worker 日志 |
+| clarify-limit | 72–75 | 只有一次追问机会，仍不明确时停止 |
+| clarify-cancel | 72–75 | 第二次回答取消，零调用 |
+| clarify-conflict | 72–75 | 用户指定不存在的组合，报告冲突 |
 
 ### 多轮澄清
+
+单练 `python -m agent_lab 75`，比较 `python -m agent_lab practice clarify-run` 和 clarify-limit，再试 clarify-cancel 与 clarify-conflict。脚本按追问字段给出结构化回答。一次提问消耗一次预算，最后一次回答仍可触发执行。服务标签用于校验目标，各服务共用同一套只读模拟工具样本。
 
 单练 `python -m agent_lab 74`，对照 `python -m agent_lab practice edit-target`、edit-clear 和 edit-stop。每个输入批次处理完才决定是否提问。修改偏好后从完整授权方案重新筛选，避免上一轮筛掉的合法选项永远消失。
 
