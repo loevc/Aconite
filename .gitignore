@@ -1,3 +1,6 @@
 # Share only the JetBrains project icon.
 /.idea/*
 !/.idea/icon.svg
+
+# Python bytecode generated when the offline lab imports the model client.
+/src/aconite/**/__pycache__/*.pyc
