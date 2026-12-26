@@ -10,6 +10,23 @@ from .runtime import Policies
 
 
 class ParallelTest(unittest.IsolatedAsyncioTestCase):
+    async def test_partial_prompt_does_not_drop_empty_response(self):
+        async def batch(calls, invoke, limit):
+            return (await invoke(calls[3]), await invoke(calls[0]))
+
+        async def timing(call, read, seconds):
+            return Outcome(call, None if call.key == "a" else await read(call))
+
+        encoded = (Result("d", "logs", "empty"), Result("a", "logs", "expired"))
+        policy = Policies(batch=batch, timed=timing, envelope=Mock(side_effect=encoded),
+                          correlate=Mock(return_value=encoded[::-1]), messages=Mock(return_value=()))
+        await exercise(policy, "partial-prompt")
+        first, second = policy.envelope.call_args_list
+        self.assertEqual(first.args[0].result.text, "")
+        self.assertIsNone(second.args[0].result)
+        policy.correlate.assert_called_once_with(BATCH, encoded)
+        self.assertEqual(policy.messages.call_args.args[2][0].results, encoded[::-1])
+
     async def test_shared_probe_counts_unmerged_requests(self):
         async def separate(pool, call, invoke):
             return await invoke(call)

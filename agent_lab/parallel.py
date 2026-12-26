@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-from .dialogue import Call, Result
+from .dialogue import Call, QUESTION, Result, SYSTEM, Turn, render
 from .runtime import Policies, SAMPLES
 
 
@@ -17,6 +17,7 @@ CASES = {
     "single-timeout": (45,), "slow-batch": (44, 45),
     "replicas": (46,), "cancel-batch": (46,),
     "shared": (47,), "leave": (47,),
+    "partial-prompt": (39, 40, 44, 45, 48),
 }
 
 
@@ -60,13 +61,25 @@ async def timed_calls(policy: Policies, case: str) -> tuple[str, ...]:
         raise ValueError("单次超时需要 LAB-45")
     probe = Probe(blocked=frozenset({"a"}))
     expired = []
+    prompt = case == "partial-prompt"
+    if prompt and not (policy.envelope and policy.correlate and policy.messages):
+        raise ValueError("部分结果交接需要 LAB-39、40、48")
+
+    async def read(call):
+        result = await probe.invoke(call)
+        if prompt and call.key == "d":
+            return Result(call.key, call.tool, "")
+        return result
 
     async def invoke(call):
-        outcome = await policy.timed(call, probe.invoke, 0.05 if call.key == "a" else 1)
+        outcome = await policy.timed(call, read, 0.05 if call.key == "a" else 1)
         if not isinstance(outcome, Outcome) or outcome.call != call:
             raise ValueError("返回结果不属于本次调用")
         if outcome.result is None:
             expired.append(call.key)
+        if prompt:
+            return policy.envelope(outcome)
+        if outcome.result is None:
             # 占位符仅用于批量收集，形成证据前按调用 ID 排除。
             return Result(call.key, call.tool, "")
         return outcome.result
@@ -79,6 +92,10 @@ async def timed_calls(policy: Policies, case: str) -> tuple[str, ...]:
         results = await policy.batch(BATCH, invoke, 2)
     if probe.active:
         raise ValueError("超时后仍有未释放的调用")
+    if prompt:
+        ordered = policy.correlate(BATCH, results)
+        turn = Turn("并行只读检查 a=logs b=disk c=status d=logs", ordered)
+        return render(policy.messages(SYSTEM, QUESTION, (turn,)))
     evidence = [r.key for r in results if r.key not in expired]
     return (f"超时 {expired}，取消 {probe.cancelled}", f"可用观察 {evidence}，仍在执行 {probe.active}")
 
@@ -182,7 +199,7 @@ async def exercise(policy: Policies, case: str) -> tuple[str, ...]:
             if probe.active or winner is None:
                 raise ValueError("没有赢家或仍有工具未清理")
             return (f"首个可用副本 {winner.key}，已取消 {sorted(probe.cancelled)}",)
-    if case in ("single-timeout", "slow-batch"):
+    if case in ("single-timeout", "slow-batch", "partial-prompt"):
         async with asyncio.timeout(2):
             return await timed_calls(policy, case)
     if policy.batch is None:

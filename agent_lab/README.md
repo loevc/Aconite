@@ -60,6 +60,7 @@
 | 45 | [隔离单个工具超时](lab45_timeout.py) | 超时来源与资源释放 |
 | 46 | [竞速读取并回收子任务](lab46_race.py) | 结构化并发与取消传播 |
 | 47 | [共享只读调用并隔离取消](lab47_shared.py) | singleflight 与任务生命周期 |
+| 48 | [把部分失败传回模型](lab48_envelope.py) | 结构化结果与错误语义 |
 
 ## 故障演练
 
@@ -171,8 +172,11 @@
 | cancel-batch | 46 | 三个副本都在等待时取消父任务，三次调用全部释放 |
 | shared | 47 | 两名等待者收到各自的响应，只读取一次磁盘 |
 | leave | 47 | a 离开，b 仍收到响应，共享池最终为空 |
+| partial-prompt | 39、40、44、45、48 | 同一批中 a 查日志超时，d 查日志成功但内容为空 |
 
 ### 异步工具执行
+
+综合练习用 `python -m agent_lab 48` 单练，再运行 `python -m agent_lab practice partial-prompt`。从终端的四条 tool 消息中找出两个 logs 调用。外层 JSON 表示角色与调用标识，content 里的 JSON 描述调用状态。a 不应生成值，d 的值应是空字符串。这里停在下一轮模型输入，不实际提交推理。
 
 用 `python -m agent_lab 47` 单练，再运行 `python -m agent_lab practice leave`。对照 cancel-batch，先判断谁拥有底层任务。共享读取由工单协调器持有，单个等待者只拥有自己的等待过程。这里的合并范围限定在同一工单、用户与参数，结束时协调器会回收残留任务。
 

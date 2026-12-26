@@ -68,6 +68,7 @@ class Policies:
     timed: Callable | None = None
     race: Callable | None = None
     shared: Callable | None = None
+    envelope: Callable | None = None
 
 
 class SelectionStopped(Exception):
