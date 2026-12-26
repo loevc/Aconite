@@ -32,6 +32,8 @@
 
 ## Day 13 · ACN-013 检索增强生成
 
+[第 180 轮](reasoning/180-truncated-data.md)区分无证据与生成被截断。后者不能交付为带引用的回答。
+
 [memory/rag.py](../../src/aconite/memory/rag.py) · 预算内组装证据，要求模型返回可追溯引用。
 
 沿 recall → search → pack → complete 追踪信息，注意 Top-K、实际注入和最终引用是三个集合。凭 citations 中的 message_id 回查原文。字符上限只控制证据片段，真实上下文还要为指令、问题、模板和输出预留 Token。

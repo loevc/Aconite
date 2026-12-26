@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from ..llm.client import LLMClient
 from .diagnosis import SNAPSHOT, report
+from .generation import checked_content
 from .plan import Board
 
 
@@ -57,7 +58,8 @@ def model_analyst(client: LLMClient) -> Callable[[Evidence], Claim]:
             )},
             {"role": "user", "content": json.dumps(dict(evidence.rows))},
         ])
-        data = json.loads(reply.content)
+        # 只有进入内容校验后才可能形成 Claim。生成截断与分析者主动弃权分开处理。
+        data = json.loads(checked_content(reply))
         if (not isinstance(data, dict) or data.get("cause") not in ("healthy", "full", "unknown")
                 or not isinstance(data.get("refs"), list)
                 or not all(isinstance(k, str) for k in data["refs"])):

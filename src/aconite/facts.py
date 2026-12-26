@@ -4,6 +4,7 @@ import json
 import re
 from dataclasses import dataclass
 
+from .agents.generation import checked_content
 from .llm.client import LLMClient
 
 
@@ -61,7 +62,8 @@ def extract(client: LLMClient, source: str, retries: int = 1) -> list[Fact]:
     )
     feedback = ""
     for attempt in range(retries + 1):
-        raw = client.chat(prompt + feedback).content
+        # 长度限制需要重新考虑生成预算，不能用格式纠错提示盲目重发。
+        raw = checked_content(client.chat(prompt + feedback))
         try:
             return parse_facts(raw, source)
         except ValueError as exc:

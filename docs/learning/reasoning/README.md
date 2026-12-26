@@ -183,3 +183,4 @@
 - [177 · 没有发现超限，能否确认用量合规](177-usage-verdict.md)
 - [178 · 输出恰好用完预留，能判断回答被截断吗](178-generation-end.md)
 - [179 · 合法的工具 JSON 为什么仍要停止](179-truncated-decision.md)
+- [180 · 哪些结构化输出绕过了工具循环](180-truncated-data.md)

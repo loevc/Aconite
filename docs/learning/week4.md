@@ -32,6 +32,8 @@
 
 ## Day 27 · ACN-027 多角色协作
 
+[第 180 轮](reasoning/180-truncated-data.md)区分模型分析者生成被截断和主动声明证据不足。
+
 [agents/team.py](../../src/aconite/agents/team.py) · 让采集、分析、复核角色隔离上下文并交接证据。
 
 采集者根据状态查询，分析者给出原因和引用，复核者单独判断是否接纳。collaborate 可显式注入 model_analyst(client)，默认使用规则角色。复核拒绝时只返回未获支持的状态。函数参数隔离了上下文，不提供操作系统级沙箱。

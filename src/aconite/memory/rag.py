@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass
 
+from ..agents.generation import checked_content
 from ..llm.client import LLMClient
 from .current import Profile
 from .embedding import Encoder, concepts
@@ -43,7 +44,8 @@ def recall(client: LLMClient, profile: Profile, question: str, *,
             {"question": question, "evidence": evidence}, ensure_ascii=False
         )},
     ])
-    data = json.loads(result.content)
+    # 检索有结果但生成被截断时，保留生成失败的语义，不能返回“没有证据”。
+    data = json.loads(checked_content(result))
     if not isinstance(data, dict) or set(data) != {"answer", "refs"}:
         raise ValueError("回答结构无效")
     refs = data["refs"]
