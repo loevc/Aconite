@@ -190,3 +190,4 @@
 - [184 · 三个模型段里只看到一次截断，能说截断率是三分之一吗](184-generation-counts.md)
 - [185 · 模型段全部正常退出，为什么试次成功率仍是零](185-execution-report.md)
 - [186 · 最终通过的试次，过程中一定没有失败吗](186-trial-breakdown.md)
+- [187 · 四次长度限制，影响了几个试次](187-length-exposure.md)

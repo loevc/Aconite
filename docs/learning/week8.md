@@ -56,3 +56,5 @@
 [第 185 轮](reasoning/185-execution-report.md)使用 execution_report 对照同一批次的模型段正常退出比例与试次成功率。保留没有进入模型的试次。
 
 [第 186 轮](reasoning/186-trial-breakdown.md)按模型段状态和评估结果交叉统计，识别有异常却最终通过的试次。
+
+[第 187 轮](reasoning/187-length-exposure.md)分别计算报告长度限制的模型段数和试次数，区分已经观察到、证据不足、全部明确停止及零调用。

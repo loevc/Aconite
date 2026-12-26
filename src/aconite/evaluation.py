@@ -194,6 +194,9 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
 
     # 先按试次归组。一个试次无论遇到多少次异常，都只能进入表中的一个单元格。
     groups = {name: {"passed": 0, "failed": 0} for name in ("no_model", "all_ok", "some_error")}
+    by_length = {name: {"passed": 0, "failed": 0}
+                 for name in ("no_model", "observed", "unresolved", "all_stop")}
+    generation = dict.fromkeys(("stopped", "length", "unknown", "unrecorded", "length_on_ok"), 0)
     attempts = ok = 0
     for key, trial in trials.items():
         counts = generation_counts(by_id[trace_ids[key]])
@@ -207,7 +210,25 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
             group = "all_ok"
         else:
             group = "some_error"
-        groups[group]["passed" if accepted else "failed"] += 1
+        outcome = "passed" if accepted else "failed"
+        groups[group][outcome] += 1
+
+        # length_on_ok 是交集，单独汇报。模型段总数只由互斥的四类停止证据决定。
+        generation["stopped"] += counts.stopped
+        generation["length"] += counts.length
+        generation["unknown"] += counts.unknown
+        generation["unrecorded"] += counts.unrecorded
+        generation["length_on_ok"] += counts.length_on_ok
+        # “至少一次”只需一条正面证据。其余段缺少标签也不能把这个试次退回未知。
+        if not counts.attempts:
+            exposure = "no_model"
+        elif counts.length:
+            exposure = "observed"
+        elif counts.unknown or counts.unrecorded:
+            exposure = "unresolved"
+        else:
+            exposure = "all_stop"
+        by_length[exposure][outcome] += 1
 
     passed = sum(group["passed"] for group in groups.values())
     return {
@@ -216,4 +237,5 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
         "trials_without_model": sum(groups["no_model"].values()),
         "failed_with_all_model_spans_ok": groups["all_ok"]["failed"],
         "by_model_status": groups,
+        "generation": generation, "by_length_evidence": by_length,
     }
