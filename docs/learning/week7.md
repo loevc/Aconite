@@ -40,6 +40,8 @@
 
 只要一段推理缺少统计，完整用量就是未知。错误次数按调用段统计，同一异常冒泡时可能影响多个段。
 
+[第 184 轮](reasoning/184-generation-counts.md)按模型段统计结束原因，单列正常退出却报告长度限制的段数。
+
 ## Day 49 · ACN-049 受控导出
 
 [telemetry.py](../../src/aconite/telemetry.py) · `export`

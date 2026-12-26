@@ -105,3 +105,49 @@ def _recorded_reason(span: Span) -> DoneReason | None:
         return DoneReason(raw)
     except ValueError:
         return None
+
+
+@dataclass(frozen=True)
+class GenerationCounts:
+    """四类结束证据互斥。ok 与 length 的交集单列，避免根据两个边际总数猜测。"""
+
+    stopped: int
+    length: int
+    unknown: int
+    unrecorded: int
+    span_ok: int
+    length_on_ok: int
+
+    @property
+    def attempts(self) -> int:
+        return self.stopped + self.length + self.unknown + self.unrecorded
+
+
+def generation_counts(trace: Trace) -> GenerationCounts:
+    """按 model 段统计。调用方需在任务终结后提供完整轨迹，统计期间不得继续写入。"""
+    if not trace.id.strip():
+        raise ValueError("缺少执行轨迹编号")
+    seen = set()
+    counts = {DoneReason.STOP: 0, DoneReason.LENGTH: 0, DoneReason.UNKNOWN: 0, None: 0}
+    ok = length_on_ok = 0
+    for span in trace.spans:
+        # 即使模型段都已关闭，父段仍可能在追加新调用。先核对整份轨迹，再选择统计对象。
+        if span.trace != trace.id or not span.id.strip() or span.id in seen:
+            raise ValueError("段归属错误或编号缺失、重复")
+        seen.add(span.id)
+        if span.elapsed_ms is None or span.status == "running":
+            raise ValueError("轨迹仍有未结束的段")
+        if span.name != "model":
+            continue
+        reason = _recorded_reason(span)
+        counts[reason] += 1
+        if span.status == "ok":
+            ok += 1
+            if reason is DoneReason.LENGTH:
+                length_on_ok += 1
+
+    return GenerationCounts(
+        stopped=counts[DoneReason.STOP], length=counts[DoneReason.LENGTH],
+        unknown=counts[DoneReason.UNKNOWN], unrecorded=counts[None],
+        span_ok=ok, length_on_ok=length_on_ok,
+    )
