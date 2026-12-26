@@ -99,6 +99,7 @@ class Policies:
     eligible: Callable | None = None
     shortlist: Callable | None = None
     balance: Callable | None = None
+    reroute: Callable | None = None
 
 
 class SelectionStopped(Exception):

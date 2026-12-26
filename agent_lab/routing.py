@@ -9,6 +9,15 @@ LIMITS = {"model-fast": (220, 80), "model-cheap": (120, 80), "model-tight": (120
 CASES.update({case: (76, 77) for case in LIMITS})
 BILLS = {"bill-pending": (), "bill-late": (("r1", 175), ("r1", 175))}
 CASES.update({case: (76, 77, 78) for case in BILLS})
+# 首次请求实际耗时、是否已向用户展示部分输出、对账样本
+FAILOVERS = {
+    "switch-ok": (60, False, "bill-late"),
+    "switch-held": (60, False, "bill-pending"),
+    "switch-late": (61, False, "bill-late"),
+    "switch-visible": (60, True, "bill-late"),
+}
+CASES.update({case: (76, 77, 78, 79) for case in FAILOVERS})
+BILLS.update({name: BILLS[source] for name, (_, _, source) in FAILOVERS.items()})
 LIMITS.update({name: (300, 140) for name in BILLS})
 
 
@@ -99,4 +108,28 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             first = ranked[0]
             funds = account(policy, budget, {"r1": first.points}, BILLS[case])
             trace += (f"{first.name} timeout", f"spent={funds.spent} held={funds.held} available={funds.available}")
+            if case in FAILOVERS:
+                elapsed, visible, _ = FAILOVERS[case]
+                remaining = max(0, remaining - elapsed)
+                fresh = shortlist(policy, names, tokens, funds.available, remaining)
+                trace += (f"left_ms={remaining} visible={visible}",)
+                trace += failover(policy, first, fresh, visible, budget, BILLS[case])
     return trace
+
+
+def failover(policy, first, fresh, visible, budget, receipts):
+    if policy.reroute is None:
+        raise ValueError("需要 LAB-79")
+    choices = tuple(q.name for q in fresh)
+    name = policy.reroute("timeout", visible, (first.name,), choices)
+    if name is None:
+        return ("retry=none",)
+    if visible or name == first.name or name not in choices:
+        raise ValueError("不允许切换到该模型")
+    backup = next(q for q in fresh if q.name == name)
+    reservations = {"r1": first.points, "r2": backup.points}
+    # 离线模拟第二次生成，80 个输入 token，10 个输出 token。
+    in_rate, out_rate, _ = RATES[name]
+    bills = receipts + (("r2", 80 * in_rate + 10 * out_rate),)
+    final = account(policy, budget, reservations, bills)
+    return (f"retry={name}", f"spent={final.spent} held={final.held} available={final.available}")

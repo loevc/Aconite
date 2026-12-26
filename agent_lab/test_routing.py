@@ -46,3 +46,39 @@ class RoutingTests(TestCase):
                           balance=Mock(return_value=Balance(0, 220, 300)))
         with self.assertRaisesRegex(ValueError, "守恒"):
             play(policy, "bill-pending")
+
+    def test_retry_requotes_and_accounts_for_both_attempts(self):
+        policy = Policies(eligible=Mock(return_value=("swift", "steady")),
+                          shortlist=Mock(side_effect=[("swift", "steady"), ("steady",)]),
+                          balance=Mock(side_effect=[Balance(175, 0, 125), Balance(275, 0, 25)]),
+                          reroute=Mock(return_value="steady"))
+        self.assertEqual(play(policy, "switch-ok")[-2:], ("retry=steady", "spent=275 held=0 available=25"))
+        self.assertEqual(policy.shortlist.call_args.args[1:], (125, 80))
+        policy.reroute.assert_called_once_with("timeout", False, ("swift",), ("steady",))
+        policy.balance.assert_called_with(300, {"r1": 220, "r2": 120},
+                                          (("r1", 175), ("r1", 175), ("r2", 100)))
+
+    def test_retry_respects_remaining_limits_and_visible_output(self):
+        for case, funds, ms, visible, fresh in (
+            ("switch-held", Balance(0, 220, 80), 80, False, ()),
+            ("switch-late", Balance(175, 0, 125), 79, False, ()),
+            ("switch-visible", Balance(175, 0, 125), 80, True, ("steady",)),
+        ):
+            with self.subTest(case=case):
+                policy = Policies(eligible=Mock(return_value=("swift", "steady")),
+                                  shortlist=Mock(side_effect=[("swift", "steady"), fresh]),
+                                  balance=Mock(return_value=funds), reroute=Mock(return_value=None))
+                self.assertEqual(play(policy, case)[-1], "retry=none")
+                self.assertEqual(policy.shortlist.call_args.args[1:], (funds.available, ms))
+                policy.reroute.assert_called_once_with("timeout", visible, ("swift",), fresh)
+                policy.balance.assert_called_once()
+
+    def test_invalid_switch_cannot_create_second_charge(self):
+        for case, choice in (("switch-visible", "steady"), ("switch-ok", "plain")):
+            policy = Policies(eligible=Mock(return_value=("swift", "steady")),
+                              shortlist=Mock(side_effect=[("swift", "steady"), ("steady",)]),
+                              balance=Mock(return_value=Balance(175, 0, 125)),
+                              reroute=Mock(return_value=choice))
+            with self.assertRaisesRegex(ValueError, "切换"):
+                play(policy, case)
+            policy.balance.assert_called_once()

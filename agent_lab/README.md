@@ -91,6 +91,7 @@
 | 76 | [选择有能力完成请求的模型](lab76_eligible.py) | 上下文容量和输出限制 |
 | 77 | [按成本和时限排列候选](lab77_shortlist.py) | 输入输出分别计价与稳定排序 |
 | 78 | [核算超时请求占用的预算](lab78_balance.py) | 未结算预留与幂等回执 |
+| 79 | [判断能否切换备用模型](lab79_reroute.py) | 已展示输出与重试边界 |
 
 ## 故障演练
 
@@ -278,8 +279,14 @@
 | model-tight | 76、77 | 金额和时间无法同时满足 |
 | bill-pending | 76–78 | swift 超时，300 点中只剩 80 点可用 |
 | bill-late | 76–78 | 重复送达的 175 点账单只结算一次，可用 125 点 |
+| switch-ok | 76–79 | 还剩 80 毫秒，切换 steady 后可用 25 点 |
+| switch-held | 76–79 | 首次请求未结算，余额不足以切换 |
+| switch-late | 76–79 | 剩余 79 毫秒，少一毫秒也停止 |
+| switch-visible | 76–79 | 已展示部分输出，停止自动切换 |
 
 ### 模型路由
+
+单练 `python -m agent_lab 79`，再用 `python -m agent_lab practice switch-ok` 对照 switch-held、switch-late 和 switch-visible。先算首轮超时后的剩余时间和可用点数，再看第二次报价。备用模型模拟生成 10 个输出 token，实际结算 100 点。本题只模拟请求与费用，不把第二次输出送去执行工具。
 
 单练 `python -m agent_lab 78`，比较 `python -m agent_lab practice bill-pending` 与 bill-late。两次都模拟 swift 超时。后者在下一次选型前收到实际费用回执。与 LAB-43 对照，区分已知 token 用量、已结算费用和仍需保留的额度。
 
