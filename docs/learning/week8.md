@@ -52,3 +52,5 @@
 2. [再解释改善与退化](reasoning/159-paired-delta.md)，区分每个任务一票和每次尝试一票。
 3. [最后单独观察时限](reasoning/160-paired-deadline.md)，仅在计时范围一致且适用同一截止值时使用 deadline_ms。时限统计不会更改原有发布判断。
 4. 若不同试次的时间余量不同，按任务与试次给出[逐次时限](reasoning/161-trial-budgets.md)，避免把平均时间套到每次决策。
+
+[第 185 轮](reasoning/185-execution-report.md)使用 execution_report 对照同一批次的模型段正常退出比例与试次成功率。保留没有进入模型的试次。

@@ -1,13 +1,13 @@
 """第 8 周 · 智能体评估。"""
 
-# ACN-050 · 评估对象
-# 用历史运行记录描述任务、模型策略版本、目标证据和实际行为。评分消费已有数据，未知成本不补零。
+from collections import defaultdict
 from dataclasses import dataclass
 from math import isfinite
 from statistics import mean
-from collections import defaultdict
 
+from .telemetry import Trace, generation_counts
 
+# ACN-050 · 评估已有记录中的任务、版本、目标证据和实际行为。未知成本不补零。
 @dataclass(frozen=True)
 class Outcome:
     task: str
@@ -181,3 +181,32 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
     net = transitions["improved"] - transitions["regressed"]
     return {**report, "transitions": transitions, "per_trial_delta": net / len(pairs)}
+
+
+def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: list[Trace]) -> dict:
+    """按已终结试次对照模型段与课程成功。受信应用在执行时记录对应关系，包括零调用试次。"""
+    trials = _trial_index(rows)
+    if trials.keys() != trace_ids.keys() or len(set(trace_ids.values())) != len(trials):
+        raise ValueError("试次映射缺失、多余或复用了轨迹编号")
+    by_id = {trace.id: trace for trace in traces}
+    if len(by_id) != len(traces) or by_id.keys() != set(trace_ids.values()):
+        raise ValueError("轨迹重复或与试次清单不匹配")
+
+    attempts = ok = passed = no_model = failed_after_ok = 0
+    for key, trial in trials.items():
+        counts = generation_counts(by_id[trace_ids[key]])
+        attempts += counts.attempts
+        ok += counts.span_ok
+        accepted = success(trial.outcome)
+        passed += int(accepted)
+        # 必须先排除零调用，避免把 0 == 0 解释为所有模型段正常退出。
+        if not counts.attempts:
+            no_model += 1
+        elif counts.span_ok == counts.attempts and not accepted:
+            failed_after_ok += 1
+
+    return {
+        "model_spans": attempts, "model_ok": ok, "model_ok_rate": ok / attempts if attempts else None,
+        "trials": len(trials), "passed": passed, "trial_success_rate": passed / len(trials),
+        "trials_without_model": no_model, "failed_with_all_model_spans_ok": failed_after_ok,
+    }
