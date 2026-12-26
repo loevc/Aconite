@@ -93,6 +93,7 @@ class Policies:
     settle: Callable | None = None
     fallback: Callable | None = None
     narrow: Callable | None = None
+    question: Callable | None = None
 
 
 class SelectionStopped(Exception):

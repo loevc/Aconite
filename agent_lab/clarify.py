@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from .runtime import Policies
 
 CASES = {"intent-many": (72,), "intent-empty": (72,)}
+CASES.update({case: (72, 73) for case in ("ask-first", "ask-tie")})
 FIELDS = ("service", "tool")
 
 
@@ -33,5 +34,26 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     filters = {"service": frozenset({"api"})}
     if case == "intent-empty":
         filters = {"service": frozenset({"worker"}), "tool": frozenset({"disk"})}
+    if case == "ask-first":
+        filters = {}
+    elif case == "ask-tie":
+        filters = {"tool": frozenset({"status", "logs"})}
     options = candidates(policy, filters)
-    return ("choices=" + ",".join(f"{o.service}/{o.tool}" for o in options),)
+    trace = ("choices=" + ",".join(f"{o.service}/{o.tool}" for o in options),)
+    if 73 in CASES[case]:
+        trace += (prompt(policy, options),)
+    return trace
+
+
+def prompt(policy: Policies, options: tuple[Option, ...]) -> str:
+    if policy.question is None:
+        raise ValueError("需要 LAB-73")
+    field = policy.question(options, FIELDS)
+    if field is None:
+        return "ask=none"
+    if field not in FIELDS:
+        raise ValueError("未知追问字段")
+    values = dict.fromkeys(getattr(o, field) for o in options)
+    if len(values) < 2:
+        raise ValueError("追问无法区分候选")
+    return f"ask={field} [{', '.join(values)}]"

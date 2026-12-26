@@ -85,6 +85,7 @@
 | 70 | [处理迟到的探测结果](lab70_settle.py) | 租约归属和过期回调 |
 | 71 | [熔断后的降级诊断](lab71_fallback.py) | 按权限选工具并核验证据 |
 | 72 | [保留所有符合意图的诊断方案](lab72_narrow.py) | 字段内并集与跨字段交集 |
+| 73 | [选择最能缩小范围的追问](lab73_question.py) | 最坏情况与稳定决胜 |
 
 ## 故障演练
 
@@ -256,8 +257,12 @@
 | fallback-none | 65、68–71 | 磁盘未授权，仅有状态观察 |
 | intent-many | 72 | 仅知道要查 api，保留三种工具 |
 | intent-empty | 72 | worker 没有磁盘探针，候选为空 |
+| ask-first | 72、73 | 五个候选，先问工具 |
+| ask-tie | 72、73 | 排除磁盘后两字段平局，先问服务 |
 
 ### 多轮澄清
+
+单练 `python -m agent_lab 73`，运行 `python -m agent_lab practice ask-first` 和 ask-tie。假设下一轮会回答一个确定的值。画出 service 和 tool 的分组，比较每种问法留下的最大分组。平局采用预设字段顺序。
 
 单练 `python -m agent_lab 72`，比较 `python -m agent_lab practice intent-many` 和 intent-empty。输入是已提取的结构化偏好，省去自然语言解析。练习只在预先允许的方案中搜索，找不到匹配项时不能偷偷换服务。
 
