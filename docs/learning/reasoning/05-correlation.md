@@ -14,7 +14,7 @@
 | [settle](../../../src/aconite/runtime/state.py#L69) | 比较当前 pending 和传入的动作字符串，检查用量非负 | 清空 pending，推进版本并累计用量 |
 | [save](../../../src/aconite/runtime/checkpoint.py#L37) | 要求存储版本与待写版本的前一版一致 | 防止同一旧版本被重复推进 |
 
-在本次静态审阅的 `src/aconite` 内，运行时的 settle 由 reconcile 调用。另一个同名函数位于[模型路由](../../../src/aconite/models/router.py#L92)，负责费用计算，不参与这条状态链。
+在本次静态审阅的 `src/aconite` 内，运行时的 settle 由 reconcile 调用。另一个同名函数位于[模型路由](../../../src/aconite/models/router.py#L135)，负责费用计算，不参与这条状态链。
 
 ## 二、现有路径何时成立
 

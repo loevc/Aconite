@@ -16,7 +16,7 @@
 
 ## 二、本轮实现
 
-[exclusion](../../../src/aconite/models/router.py#L56)把延迟等于 deadline_ms 的候选也归为 service_level。原来这条边界允许通过。rank 和 fallback 复用同一过滤函数，因此初选和回退同步改变。费用相等仍允许，质量恰好达到最低要求也仍允许。
+[exclusion](../../../src/aconite/models/router.py#L90)把延迟等于 deadline_ms 的候选也归为 service_level。原来这条边界允许通过。rank 和 fallback 复用同一过滤函数，因此初选和回退同步改变。费用相等仍允许，质量恰好达到最低要求也仍允许。
 
 这是一项保守的路由选择。候选画像只给出一个延迟值，即使预计耗时等于截止值，某次真实执行也可能提前结束。这里统一的是用给定数值作准入判断时的边界，未从画像推出实际响应保证。
 

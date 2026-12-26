@@ -4,7 +4,7 @@
 
 ## 一、先只用决策当时知道的信息
 
-**已确认**　[Demand](../../../src/aconite/models/router.py#L31)的注释要求按允许的最大输出预留。[exclusion](../../../src/aconite/models/router.py#L56)用这个长度校验窗口和预算。[rank](../../../src/aconite/models/router.py#L72)也用它给合格候选排序。
+**已确认**　[Demand](../../../src/aconite/models/router.py#L44)的注释要求按允许的最大输出预留。[exclusion](../../../src/aconite/models/router.py#L90)用这个长度校验窗口和预算。[rank](../../../src/aconite/models/router.py#L97)也用它给合格候选排序。
 
 | 候选 | 输出 600 时的预估费用 | 若输出恰为 100 时的费用 |
 | --- | ---: | ---: |
