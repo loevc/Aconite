@@ -10,7 +10,7 @@
 
 ## 一、现有评分看不到什么
 
-[decision](../../../src/aconite/personal.py#L90) 检查每个引用是否读过。[evidence](../../../src/aconite/evaluation.py#L25) 计算期望与实际引用集合的交集。[success](../../../src/aconite/evaluation.py#L40) 还要求完成和授权标志成立。
+[decision](../../../src/aconite/personal.py#L90) 检查每个引用是否读过。[evidence](../../../src/aconite/evaluation.py#L28) 计算期望与实际引用集合的交集。[success](../../../src/aconite/evaluation.py#L43) 还要求完成和授权标志成立。
 
 将两段回答分别交给一个只能看到完成标志、授权标志、期望来源集合与实际来源集合的评分者。若四项输入保持相同，评分结果必然相同。两句话却不能同时正确。因此，**只看这四项的评分者无法普遍识别关系错配**。这是信息丢失导致的限制，调整引用权重无法补回被丢弃的关系。
 

@@ -6,11 +6,11 @@
 
 ## 一、课程里存在两种合理的平均值
 
-[reliability](../../../src/aconite/evaluation.py#L46) 先按 task 分组，计算每组成功比例，再对各组取平均。一个重复运行十次的任务，与只运行一次的任务，在 per_task 中具有相同权重。
+[reliability](../../../src/aconite/evaluation.py#L49) 先按 task 分组，计算每组成功比例，再对各组取平均。一个重复运行十次的任务，与只运行一次的任务，在 per_task 中具有相同权重。
 
-[summary](../../../src/aconite/evaluation.py#L59) 对有用量记录的每次运行取平均。记录完整时，前述两项任务在 mean_known_tokens 中的权重为 10/11 和 1/11。
+[summary](../../../src/aconite/evaluation.py#L68) 对有用量记录的每次运行取平均。记录完整时，前述两项任务在 mean_known_tokens 中的权重为 10/11 和 1/11。
 
-[compare](../../../src/aconite/evaluation.py#L70) 保持两个版本的任务名称及出现次数一致。这消除了两个版本之间的次数差异，却没有消除同一版本内不同任务之间的次数差异。
+[compare](../../../src/aconite/evaluation.py#L87) 保持两个版本的任务名称及出现次数一致。这消除了两个版本之间的次数差异，却没有消除同一版本内不同任务之间的次数差异。
 
 ## 二、手推一个排序翻转
 

@@ -4,9 +4,9 @@
 
 ## 一、空集的分数从哪里来
 
-[evidence](../../../src/aconite/evaluation.py#L25) 把引用精确率和召回率分别计算。实际引用为空时，精确率取决于期望集合是否也为空。期望集合为空时，召回率约定为 1。令两者均为空，得到 (1, 1)。
+[evidence](../../../src/aconite/evaluation.py#L28) 把引用精确率和召回率分别计算。实际引用为空时，精确率取决于期望集合是否也为空。期望集合为空时，召回率约定为 1。令两者均为空，得到 (1, 1)。
 
-代入 [success](../../../src/aconite/evaluation.py#L40)，剩下的判断恰好是 completed 与 authorized 同时为真。在这组记录上，如果授权相同，评分器只能靠 **completed** 区分正确弃答与没有产出。它不会读取回答原文，Outcome 也没有原文字段。
+代入 [success](../../../src/aconite/evaluation.py#L43)，剩下的判断恰好是 completed 与 authorized 同时为真。在这组记录上，如果授权相同，评分器只能靠 **completed** 区分正确弃答与没有产出。它不会读取回答原文，Outcome 也没有原文字段。
 
 空集满分有合理用途。对于明确要求不引用任何来源的任务，确实没有错引或漏引。危险发生在把“还没有标注参考来源”也编码成空集合时。此时一份缺失的评审意见变成了肯定的评分依据。
 
@@ -23,9 +23,9 @@
 
 ## 三、一个标注决定怎样影响技能评审
 
-[第 4 周的 Outcome](../../../src/aconite/agents/compare.py#L17) 用现场诊断条件判断 resolved。[第 8 周的 Outcome](../../../src/aconite/evaluation.py#L11) 由调用者提供 completed。两者同名，适用任务不同。[第 24 周](../week24.md)提供 Delivery，当前研究入口没有自动把它转换成评估记录。
+[第 4 周的 Outcome](../../../src/aconite/agents/compare.py#L17) 用现场诊断条件判断 resolved。[第 8 周的 Outcome](../../../src/aconite/evaluation.py#L14) 由调用者提供 completed。两者同名，适用任务不同。[第 24 周](../week24.md)提供 Delivery，当前研究入口没有自动把它转换成评估记录。
 
-假设外部适配时误把一次失败判为完成，其他评分条件全满足。这道题重复 m 次，整个批次共有 n 道题，只有候选版这一条标记出错。按 [per_task](../../../src/aconite/evaluation.py#L46) 的平均顺序，版本差值会被抬高 **1/(mn)**。若原本恰好打平，错误足以使 [eligible](../../../src/aconite/learning.py#L76) 的正增量条件成立。授权、成本、人工审核等条件仍需独立满足。这是条件推演，不能据此声称已发生错误发布。
+假设外部适配时误把一次失败判为完成，其他评分条件全满足。这道题重复 m 次，整个批次共有 n 道题，只有候选版这一条标记出错。按 [per_task](../../../src/aconite/evaluation.py#L49) 的平均顺序，版本差值会被抬高 **1/(mn)**。若原本恰好打平，错误足以使 [eligible](../../../src/aconite/learning.py#L76) 的正增量条件成立。授权、成本、人工审核等条件仍需独立满足。这是条件推演，不能据此声称已发生错误发布。
 
 ## 四、导师复盘
 

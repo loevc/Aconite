@@ -4,9 +4,9 @@
 
 ## 一、读清现有代码替你做了哪些决定
 
-- [compare](../../../src/aconite/evaluation.py#L70) 核对两批任务和次数，计算逐题平均分之差。候选有越权记录时阻断，否则给出 review。
-- [eligible](../../../src/aconite/learning.py#L76) 继续要求差值为正、两版用量覆盖完整、候选已知平均 Token 数不增加。
-- [promote](../../../src/aconite/learning.py#L94) 排除来源任务后检查评估、人工审核、版本关系等条件，返回接纳记录。[技能登记](../../../src/aconite/skills.py#L26)和[激活](../../../src/aconite/skills.py#L88)另有入口。
+- [compare](../../../src/aconite/evaluation.py#L87) 核对两批任务和次数，计算逐题平均分之差。候选有越权记录时阻断，否则给出 review。
+- [eligible](../../../src/aconite/learning.py#L76) 使用精确分数判断质量是否严格改善。两版试次数相同且计数完整时，直接比较 Token 总量，要求候选用量不增加。
+- [promote](../../../src/aconite/learning.py#L95) 排除来源任务后检查评估、人工审核、版本关系等条件，返回接纳记录。[技能登记](../../../src/aconite/skills.py#L26)和[激活](../../../src/aconite/skills.py#L88)另有入口。
 
 因此可以准确地说，课程的改进判断里已有一条独立于均分的约束，即候选不能出现已记录的越权。它没有为每一类业务错误定义最低要求。人工评审可以提出额外意见，不能凭审核者姓名还原当时采用了哪些标准。
 

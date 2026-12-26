@@ -46,7 +46,7 @@
 
 ## 进阶阅读 · 同一任务的多次尝试如何对应
 
-仅有任务名和尝试次数时，沿用上面的批次比较。若评估方在运行前分配了两版共享的试次标识，可进一步使用 [pair_trials 与 compare_trials](../../src/aconite/evaluation.py#L83)。
+仅有任务名和尝试次数时，沿用上面的批次比较。若评估方在运行前分配了两版共享的试次标识，可进一步使用 [pair_trials](../../src/aconite/evaluation.py#L129) 与 [compare_trials](../../src/aconite/evaluation.py#L171)。
 
 1. [先核对试次](reasoning/158-trial-identity.md)，确认每个任务下的标识唯一、两侧集合相同、目标证据一致。
 2. [再解释改善与退化](reasoning/159-paired-delta.md)，区分每个任务一票和每次尝试一票。
