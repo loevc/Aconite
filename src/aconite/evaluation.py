@@ -121,8 +121,12 @@ def pair_trials(before: list[Trial], after: list[Trial]) -> list[tuple[Trial, Tr
     return [(old, candidate[key]) for key, old in baseline.items()]
 
 
-def _transitions(pairs: list[tuple[Trial, Trial]], deadline_ms: float | None = None) -> dict[str, int]:
-    def passed(row: Outcome) -> bool:
+TrialKey = tuple[str, str]
+
+
+def _transitions(pairs: list[tuple[Trial, Trial]],
+                 deadlines: dict[TrialKey, float] | None = None) -> dict[str, int]:
+    def passed(row: Outcome, deadline_ms: float | None) -> bool:
         if deadline_ms is None:
             return success(row)
         # 失败行也要检查时间，避免在缺少计量依据时返回看似完整的对照结果。
@@ -132,8 +136,10 @@ def _transitions(pairs: list[tuple[Trial, Trial]], deadline_ms: float | None = N
 
     transitions = {"both_success": 0, "improved": 0, "regressed": 0, "both_failed": 0}
     for old, new in pairs:
-        was_successful = passed(old.outcome)
-        is_successful = passed(new.outcome)
+        # 试次配对已验证两侧键相同。共用一次查得的余量，避免按列表位置分配时限。
+        limit = deadlines[(old.outcome.task, old.trial_id)] if deadlines is not None else None
+        was_successful = passed(old.outcome, limit)
+        is_successful = passed(new.outcome, limit)
         if was_successful:
             key = "both_success" if is_successful else "regressed"
         else:
@@ -144,17 +150,32 @@ def _transitions(pairs: list[tuple[Trial, Trial]], deadline_ms: float | None = N
 
 # 推演 159、160 · 保留任务等权评分，另外展示试次等权变化和同一时限下的交付变化。
 def compare_trials(before: list[Trial], after: list[Trial], *,
-                   deadline_ms: float | None = None) -> dict:
-    """时限只用于独立的配对统计。两侧的延迟必须覆盖相同阶段，达到截止值即超时。"""
-    if deadline_ms is not None and (not isfinite(deadline_ms) or deadline_ms <= 0):
-        raise ValueError("比较时限必须是有限正数")
+                   deadline_ms: float | None = None,
+                   trial_deadlines_ms: dict[TrialKey, float] | None = None) -> dict:
+    """统一时限与按 (任务, 试次) 指定的时限二选一。两侧计时范围须一致，达到截止值即超时。"""
+    if deadline_ms is not None and trial_deadlines_ms is not None:
+        raise ValueError("不能同时指定统一时限和逐次时限")
     pairs = pair_trials(before, after)
+    deadlines = None
+    if deadline_ms is not None or trial_deadlines_ms is not None:
+        keys = {(old.outcome.task, old.trial_id) for old, _ in pairs}
+        if deadline_ms is not None:
+            deadlines = dict.fromkeys(keys, deadline_ms)
+        else:
+            deadlines = dict(trial_deadlines_ms or {})
+            if deadlines.keys() != keys:
+                raise ValueError("时限表与配对试次不一致")
+        if any(type(ms) not in (int, float) or not isfinite(ms) or ms <= 0 for ms in deadlines.values()):
+            raise ValueError("比较时限必须是有限正数")
     transitions = _transitions(pairs)
     # 在计算均值之前核对每一行的延迟，保留可诊断的失败原因。
-    timely = _transitions(pairs, deadline_ms) if deadline_ms is not None else None
+    timely = _transitions(pairs, deadlines) if deadlines is not None else None
     report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
     if timely is not None:
-        report["deadline_ms"] = deadline_ms
+        if deadline_ms is not None:
+            report["deadline_ms"] = deadline_ms
+        else:
+            report["deadline_scope"] = "per_trial"
         report["timely_transitions"] = timely
 
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
