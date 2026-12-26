@@ -4,10 +4,35 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Event, Policies
-from .team import Assessment, CASES, DISK, Evidence, Header, collaborate, handoff
+from .team import Assessment, CASES, DISK, Delivery, Evidence, Header, collaborate, handoff, receive
 
 
 class TeamTest(unittest.TestCase):
+    def test_redelivery_preserves_original_snapshot(self):
+        policy = Policies(share=Mock(return_value=(1, 2, 3)),
+                          assess=Mock(return_value=Assessment("supported", (1, 2, 3))),
+                          review=Mock(return_value="publish"),
+                          delivery=Mock(side_effect=["accept", "duplicate", "conflict"]))
+        lines = collaborate(policy, CASES["redelivery"])
+        first, second, third = policy.delivery.call_args_list
+        self.assertEqual(first.args[0], ())
+        self.assertEqual(second.args[0], (first.args[1],))
+        self.assertEqual(third.args[0], second.args[0])
+        self.assertEqual(first.args[1].refs, (1, 2, 3))
+        self.assertNotEqual(third.args[1].body, first.args[1].body)
+        self.assertEqual(lines[-1], "投递 3 conflict，收件箱 1 条")
+
+    def test_held_report_never_delivered(self):
+        policy = Policies(share=Mock(return_value=()), assess=Mock(return_value=Assessment("incomplete", ())),
+                          review=Mock(return_value="hold"), delivery=Mock())
+        collaborate(policy, CASES["redelivery"])
+        policy.delivery.assert_not_called()
+
+    def test_inbox_rejects_overwrite(self):
+        item = Delivery("a", 1, "x", (1,), 1)
+        with self.assertRaisesRegex(ValueError, "覆盖"):
+            receive(Policies(delivery=Mock(return_value="accept")), (item, item))
+
     def test_followup_repeats_handoff_and_review_without_renumbering(self):
         policy = Policies(
             share=Mock(side_effect=[(1,), (1, 2), (1, 2, 3)]),

@@ -40,6 +40,7 @@ class Policies:
     assess: Callable | None = None
     review: Callable | None = None
     followup: Callable | None = None
+    delivery: Callable | None = None
 
 
 @dataclass

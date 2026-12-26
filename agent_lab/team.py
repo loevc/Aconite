@@ -1,6 +1,6 @@
 """同进程角色协作。采集器保管原始事件，交接只传可公开的观察。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .runtime import Event, Policies, run
 
@@ -29,6 +29,36 @@ DISK = (Event("status", "stopped"), Event("logs", "no space"), Event("disk", "10
 
 
 @dataclass(frozen=True)
+class Delivery:
+    ticket: str
+    version: int
+    body: str
+    refs: tuple[int, ...]
+    attempt: int
+
+
+def receive(policy: Policies, messages: tuple[Delivery, ...]) -> tuple[str, ...]:
+    """每次演练使用全新的单消费者内存收件箱。"""
+    if policy.delivery is None:
+        raise ValueError("投递演练需要完成 LAB-20")
+    inbox = {}
+    lines = []
+    for message in messages:
+        action = policy.delivery(tuple(inbox.values()), message)
+        key = (message.ticket, message.version)
+        if action == "accept":
+            if key in inbox:
+                raise ValueError("不能覆盖同一版本")
+            inbox[key] = message
+        elif action not in ("duplicate", "conflict"):
+            raise ValueError("未知投递决策")
+        lines.append(f"投递 {message.attempt} {action}，收件箱 {len(inbox)} 条")
+        if action == "conflict":
+            break
+    return tuple(lines)
+
+
+@dataclass(frozen=True)
 class Case:
     hidden: frozenset[int] = frozenset()
     limit: int = 4
@@ -36,9 +66,11 @@ class Case:
     review: bool = False
     injected: Assessment | None = None
     extra: int | None = None
+    redelivery: bool = False
 
 
 CASES = {
+    "redelivery": Case(expected=DISK, review=True, redelivery=True),
     "refill": Case(limit=1, expected=DISK, review=True, extra=2),
     "short": Case(limit=1, expected=DISK, review=True, extra=1),
     "sealed": Case(frozenset({2}), expected=DISK, review=True, extra=2),
@@ -62,6 +94,8 @@ def lessons(case: Case) -> set[int]:
         numbers.add(18)
     if case.extra is not None:
         numbers.add(19)
+    if case.redelivery:
+        numbers.add(20)
     return numbers
 
 
@@ -109,6 +143,11 @@ def collaborate(policy: Policies, case: Case) -> tuple[str, ...]:
         lines.append(f"复核动作 {action}")
         if action == "publish":
             lines.append(f"通过复核的假设 {case.expected} 依据 {draft.refs}")
+            if case.redelivery:
+                original = Delivery("DB-7", 1, str(case.expected), draft.refs, 1)
+                messages = (original, replace(original, attempt=2),
+                            replace(original, attempt=3, body="被改写的报告"))
+                lines.extend(receive(policy, messages))
         if action != "hold" or remaining is None:
             break
         if policy.followup is None:
