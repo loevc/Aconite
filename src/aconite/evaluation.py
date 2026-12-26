@@ -183,14 +183,14 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     return {**report, "transitions": transitions, "per_trial_delta": net / len(pairs)}
 
 
-def _execution_counts(trials: dict[TrialKey, Trial], trace_ids: dict[TrialKey, str],
+def _execution_counts(keys: set[TrialKey], trace_ids: dict[TrialKey, str],
                       traces: list[Trace]) -> dict[TrialKey, GenerationCounts]:
-    if trials.keys() != trace_ids.keys() or len(set(trace_ids.values())) != len(trials):
+    if keys != trace_ids.keys() or len(set(trace_ids.values())) != len(keys):
         raise ValueError("试次映射缺失、多余或复用了轨迹编号")
     by_id = {trace.id: trace for trace in traces}
     if len(by_id) != len(traces) or by_id.keys() != set(trace_ids.values()):
         raise ValueError("轨迹重复或与试次清单不匹配")
-    return {key: generation_counts(by_id[trace_ids[key]]) for key in trials}
+    return {key: generation_counts(by_id[trace_ids[key]]) for key in keys}
 
 
 def _length_evidence(counts: GenerationCounts) -> str:
@@ -220,7 +220,7 @@ def _length_bounds(states: list[str]) -> dict:
 def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: list[Trace]) -> dict:
     """按已终结试次对照模型段与课程成功。受信应用在执行时记录对应关系，包括零调用试次。"""
     trials = _trial_index(rows)
-    indexed = _execution_counts(trials, trace_ids, traces)
+    indexed = _execution_counts(set(trials), trace_ids, traces)
     states = {key: _length_evidence(counts) for key, counts in indexed.items()}
 
     # 先按试次归组。一个试次无论遇到多少次异常，都只能进入表中的一个单元格。
@@ -262,3 +262,48 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
         "generation": generation, "by_length_evidence": by_length,
         "length_bounds": _length_bounds(list(states.values())),
     }
+
+
+@dataclass(frozen=True)
+class ExecutionBatch:
+    """一个版本的终结记录。受信调用方在比较期间须保持列表、映射和轨迹不变。"""
+
+    rows: list[Trial]
+    trace_ids: dict[TrialKey, str]
+    traces: list[Trace]
+
+
+def _length_change(before: list[str], after: list[str]) -> dict:
+    """输入按试次一一对应。用计数判断方向，展示时才换算成相同分母的比例。"""
+    old, new = _length_bounds(before), _length_bounds(after)
+    lower = new["lower"] - old["upper"]
+    upper = new["upper"] - old["lower"]
+    if lower > 0:
+        direction = "increased"
+    elif upper < 0:
+        direction = "decreased"
+    elif lower == upper == 0:
+        direction = "unchanged"
+    else:
+        direction = "unresolved"
+    total = len(before)
+    return {
+        "baseline": old, "candidate": new, "direction": direction,
+        "delta_trials": (lower, upper), "delta_rate": (lower / total, upper / total),
+    }
+
+
+def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> dict:
+    """比较同一清单中至少一次触及长度限制的试次数。此处不判定任务质量或是否发布。"""
+    pairs = pair_trials(before.rows, after.rows)
+    if set(before.trace_ids.values()) & set(after.trace_ids.values()):
+        raise ValueError("两次独立执行不能复用轨迹编号")
+
+    # 配对依据是任务和试次。轨迹编号只在各自版本内查找对应的模型段。
+    keys = [(old.outcome.task, old.trial_id) for old, _ in pairs]
+
+    def states(batch: ExecutionBatch) -> list[str]:
+        counts = _execution_counts(set(keys), batch.trace_ids, batch.traces)
+        return [_length_evidence(counts[key]) for key in keys]
+
+    return _length_change(states(before), states(after))
