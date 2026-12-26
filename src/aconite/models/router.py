@@ -67,46 +67,64 @@ def price(c: Candidate, inputs: int, outputs: int) -> Decimal:
 
 # ACN-130 · 解释拒绝
 # 先过滤无权接收数据的后端，再考虑窗口、质量和成本。保留原因便于解释为什么没有可用模型。
-def exclusion(c: Candidate, d: Demand) -> str | None:
+def _quote(c: Candidate, d: Demand, input_counts: dict[str, int] | None) -> Decimal | str:
+    """合格时返回本次排序使用的金额，否则返回首个不合格原因。零报价仍然有效。"""
     if d.local_only and not c.local:
         return "privacy"
     if c.task != d.task or not c.available:
         return "unavailable"
+    # 先过滤不适用的目标，避免为它们要求材料计量。不能用另一模型的长度补缺。
+    if input_counts is not None:
+        if c.model not in input_counts:
+            raise ValueError("缺少候选模型的输入计数")
+        d = replace(d, inputs=input_counts[c.model])
     if c.context < d.inputs + d.outputs:
         return "context"
     # 循环在到达截止点时已停止接受回答。费用上限仍可用尽，两个端点含义不同。
     if c.quality < d.quality or c.latency_ms >= d.deadline_ms:
         return "service_level"
-    if price(c, d.inputs, d.outputs) > d.budget:
-        return "budget"
-    return None
+    amount = price(c, d.inputs, d.outputs)
+    return "budget" if amount > d.budget else amount
+
+
+def exclusion(c: Candidate, d: Demand, *, input_counts: dict[str, int] | None = None) -> str | None:
+    result = _quote(c, d, input_counts)
+    return result if isinstance(result, str) else None
 
 
 # ACN-131 · 确定性排序
 # 合格集合内先比较预估费用，再比较延迟和质量。名称打破平局，减少配置遍历顺序带来的抖动。
-def rank(models: list[Candidate], d: Demand) -> list[Candidate]:
+def rank(models: list[Candidate], d: Demand, *,
+         input_counts: dict[str, int] | None = None) -> list[Candidate]:
+    """可按模型提供当前完整消息的输入计数。启用后不能用统一长度补缺。"""
     # settle 和 tried 都按名称认模型。若合格画像互相矛盾，靠输入顺序选价目表会改变结算。
-    eligible: dict[str, Candidate] = {}
+    eligible: dict[str, tuple[Candidate, Decimal]] = {}
     for c in models:
-        if exclusion(c, d) is not None:
+        quote = _quote(c, d, input_counts)
+        if isinstance(quote, str):
             continue
-        if c.model in eligible and eligible[c.model] != c:
+        if c.model in eligible and eligible[c.model][0] != c:
             raise ValueError("同一模型存在冲突的合格画像")
-        eligible[c.model] = c
-    return sorted(eligible.values(),
-                  key=lambda c: (price(c, d.inputs, d.outputs), c.latency_ms, -c.quality, c.model))
+        eligible[c.model] = (c, quote)
+
+    def order(item: tuple[Candidate, Decimal]):
+        candidate, quote = item
+        return quote, candidate.latency_ms, -candidate.quality, candidate.model
+
+    return [candidate for candidate, _ in sorted(eligible.values(), key=order)]
 
 
 # ACN-132 · 有界回退
 # 仅在明确可重试的推理失败后重选。时间和预算必须扣除已经发生的开销，无法确认费用时先停止。
 def fallback(models: list[Candidate], d: Demand, tried: set[str],
-             spent: Decimal | None, elapsed_ms: float) -> Candidate:
+             spent: Decimal | None, elapsed_ms: float, *,
+             input_counts: dict[str, int] | None = None) -> Candidate:
     if spent is None:
         raise ValueError("回退前需要确认已发生的费用")
     if not _valid_amount(spent) or not isfinite(elapsed_ms) or elapsed_ms < 0:
         raise ValueError("无效扣减")
     remaining = replace(d, deadline_ms=d.deadline_ms - elapsed_ms, budget=d.budget - spent)
-    choices = rank([c for c in models if c.model not in tried], remaining)
+    choices = rank([c for c in models if c.model not in tried], remaining, input_counts=input_counts)
     if not choices:
         raise LookupError("无可用后备模型")
     return choices[0]
@@ -132,7 +150,7 @@ class FailedAttempt:
 
 def fallback_from_history(models: list[Candidate], original: Demand,
                           failures: tuple[FailedAttempt, ...], *,
-                          elapsed_ms: float, inputs: int) -> Candidate:
+                          elapsed_ms: float, inputs: int | dict[str, int]) -> Candidate:
     """仅为同一次串行执行重选。传原始总预算、完整失败历史和本次重组后的总输入量。
 
     elapsed_ms 从原始需求开始计时，含排队与重组时间。每条 spent 只覆盖一笔，
@@ -156,5 +174,7 @@ def fallback_from_history(models: list[Candidate], original: Demand,
         spent += attempt.spent
 
     # 仅替换发送内容的长度。原期限和预算仍是总量，由 fallback 一次性扣减。
+    if isinstance(inputs, dict):
+        return fallback(models, original, tried, spent, elapsed_ms, input_counts=inputs)
     request = replace(original, inputs=inputs)
     return fallback(models, request, tried, spent, elapsed_ms)

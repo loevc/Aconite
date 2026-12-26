@@ -36,6 +36,8 @@
 
 [第 165 轮](reasoning/165-ambiguous-profile.md)在合格范围内合并相同画像，拒绝同名冲突画像，避免配置次序影响结算。
 
+不同模型使用不同分词器时，按[第 166 轮](reasoning/166-model-inputs.md)提供各候选的输入计数，让窗口检查与费用排序使用一致的依据。
+
 ## Day 132 · ACN-132 有界回退
 
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
