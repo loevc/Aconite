@@ -1,6 +1,7 @@
 import argparse
 
 from .llm.client import LLMClient, LLMError
+from .llm.response import DoneReason
 
 
 def main() -> None:
@@ -23,6 +24,11 @@ def main() -> None:
     except LLMError as exc:
         raise SystemExit(str(exc)) from exc
 
+    # 单轮终端允许人查看片段。先说明限制，避免把未生成的后半句当成模型已经回答。
+    if result.done_reason is DoneReason.LENGTH:
+        print("注意：生成触及长度限制，以下内容可能不完整。")
+    elif result.done_reason is DoneReason.UNKNOWN:
+        print("提示：无法确认本次生成的停止原因。")
     print(result.content)
     print(f"模型：{result.model_name}")
     print(f"输入 Token：{result.input_tokens if result.input_tokens is not None else '未提供'}")

@@ -14,6 +14,8 @@
 
 创建 Conversation(LLMClient(), system="简洁回答")，连续 ask 介绍姓名、职业并追问。clear 后查看 context 中的角色。历史与上下文分开，最近一轮 input_tokens 表示该请求的用量，不能把每轮用量相加当成窗口长度。长会话的完整历史仍会占用内存。
 
+[第 181 轮](reasoning/181-truncated-history.md)区分终端展示与会话复用。明确截断的回答可带提示展示，不写入历史或用于下一轮推理。
+
 ## Day 3 · ACN-003 结构化输出
 
 [facts.py](../../src/aconite/facts.py) · 从原文核对偏好与过敏事实，有限纠错。
