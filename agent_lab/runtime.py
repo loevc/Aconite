@@ -101,6 +101,7 @@ class Policies:
     balance: Callable | None = None
     reroute: Callable | None = None
     winner: Callable | None = None
+    redelivery: Callable | None = None
 
 
 class SelectionStopped(Exception):

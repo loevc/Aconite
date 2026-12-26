@@ -1,8 +1,8 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .routing import MODELS, TOOLS, Balance, Quote, deliver, play
-from .runtime import Policies
+from .routing import MODELS, TOOLS, Balance, Dispatch, Quote, deliver, play
+from .runtime import Event, Policies
 
 
 class RoutingTests(TestCase):
@@ -115,3 +115,31 @@ class RoutingTests(TestCase):
             with self.assertRaises(ValueError):
                 deliver(policy, case, "swift", "steady")
             policy.accept.assert_not_called()
+
+    def test_two_batches_share_dispatch_state(self):
+        saved = Event("logs", "no space")
+        for case, tool, decision, observed, expected in (
+            ("again-done", "logs", "reuse", saved, "cached=no space"),
+            ("again-unknown", "logs", "reconcile", None, "reconcile"),
+            ("again-changed", "status", "conflict", saved, "conflict"),
+        ):
+            with self.subTest(case=case):
+                policy = Policies(winner=Mock(side_effect=[1, 0]),
+                                  accept=Mock(side_effect=lambda reply, _: reply.content),
+                                  decode=Mock(side_effect=["logs", tool]),
+                                  redelivery=Mock(side_effect=["dispatch", decision]))
+                trace = deliver(policy, case, "swift", "steady")
+                self.assertEqual([s for s in trace if s.startswith("tools=")], ["tools=logs", "tools="])
+                self.assertEqual(trace[-1], expected)
+                self.assertEqual(policy.redelivery.call_args_list[0].args, ((), "r2", "logs"))
+                policy.redelivery.assert_called_with((Dispatch("r2", "logs", observed),), "r2", tool)
+                if observed is None:
+                    self.assertNotIn("no space", " ".join(trace))
+
+    def test_bad_redelivery_cannot_repeat_or_invent_result(self):
+        for action in ("dispatch", "reuse"):
+            policy = Policies(winner=Mock(side_effect=[1, 0]), accept=Mock(return_value="raw"),
+                              decode=Mock(return_value="logs"),
+                              redelivery=Mock(side_effect=["dispatch", action]))
+            with self.assertRaisesRegex(ValueError, "重投"):
+                deliver(policy, "again-unknown", "swift", "steady")

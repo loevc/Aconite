@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from src.aconite.llm.response import DoneReason, LLMResponse
 
-from .runtime import Policies, run
+from .runtime import Event, Policies, run
 
 CASES = {"model-short": (76,), "model-long": (76,)}
 LIMITS = {"model-fast": (220, 80), "model-cheap": (120, 80), "model-tight": (120, 79)}
@@ -21,6 +21,9 @@ FAILOVERS = {
 CASES.update({case: (76, 77, 78, 79) for case in FAILOVERS})
 DELIVERIES = ("reply-duplicate", "reply-stale", "reply-conflict", "reply-cut")
 CASES.update({case: (1, 42, 76, 77, 78, 79, 80) for case in DELIVERIES})
+REPEATS = ("again-done", "again-unknown", "again-changed")
+CASES.update({case: CASES["reply-duplicate"] + (81,) for case in REPEATS})
+DELIVERIES += REPEATS
 FAILOVERS.update({case: FAILOVERS["switch-ok"] for case in DELIVERIES})
 BILLS.update({name: BILLS[source] for name, (_, _, source) in FAILOVERS.items()})
 LIMITS.update({name: (300, 140) for name in BILLS})
@@ -149,6 +152,13 @@ class Delivery:
     reply: LLMResponse
 
 
+@dataclass(frozen=True)
+class Dispatch:
+    request: str
+    tool: str
+    observation: Event | None = None
+
+
 def deliver(policy, case, original, backup):
     if policy.winner is None or policy.accept is None or policy.decode is None:
         raise ValueError("需要 LAB-80、LAB-42 和 LAB-01")
@@ -156,12 +166,23 @@ def deliver(policy, case, original, backup):
     current = Delivery("r2", LLMResponse(backup, '{"tool":"logs"}', done_reason=DoneReason.STOP))
     other = Delivery("r2", LLMResponse(backup, '{"tool":"status"}', done_reason=DoneReason.STOP))
     cut = Delivery("r2", LLMResponse(backup, '{"tool":"logs"}', done_reason=DoneReason.LENGTH))
+    if case in REPEATS:
+        if policy.redelivery is None:
+            raise ValueError("需要 LAB-81")
+        records = {}
+        second = other if case == "again-changed" else current
+        first = process_batch(policy, (late, current), backup, records, case == "again-unknown")
+        return first + process_batch(policy, (second,), backup, records)
     batch = {
         "reply-duplicate": (late, current, current),
         "reply-stale": (late,),
         "reply-conflict": (current, late, other),
         "reply-cut": (late, cut),
     }[case]
+    return process_batch(policy, batch, backup)
+
+
+def process_batch(policy, batch, backup, records=None, lose_result=False):
     try:
         index = policy.winner(batch, "r2")
     except ValueError:
@@ -177,5 +198,28 @@ def deliver(policy, case, original, backup):
         raw = policy.accept(reply, backup)
     except ValueError:
         return ("reply=rejected",)
-    state = run(policy, decide=lambda _: raw, limit=1)
-    return (f"reply=r2 index={index}", "tools=" + ",".join(state.attempts), state.result)
+    request = batch[index].request
+    outcome = []
+
+    def reserve(tool, step):
+        previous = records.get(request)
+        decision = policy.redelivery(tuple(records.values()), request, tool)
+        if decision == "dispatch" and previous is None:
+            records[request] = Dispatch(request, tool)
+            return True
+        if decision == "reuse" and previous and previous.tool == tool and previous.observation:
+            outcome.append(f"cached={previous.observation.value}")
+        elif decision in ("reconcile", "conflict"):
+            outcome.append(decision)
+        else:
+            raise ValueError("无效的重投决策")
+        return False
+
+    state = run(policy, decide=lambda _: raw, limit=1, guard=reserve if records is not None else None)
+    if records is not None and state.events:
+        event = state.events[0]
+        if not lose_result:
+            records[request] = Dispatch(request, event.tool, event)
+        outcome.append("result=unknown" if lose_result else f"saved={event.value}")
+    return (f"reply={request} index={index}", "tools=" + ",".join(state.attempts),
+            outcome[0] if outcome else state.result)

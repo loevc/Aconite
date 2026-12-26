@@ -93,6 +93,7 @@
 | 78 | [核算超时请求占用的预算](lab78_balance.py) | 未结算预留与幂等回执 |
 | 79 | [判断能否切换备用模型](lab79_reroute.py) | 已展示输出与重试边界 |
 | 80 | [选择接管后的有效响应](lab80_winner.py) | 迟到响应、批内去重与冲突 |
+| 81 | [跨批次处理重复动作](lab81_redelivery.py) | 调用前占位与结果未知 |
 
 ## 故障演练
 
@@ -288,8 +289,13 @@
 | reply-stale | 01、42、76–80 | 只有旧响应，不能执行磁盘检查 |
 | reply-conflict | 01、42、76–80 | 同一请求返回两个不同动作，整批停止 |
 | reply-cut | 01、42、76–80 | 内容看似完整，但截断响应不能执行 |
+| again-done | 01、42、76–81 | 第二批复用已保存的日志观察 |
+| again-unknown | 01、42、76–81 | 调用后丢失结果，第二批要求对账 |
+| again-changed | 01、42、76–81 | 同一请求改查状态，拒绝冲突动作 |
 
 ### 模型路由
+
+单练 `python -m agent_lab 81`，再比较 `python -m agent_lab practice again-done`、again-unknown 和 again-changed。两个批次分别经过 LAB-80，每批都有合法的 r2 响应。检查第二条 tools 行是否为空，并解释为什么只有第一个场景能返回缓存值。占位记录仅在本次串行回放中共享，不保证进程重启或并发时的去重。
 
 单练 `python -m agent_lab 80`，再比较 `python -m agent_lab practice reply-duplicate`、reply-stale、reply-conflict 和 reply-cut。沿用 switch-ok 的账单，r2 接管后只处理一个已收齐的批次。LAB-80 选择响应，LAB-42 检查模型身份和结束原因，LAB-01 解码动作。模拟执行只给一步，看到“步数耗尽”时查看 tools 行确认实际调用。账单和响应分别送达，收到费用回执不保证拿到响应。
 
