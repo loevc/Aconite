@@ -8,7 +8,7 @@ from time import monotonic_ns
 from ..context import Meter
 from ..llm.client import LLMClient, LLMError
 from ..llm.response import LLMResponse
-from ..models.router import Candidate, Demand, settle
+from ..models.router import Candidate, Demand, price, settle
 from ..security import Destination, SecurityEvent, guard
 from ..telemetry import Trace, model_tags
 from .quoting import MessageSnapshot, RequestQuote, review_quote
@@ -65,6 +65,7 @@ class UsageVariance:
     estimated_cost: Decimal
     settled_cost: Decimal | None
     budget: Decimal | None = None
+    cost_floor: Decimal | None = None
 
     @property
     def output_exceeded(self) -> bool | None:
@@ -73,9 +74,14 @@ class UsageVariance:
     @property
     def budget_exceeded(self) -> bool | None:
         # 旧摘要可能没有保存授权额度。报价金额不能替代这个上限。
-        if self.settled_cost is None or self.budget is None:
+        if self.budget is None:
             return None
-        return self.settled_cost > self.budget
+        if self.settled_cost is not None:
+            return self.settled_cost > self.budget
+        # 只知道下界时可以证明超支。下界未超过预算，仍不能保证总额合规。
+        if self.cost_floor is not None and self.cost_floor > self.budget:
+            return True
+        return None
 
     @property
     def cost_delta(self) -> Decimal | None:
@@ -95,6 +101,14 @@ class LateQuotedReply(TimeoutError):
 def reconcile_usage(quoted: RequestQuote, reply: LLMResponse) -> UsageVariance:
     """传入同一次调用复核后的报价与响应。模型名无法区分同一模型的并发请求。"""
     cost = settle(quoted.candidate, reply)
+    floor = cost
+    if floor is None:
+        # 仅在计算下界时令缺失项贡献为零。settle 已核对身份和已知计数，费率非负。
+        floor = price(
+            quoted.candidate,
+            0 if reply.input_tokens is None else reply.input_tokens,
+            0 if reply.output_tokens is None else reply.output_tokens,
+        )
     # 缺一项时保留另一项的差值。零计数有明确含义，不能按布尔值判断是否缺失。
     return UsageVariance(
         input_delta=None if reply.input_tokens is None else reply.input_tokens - quoted.demand.inputs,
@@ -102,4 +116,5 @@ def reconcile_usage(quoted: RequestQuote, reply: LLMResponse) -> UsageVariance:
         estimated_cost=quoted.estimated_cost,
         settled_cost=cost,
         budget=quoted.demand.budget,
+        cost_floor=floor,
     )
