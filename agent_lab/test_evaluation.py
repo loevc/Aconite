@@ -20,3 +20,15 @@ class EvaluationTests(TestCase):
             collect(("unknown",))
         with self.assertRaises(ValueError):
             play(Policies(violations=Mock(return_value=(("x", "y"),))), "order-free")
+
+    def test_report_needs_evidence_and_compliant_order(self):
+        policy = Policies(violations=Mock(side_effect=[(), RULES[:1], ()]),
+                          grounding=Mock(side_effect=[("disk",), (), ()]))
+        guess = play(policy, "grade-guess")
+        self.assertEqual(guess[-2:], ("unsupported=('disk',)", "passed=False"))
+        events, report, required = policy.grounding.call_args.args
+        self.assertEqual(tuple(e.tool for e in events), ("status", "logs"))
+        self.assertEqual(report["disk"], "100%")
+        self.assertIn("disk", required)
+        self.assertEqual(play(policy, "grade-early")[-1], "passed=False")
+        self.assertEqual(play(policy, "grade-clean")[-1], "passed=True")

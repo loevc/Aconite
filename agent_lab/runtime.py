@@ -85,6 +85,7 @@ class Policies:
     refresh: Callable | None = None
     reconcile: Callable | None = None
     violations: Callable | None = None
+    grounding: Callable | None = None
 
 
 class SelectionStopped(Exception):

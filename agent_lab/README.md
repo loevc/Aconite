@@ -77,6 +77,7 @@
 | 62 | [判断是否需要现场复查](lab62_refresh.py) | 按生效时间计算缓存期限 |
 | 63 | [核对历史状态与现场观察](lab63_reconcile.py) | 区分变化、消歧与缺证 |
 | 64 | [检查轨迹的先后约束](lab64_violations.py) | 允许独立步骤换序 |
+| 65 | [逐项核验诊断报告](lab65_grounding.py) | 必需字段与最新证据 |
 
 ## 故障演练
 
@@ -230,8 +231,13 @@
 | review-conflict | 59–63 | 现场结果支持冲突中的一个值 |
 | order-free | 64 | 状态之后先查磁盘也合规 |
 | order-early | 64 | 提前查日志，之后重查也无法抹去违规 |
+| grade-guess | 64、65 | 猜对磁盘占用，但缺少观察 |
+| grade-early | 64、65 | 报告有证据，顺序违规 |
+| grade-clean | 64、65 | 报告和过程均通过 |
 
 ### 轨迹评测
+
+单练 `python -m agent_lab 65`，对照 `python -m agent_lab practice grade-guess`、grade-early 和 grade-clean。三份报告逐字相同。分别看 violations 和 unsupported 两行，判断要改调度器还是报告生成器。
 
 单练 `python -m agent_lab 64`，比较 `python -m agent_lab practice order-free` 与 order-early。LAB-11 需要精确复现脚本，本组只检查任务真正要求的顺序。两个场景都取得了三种观察，哪个应该通过？
 
