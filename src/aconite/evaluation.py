@@ -273,6 +273,24 @@ class ExecutionBatch:
     traces: list[Trace]
 
 
+def _length_transitions(before: list[str], after: list[str]) -> dict:
+    """逐对确定新增、消失、改变的可能性。各自的最大值未必能同时实现。"""
+    possible = {"no_model": (0,), "all_stop": (0,), "observed": (1,), "unresolved": (0, 1)}
+    table = {state: dict.fromkeys(possible, 0) for state in possible}
+    targets = {"added": {1}, "removed": {-1}, "changed": {-1, 1}}
+    lower = dict.fromkeys(targets, 0)
+    upper = dict.fromkeys(targets, 0)
+    for old, new in zip(before, after, strict=True):
+        table[old][new] += 1
+        # 双侧待查允许 -1、0、1。一次试次至多贡献一次改变，不能叠加两个方向的上界。
+        deltas = {b - a for a in possible[old] for b in possible[new]}
+        for name, target in targets.items():
+            lower[name] += int(deltas <= target)
+            upper[name] += int(not deltas.isdisjoint(target))
+    bounds = {name: (lower[name], upper[name]) for name in targets}
+    return {"transitions": table, **bounds}
+
+
 def _length_change(before: list[str], after: list[str]) -> dict:
     """输入按试次一一对应。用计数判断方向，展示时才换算成相同分母的比例。"""
     old, new = _length_bounds(before), _length_bounds(after)
@@ -290,6 +308,7 @@ def _length_change(before: list[str], after: list[str]) -> dict:
     return {
         "baseline": old, "candidate": new, "direction": direction,
         "delta_trials": (lower, upper), "delta_rate": (lower / total, upper / total),
+        **_length_transitions(before, after),
     }
 
 
