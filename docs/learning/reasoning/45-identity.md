@@ -12,7 +12,7 @@
 | 谁能继续写入进度 | 当前获得授权的执行者及其有效期 | 重新取得执行依据，拒绝旧执行者推进 |
 | 刚才哪次查询超时 | 每一次具体尝试 | 记录新的尝试，并保留它与原动作的关联 |
 
-这是设计分工。当前 [Lease](../../../src/aconite/runtime/queue.py#L36)、[operation_id](../../../src/aconite/runtime/checkpoint.py#L63) 和 [Trace](../../../src/aconite/telemetry.py#L26) 各自提供部分信息，课程没有自动建立这三者之间的持久关联。
+这是设计分工。当前 [Lease](../../../src/aconite/runtime/queue.py#L36)、[operation_id](../../../src/aconite/runtime/checkpoint.py#L63) 和 [Trace](../../../src/aconite/telemetry.py#L28) 各自提供部分信息，课程没有自动建立这三者之间的持久关联。
 
 ## 二、两个方向都要验证
 

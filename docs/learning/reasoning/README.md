@@ -186,3 +186,4 @@
 - [180 · 哪些结构化输出绕过了工具循环](180-truncated-data.md)
 - [181 · 本轮能展示的片段，可以带进下轮吗](181-truncated-history.md)
 - [182 · 回答既迟到又被截断，应该记录哪一种失败](182-quoted-truncation.md)
+- [183 · 同样触及长度限制，为什么一条轨迹显示成功](183-generation-tag.md)

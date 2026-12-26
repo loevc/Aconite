@@ -4,14 +4,14 @@
 
 ## 一、两条不产生任何轨迹段的路径
 
-**已确认**　[research](../../../src/aconite/personal.py#L154)要求传入全新轨迹，并在 spans 非空时拒绝继续。[Trace.span](../../../src/aconite/telemetry.py#L31)在进入记录范围时追加一段。安全事件写在另一份列表里，并不向 spans 追加记录。
+**已确认**　[research](../../../src/aconite/personal.py#L154)要求传入全新轨迹，并在 spans 非空时拒绝继续。[Trace.span](../../../src/aconite/telemetry.py#L33)在进入记录范围时追加一段。安全事件写在另一份列表里，并不向 spans 追加记录。
 
 | 路径 | 已经发生的工作 | 返回或异常 | spans |
 | --- | --- | --- | --- |
 | 问题在目标检查时被拒 | [guard](../../../src/aconite/security.py#L94)写入 question 拒绝事件 | 抛出权限异常 | 空 |
 | 问题、材料检查均通过，候选为空 | 写入两条允许事件，[investigate](../../../src/aconite/personal.py#L112)在进入 research 段前返回 | 得到带 trace_id 的 no_evidence 结果 | 空 |
 
-第二条路径尤其值得注意。已经有一份完整的返回对象引用该编号，但[导出](../../../src/aconite/telemetry.py#L80)遍历不到任何段，输出为空。只收集轨迹文本的报表甚至看不到这次调用。
+第二条路径尤其值得注意。已经有一份完整的返回对象引用该编号，但[导出](../../../src/aconite/telemetry.py#L85)遍历不到任何段，输出为空。只收集轨迹文本的报表甚至看不到这次调用。
 
 ## 二、沿着一次调用方误用继续推演
 

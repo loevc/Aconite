@@ -12,7 +12,7 @@
 | 客户端抛出 LLMError | E | model | 否 |
 | 构造上下文时转成 ContextFull | C | context | 否 |
 
-前两项被 run 接住，第三项在 research 段内部被接住。外层段正常退出。由 [usage](../../../src/aconite/telemetry.py#L71) 可知，若 M 为模型段数，F 为失败段数，则 **F = V + E + C**。实际决策次数为 M−E。这里的失败率按所有决策合并计算，每个任务可能贡献多次。
+前两项被 run 接住，第三项在 research 段内部被接住。外层段正常退出。由 [usage](../../../src/aconite/telemetry.py#L76) 可知，若 M 为模型段数，F 为失败段数，则 **F = V + E + C**。实际决策次数为 M−E。这里的失败率按所有决策合并计算，每个任务可能贡献多次。
 
 ## 二、先只保留 M 和 F
 

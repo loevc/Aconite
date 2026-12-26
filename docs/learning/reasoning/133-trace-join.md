@@ -8,12 +8,12 @@
 
 | 对象 | 字段 | 值来自哪里 |
 | --- | --- | --- |
-| [Trace](../../../src/aconite/telemetry.py#L26) | id | 默认创建轨迹时分配 |
-| [Span](../../../src/aconite/telemetry.py#L35) | trace | 创建段时填入所属轨迹的 id |
+| [Trace](../../../src/aconite/telemetry.py#L28) | id | 默认创建轨迹时分配 |
+| [Span](../../../src/aconite/telemetry.py#L37) | trace | 创建段时填入所属轨迹的 id |
 | [SecurityEvent](../../../src/aconite/security.py#L88) | task | 本入口调用 guard 时传入 trace.id |
 | [Delivery](../../../src/aconite/personal.py#L143) | trace_id | 正常返回时写入 trace.id |
 
-[export](../../../src/aconite/telemetry.py#L80)先将已结束的段展开成字典，再过滤 tags 内部的键。trace 是段的顶层字段，仍会保留。即使来源标签全部去掉，关联条件仍在。安全事件单独写入调用者传入的列表，轨迹导出本身没有把该列表一起发布。
+[export](../../../src/aconite/telemetry.py#L85)先将已结束的段展开成字典，再过滤 tags 内部的键。trace 是段的顶层字段，仍会保留。即使来源标签全部去掉，关联条件仍在。安全事件单独写入调用者传入的列表，轨迹导出本身没有把该列表一起发布。
 
 ## 二、组合后多知道了什么
 

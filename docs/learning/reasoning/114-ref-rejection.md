@@ -27,7 +27,7 @@
 
 先取同一任务、同一次决策解析出来的引用列表，保留元素类型。再取[传给本次决策的历史](../../../src/aconite/personal.py#L120)，排除失败观察。两者足以复核引用条件。要区分未分配和已分配未读，还要取该任务的候选映射。要解释当时传给模型的线索，才需要查[本轮的材料表示](../../../src/aconite/personal.py#L77)。
 
-[轨迹](../../../src/aconite/telemetry.py#L31)记录异常类型，[导出](../../../src/aconite/telemetry.py#L80)保留有限标签。仅凭 model 段出现 ValueError，连具体是否进入上述引用检查都无法断定。上表假设另有可信证据能定位报错分支。
+[轨迹](../../../src/aconite/telemetry.py#L33)记录异常类型，[导出](../../../src/aconite/telemetry.py#L85)保留有限标签。仅凭 model 段出现 ValueError，连具体是否进入上述引用检查都无法断定。上表假设另有可信证据能定位报错分支。
 
 ## 四、导师复盘
 

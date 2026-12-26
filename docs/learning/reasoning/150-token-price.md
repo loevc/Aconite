@@ -4,7 +4,7 @@
 
 ## 一、从源码找出丢失的维度
 
-**已确认**　[模型标签](../../../src/aconite/telemetry.py#L55)分别保留 input 与 output。[usage](../../../src/aconite/telemetry.py#L71)把两种计数合并到同一个 tokens 字段。[price](../../../src/aconite/models/router.py#L62)却要分别乘以每百万输入与输出的费率。
+**已确认**　[模型标签](../../../src/aconite/telemetry.py#L57)分别保留 input 与 output。[usage](../../../src/aconite/telemetry.py#L76)把两种计数合并到同一个 tokens 字段。[price](../../../src/aconite/models/router.py#L62)却要分别乘以每百万输入与输出的费率。
 
 记总量 N，输出量 O，输入费率 a，输出费率 b。把输入写为 N−O，费用可改写为
 

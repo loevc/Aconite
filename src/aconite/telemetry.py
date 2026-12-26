@@ -8,6 +8,8 @@ from time import perf_counter_ns
 from uuid import uuid4
 import json
 
+from .llm.response import DoneReason
+
 
 @dataclass
 class Span:
@@ -53,9 +55,12 @@ def context_tags(span: Span, revision: int, choices: dict[str, str]) -> None:
 # ACN-046 · 推理统计
 # 跨请求比较需注明模型名称。缺失用量保留空值，服务端总耗时与客户端等待分列。
 def model_tags(span: Span, response) -> None:
+    # 在解析决策和检查交付条件之前留下生成证据。旧适配器缺少原因时保留未知。
+    reason = getattr(response, "done_reason", DoneReason.UNKNOWN)
     span.tags.update(model=response.model_name, input=response.input_tokens,
                      output=response.output_tokens, server_ms=response.total_duration_ms,
-                     client_ms=response.round_trip_ms)
+                     client_ms=response.round_trip_ms,
+                     done_reason=reason.value if isinstance(reason, DoneReason) else DoneReason.UNKNOWN.value)
 
 
 # ACN-047 · 工具关联
@@ -84,5 +89,19 @@ def export(trace: Trace) -> str:
         if span.elapsed_ms is not None:
             data = asdict(span)
             data["tags"] = {k: v for k, v in data["tags"].items() if k in allowed}
+            # tags 是公开字典。单独校验可导出的结束原因，避免转发任意文本或补写缺失证据。
+            if span.name == "model" and (reason := _recorded_reason(span)) is not None:
+                data["tags"]["done_reason"] = reason.value
             records.append(json.dumps(data, ensure_ascii=False))
     return "\n".join(records)
+
+
+def _recorded_reason(span: Span) -> DoneReason | None:
+    """只有明确记录 unknown 才能断言采集过原因。无标签和损坏的标签都缺乏可用证据。"""
+    raw = span.tags.get("done_reason")
+    if type(raw) is not str:
+        return None
+    try:
+        return DoneReason(raw)
+    except ValueError:
+        return None

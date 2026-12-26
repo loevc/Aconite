@@ -4,7 +4,7 @@
 
 ## 一、先说清楚一次请求指什么
 
-**已确认**　[usage](../../../src/aconite/telemetry.py#L71)数的是名为 model 的轨迹段。段在[进入上下文管理器](../../../src/aconite/telemetry.py#L31)时登记。[研究助手](../../../src/aconite/personal.py#L120)先组装上下文，随后进入 model 段，依次请求模型、记录统计、解析决策。即使响应解析失败，该段也已计数。它不能证明远端实际开始了推理。
+**已确认**　[usage](../../../src/aconite/telemetry.py#L76)数的是名为 model 的轨迹段。段在[进入上下文管理器](../../../src/aconite/telemetry.py#L33)时登记。[研究助手](../../../src/aconite/personal.py#L120)先组装上下文，随后进入 model 段，依次请求模型、记录统计、解析决策。即使响应解析失败，该段也已计数。它不能证明远端实际开始了推理。
 
 以下只分析当前研究助手返回 Delivery 的路径。假设轨迹独立且完整，计量和标记函数正常工作，每次进入 model 段只发起一次客户端调用，决策阶段的 ValueError 都来自模型段内。记 M 为 requests，H 为 reads，V 为模型段向循环抛出 ValueError 的次数。V 可能包含引用违规，不能一律归为 JSON 语法错误。
 

@@ -17,7 +17,7 @@
 
 [Delivery](../../../src/aconite/personal.py#L145) 确实有 text、citations 和 trace_id。[research](../../../src/aconite/personal.py#L154) 将对象返回给受信调用者。返回对象中存在正文，和重启后仍然能够按编号查到正文，是两项不同的保证。
 
-再看 [model_tags](../../../src/aconite/telemetry.py#L55)。它记录模型名称、输入输出用量和耗时。两个结论相反的句子可能有相同的长度和用量。记录用量时没有将答案内容编码进去。[export](../../../src/aconite/telemetry.py#L80) 的标签白名单也没有提供完整答案字段。
+再看 [model_tags](../../../src/aconite/telemetry.py#L57)。它记录模型名称、输入输出用量和耗时。两个结论相反的句子可能有相同的长度和用量。记录用量时没有将答案内容编码进去。[export](../../../src/aconite/telemetry.py#L85) 的标签白名单也没有提供完整答案字段。
 
 因此若调用方没有保留原文或可靠的交付副本，仅凭这些统计无法确定原句。即便能够证明重新生成的文字逐字一致，仍要有单独的交付证据才能回答“昨天谁收到了它”。
 

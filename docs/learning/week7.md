@@ -26,6 +26,8 @@
 
 跨请求比较需注明模型名称。缺失用量保留空值，服务端总耗时与客户端等待分列。
 
+[第 183 轮](reasoning/183-generation-tag.md)独立记录生成停止原因，区分模型段状态、已记录的未知原因和缺失的标签。
+
 ## Day 47 · ACN-047 工具关联
 
 [telemetry.py](../../src/aconite/telemetry.py) · `traced_action`
