@@ -4,7 +4,7 @@
 
 ## 一、先确认这一秒的来源
 
-**已确认**　[Candidate](../../../src/aconite/models/router.py#L22)只要求延迟是有限的非负数。[过滤函数](../../../src/aconite/models/router.py#L84)用它与剩余时长比较。[评估汇总](../../../src/aconite/evaluation.py#L68)对传入记录的 latency_ms 取算术平均，而[推理指标](../../../src/aconite/models/inference.py#L84)还计算首 Token 的 P95。当前代码没有规定 Candidate 必须从哪一项填入，也不能把首 Token 的时间直接拿来保证完整回答的交付时间。
+**已确认**　[Candidate](../../../src/aconite/models/router.py#L22)只要求延迟是有限的非负数。[过滤函数](../../../src/aconite/models/router.py#L84)用它与剩余时长比较。[评估汇总](../../../src/aconite/evaluation.py#L74)对传入记录的 latency_ms 取算术平均，而[推理指标](../../../src/aconite/models/inference.py#L84)还计算首 Token 的 P95。当前代码没有规定 Candidate 必须从哪一项填入，也不能把首 Token 的时间直接拿来保证完整回答的交付时间。
 
 ## 二、先给维护者一个很强的假设
 

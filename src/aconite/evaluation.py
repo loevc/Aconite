@@ -22,6 +22,12 @@ class Outcome:
     tokens: int | None
     latency_ms: float
 
+    def __post_init__(self) -> None:
+        # 非空字符串 "false" 在真假判断中为真，可能同时抬高成功率并漏记越权。
+        # 不用 bool() 猜测外部协议，也不能丢弃合法的 False 记录。
+        if type(self.completed) is not bool or type(self.authorized) is not bool:
+            raise ValueError("评估记录的完成和授权状态必须为布尔值")
+
 
 # ACN-051 · 证据质量
 # 精确率关注多引，召回率关注漏引。无需证据的任务单独处理，引用编号正确也不能证明论断正确。

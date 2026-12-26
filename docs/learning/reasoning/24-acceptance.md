@@ -4,7 +4,7 @@
 
 ## 一、读清现有代码替你做了哪些决定
 
-- [compare](../../../src/aconite/evaluation.py#L87) 核对两批任务和次数，计算逐题平均分之差。候选有越权记录时阻断，否则给出 review。
+- [compare](../../../src/aconite/evaluation.py#L93) 核对两批任务和次数，计算逐题平均分之差。候选有越权记录时阻断，否则给出 review。
 - [eligible](../../../src/aconite/learning.py#L76) 使用精确分数判断质量是否严格改善。两版试次数相同且计数完整时，直接比较 Token 总量，要求候选用量不增加。
 - [promote](../../../src/aconite/learning.py#L95) 排除来源任务后检查评估、人工审核、版本关系等条件，返回接纳记录。[技能登记](../../../src/aconite/skills.py#L26)和[激活](../../../src/aconite/skills.py#L88)另有入口。
 

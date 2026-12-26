@@ -207,3 +207,4 @@
 - [201 · 改善组至少占了多少新增 Token](201-improvement-share.md)
 - [202 · 迟到的改善消耗了多少 Token](202-timely-token-share.md)
 - [203 · 两张表都新增 80 个 Token，背后是同一次改善吗](203-improvement-overlap.md)
+- [204 · 授权字段写着 false，为什么评估仍可能通过](204-boolean-outcomes.md)

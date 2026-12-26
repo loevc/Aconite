@@ -25,7 +25,7 @@
 
 ## 三、第 8 周的 coverage 究竟覆盖了什么
 
-[summary](../../../src/aconite/evaluation.py#L68) 对传入的 Outcome 记录统计非空 Token 值的比例，并把已知值的均值明确命名为 mean_known_tokens。它没有宣称能从记录内部发现已经丢失的尝试。
+[summary](../../../src/aconite/evaluation.py#L74) 对传入的 Outcome 记录统计非空 Token 值的比例，并把已知值的均值明确命名为 mean_known_tokens。它没有宣称能从记录内部发现已经丢失的尝试。
 
 由此可以区分三类缺失。
 
@@ -37,7 +37,7 @@
 
 [usage](../../../src/aconite/telemetry.py#L76) 会让已记录但缺少计数的模型段传播未知值。这是合理的保守做法，前提是所有应计调用都能在所选轨迹中找到。一次接管可能产生多个轨迹，仅把最后一条轨迹汇总为任务总量，仍会漏掉旧执行者。
 
-[eligible](../../../src/aconite/learning.py#L76) 要求两个版本的覆盖率都为 1。这可以拒绝已出现空值的候选。若两个版本都遗漏同一任务，[compare](../../../src/aconite/evaluation.py#L87) 的任务列表仍可能完全相同。**两个清单彼此相等，不能证明任一清单等于最初计划。** 这是调用方需要提供的额外前提。
+[eligible](../../../src/aconite/learning.py#L76) 要求两个版本的覆盖率都为 1。这可以拒绝已出现空值的候选。若两个版本都遗漏同一任务，[compare](../../../src/aconite/evaluation.py#L93) 的任务列表仍可能完全相同。**两个清单彼此相等，不能证明任一清单等于最初计划。** 这是调用方需要提供的额外前提。
 
 ## 四、先写指标定义，再决定如何聚合
 

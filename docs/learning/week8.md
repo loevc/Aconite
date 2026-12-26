@@ -46,7 +46,7 @@
 
 ## 进阶阅读 · 同一任务的多次尝试如何对应
 
-仅有任务名和尝试次数时，沿用上面的批次比较。若评估方在运行前分配了两版共享的试次标识，可进一步使用 [pair_trials](../../src/aconite/evaluation.py#L129) 与 [compare_trials](../../src/aconite/evaluation.py#L171)。
+仅有任务名和尝试次数时，沿用上面的批次比较。若评估方在运行前分配了两版共享的试次标识，可进一步使用 [pair_trials](../../src/aconite/evaluation.py#L135) 与 [compare_trials](../../src/aconite/evaluation.py#L177)。
 
 1. [先核对试次](reasoning/158-trial-identity.md)，确认每个任务下的标识唯一、两侧集合相同、目标证据一致。
 2. [再解释改善与退化](reasoning/159-paired-delta.md)，区分每个任务一票和每次尝试一票。
@@ -90,3 +90,5 @@
 [第 202 轮](reasoning/202-timely-token-share.md)在提供时限时单列按时改善组的新增占比。两张表使用同一批消耗，不可相加。
 
 [第 203 轮](reasoning/203-improvement-overlap.md)将课程改善和按时改善按试次对齐，核对共同改善与只在一个口径下改善的消耗。
+
+[第 204 轮](reasoning/204-boolean-outcomes.md)在构造评估记录时核对完成与授权状态的类型，防止字符串被解释为已授权。
