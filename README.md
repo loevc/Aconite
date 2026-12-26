@@ -1,5 +1,7 @@
 # Aconite
 
+从[Agent 补全实验室](agent_lab/README.md)开始离线练习，按 LAB 编号逐步接管诊断流程。
+
 通过手写模型客户端、上下文管理、工具调用和执行循环，学习并逐步构建 Agent。
 
 - [长期任务目标 · 24 周 Agent 架构与研发](docs/learning/GOALS.md)
