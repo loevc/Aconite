@@ -173,3 +173,4 @@
 - [167 · 两个请求的 Token 数相同，能共用一份报价吗](167-message-snapshot.md)
 - [168 · 报价选中甲，保存的输入长度为什么可能属于乙](168-bound-quote.md)
 - [169 · 消息没变，旧报价什么时候仍要作废](169-quote-review.md)
+- [170 · 报价复核通过后，谁有权让消息离开 Agent](170-quoted-call.md)

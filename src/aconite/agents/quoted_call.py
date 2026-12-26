@@ -1,0 +1,39 @@
+"""带报价的单次模型调用。受信应用负责当前权限和目标配置，本模块不做自动回退。"""
+
+from collections.abc import Callable
+
+from ..context import Meter
+from ..llm.client import LLMClient, LLMError
+from ..llm.response import LLMResponse
+from ..models.router import Candidate, Demand
+from ..security import Destination, SecurityEvent, guard
+from ..telemetry import Trace, model_tags
+from .quoting import MessageSnapshot, RequestQuote, review_quote
+
+
+def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
+                    current: MessageSnapshot, target: Destination, models: list[Candidate],
+                    remaining: Demand, meters: dict[str, Meter],
+                    authorize: Callable[[RequestQuote], bool], trace: Trace,
+                    events: list[SecurityEvent]) -> LLMResponse:
+    """仅显式调用时发起一次推理。调用方需独占客户端配置，并在授权时复核材料与当前任务。
+
+    报价不能充当授权凭据。此处不向用户交付回答，也不在通信失败后重复提交。
+    """
+    def admit() -> RequestQuote:
+        reviewed = review_quote(quoted, current, target, models, remaining, meters)
+        if authorize(reviewed) is not True:
+            raise PermissionError("当前任务未获准发送该请求")
+        # 放在授权回调之后，避免回调期间的配置变更把材料交给另一目标。
+        if reviewed.target.name != f"{client.host}:{client.port}" or client.model != reviewed.candidate.model:
+            raise PermissionError("推理目标或模型与报价不符")
+        return reviewed
+
+    # 准入与推理分开记录。授权失败不产生 model 段，通信失败仍保留调用尝试。
+    approved = guard(events, trace.id, "quoted_input", admit)
+    with trace.span("model") as span:
+        reply = client.complete(approved.snapshot.messages())
+        model_tags(span, reply)
+        if reply.model_name != approved.candidate.model:
+            raise LLMError("实际响应模型与已授权的报价不一致")
+        return reply

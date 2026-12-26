@@ -44,6 +44,8 @@
 
 若调度过程中发生等待，参考 [review_quote](reasoning/169-quote-review.md) 重新核对当前消息、计量、目标和收紧后的时间与费用预算。
 
+可选的 [complete_quoted](reasoning/170-quoted-call.md) 在 Agent 侧复核报价、请求当前授权并核对响应模型。它只执行一次推理，不改变第 24 周研究入口。
+
 ## Day 132 · ACN-132 有界回退
 
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
