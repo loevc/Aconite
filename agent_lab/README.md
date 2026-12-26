@@ -47,6 +47,7 @@
 | 32 | [跨进程恢复运行时检查点](lab32_restore.py) | 事件重放与序号校验 |
 | 33 | [恢复后增量写回](lab33_delta.py) | 日志前缀一致性 |
 | 34 | [报告与投递意图一起提交](lab34_enqueue.py) | Transactional Outbox |
+| 35 | [限时领取待发送报告](lab35_claim.py) | 租约与代次 |
 
 ## 故障演练
 
@@ -126,8 +127,12 @@
 | writeback | 07、29–33 | 从版本 2 恢复，保存新增的 disk 观察，重连后无待写项 |
 | outbox | 34 | 报告和待投递任务各一条 |
 | abort-report | 34 | 提交前模拟故障，重连后两表均为空 |
+| leased | 34、35 | A 在 10 领取，B 在 14 领取失败 |
+| takeover | 34、35 | B 在 15 接管，获得第 2 代租约 |
 
 ### 报告投递
+
+用 `python -m agent_lab 35` 单练，再比较 `python -m agent_lab practice leased` 和 takeover。两个发送者通过独立连接按固定顺序争用同一行，租期为 5 个虚拟时间单位。先画出有效区间，再解释为什么领取成功仍不能证明外部接收者只看见一次报告。
 
 用 `python -m agent_lab 34` 单练，再比较 `python -m agent_lab practice outbox` 与 abort-report。诊断执行器生成一份固定观察摘要。报告正文和投递任务共享业务键，保存在同一临时 SQLite 文件中，后续发送方只读取已提交记录。对照[表结构](outbox.py)，解释为何不能在数据库事务中直接发出外部通知。全部演练仅在本机进行。
 

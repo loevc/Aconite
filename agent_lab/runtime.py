@@ -55,6 +55,7 @@ class Policies:
     restore: Callable | None = None
     delta: Callable | None = None
     enqueue: Callable | None = None
+    claim: Callable | None = None
 
 
 class SelectionStopped(Exception):

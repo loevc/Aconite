@@ -9,6 +9,19 @@ from .runtime import Policies
 
 
 class OutboxTest(unittest.TestCase):
+    def test_workers_use_distinct_connections_and_virtual_times(self):
+        for case, time in (("leased", 14), ("takeover", 15)):
+            policy = Policies(enqueue=Mock(), claim=Mock(side_effect=[1, None]))
+            play(policy, case)
+            first, second = policy.claim.call_args_list
+            self.assertIsNot(first.args[0], second.args[0])
+            self.assertEqual(first.args[1:], ("DB-7", 1, "A", 10, 5))
+            self.assertEqual(second.args[1:], ("DB-7", 1, "B", time, 5))
+
+    def test_boolean_is_not_a_generation(self):
+        with self.assertRaisesRegex(ValueError, "租约代次"):
+            play(Policies(enqueue=Mock(), claim=Mock(return_value=True)), "takeover")
+
     def test_enqueue_runs_inside_transaction(self):
         def probe(db, item):
             self.assertTrue(db.in_transaction)
