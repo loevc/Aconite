@@ -84,6 +84,7 @@
 | 69 | [控制半开探测名额](lab69_admit.py) | 冷却边界和探测租约 |
 | 70 | [处理迟到的探测结果](lab70_settle.py) | 租约归属和过期回调 |
 | 71 | [熔断后的降级诊断](lab71_fallback.py) | 按权限选工具并核验证据 |
+| 72 | [保留所有符合意图的诊断方案](lab72_narrow.py) | 字段内并集与跨字段交集 |
 
 ## 故障演练
 
@@ -253,6 +254,12 @@
 | fallback-healed | 65、68–71 | 日志恢复，现场取得完整证据 |
 | fallback-disk | 65、68–71 | 只补磁盘，报告仍缺日志证据 |
 | fallback-none | 65、68–71 | 磁盘未授权，仅有状态观察 |
+| intent-many | 72 | 仅知道要查 api，保留三种工具 |
+| intent-empty | 72 | worker 没有磁盘探针，候选为空 |
+
+### 多轮澄清
+
+单练 `python -m agent_lab 72`，比较 `python -m agent_lab practice intent-many` 和 intent-empty。输入是已提取的结构化偏好，省去自然语言解析。练习只在预先允许的方案中搜索，找不到匹配项时不能偷偷换服务。
 
 ### 工具熔断
 

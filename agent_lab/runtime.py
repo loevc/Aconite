@@ -92,6 +92,7 @@ class Policies:
     admit: Callable | None = None
     settle: Callable | None = None
     fallback: Callable | None = None
+    narrow: Callable | None = None
 
 
 class SelectionStopped(Exception):
