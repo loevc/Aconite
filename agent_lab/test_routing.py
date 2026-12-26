@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .routing import MODELS, TOOLS, Quote, play
+from .routing import MODELS, TOOLS, Balance, Quote, play
 from .runtime import Policies
 
 
@@ -30,3 +30,19 @@ class RoutingTests(TestCase):
             with self.assertRaises(ValueError):
                 play(Policies(eligible=Mock(return_value=("swift", "steady")),
                               shortlist=Mock(return_value=ranked)), "model-tight")
+
+    def test_timeout_and_late_billing(self):
+        policy = Policies(eligible=Mock(return_value=("swift", "steady")),
+                          shortlist=Mock(return_value=("swift", "steady")),
+                          balance=Mock(side_effect=[Balance(0, 220, 80), Balance(175, 0, 125)]))
+        self.assertEqual(play(policy, "bill-pending")[-1], "spent=0 held=220 available=80")
+        policy.balance.assert_called_with(300, {"r1": 220}, ())
+        self.assertEqual(play(policy, "bill-late")[-1], "spent=175 held=0 available=125")
+        policy.balance.assert_called_with(300, {"r1": 220}, (("r1", 175), ("r1", 175)))
+
+    def test_impossible_balance(self):
+        policy = Policies(eligible=Mock(return_value=("swift",)),
+                          shortlist=Mock(return_value=("swift",)),
+                          balance=Mock(return_value=Balance(0, 220, 300)))
+        with self.assertRaisesRegex(ValueError, "守恒"):
+            play(policy, "bill-pending")

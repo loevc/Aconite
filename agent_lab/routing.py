@@ -7,6 +7,28 @@ from .runtime import Policies
 CASES = {"model-short": (76,), "model-long": (76,)}
 LIMITS = {"model-fast": (220, 80), "model-cheap": (120, 80), "model-tight": (120, 79)}
 CASES.update({case: (76, 77) for case in LIMITS})
+BILLS = {"bill-pending": (), "bill-late": (("r1", 175), ("r1", 175))}
+CASES.update({case: (76, 77, 78) for case in BILLS})
+LIMITS.update({name: (300, 140) for name in BILLS})
+
+
+@dataclass(frozen=True)
+class Balance:
+    spent: int
+    held: int
+    available: int
+
+
+def account(policy, budget, reservations, receipts):
+    if policy.balance is None:
+        raise ValueError("需要 LAB-78")
+    result = policy.balance(budget, reservations.copy(), receipts)
+    if not isinstance(result, Balance):
+        raise ValueError("需要预算快照")
+    parts = (result.spent, result.held, result.available)
+    if any(type(n) is not int or n < 0 for n in parts) or sum(parts) != budget:
+        raise ValueError("预算不守恒")
+    return result
 
 
 @dataclass(frozen=True)
@@ -71,4 +93,10 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         budget, remaining = LIMITS[case]
         ranked = shortlist(policy, names, tokens, budget, remaining)
         trace += (f"budget={budget} ms={remaining}", "ranked=" + ",".join(q.name for q in ranked))
+        if case in BILLS:
+            if not ranked:
+                return trace + ("no route",)
+            first = ranked[0]
+            funds = account(policy, budget, {"r1": first.points}, BILLS[case])
+            trace += (f"{first.name} timeout", f"spent={funds.spent} held={funds.held} available={funds.available}")
     return trace

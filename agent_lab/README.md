@@ -90,6 +90,7 @@
 | 75 | [决定追问、执行或停止](lab75_clarify.py) | 对话预算与唯一目标校验 |
 | 76 | [选择有能力完成请求的模型](lab76_eligible.py) | 上下文容量和输出限制 |
 | 77 | [按成本和时限排列候选](lab77_shortlist.py) | 输入输出分别计价与稳定排序 |
+| 78 | [核算超时请求占用的预算](lab78_balance.py) | 未结算预留与幂等回执 |
 
 ## 故障演练
 
@@ -275,8 +276,12 @@
 | model-fast | 76、77 | 两者都可用，优先 swift |
 | model-cheap | 76、77 | 预算只允许 steady |
 | model-tight | 76、77 | 金额和时间无法同时满足 |
+| bill-pending | 76–78 | swift 超时，300 点中只剩 80 点可用 |
+| bill-late | 76–78 | 重复送达的 175 点账单只结算一次，可用 125 点 |
 
 ### 模型路由
+
+单练 `python -m agent_lab 78`，比较 `python -m agent_lab practice bill-pending` 与 bill-late。两次都模拟 swift 超时。后者在下一次选型前收到实际费用回执。与 LAB-43 对照，区分已知 token 用量、已结算费用和仍需保留的额度。
 
 单练 `python -m agent_lab 77`，再比较 `python -m agent_lab practice model-fast`、model-cheap 和 model-tight。swift 输入输出单价为 2 和 3 点，steady 为 1 和 2 点。每次候选报价均按输出上限计算，时间估计不保证实际响应一定按时到达。
 
