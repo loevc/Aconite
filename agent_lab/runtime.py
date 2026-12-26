@@ -28,6 +28,7 @@ class Policies:
     window: Callable | None = None
     retry: Callable | None = None
     remaining: Callable[[Checkpoint, int], int] | None = None
+    visible: Callable | None = None
 
 
 @dataclass
