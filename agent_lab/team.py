@@ -35,9 +35,13 @@ class Case:
     expected: tuple[Event, ...] = ()
     review: bool = False
     injected: Assessment | None = None
+    extra: int | None = None
 
 
 CASES = {
+    "refill": Case(limit=1, expected=DISK, review=True, extra=2),
+    "short": Case(limit=1, expected=DISK, review=True, extra=1),
+    "sealed": Case(frozenset({2}), expected=DISK, review=True, extra=2),
     "handoff": Case(),
     "private": Case(frozenset({2})),
     "support": Case(expected=DISK),
@@ -56,6 +60,8 @@ def lessons(case: Case) -> set[int]:
         numbers.add(17)
     if case.review:
         numbers.add(18)
+    if case.extra is not None:
+        numbers.add(19)
     return numbers
 
 
@@ -71,15 +77,7 @@ def handoff(policy: Policies, events: tuple[Event, ...], hidden: frozenset[int])
     return tuple(Evidence(i, events[i - 1]) for i in refs)
 
 
-def collaborate(policy: Policies, case: Case) -> tuple[str, ...]:
-    # 固定采集过程，避免把半成品报告或模型对话递交给下游。
-    state = run(Policies(), limit=case.limit)
-    packet = handoff(policy, tuple(state.events), case.hidden)
-    lines = (f"采集尝试 {len(state.attempts)} 次",) + tuple(
-        f"交接 [{item.ref}] {item.event.tool} {item.event.value}" for item in packet
-    )
-    if not case.expected:
-        return lines
+def analyze(policy: Policies, case: Case, packet: tuple[Evidence, ...]) -> Assessment:
     draft = case.injected
     if draft is None:
         if policy.assess is None:
@@ -87,14 +85,46 @@ def collaborate(policy: Policies, case: Case) -> tuple[str, ...]:
         draft = policy.assess(case.expected, packet)
     if not isinstance(draft, Assessment):
         raise ValueError("分析角色必须返回 Assessment")
-    if not case.review:
-        return lines + (f"分析草稿 {draft}",)
-    if policy.review is None:
-        raise ValueError("发布复核需要先完成 LAB-18")
-    action = policy.review(case.expected, packet, draft)
-    if action not in ("publish", "hold", "reject"):
-        raise ValueError("复核动作无效")
-    lines += (f"复核动作 {action}",)
-    if action == "publish":
-        lines += (f"通过复核的假设 {case.expected} 依据 {draft.refs}",)
-    return lines
+    return draft
+
+
+def collaborate(policy: Policies, case: Case) -> tuple[str, ...]:
+    state = run(Policies(), limit=case.limit)
+    remaining = case.extra
+    lines = [f"采集尝试 {len(state.attempts)} 次"]
+    while True:
+        packet = handoff(policy, tuple(state.events), case.hidden)
+        lines.extend(f"交接 [{item.ref}] {item.event.tool} {item.event.value}" for item in packet)
+        if not case.expected:
+            break
+        draft = analyze(policy, case, packet)
+        if not case.review:
+            lines.append(f"分析草稿 {draft}")
+            break
+        if policy.review is None:
+            raise ValueError("发布复核需要先完成 LAB-18")
+        action = policy.review(case.expected, packet, draft)
+        if action not in ("publish", "hold", "reject"):
+            raise ValueError("复核动作无效")
+        lines.append(f"复核动作 {action}")
+        if action == "publish":
+            lines.append(f"通过复核的假设 {case.expected} 依据 {draft.refs}")
+        if action != "hold" or remaining is None:
+            break
+        if policy.followup is None:
+            raise ValueError("补查需要先完成 LAB-19")
+        attempted = frozenset(state.attempts)
+        allowed = frozenset(event.tool for event in case.expected) & {"status", "logs", "disk"}
+        tool = policy.followup(action, draft, attempted, allowed, remaining)
+        if tool is None:
+            lines.append(f"停止补查，剩余额度 {remaining}")
+            break
+        if (remaining <= 0 or draft.verdict != "incomplete" or type(tool) is not str
+                or tool not in allowed or tool in attempted or tool not in draft.missing):
+            raise ValueError("补查请求越界")
+        extra = run(Policies(), select=lambda _: tool, limit=1)
+        state.attempts.extend(extra.attempts)
+        state.events.extend(extra.events)
+        remaining -= 1
+        lines.append(f"补查 {tool}，剩余额度 {remaining}")
+    return tuple(lines)

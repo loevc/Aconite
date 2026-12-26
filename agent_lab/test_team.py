@@ -8,6 +8,43 @@ from .team import Assessment, CASES, DISK, Evidence, Header, collaborate, handof
 
 
 class TeamTest(unittest.TestCase):
+    def test_followup_repeats_handoff_and_review_without_renumbering(self):
+        policy = Policies(
+            share=Mock(side_effect=[(1,), (1, 2), (1, 2, 3)]),
+            assess=Mock(side_effect=[Assessment("incomplete", (1,), ("logs", "disk")),
+                                     Assessment("incomplete", (1, 2), ("disk",)),
+                                     Assessment("supported", (1, 2, 3))]),
+            review=Mock(side_effect=["hold", "hold", "publish"]),
+            followup=Mock(side_effect=["logs", "disk"]),
+        )
+        lines = collaborate(policy, CASES["refill"])
+        self.assertEqual([call.args[-1] for call in policy.followup.call_args_list], [2, 1])
+        self.assertEqual(policy.followup.call_args.args[2], frozenset({"status", "logs"}))
+        self.assertEqual(policy.review.call_args.args[1][-1], Evidence(3, DISK[2]))
+        self.assertIn("通过复核", lines[-1])
+
+    def test_hidden_log_cannot_be_recollected(self):
+        policy = Policies(share=Mock(return_value=(1, 3)),
+                          assess=Mock(return_value=Assessment("incomplete", (1, 3), ("logs",))),
+                          review=Mock(return_value="hold"), followup=Mock(return_value="logs"))
+        with self.assertRaisesRegex(ValueError, "补查请求越界"):
+            collaborate(policy, CASES["sealed"])
+        self.assertIn("logs", policy.followup.call_args.args[2])
+
+    def test_reject_is_terminal_even_with_budget(self):
+        policy = Policies(share=Mock(return_value=(1,)), review=Mock(return_value="reject"),
+                          assess=Mock(return_value=Assessment("supported", (2,))), followup=Mock())
+        self.assertEqual(collaborate(policy, CASES["refill"])[-1], "复核动作 reject")
+        policy.followup.assert_not_called()
+
+    def test_budget_guard_after_one_followup(self):
+        policy = Policies(share=Mock(side_effect=[(1,), (1, 2)]),
+                          assess=Mock(return_value=Assessment("incomplete", (1,), ("logs", "disk"))),
+                          review=Mock(return_value="hold"), followup=Mock(side_effect=["logs", "disk"]))
+        with self.assertRaisesRegex(ValueError, "补查请求越界"):
+            collaborate(policy, CASES["short"])
+        self.assertEqual(policy.followup.call_args.args[-1], 0)
+
     def test_injected_draft_bypasses_analyst_but_not_review(self):
         policy = Policies(share=Mock(return_value=(1, 3)), assess=Mock(),
                           review=Mock(return_value="reject"))

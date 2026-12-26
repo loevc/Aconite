@@ -39,6 +39,7 @@ class Policies:
     share: Callable | None = None
     assess: Callable | None = None
     review: Callable | None = None
+    followup: Callable | None = None
 
 
 @dataclass
