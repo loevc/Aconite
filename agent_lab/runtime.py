@@ -45,6 +45,7 @@ class Policies:
     assemble: Callable | None = None
     bound: Callable | None = None
     deadline: Callable | None = None
+    pack: Callable | None = None
 
 
 class InvalidTurn(ValueError):

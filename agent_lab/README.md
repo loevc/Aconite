@@ -35,6 +35,7 @@
 | 22 | [组装完整的模型回合](lab22_assemble.py) | 有限状态机与提交条件 |
 | 23 | [限制传输成本并接入工具循环](lab23_bound.py) | 惰性迭代器与流量限制 |
 | 24 | [区分截止、空闲和取消](lab24_deadline.py) | Go context 与读超时 |
+| 25 | [在上下文预算内挑选工具](lab25_pack.py) | 0/1 背包与稳定选择 |
 
 ## 故障演练
 
@@ -90,6 +91,13 @@
 | idle | 01、21–24 | 第一个结束帧恰好等了 5 毫秒，未调用工具 |
 | deadline | 01、21–24 | 第二轮结束帧触及总截止时刻，保留 status |
 | cancel | 01、21–24 | 取消与总截止同时发生，取消优先 |
+| catalog | 25 | 预算 6，status 和 logs 合计 11 分 |
+| narrow | 25 | 预算 5，只选 disk |
+| db-only | 25 | 只开放数据库领域，restart 即使高分也不入选 |
+
+### 工具发现
+
+用 `python -m agent_lab 25` 单练，再比较 `python -m agent_lab practice catalog`、narrow 与 db-only。先读[目录样本](catalog.py)，手算每种组合。描述开销是模拟单位，实际接入模型时还需计入提示、观察和输出预留。候选进入模型上下文只代表可见，执行前仍需授权。
 
 ### 离线流式模型
 
