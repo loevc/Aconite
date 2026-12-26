@@ -36,6 +36,7 @@
 | 23 | [限制传输成本并接入工具循环](lab23_bound.py) | 惰性迭代器与流量限制 |
 | 24 | [区分截止、空闲和取消](lab24_deadline.py) | Go context 与读超时 |
 | 25 | [在上下文预算内挑选工具](lab25_pack.py) | 0/1 背包与稳定选择 |
+| 26 | [根据观察有界地扩展领域](lab26_expand.py) | 路由表与循环检测 |
 
 ## 故障演练
 
@@ -94,8 +95,13 @@
 | catalog | 25 | 预算 6，status 和 logs 合计 11 分 |
 | narrow | 25 | 预算 5，只选 disk |
 | db-only | 25 | 只开放数据库领域，restart 即使高分也不入选 |
+| expand | 25、26 | 查日志后切到 host，再查 disk |
+| no-credit | 25、26 | 无额外发现额度，只查 status 和 logs |
+| scoped | 25、26 | 有额度但不允许访问 host，不查 disk |
 
 ### 工具发现
+
+用 `python -m agent_lab 26` 单练，再比较 `python -m agent_lab practice expand`、no-credit 和 scoped。初始领域 db 免费，每访问一个新领域扣一次额度。新工具列表替换旧列表，每次展示仍受描述预算限制。诊断脚本提供所需能力，领域提示只能来自可信路由表。没有工具时须停止，不能直接按模型给出的名字调用。
 
 用 `python -m agent_lab 25` 单练，再比较 `python -m agent_lab practice catalog`、narrow 与 db-only。先读[目录样本](catalog.py)，手算每种组合。描述开销是模拟单位，实际接入模型时还需计入提示、观察和输出预留。候选进入模型上下文只代表可见，执行前仍需授权。
 

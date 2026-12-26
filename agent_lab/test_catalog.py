@@ -8,6 +8,32 @@ from .runtime import Policies
 
 
 class CatalogTest(unittest.TestCase):
+    def test_expansion_replaces_domain_before_execution(self):
+        policy = Policies(pack=Mock(side_effect=[("status", "logs"), ("disk",)]),
+                          expand=Mock(return_value="host"))
+        lines = play(policy, CASES["expand"])
+        self.assertEqual(policy.pack.call_args.args, ((REGISTRY[3],), 6))
+        self.assertEqual(policy.expand.call_args.args[-2:], (frozenset({"db"}), 1))
+        self.assertEqual(lines[1], "调用顺序 ['status', 'logs', 'disk']")
+        self.assertEqual(lines[-1], "脚本结束")
+
+    def test_unavailable_tool_does_not_finalize_report(self):
+        for name in ("scoped", "no-credit"):
+            policy = Policies(pack=Mock(return_value=("status", "logs")),
+                              expand=Mock(return_value=None), report=Mock())
+            lines = play(policy, CASES[name])
+            self.assertEqual(lines[1], "调用顺序 ['status', 'logs']")
+            self.assertEqual(lines[-1], "缺少可用工具")
+            policy.report.assert_not_called()
+
+    def test_invalid_expansion_never_reopens_catalog(self):
+        for name, domain in (("scoped", "host"), ("no-credit", "host"), ("expand", "db")):
+            policy = Policies(pack=Mock(return_value=("status", "logs")),
+                              expand=Mock(return_value=domain))
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                play(policy, CASES[name])
+            policy.pack.assert_called_once()
+
     def test_scope_is_applied_before_ranking(self):
         pack = Mock(return_value=("logs",))
         selected = discover(Policies(pack=pack), ("db",), 3)

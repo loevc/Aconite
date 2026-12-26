@@ -46,6 +46,11 @@ class Policies:
     bound: Callable | None = None
     deadline: Callable | None = None
     pack: Callable | None = None
+    expand: Callable | None = None
+
+
+class SelectionStopped(Exception):
+    """没有可执行动作时中止调度，保留已采集的观察。"""
 
 
 class InvalidTurn(ValueError):
@@ -92,7 +97,11 @@ def run(policy: Policies, *, decide=None, select=None, on_failure=None, failures
         state.steps += 1
         history = tuple(state.events)
         if select is not None:
-            tool = select(history)
+            try:
+                tool = select(history)
+            except SelectionStopped as stop:
+                state.result = str(stop)
+                break
         else:
             view = policy.window(history, 2) if policy.window else history
             if decide is None:
