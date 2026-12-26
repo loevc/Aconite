@@ -59,6 +59,7 @@ class Policies:
     ack: Callable | None = None
     receipt: Callable | None = None
     backoff: Callable | None = None
+    correlate: Callable | None = None
 
 
 class SelectionStopped(Exception):
