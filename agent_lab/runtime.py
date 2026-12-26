@@ -71,6 +71,7 @@ class Policies:
     envelope: Callable | None = None
     route: Callable | None = None
     match: Callable | None = None
+    verdict: Callable | None = None
 
 
 class SelectionStopped(Exception):

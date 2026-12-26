@@ -63,6 +63,7 @@
 | 48 | [把部分失败传回模型](lab48_envelope.py) | 结构化结果与错误语义 |
 | 49 | [决定何时暂停等待人工复核](lab49_route.py) | 权限边界与风险分级 |
 | 50 | [审批快照与恢复动作比对](lab50_match.py) | JSON 类型与值语义 |
+| 51 | [解释人工决定并恢复工单](lab51_verdict.py) | 状态机守卫与实时授权 |
 
 ## 故障演练
 
@@ -181,8 +182,16 @@
 | snapshot | 49、50 | 对象键重排，内容一致，任务仍暂停 |
 | edited | 49、50 | 恢复时正文被替换，拒绝沿用审批 |
 | retarget | 49、50 | 恢复时目标改变，拒绝沿用审批 |
+| approve | 49–51 | 人工批准并恢复，进入 running 版本 3 |
+| decline | 49–51 | 人工拒绝，进入 cancelled 版本 3 |
+| wrong-reviewer | 49–51 | 身份不符，未进入恢复判断 |
+| review-expired | 49–51 | 在时刻 20 恢复，已到期，返回 renew |
+| review-stale | 49–51 | 任务版本已改变，返回 stale |
+| review-revoked | 49–51 | 暂停期间撤权，返回 denied |
 
 ### 人工介入
+
+单练 `python -m agent_lab 51`，再比较 `python -m agent_lab practice approve` 和 review-expired、review-stale、review-revoked。场景用固定身份模拟已认证入口，在时刻 12 作出决定，通常在 15 恢复。运行时再次校验允许执行的转换，renew 只表示需要新申请，不会自动批准。
 
 单练 `python -m agent_lab 50`，比较 `python -m agent_lab practice snapshot`、edited、retarget。这里复用仓库 [human.pause](../src/aconite/runtime/human.py) 固化目标、引用和正文，并把任务从运行版本 1 转为等待版本 2。快照一致只是恢复条件之一，不等于批准。
 

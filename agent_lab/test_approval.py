@@ -9,6 +9,24 @@ from .runtime import Event, Policies
 
 
 class ApprovalTest(unittest.TestCase):
+    def test_approved_and_declined_transitions(self):
+        for case, verdict, phase in (("approve", "resume", "running"), ("decline", "cancel", "cancelled")):
+            policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),
+                              verdict=Mock(return_value=verdict))
+            self.assertEqual(play(policy, case)[-1], f"工单 {phase}，版本 3")
+
+    def test_identity_checked_before_policy(self):
+        policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True), verdict=Mock())
+        self.assertEqual(play(policy, "wrong-reviewer")[-1], "审批身份不符")
+        policy.verdict.assert_not_called()
+
+    def test_unconditional_resume_still_faces_runtime_checks(self):
+        for case in ("review-stale", "review-expired", "review-revoked"):
+            policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),
+                              verdict=Mock(return_value="resume"))
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "运行时拒绝"):
+                play(policy, case)
+
     def test_candidate_changes_do_not_mutate_saved_payload(self):
         for case, field in (("edited", "body"), ("retarget", "destination")):
             policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=False))
