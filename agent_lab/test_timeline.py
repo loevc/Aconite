@@ -27,3 +27,12 @@ class TimelineTests(TestCase):
         self.assertEqual(policy.retract.call_args.args[2], 15)
         with self.assertRaisesRegex(ValueError, "撤回"):
             play(policy, "after-retract")
+
+    def test_status_sources(self):
+        policy = Policies(asof=Mock(return_value=("s1", "s2", "s4")),
+                          retract=Mock(side_effect=[("s1", "s2", "s4"), ("s1", "s4")]),
+                          project=Mock(side_effect=[("s2", "s4"), ("s4",)]))
+        self.assertEqual(play(policy, "split-status")[-2:], ("sources=s2,s4", "status=conflict"))
+        self.assertEqual(play(policy, "settled-status")[-2:], ("sources=s4", "status=running"))
+        rows, field = policy.project.call_args.args
+        self.assertEqual((tuple(r.key for r in rows), field), (("s1", "s4"), "status"))

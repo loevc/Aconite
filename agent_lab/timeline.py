@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from .runtime import Policies
 
 CASES = {"as-known": (59,), "late-event": (59,),
-         "before-retract": (59, 60), "after-retract": (59, 60)}
+         "before-retract": (59, 60), "after-retract": (59, 60),
+         "split-status": (59, 60, 61), "settled-status": (59, 60, 61)}
 
 
 @dataclass(frozen=True)
@@ -43,9 +44,12 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if policy.asof is None:
         raise ValueError("需要 LAB-59")
     at, known = 10, 10 if case == "as-known" else 14
-    if case == "after-retract":
+    history = HISTORY
+    if 61 in CASES[case]:
+        history += (Record("s4", "status", "running", 9, 13),)
+    if case in ("after-retract", "settled-status"):
         known = 15
-    rows = subset(HISTORY, policy.asof(HISTORY, at, known))
+    rows = subset(history, policy.asof(history, at, known))
     if any(r.effective > at or r.recorded > known for r in rows):
         raise ValueError("越过时间边界")
     trace = (f"at={at} known={known}", "visible=" + ",".join(r.key for r in rows))
@@ -57,4 +61,13 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         if any(n.target == r.key and n.recorded <= known for r in rows for n in notices):
             raise ValueError("引用了已撤回记录")
         trace += ("retained=" + ",".join(r.key for r in rows),)
+    if 61 in CASES[case]:
+        if policy.project is None:
+            raise ValueError("需要 LAB-61")
+        rows = subset(rows, policy.project(rows, "status"))
+        if any(r.field != "status" for r in rows):
+            raise ValueError("引用字段不符")
+        values = {r.value for r in rows}
+        state = next(iter(values)) if len(values) == 1 else "conflict" if values else "unknown"
+        trace += ("sources=" + ",".join(r.key for r in rows), f"status={state}")
     return trace

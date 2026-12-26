@@ -81,6 +81,7 @@ class Policies:
     boost: Callable | None = None
     asof: Callable | None = None
     retract: Callable | None = None
+    project: Callable | None = None
 
 
 class SelectionStopped(Exception):

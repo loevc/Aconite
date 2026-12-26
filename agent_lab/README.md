@@ -73,6 +73,7 @@
 | 58 | [用检索结果调整诊断顺序](lab58_boost.py) | 加权排序与执行权限 |
 | 59 | [还原当时可知的事实](lab59_asof.py) | 生效时间与入库时间 |
 | 60 | [按记录撤回误报](lab60_retract.py) | 撤回时点与版本回退 |
+| 61 | [投影同一时刻的冲突](lab61_project.py) | 保留相互矛盾的证据 |
 
 ## 故障演练
 
@@ -216,8 +217,12 @@
 | late-event | 59 | 第 14 分钟回看第 10 分钟，增加 s2 |
 | before-retract | 59、60 | 第 14 分钟仍可引用 s2 |
 | after-retract | 59、60 | 第 15 分钟撤回 s2，保留 s1 |
+| split-status | 59、60、61 | s2 与 s4 冲突，不能断言服务状态 |
+| settled-status | 59、60、61 | 撤回 s2 后，由 s4 支持 running |
 
 ### 时序记忆
+
+单练 `python -m agent_lab 61`，比较 `python -m agent_lab practice split-status` 和 settled-status。这次增加第二个探针 s4。两个探针对同一分钟的状态意见不同，晚入库的记录没有更高权威。
 
 单练 `python -m agent_lab 60`，对照 `python -m agent_lab practice before-retract` 和 after-retract。撤回只影响知识视图，历史原件保留供审计。这种操作不适合处理要求物理删除的数据。
 
