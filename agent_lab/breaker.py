@@ -2,12 +2,16 @@
 
 from dataclasses import dataclass
 
+from .evaluation import REPORT, REQUIRED
 from .runtime import Policies, run
 
 CASES = {"trip-logs": (68,), "trip-disk": (68,),
          "half-race": (68, 69), "half-expiry": (68, 69)}
 FAULTS = {"heal-ok": "A", "heal-fail": "C"}
 CASES.update({name: (68, 69, 70) for name in FAULTS})
+FALLBACKS = {"fallback-healed": "A", "fallback-disk": "C", "fallback-none": "C"}
+FAULTS.update(FALLBACKS)
+CASES.update({name: (65, 68, 69, 70, 71) for name in FALLBACKS})
 
 
 @dataclass(frozen=True)
@@ -33,6 +37,31 @@ def history() -> tuple[Sample, ...]:
                      guard=lambda *_: fault != "denied", failures={tool: fault})
         rows.append(Sample(tool, at, result.audit[-1].phase))
     return tuple(rows)
+
+
+def diagnose(policy: Policies, state: Circuit, case: str) -> tuple[str, ...]:
+    if policy.fallback is None or policy.grounding is None:
+        raise ValueError("需要 LAB-71 和 LAB-65")
+    allowed = REQUIRED - {"disk"} if case == "fallback-none" else REQUIRED
+    blocked = frozenset() if policy.admit(state, 17) == "call" else frozenset({"logs"})
+    preferred = ("logs", "disk", "status")
+
+    def select(events):
+        if not events:
+            return "status"
+        used = frozenset(e.tool for e in events)
+        choice = policy.fallback(preferred, allowed, blocked, used)
+        if choice is not None and (type(choice) is not str or choice not in preferred
+                                   or choice not in allowed - blocked - used):
+            raise ValueError("降级工具不可用")
+        return choice
+
+    result = run(Policies(), select=select, limit=3,
+                 guard=lambda tool, _: tool in allowed and tool not in blocked)
+    missing = policy.grounding(tuple(result.events), REPORT.copy(), REQUIRED)
+    if not isinstance(missing, tuple) or any(type(k) is not str or k not in REQUIRED for k in missing):
+        raise ValueError("需要未获支持的字段元组")
+    return ("live=" + ",".join(result.attempts), f"unsupported={missing}")
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
@@ -73,4 +102,6 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             if not isinstance(state, Circuit):
                 raise ValueError("需要熔断器快照")
             trace += (f"16 {key} ok={ok} until={state.until} probe={state.probe}",)
+    if case in FALLBACKS:
+        trace += diagnose(policy, state, case)
     return trace

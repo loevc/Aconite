@@ -83,6 +83,7 @@
 | 68 | [按工具计算熔断条件](lab68_trip.py) | 滑动窗口与最小样本量 |
 | 69 | [控制半开探测名额](lab69_admit.py) | 冷却边界和探测租约 |
 | 70 | [处理迟到的探测结果](lab70_settle.py) | 租约归属和过期回调 |
+| 71 | [熔断后的降级诊断](lab71_fallback.py) | 按权限选工具并核验证据 |
 
 ## 故障演练
 
@@ -249,8 +250,13 @@
 | half-expiry | 68、69 | 第 15 秒 A 的租约到期，C 接替 |
 | heal-ok | 68–70 | A 迟到失败，C 成功恢复 |
 | heal-fail | 68–70 | A 迟到成功，C 失败后冷却到第 19 秒 |
+| fallback-healed | 65、68–71 | 日志恢复，现场取得完整证据 |
+| fallback-disk | 65、68–71 | 只补磁盘，报告仍缺日志证据 |
+| fallback-none | 65、68–71 | 磁盘未授权，仅有状态观察 |
 
 ### 工具熔断
+
+单练 `python -m agent_lab 71`，再比较 `python -m agent_lab practice fallback-disk`、fallback-none 和 fallback-healed。第 17 秒发起全新诊断，最多三次工具调用。LAB-65 用固定的完整报告检验本轮证据。过去的探测结果只参与健康判断，不计入新报告。
 
 单练 `python -m agent_lab 70`，对照 `python -m agent_lab practice heal-ok` 和 heal-fail。两个探测都调用模拟日志工具，结果暂存到第 16 秒才按 A、C 的顺序交付。逐行检查 A 的回调有没有夺走 C 的名额。
 

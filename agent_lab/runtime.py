@@ -91,6 +91,7 @@ class Policies:
     trip: Callable | None = None
     admit: Callable | None = None
     settle: Callable | None = None
+    fallback: Callable | None = None
 
 
 class SelectionStopped(Exception):

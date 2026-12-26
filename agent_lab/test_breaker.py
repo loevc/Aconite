@@ -44,3 +44,28 @@ class BreakerTests(TestCase):
                              [(held, "A", not succeeded, 16, 3), (held, "C", succeeded, 16, 3)])
             self.assertIn("probe=C", trace[-2])
             self.assertIn(f"until={end.until} probe=None", trace[-1])
+
+    def test_fallback_only_scores_live_observations(self):
+        for case, action, choices, expected in (
+            ("fallback-healed", "call", ["logs", "disk"], ("status", "logs", "disk")),
+            ("fallback-disk", "block", ["disk", None], ("status", "disk")),
+            ("fallback-none", "block", [None], ("status",)),
+        ):
+            end = Circuit() if action == "call" else Circuit(19)
+            policy = Policies(trip=Mock(return_value=True),
+                              admit=Mock(side_effect=["block", "probe", "block", "probe", action]),
+                              settle=Mock(side_effect=[Circuit(13, "C", 17), end]),
+                              fallback=Mock(side_effect=choices), grounding=Mock(return_value=()))
+            self.assertEqual(play(policy, case)[-2], "live=" + ",".join(expected))
+            policy.admit.assert_called_with(end, 17)
+            self.assertEqual(tuple(e.tool for e in policy.grounding.call_args.args[0]), expected)
+
+    def test_unavailable_fallback_never_reaches_grading(self):
+        for choice in ("disk", "logs", "status", "other"):
+            policy = Policies(trip=Mock(return_value=True),
+                              admit=Mock(side_effect=["block", "probe", "block", "probe", "block"]),
+                              settle=Mock(side_effect=[Circuit(13, "C", 17), Circuit(19)]),
+                              fallback=Mock(return_value=choice), grounding=Mock())
+            with self.assertRaisesRegex(ValueError, "不可用"):
+                play(policy, "fallback-none")
+            policy.grounding.assert_not_called()
