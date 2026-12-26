@@ -22,7 +22,7 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
     """仅显式调用时发起一次推理。调用方需独占客户端配置，并在授权时复核材料与当前任务。
 
     remaining.deadline_ms 是进入本函数时的余量。调用前的排队时间由上游扣除。
-    报价不能充当授权凭据。此处不向用户交付回答，也不在通信失败后重复提交。
+    迟到时抛出带用量摘要的 LateQuotedReply。此处不交付回答，也不在通信失败后重发。
     """
     started = monotonic_ns()
 
@@ -47,7 +47,12 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
         model_tags(span, reply)
         if reply.model_name != quoted.candidate.model:
             raise LLMError("实际响应模型与已授权的报价不一致")
-        return reply
+
+    # 模型段已完成，任务却可能到期。按入口时钟结算时间，避免遗漏复核与解析开销。
+    # 保留对应本次调用的用量证据，阻止调用方沿正常返回路径使用迟到的正文。
+    if (monotonic_ns() - started) / 1_000_000 >= remaining.deadline_ms:
+        raise LateQuotedReply(reconcile_usage(quoted, reply))
+    return reply
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,14 @@ class UsageVariance:
         if self.settled_cost is None:
             return None
         return self.settled_cost - self.estimated_cost
+
+
+class LateQuotedReply(TimeoutError):
+    """模型已响应且身份一致。调用者应先处理该特例，再处理普通超时。"""
+
+    def __init__(self, usage: UsageVariance) -> None:
+        super().__init__("模型响应核对完成时已达到请求时限")
+        self.usage = usage
 
 
 def reconcile_usage(quoted: RequestQuote, reply: LLMResponse) -> UsageVariance:
