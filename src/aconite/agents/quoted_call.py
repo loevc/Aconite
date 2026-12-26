@@ -26,7 +26,7 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
     """
     started = monotonic_ns()
 
-    def admit() -> list[dict[str, str]]:
+    def admit() -> tuple[RequestQuote, list[dict[str, str]]]:
         reviewed = review_quote(quoted, current, target, models, remaining, meters)
         if authorize(reviewed) is not True:
             raise PermissionError("当前任务未获准发送该请求")
@@ -38,20 +38,21 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
         elapsed_ms = (monotonic_ns() - started) / 1_000_000
         if reviewed.candidate.latency_ms >= reviewed.demand.deadline_ms - elapsed_ms:
             raise TimeoutError("复核与授权后剩余时限不足")
-        return messages
+        # 复核允许收紧预算。响应核算必须沿用授权函数看到的那份报价。
+        return reviewed, messages
 
     # 准入与推理分开记录。授权失败不产生 model 段，通信失败仍保留调用尝试。
-    approved_messages = guard(events, trace.id, "quoted_input", admit)
+    approved, approved_messages = guard(events, trace.id, "quoted_input", admit)
     with trace.span("model") as span:
         reply = client.complete(approved_messages)
         model_tags(span, reply)
-        if reply.model_name != quoted.candidate.model:
+        if reply.model_name != approved.candidate.model:
             raise LLMError("实际响应模型与已授权的报价不一致")
 
     # 模型段已完成，任务却可能到期。按入口时钟结算时间，避免遗漏复核与解析开销。
     # 保留对应本次调用的用量证据，阻止调用方沿正常返回路径使用迟到的正文。
     if (monotonic_ns() - started) / 1_000_000 >= remaining.deadline_ms:
-        raise LateQuotedReply(reconcile_usage(quoted, reply))
+        raise LateQuotedReply(reconcile_usage(approved, reply))
     return reply
 
 
@@ -63,6 +64,18 @@ class UsageVariance:
     output_delta: int | None
     estimated_cost: Decimal
     settled_cost: Decimal | None
+    budget: Decimal | None = None
+
+    @property
+    def output_exceeded(self) -> bool | None:
+        return None if self.output_delta is None else self.output_delta > 0
+
+    @property
+    def budget_exceeded(self) -> bool | None:
+        # 旧摘要可能没有保存授权额度。报价金额不能替代这个上限。
+        if self.settled_cost is None or self.budget is None:
+            return None
+        return self.settled_cost > self.budget
 
     @property
     def cost_delta(self) -> Decimal | None:
@@ -80,7 +93,7 @@ class LateQuotedReply(TimeoutError):
 
 
 def reconcile_usage(quoted: RequestQuote, reply: LLMResponse) -> UsageVariance:
-    """调用方须传入同一次调用的报价与响应。模型名无法区分同一模型的并发请求。"""
+    """传入同一次调用复核后的报价与响应。模型名无法区分同一模型的并发请求。"""
     cost = settle(quoted.candidate, reply)
     # 缺一项时保留另一项的差值。零计数有明确含义，不能按布尔值判断是否缺失。
     return UsageVariance(
@@ -88,4 +101,5 @@ def reconcile_usage(quoted: RequestQuote, reply: LLMResponse) -> UsageVariance:
         output_delta=None if reply.output_tokens is None else reply.output_tokens - quoted.demand.outputs,
         estimated_cost=quoted.estimated_cost,
         settled_cost=cost,
+        budget=quoted.demand.budget,
     )

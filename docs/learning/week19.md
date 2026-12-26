@@ -67,3 +67,5 @@
 [第 171 轮](reasoning/171-quote-variance.md)用同一次调用的报价与响应分别核算输入偏差、输出预留差和金额差。
 
 [第 173 轮](reasoning/173-late-usage.md)区分发送前停止、通信超时与已收到迟到响应。迟到时从 LateQuotedReply.usage 读取核算摘要。
+
+[第 174 轮](reasoning/174-approved-budget.md)区分输出预留、报价金额与复核时获批的预算。三个比较可以给出不同结论。
