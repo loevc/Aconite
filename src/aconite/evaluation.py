@@ -3,6 +3,7 @@
 # ACN-050 · 评估对象
 # 用历史运行记录描述任务、模型策略版本、目标证据和实际行为。评分消费已有数据，未知成本不补零。
 from dataclasses import dataclass
+from math import isfinite
 from statistics import mean
 from collections import defaultdict
 
@@ -120,20 +121,41 @@ def pair_trials(before: list[Trial], after: list[Trial]) -> list[tuple[Trial, Tr
     return [(old, candidate[key]) for key, old in baseline.items()]
 
 
-# 推演 159 · 试次等权与任务等权。保留 compare 的质量门槛，另列逐次变化供人工复盘。
-def compare_trials(before: list[Trial], after: list[Trial]) -> dict:
-    """比较完整的配对批次。仅候选成功表示评估差异，不能据此认定发生了在线回退。"""
-    pairs = pair_trials(before, after)
-    report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
+def _transitions(pairs: list[tuple[Trial, Trial]], deadline_ms: float | None = None) -> dict[str, int]:
+    def passed(row: Outcome) -> bool:
+        if deadline_ms is None:
+            return success(row)
+        # 失败行也要检查时间，避免在缺少计量依据时返回看似完整的对照结果。
+        if not isfinite(row.latency_ms) or row.latency_ms < 0:
+            raise ValueError("时限比较需要有限且非负的延迟")
+        return success(row) and row.latency_ms < deadline_ms
+
     transitions = {"both_success": 0, "improved": 0, "regressed": 0, "both_failed": 0}
     for old, new in pairs:
-        was_successful = success(old.outcome)
-        is_successful = success(new.outcome)
+        was_successful = passed(old.outcome)
+        is_successful = passed(new.outcome)
         if was_successful:
             key = "both_success" if is_successful else "regressed"
         else:
             key = "improved" if is_successful else "both_failed"
         transitions[key] += 1
+    return transitions
+
+
+# 推演 159、160 · 保留任务等权评分，另外展示试次等权变化和同一时限下的交付变化。
+def compare_trials(before: list[Trial], after: list[Trial], *,
+                   deadline_ms: float | None = None) -> dict:
+    """时限只用于独立的配对统计。两侧的延迟必须覆盖相同阶段，达到截止值即超时。"""
+    if deadline_ms is not None and (not isfinite(deadline_ms) or deadline_ms <= 0):
+        raise ValueError("比较时限必须是有限正数")
+    pairs = pair_trials(before, after)
+    transitions = _transitions(pairs)
+    # 在计算均值之前核对每一行的延迟，保留可诊断的失败原因。
+    timely = _transitions(pairs, deadline_ms) if deadline_ms is not None else None
+    report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
+    if timely is not None:
+        report["deadline_ms"] = deadline_ms
+        report["timely_transitions"] = timely
 
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
     net = transitions["improved"] - transitions["regressed"]
