@@ -4,10 +4,23 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Event, Policies
-from .team import CASES, Header, collaborate, handoff
+from .team import Assessment, CASES, DISK, Evidence, Header, collaborate, handoff
 
 
 class TeamTest(unittest.TestCase):
+    def test_analyst_receives_only_shared_data_and_hypothesis(self):
+        policy = Policies(share=Mock(return_value=(1, 3)),
+                          assess=Mock(return_value=Assessment("incomplete", (1, 3), ("logs",))))
+        lines = collaborate(policy, CASES["gap"])
+        policy.assess.assert_called_once_with(DISK, (Evidence(1, DISK[0]), Evidence(3, DISK[2])))
+        self.assertIn("incomplete", lines[-1])
+        self.assertNotIn("no space", str(lines))
+
+    def test_analysis_contract(self):
+        policy = Policies(share=Mock(return_value=(1,)), assess=Mock(return_value="supported"))
+        with self.assertRaisesRegex(ValueError, "Assessment"):
+            collaborate(policy, CASES["support"])
+
     def test_handoff_keeps_original_indices_and_hides_body(self):
         share = Mock(return_value=(1, 3))
         lines = collaborate(Policies(share=share), CASES["private"])

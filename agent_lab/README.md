@@ -27,6 +27,7 @@
 | 14 | [传播失败并隔离分支](lab14_blocked.py) | CI 流水线的跳过规则 |
 | 15 | [优先采集高分证据](lab15_priority.py) | 优先队列与稳定排序 |
 | 16 | [采集角色交接证据](lab16_share.py) | DTO 与可见性 |
+| 17 | [分析角色检验假设](lab17_assess.py) | 三值逻辑与证据定位 |
 
 ## 故障演练
 
@@ -58,8 +59,13 @@
 | priority | 12、15 | 同样两步，按分值获得 status、logs |
 | handoff | 16 | 三条观察均可分享 |
 | private | 16 | 第二条日志受限，交接编号为 1 和 3 |
+| support | 16、17 | 三条证据均支持磁盘已满假设 |
+| gap | 16、17 | 假设要求日志证据，实际交接缺失 logs |
+| conflict | 16、17 | 假设为服务正在运行，观察 1 直接反驳它 |
 
 ### 多角色协作
+
+单练 `python -m agent_lab 17` 后，运行 `python -m agent_lab practice gap`，再换成 support 和 conflict。分析角色知道假设预期的值，却不知道受限记录的实际值。即使你看过脚本，分析草稿也只能引用这一次交接的内容。
 
 用 `python -m agent_lab 16` 单练，比较 `python -m agent_lab practice handoff` 与 `python -m agent_lab practice private`。两个场景都让已有执行器按固定脚本采集三次，策略只能看到编号、工具名与分享标志。运行时按编号取回原文，拒绝越界、重复或受限引用。角色由同一 Python 进程中的函数模拟，数据隔离靠参数约定，不提供进程沙箱。
 

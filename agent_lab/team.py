@@ -19,13 +19,33 @@ class Evidence:
 
 
 @dataclass(frozen=True)
+class Assessment:
+    verdict: str
+    refs: tuple[int, ...]
+    missing: tuple[str, ...] = ()
+
+
+DISK = (Event("status", "stopped"), Event("logs", "no space"), Event("disk", "100%"))
+
+
+@dataclass(frozen=True)
 class Case:
     hidden: frozenset[int] = frozenset()
     limit: int = 4
+    expected: tuple[Event, ...] = ()
 
 
-CASES = {"handoff": Case(), "private": Case(frozenset({2}))}
-LESSONS = {"handoff": {16}, "private": {16}}
+CASES = {
+    "handoff": Case(),
+    "private": Case(frozenset({2})),
+    "support": Case(expected=DISK),
+    "gap": Case(frozenset({2}), expected=DISK),
+    "conflict": Case(expected=(Event("status", "running"),)),
+}
+
+
+def lessons(case: Case) -> set[int]:
+    return {16, 17} if case.expected else {16}
 
 
 def handoff(policy: Policies, events: tuple[Event, ...], hidden: frozenset[int]):
@@ -44,6 +64,14 @@ def collaborate(policy: Policies, case: Case) -> tuple[str, ...]:
     # 固定采集过程，避免把半成品报告或模型对话递交给下游。
     state = run(Policies(), limit=case.limit)
     packet = handoff(policy, tuple(state.events), case.hidden)
-    return (f"采集尝试 {len(state.attempts)} 次",) + tuple(
+    lines = (f"采集尝试 {len(state.attempts)} 次",) + tuple(
         f"交接 [{item.ref}] {item.event.tool} {item.event.value}" for item in packet
     )
+    if not case.expected:
+        return lines
+    if policy.assess is None:
+        raise ValueError("分析假设需要先完成 LAB-17")
+    draft = policy.assess(case.expected, packet)
+    if not isinstance(draft, Assessment):
+        raise ValueError("分析角色必须返回 Assessment")
+    return lines + (f"分析草稿 {draft}",)

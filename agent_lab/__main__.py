@@ -46,7 +46,7 @@ def lesson_numbers(scenario: str) -> set[int]:
     """导入前按场景筛选，避免不相关的半成品中断联调。"""
     options = SCENARIOS[scenario]
     if scenario in team.CASES:
-        return team.LESSONS[scenario]
+        return team.lessons(team.CASES[scenario])
     if "plan" in options:
         if options["plan"] != DIAGNOSIS:
             return {13}
