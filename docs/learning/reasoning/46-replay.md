@@ -8,14 +8,14 @@
 | --- | --- | --- |
 | 读取 [timeline](../../../src/aconite/runtime/checkpoint.py#L82) | 依版本查看保存过哪些事件与任务快照 | 该函数只查询和解码 |
 | 回查受控归档中的原始交付物 | 在来源可信且关联正确时，确认当时生成的内容 | 读取需权限，尚未重新发送 |
-| 再次调用 [investigate](../../../src/aconite/personal.py#L109) | 若进入模型调用，观察此刻给出的决策 | 会发起新推理并可能消耗预算 |
+| 再次调用 [investigate](../../../src/aconite/personal.py#L110) | 若进入模型调用，观察此刻给出的决策 | 会发起新推理并可能消耗预算 |
 | 把内容再次交给接收方 | 发起一次传递或尝试恢复原交付 | 是否产生重复效果取决于接收方协议 |
 
 当前检查点把事件描述和当时的完整 Task 并排保存。timeline 依次读取这些结果，没有从事件描述重新计算状态，也没有调用工具。它可以让你看到某一步被记为完成，却没有自动记录个人助手交给调用者的正文。
 
 ## 二、一处容易误读的证据
 
-[Delivery](../../../src/aconite/personal.py#L143) 确实有 text、citations 和 trace_id。[research](../../../src/aconite/personal.py#L152) 将对象返回给受信调用者。返回对象中存在正文，和重启后仍然能够按编号查到正文，是两项不同的保证。
+[Delivery](../../../src/aconite/personal.py#L145) 确实有 text、citations 和 trace_id。[research](../../../src/aconite/personal.py#L154) 将对象返回给受信调用者。返回对象中存在正文，和重启后仍然能够按编号查到正文，是两项不同的保证。
 
 再看 [model_tags](../../../src/aconite/telemetry.py#L55)。它记录模型名称、输入输出用量和耗时。两个结论相反的句子可能有相同的长度和用量。记录用量时没有将答案内容编码进去。[export](../../../src/aconite/telemetry.py#L80) 的标签白名单也没有提供完整答案字段。
 

@@ -10,7 +10,7 @@
 
 ## 二、固定同一份材料，分别走两条路径
 
-[读取后组装](../../../src/aconite/personal.py#L76)把相应全文列为必读。[排序](../../../src/aconite/context.py#L46)将其放在剩余摘要之前。
+[读取后组装](../../../src/aconite/personal.py#L77)把相应全文列为必读。[排序](../../../src/aconite/context.py#L46)将其放在剩余摘要之前。
 
 | 首次成功读取 | 第二次尝试装入的内容 | full 数 | external 数 |
 | --- | --- | ---: | ---: |

@@ -17,7 +17,7 @@
 
 ## 二、现有代码能推出什么
 
-[Research.allowed](../../../src/aconite/personal.py#L20) 是一份不可变的文档与版本集合。[index](../../../src/aconite/personal.py#L39) 按它筛选候选，并使用应用提供的目标检查材料。[research](../../../src/aconite/personal.py#L152) 在交付前调用 [derived 和 release](../../../src/aconite/security.py#L46)，对问题与全部候选材料取最高敏感级别，再检查目标、所有者和等级。
+[Research.allowed](../../../src/aconite/personal.py#L21) 是一份不可变的文档与版本集合。[index](../../../src/aconite/personal.py#L40) 按它筛选候选，并使用应用提供的目标检查材料。[research](../../../src/aconite/personal.py#L154) 在交付前调用 [derived 和 release](../../../src/aconite/security.py#L46)，对问题与全部候选材料取最高敏感级别，再检查目标、所有者和等级。
 
 这个策略有实际价值。即使模型只引用公开资料，未引用的内部片段也可能影响回答，所以不能只按最终引文确定敏感度。把所有候选纳入考虑可能过度限制交付，但它保留了一个保守边界。
 

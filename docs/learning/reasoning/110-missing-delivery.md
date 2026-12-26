@@ -4,7 +4,7 @@
 
 ## 一、手指沿着返回语句走一遍
 
-**已确认**　[研究入口](../../../src/aconite/personal.py#L152)先检查轨迹和推理目标，再检查问题与材料，执行研究并汇总用量。只有内部结果为 answered 才继续到[输出检查](../../../src/aconite/personal.py#L172)。[guard](../../../src/aconite/security.py#L94)记录拒绝后重新抛出异常。
+**已确认**　[研究入口](../../../src/aconite/personal.py#L154)先检查轨迹和推理目标，再检查问题与材料，执行研究并汇总用量。只有内部结果为 answered 才继续到[输出检查](../../../src/aconite/personal.py#L174)。[guard](../../../src/aconite/security.py#L94)记录拒绝后重新抛出异常。
 
 | 到达的位置 | 本次可能留下的证据 | 是否返回 Delivery |
 | --- | --- | --- |

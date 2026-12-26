@@ -43,7 +43,7 @@
 | 代码入口 | 具体约束 | 不能据此推出 |
 | --- | --- | --- |
 | [Budget.available](../../../src/aconite/context.py#L23) | 给单次请求的输入预留窗口空间 | 服务端一定按预留值停止生成 |
-| [LLMClient.complete](../../../src/aconite/llm/client.py#L73) | 发送消息、模型和推理模式 | 当前请求体没有显式传递该输出上限。后端是否另有限制需单独确认 |
+| [LLMClient.complete](../../../src/aconite/llm/client.py#L84) | 发送消息、模型和推理模式 | 当前请求体没有显式传递该输出上限。后端是否另有限制需单独确认 |
 | [Quota.permits 与 begin](../../../src/aconite/runtime/state.py#L45) | 开始前比较预计消耗与任务余额，并要求没有未决动作 | 返回的 Task 没有保存 reserve 数量，不能单凭快照恢复共享预留明细 |
 | [allocate](../../../src/aconite/agents/delegation.py#L36) | 将父任务给定额度拆给不同角色 | 分配本身不能证明各 Worker 一定遵守额度 |
 | [claim](../../../src/aconite/runtime/queue.py#L45) | 领取时统计租户当前活动租约的 units | 租约结束后不再占用活动容量，但过去产生的 Token 不会因此退回 |

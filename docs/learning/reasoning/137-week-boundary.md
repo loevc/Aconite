@@ -4,7 +4,7 @@
 
 ## 一、先为结束事件命名
 
-**已确认**　[客户端](../../../src/aconite/llm/client.py#L87)读完响应体后计算往返耗时，再解析响应。[模型段](../../../src/aconite/personal.py#L128)还包含记录统计和解析决策。[research 轨迹段](../../../src/aconite/personal.py#L118)包住研究循环，而同名的[研究入口函数](../../../src/aconite/personal.py#L165)在循环返回后还会检查输出。
+**已确认**　[客户端](../../../src/aconite/llm/client.py#L98)读完响应体后计算往返耗时，再解析响应。[模型段](../../../src/aconite/personal.py#L129)还包含记录统计和解析决策。[research 轨迹段](../../../src/aconite/personal.py#L119)包住研究循环，而同名的[研究入口函数](../../../src/aconite/personal.py#L167)在循环返回后还会检查输出。
 
 因此“研究结束”有歧义。本文把运行时模型段退出叫作一次决策结束，把内部 research 段退出叫作循环结束，把输出检查给出拒绝结论叫作拒绝发生。没有拿到 Delivery 的执行也能发生第三件事。
 

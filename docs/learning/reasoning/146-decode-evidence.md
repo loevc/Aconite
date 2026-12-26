@@ -8,8 +8,8 @@
 
 | 位置 | 获得或保存的量 |
 | --- | --- |
-| [响应解析](../../../src/aconite/llm/client.py#L43) | total_duration 和 eval_duration 分别转换成毫秒，写入 total_duration_ms 与 generation_ms |
-| [响应属性](../../../src/aconite/llm/response.py#L17) | 输出计数乘 1000 后除以 generation_ms，缺计数或缺少有效非零生成时长时返回 None |
+| [响应解析](../../../src/aconite/llm/client.py#L53) | total_duration 和 eval_duration 分别转换成毫秒，写入 total_duration_ms 与 generation_ms |
+| [响应属性](../../../src/aconite/llm/response.py#L27) | 输出计数乘 1000 后除以 generation_ms，缺计数或缺少有效非零生成时长时返回 None |
 | [模型标签](../../../src/aconite/telemetry.py#L55) | 保存输出计数、服务端总耗时与客户端往返耗时，没有复制 generation_ms |
 | [轨迹导出](../../../src/aconite/telemetry.py#L80) | 保存段自身的 elapsed_ms，允许导出 server_ms 和 client_ms，允许列表中没有 generation_ms |
 

@@ -4,7 +4,7 @@
 
 ## 一、位置是对哪一组内容编号
 
-[支持的句式](../../../src/aconite/facts.py#L17) 会先切分原文，只把成功匹配的分句追加到结果列表。[Journal.project](../../../src/aconite/memory/journal.py#L33) 枚举的是这个结果列表。[Record.ref](../../../src/aconite/memory/journal.py#L17) 将消息编号和从零开始的位置拼在一起。
+[支持的句式](../../../src/aconite/facts.py#L18) 会先切分原文，只把成功匹配的分句追加到结果列表。[Journal.project](../../../src/aconite/memory/journal.py#L33) 枚举的是这个结果列表。[Record.ref](../../../src/aconite/memory/journal.py#L17) 将消息编号和从零开始的位置拼在一起。
 
 假设第 42 条原文是“我爱喝茶。我喜欢香菜。我不喜欢洋葱。”当前有限句式跳过第一句。设想未来规则也能识别第一句，并按原文顺序输出。这里只讨论假设升级，没有更改提取器。
 

@@ -4,7 +4,7 @@
 
 ## 一、从终态沿异常链往回看
 
-**已确认**　[研究助手](../../../src/aconite/personal.py#L119)对 request 调用抛出的 ValueError 统一转换为 ContextFull，外层再返回带有 last_history 的 Run。捕获范围覆盖整个请求构造过程。[Research](../../../src/aconite/personal.py#L19)初始化只检查用户和问题非空，传入的预算还要等到实际组装时才会调用 available。
+**已确认**　[研究助手](../../../src/aconite/personal.py#L120)对 request 调用抛出的 ValueError 统一转换为 ContextFull，外层再返回带有 last_history 的 Run。捕获范围覆盖整个请求构造过程。[Research](../../../src/aconite/personal.py#L20)初始化只检查用户和问题非空，传入的预算还要等到实际组装时才会调用 available。
 
 以下假设候选非空、输入授权已通过且循环进入本次决策。每行都能走向同一个返回原因。
 
@@ -20,7 +20,7 @@
 
 ## 二、为什么再查一遍现有轨迹仍可能不够
 
-[记录上下文标签](../../../src/aconite/personal.py#L127)发生在 request 成功之后。失败的这一段尚未拿到本轮 choices。由[轨迹段记录逻辑](../../../src/aconite/telemetry.py#L31)可知，离开 context 段的是转换后的 ContextFull。原始异常作为异常链保留在传播过程中，当前轨迹只保存离开该段的异常类型，没有把异常链写进标签。
+[记录上下文标签](../../../src/aconite/personal.py#L128)发生在 request 成功之后。失败的这一段尚未拿到本轮 choices。由[轨迹段记录逻辑](../../../src/aconite/telemetry.py#L31)可知，离开 context 段的是转换后的 ContextFull。原始异常作为异常链保留在传播过程中，当前轨迹只保存离开该段的异常类型，没有把异常链写进标签。
 
 如果第一次就失败，上表前三行都可以产生零次模型请求、零条工具观察和同一终态。仅凭这三项排不出先后次序，更无法确认后端曾拒绝过一个超长请求。
 

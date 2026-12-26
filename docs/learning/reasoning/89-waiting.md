@@ -24,7 +24,7 @@
 
 ## 三、仓库里能取到这个时间吗
 
-[LLMClient.complete](../../../src/aconite/llm/client.py#L73) 使用非流式请求，从发起请求前计时到读完整个响应。它没有记录服务端首个 Token 生成时刻，也没有记录进入本地等待队列的时刻。[model_tags](../../../src/aconite/telemetry.py#L55) 保存服务端总耗时和客户端往返耗时。两者都不能直接填入这里定义的 first_ms。
+[LLMClient.complete](../../../src/aconite/llm/client.py#L84) 使用非流式请求，从发起请求前计时到读完整个响应。它没有记录服务端首个 Token 生成时刻，也没有记录进入本地等待队列的时刻。[model_tags](../../../src/aconite/telemetry.py#L55) 保存服务端总耗时和客户端往返耗时。两者都不能直接填入这里定义的 first_ms。
 
 **导师建议**　同时注明观察起点、截止点、整批请求数、已观察首个 Token 的数量，以及仍在等待的最久时长。当前课程的 metrics 接收调用者提供的数据，本轮数字都是假设推导。
 

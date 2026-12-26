@@ -8,12 +8,12 @@
 
 | 观察者 | 它能看到什么 | 哪些信息没有继续传递 |
 | --- | --- | --- |
-| [reader](../../../src/aconite/personal.py#L55) | 在当前任务候选映射中找不到编号，抛出 LookupError | 无法据此推断全库中是否存在某份文档 |
+| [reader](../../../src/aconite/personal.py#L56) | 在当前任务候选映射中找不到编号，抛出 LookupError | 无法据此推断全库中是否存在某份文档 |
 | [Registry.call](../../../src/aconite/tools/registry.py#L51) | 捕获处理函数异常，保留异常链，对外给出 ToolError | 对外消息只说 read 执行失败 |
-| [run](../../../src/aconite/agents/loop.py#L66) | 把动作、步号、错误文字与失败标识存入 history，消耗失败额度 | Observation 没有保存异常链 |
-| [个人助手的 request](../../../src/aconite/personal.py#L76) | 从成功记录构造已读全文，其余仍展示待查摘要或被预算排除 | 失败动作、失败次数和失败原因均未直接写入消息 |
+| [run](../../../src/aconite/agents/loop.py#L70) | 把动作、步号、错误文字与失败标识存入 history，消耗失败额度 | Observation 没有保存异常链 |
+| [个人助手的 request](../../../src/aconite/personal.py#L77) | 从成功记录构造已读全文，其余仍展示待查摘要或被预算排除 | 失败动作、失败次数和失败原因均未直接写入消息 |
 
-对照[通用策略](../../../src/aconite/agents/decision.py#L41)，它会序列化失败动作与结果。两条路径共用循环，反馈能力却不同。排查时只读循环，很容易误判模型知道了什么。
+对照[通用策略](../../../src/aconite/agents/decision.py#L42)，它会序列化失败动作与结果。两条路径共用循环，反馈能力却不同。排查时只读循环，很容易误判模型知道了什么。
 
 ## 二、用两段历史证明信息在哪里消失
 

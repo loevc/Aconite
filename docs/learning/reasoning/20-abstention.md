@@ -4,9 +4,9 @@
 
 ## 一、三个阶段分别做出了什么判断
 
-1. [decision](../../../src/aconite/personal.py#L89) 校验回答和引用。空引用时，正文必须精确等于“证据不足”。非空引用中的每个编号都必须曾经成功读取。
-2. [run](../../../src/aconite/agents/loop.py#L55) 收到 Answer 且通过停止检查后返回 answered。通用循环处理的是动作类型，它不了解个人助手的弃答协议。
-3. [research](../../../src/aconite/personal.py#L167) 解包回答，执行输出检查，还原引用。通过交付检查后，有引用归为 answered，无引用归为 abstained。
+1. [decision](../../../src/aconite/personal.py#L90) 校验回答和引用。空引用时，正文必须精确等于“证据不足”。非空引用中的每个编号都必须曾经成功读取。
+2. [run](../../../src/aconite/agents/loop.py#L59) 收到 Answer 且通过停止检查后返回 answered。通用循环处理的是动作类型，它不了解个人助手的弃答协议。
+3. [research](../../../src/aconite/personal.py#L169) 解包回答，执行输出检查，还原引用。通过交付检查后，有引用归为 answered，无引用归为 abstained。
 
 所以一次正常的主动弃答在内层也会经过 answered。若直接按 Run 的结束原因统计用户拿到的有效答复，会在交付之前过早下结论。
 

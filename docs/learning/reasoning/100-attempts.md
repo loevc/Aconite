@@ -4,7 +4,7 @@
 
 ## 一、从异常分支读出实际策略
 
-**已确认**　[run](../../../src/aconite/agents/loop.py#L45) 每步至多进入一次 decide。下表只描述这条调用链。
+**已确认**　[run](../../../src/aconite/agents/loop.py#L46) 每步至多进入一次 decide。下表只描述这条调用链。
 
 | 失败位置 | 循环接下来做什么 | 会增加 history 长度吗 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 | act 抛出 ValueError 或 ToolError | 累加同一个 failures，记录失败观察，再检查停止条件和重试额度 | 是 |
 | act 抛出 PermissionError | 带拒绝记录返回 denied | 是 |
 
-所以把相同的未知状态包装成不同异常，会改变是否再次请求模型。尤其要留意，成功读取不会清零 failures。[研究助手](../../../src/aconite/personal.py#L119)还会单独转换构造上下文时的 ValueError，返回 context_full，不能把所有 ValueError 都算成模型重试。
+所以把相同的未知状态包装成不同异常，会改变是否再次请求模型。尤其要留意，成功读取不会清零 failures。[研究助手](../../../src/aconite/personal.py#L120)还会单独转换构造上下文时的 ValueError，返回 context_full，不能把所有 ValueError 都算成模型重试。
 
 ## 二、用下一步的入场条件求上界
 
@@ -22,11 +22,11 @@
 - 写入观察的步骤最多 C 次，包括成功和允许继续的工具失败。
 - 决策抛出 ValueError 且允许继续的步骤最多 R 次。工具失败若占用了额度，这部分只会更少。
 
-再加当前这一次，调用次数至多 **min(S, C + R + 1)**。最后的 1 容易漏掉。[调用额度检查](../../../src/aconite/agents/loop.py#L57)发生在生成决策之后，最后一个读取名额用完，模型仍有机会总结。
+再加当前这一次，调用次数至多 **min(S, C + R + 1)**。最后的 1 容易漏掉。[调用额度检查](../../../src/aconite/agents/loop.py#L61)发生在生成决策之后，最后一个读取名额用完，模型仍有机会总结。
 
 ## 三、这个上界能达到吗
 
-[默认参数](../../../src/aconite/agents/loop.py#L16)给出 S=12、C=8、R=1。假定时间充足、未取消、允许足够多的不同参数。一次格式失败，随后八次不同的成功运算，最后一次回答，合计 **10 次**。每次都能由[通用策略](../../../src/aconite/agents/decision.py#L41)发起一次模型调用。若第一次就抛出 LLMError，则只调用一次。
+[默认参数](../../../src/aconite/agents/loop.py#L17)给出 S=12、C=8、R=1。假定时间充足、未取消、允许足够多的不同参数。一次格式失败，随后八次不同的成功运算，最后一次回答，合计 **10 次**。每次都能由[通用策略](../../../src/aconite/agents/decision.py#L42)发起一次模型调用。若第一次就抛出 LLMError，则只调用一次。
 
 ## 四、导师复盘
 

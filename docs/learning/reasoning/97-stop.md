@@ -4,7 +4,7 @@
 
 ## 一、先划定讨论范围
 
-**已确认**　[Sampling](../../../src/aconite/models/inference.py#L96) 记录了 stop 和 max_tokens。[LLMClient.complete](../../../src/aconite/llm/client.py#L73) 发送非流式请求，没有把这组采样参数传入请求。下面是为将来评审流式方案做的推演。
+**已确认**　[Sampling](../../../src/aconite/models/inference.py#L96) 记录了 stop 和 max_tokens。[LLMClient.complete](../../../src/aconite/llm/client.py#L84) 发送非流式请求，没有把这组采样参数传入请求。下面是为将来评审流式方案做的推演。
 
 **推演假设**　输入是解码后不会再被修改的字符，停止串集合固定、非空，每条串至少一个字符。按字符顺序遇到首个完整匹配就结束，同时完成时取最长串。这里仅考虑停止串过滤，暂时假定其余展示条件已经满足。
 

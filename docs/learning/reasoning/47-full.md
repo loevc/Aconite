@@ -4,14 +4,14 @@
 
 ## 一、同一标签来自两条路径
 
-[个人助手 request](../../../src/aconite/personal.py#L76) 先根据成功的工具观察构造 Fragment。[build](../../../src/aconite/context.py#L68) 随后才按预算决定如何装入。假设 E1 是一段 300 字的材料，关键否定词在第 250 字，预算足够。
+[个人助手 request](../../../src/aconite/personal.py#L77) 先根据成功的工具观察构造 Fragment。[build](../../../src/aconite/context.py#L68) 随后才按预算决定如何装入。假设 E1 是一段 300 字的材料，关键否定词在第 250 字，预算足够。
 
 | 此轮开始时 | 交给装箱函数的文字 | required | 成功装入后的标签 |
 | --- | --- | --- | --- |
 | 还没有读取 E1 | 待查摘要加前 80 个字符 | 否 | full |
 | E1 已成功读取 | 已读全文加全部 300 个字符 | 是 | full |
 
-第一行没有第 250 字，第二行有。[context_tags](../../../src/aconite/telemetry.py#L49) 保存的是装箱结果，没有把 required 与内容类型一起记入。这里的“全文”还需要限定到 [reader](../../../src/aconite/personal.py#L57) 返回的一个片段，文档的其他部分可能在另一个片段中。
+第一行没有第 250 字，第二行有。[context_tags](../../../src/aconite/telemetry.py#L49) 保存的是装箱结果，没有把 required 与内容类型一起记入。这里的“全文”还需要限定到 [reader](../../../src/aconite/personal.py#L58) 返回的一个片段，文档的其他部分可能在另一个片段中。
 
 ## 二、同一个标签，正反两个方向能推到哪里
 

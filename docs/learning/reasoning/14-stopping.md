@@ -4,7 +4,7 @@
 
 ## 一、先把数据库里的一行说清楚
 
-[Outcome](../../../src/aconite/evaluation.py#L10) 描述一次评估结果。[reliability](../../../src/aconite/evaluation.py#L46) 按 task 聚合，分别对每组的任一成功、全部成功、成功比例取平均。下面约定每个 task 对应一轮独立评审，每行对应一次完整运行。[循环内部](../../../src/aconite/agents/loop.py#L42)的一次模型决策不单独占一行。
+[Outcome](../../../src/aconite/evaluation.py#L10) 描述一次评估结果。[reliability](../../../src/aconite/evaluation.py#L46) 按 task 聚合，分别对每组的任一成功、全部成功、成功比例取平均。下面约定每个 task 对应一轮独立评审，每行对应一次完整运行。[循环内部](../../../src/aconite/agents/loop.py#L43)的一次模型决策不单独占一行。
 
 ## 二、沿着停止规则算一遍
 

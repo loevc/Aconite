@@ -32,8 +32,8 @@
 
 - [队列领取和续约](../../../src/aconite/runtime/queue.py#L45)依据租户、租期和代次管理执行权。[finish](../../../src/aconite/runtime/queue.py#L72) 限制队列记录的更新。数据库中拒绝旧写入，不会向旧推理连接发送停止指令。
 - [dispatch_mode](../../../src/aconite/runtime/queue.py#L84) 返回恢复提示。这个字符串表达应走哪条分支，尚未执行外部对账。
-- [循环的 stop](../../../src/aconite/agents/loop.py#L39) 在边界检查取消和时限。若 decide 正在阻塞，检查本身不能中断远端计算。
-- [模型调用](../../../src/aconite/llm/client.py#L73) 的请求体里没有业务操作编号。不能从相同 prompt 推断后端复用了第一次推理。
+- [循环的 stop](../../../src/aconite/agents/loop.py#L40) 在边界检查取消和时限。若 decide 正在阻塞，检查本身不能中断远端计算。
+- [模型调用](../../../src/aconite/llm/client.py#L84) 的请求体里没有业务操作编号。不能从相同 prompt 推断后端复用了第一次推理。
 - [追踪段](../../../src/aconite/telemetry.py#L13) 可记录一次调用的耗时，但本地开始了一个 span 并不能证明后端已执行或收费。反过来，进程丢失 span 也不能证明费用为零。
 
 这一分析讨论的是未来由队列驱动研究助手时需要保留的边界。当前课程的独立模块没有声称已经组成跨进程推理服务。
