@@ -90,6 +90,7 @@ class Policies:
     gate: Callable | None = None
     trip: Callable | None = None
     admit: Callable | None = None
+    settle: Callable | None = None
 
 
 class SelectionStopped(Exception):

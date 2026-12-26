@@ -82,6 +82,7 @@
 | 67 | [比较两个版本的关键任务](lab67_gate.py) | 配对评测与发布条件 |
 | 68 | [按工具计算熔断条件](lab68_trip.py) | 滑动窗口与最小样本量 |
 | 69 | [控制半开探测名额](lab69_admit.py) | 冷却边界和探测租约 |
+| 70 | [处理迟到的探测结果](lab70_settle.py) | 租约归属和过期回调 |
 
 ## 故障演练
 
@@ -246,8 +247,12 @@
 | trip-disk | 68 | 同一时间窗口内磁盘工具样本不足 |
 | half-race | 68、69 | 第 13 秒只有 A 获得探测名额 |
 | half-expiry | 68、69 | 第 15 秒 A 的租约到期，C 接替 |
+| heal-ok | 68–70 | A 迟到失败，C 成功恢复 |
+| heal-fail | 68–70 | A 迟到成功，C 失败后冷却到第 19 秒 |
 
 ### 工具熔断
+
+单练 `python -m agent_lab 70`，对照 `python -m agent_lab practice heal-ok` 和 heal-fail。两个探测都调用模拟日志工具，结果暂存到第 16 秒才按 A、C 的顺序交付。逐行检查 A 的回调有没有夺走 C 的名额。
 
 单练 `python -m agent_lab 69`，比较 `python -m agent_lab practice half-race` 和 half-expiry。日志工具从第 10 秒冷却到第 13 秒，探测租约两秒。模拟器按输入顺序串行处理同一秒的请求，生产系统还要保证检查和占位的原子性。
 

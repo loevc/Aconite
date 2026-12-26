@@ -6,6 +6,8 @@ from .runtime import Policies, run
 
 CASES = {"trip-logs": (68,), "trip-disk": (68,),
          "half-race": (68, 69), "half-expiry": (68, 69)}
+FAULTS = {"heal-ok": "A", "heal-fail": "C"}
+CASES.update({name: (68, 69, 70) for name in FAULTS})
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         raise ValueError("需要 LAB-69")
     state = Circuit(13) if opened else Circuit()
     requests = ((12, "early"), (13, "A"), (13, "B"))
-    if case == "half-expiry":
+    pending = []
+    if case == "half-expiry" or case in FAULTS:
         requests += ((15, "C"),)
     for now, key in requests:
         action = policy.admit(state, now)
@@ -57,5 +60,17 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             raise ValueError("无效准入动作")
         if action == "probe":
             state = Circuit(state.until, key, now + 2)
+            if case in FAULTS:
+                faults = {tool: "timeout"} if key == FAULTS[case] else {}
+                result = run(Policies(), select=lambda _: tool, failures=faults, limit=1)
+                pending.append((key, bool(result.events)))
         trace += (f"{now} {key} {action}",)
+    if case in FAULTS:
+        if policy.settle is None:
+            raise ValueError("需要 LAB-70")
+        for key, ok in pending:
+            state = policy.settle(state, key, ok, 16, 3)
+            if not isinstance(state, Circuit):
+                raise ValueError("需要熔断器快照")
+            trace += (f"16 {key} ok={ok} until={state.until} probe={state.probe}",)
     return trace

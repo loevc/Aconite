@@ -32,3 +32,15 @@ class BreakerTests(TestCase):
         policy = Policies(trip=Mock(return_value=False), admit=Mock(return_value="call"))
         self.assertEqual(play(policy, "half-race")[-1], "13 B call")
         policy.admit.assert_called_with(Circuit(), 13)
+
+    def test_delayed_callbacks(self):
+        held = Circuit(13, "C", 17)
+        for case, succeeded, end in (("heal-ok", True, Circuit()), ("heal-fail", False, Circuit(19))):
+            policy = Policies(trip=Mock(return_value=True),
+                              admit=Mock(side_effect=["block", "probe", "block", "probe"]),
+                              settle=Mock(side_effect=[held, end]))
+            trace = play(policy, case)
+            self.assertEqual([c.args for c in policy.settle.call_args_list],
+                             [(held, "A", not succeeded, 16, 3), (held, "C", succeeded, 16, 3)])
+            self.assertIn("probe=C", trace[-2])
+            self.assertIn(f"until={end.until} probe=None", trace[-1])
