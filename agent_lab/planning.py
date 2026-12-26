@@ -17,7 +17,7 @@ MISSING = (Step("status"), Step("logs", ("network",)))
 
 
 def execute(policy: Policies, plan: tuple[Step, ...], *, limit=6, failures=None,
-            isolate=False) -> Run:
+            isolate=False, scores=None) -> Run:
     if policy.validate is not None:
         verdict = policy.validate(plan)
         if verdict != "ok":
@@ -28,6 +28,8 @@ def execute(policy: Policies, plan: tuple[Step, ...], *, limit=6, failures=None,
         raise ValueError("自定义计划需要先完成 LAB-13")
     if isolate and policy.blocked is None:
         raise ValueError("失败隔离需要先完成 LAB-14")
+    if scores is not None and policy.priority is None:
+        raise ValueError("优先调度需要先完成 LAB-15")
     if policy.ready is None:
         raise ValueError("调度场景需要先完成 LAB-12")
 
@@ -52,7 +54,9 @@ def execute(policy: Policies, plan: tuple[Step, ...], *, limit=6, failures=None,
         batch = policy.ready(active, done)
         if type(batch) is not tuple or not batch:
             raise ValueError("计划未完成且没有就绪步骤")
-        first = batch[0]
+        first = batch[0] if scores is None else policy.priority(batch, dict(scores))
+        if type(first) is not str or first not in batch:
+            raise ValueError("优先调度不能扩大就绪集合")
         step = next((item for item in active if item.name == first), None)
         if step is None or first in done or not done.issuperset(step.needs):
             raise ValueError("调度器选择了不可执行的步骤")

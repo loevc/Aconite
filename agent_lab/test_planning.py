@@ -8,6 +8,24 @@ from .runtime import Policies, run
 
 
 class PlanTest(unittest.TestCase):
+    def test_priority_changes_evidence_under_same_budget(self):
+        batches = [("status",), ("disk", "logs")]
+        fifo = execute(Policies(ready=Mock(side_effect=batches)), DIAGNOSIS, limit=2)
+        priority = Mock(side_effect=["status", "logs"])
+        policy = Policies(ready=Mock(side_effect=batches), priority=priority)
+        scores = {"disk": 3, "logs": 8}
+        ranked = execute(policy, DIAGNOSIS, scores=scores, limit=2)
+        priority.assert_called_with(("disk", "logs"), scores)
+        self.assertEqual(fifo.attempts, ["status", "disk"])
+        self.assertEqual(ranked.attempts, ["status", "logs"])
+        self.assertEqual((fifo.steps, ranked.steps), (2, 2))
+        self.assertEqual(ranked.result, "步数耗尽")
+
+    def test_priority_cannot_choose_outside_ready_batch(self):
+        policy = Policies(ready=Mock(return_value=("status",)), priority=Mock(return_value="disk"))
+        with self.assertRaisesRegex(ValueError, "就绪集合"):
+            execute(policy, DIAGNOSIS, scores={"disk": 99})
+
     def test_leaf_failure_preserves_other_branch(self):
         policy = Policies(ready=Mock(side_effect=[("status",), ("disk",), ("logs",)]),
                           blocked=Mock(return_value=()), report=Mock())

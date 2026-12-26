@@ -17,6 +17,8 @@ CLAIMS = {
 }
 SCENARIOS = {
     "plan": {"plan": DIAGNOSIS},
+    "fifo": {"plan": DIAGNOSIS, "limit": 2},
+    "priority": {"plan": DIAGNOSIS, "limit": 2, "scores": {"disk": 3, "logs": 8}},
     "leaf": {"plan": DIAGNOSIS, "isolate": True, "failures": {"disk": "denied"}},
     "root": {"plan": DIAGNOSIS, "isolate": True, "failures": {"status": "denied"}},
     "cycle": {"plan": CYCLIC},
@@ -47,6 +49,8 @@ def lesson_numbers(scenario: str) -> set[int]:
         numbers = {2, 3, 4, 12, 13}
         if options.get("isolate"):
             numbers.add(14)
+        if "scores" in options:
+            numbers.add(15)
     else:
         numbers = {1, 2, 3, 4, 5}
         if "checkpoint" in options:
