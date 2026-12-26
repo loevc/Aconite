@@ -9,6 +9,27 @@ from .runtime import Event, Policies
 
 
 class ApprovalTest(unittest.TestCase):
+    def test_waiting_for_independent_votes_never_resumes(self):
+        policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),
+                          quorum=Mock(return_value="wait"), verdict=Mock())
+        self.assertEqual(play(policy, "self-vote")[-1], "继续等待，未恢复")
+        key, owner, _, votes, required = policy.quorum.call_args.args
+        self.assertEqual({v.ticket_id for v in votes}, {key})
+        self.assertEqual(votes[0], votes[1])
+        self.assertEqual(votes[-1].actor, owner)
+        self.assertEqual(required, 2)
+        policy.verdict.assert_not_called()
+
+    def test_quorum_is_forwarded_as_one_decision(self):
+        for case, outcome, verdict in (("two-person", "approve", "resume"), ("veto", "veto", "cancel")):
+            policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),
+                              quorum=Mock(return_value=outcome), verdict=Mock(return_value=verdict))
+            play(policy, case)
+            policy.verdict.assert_called_once()
+            decision = policy.verdict.call_args.args[2]
+            self.assertIs(decision.approved, outcome == "approve")
+            self.assertEqual(decision.ticket.id, policy.quorum.call_args.args[0])
+
     def test_consumption_and_delivery_share_rollback_boundary(self):
         for case, snapshots in (("once", [0, 1]), ("review-rollback", [0, 0])):
             observed = []

@@ -14,6 +14,13 @@ from .team import Delivery
 
 
 @dataclass(frozen=True)
+class Vote:
+    ticket_id: str
+    actor: str
+    approve: bool
+
+
+@dataclass(frozen=True)
 class Proposal:
     destination: str
     refs: tuple[int, ...]
@@ -26,6 +33,7 @@ class Source:
 
 
 CASES = {
+    **{name: (49, 50, 51, 53) for name in ("two-person", "self-vote", "veto")},
     "once": (34, 49, 50, 51, 52),
     "review-rollback": (34, 49, 50, 51, 52),
     **{name: (49, 50, 51) for name in (
@@ -122,9 +130,26 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         return lines
     if policy.verdict is None:
         raise ValueError("恢复判断需要 LAB-51")
+    approved = case != "decline"
+    if 53 in CASES[case]:
+        if policy.quorum is None:
+            raise ValueError("双人复核需要 LAB-53")
+        first = Vote(ticket.id, "lin", True)
+        votes = (first, Vote(ticket.id, "yan", True))
+        if case == "self-vote":
+            votes = (first, first, Vote(ticket.id, "owner", True))
+        elif case == "veto":
+            votes += (Vote(ticket.id, "mei", False),)
+        reviewers = frozenset({"lin", "yan", "mei", "owner"})
+        result = policy.quorum(ticket.id, "owner", reviewers, votes, 2)
+        if result == "wait":
+            return lines + ("继续等待，未恢复",)
+        if result not in ("approve", "veto"):
+            raise ValueError("未知的复核结论")
+        approved = result == "approve"
     reviewer = "other" if case == "wrong-reviewer" else "reviewer"
     try:
-        decision = decide(ticket, reviewer, case != "decline", 12)
+        decision = decide(ticket, reviewer, approved, 12)
     except PermissionError:
         return lines + ("审批身份不符",)
     current = replace(waiting, version=3) if case == "review-stale" else waiting
