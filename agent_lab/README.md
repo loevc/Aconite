@@ -74,6 +74,7 @@
 | 59 | [还原当时可知的事实](lab59_asof.py) | 生效时间与入库时间 |
 | 60 | [按记录撤回误报](lab60_retract.py) | 撤回时点与版本回退 |
 | 61 | [投影同一时刻的冲突](lab61_project.py) | 保留相互矛盾的证据 |
+| 62 | [判断是否需要现场复查](lab62_refresh.py) | 按生效时间计算缓存期限 |
 
 ## 故障演练
 
@@ -219,8 +220,13 @@
 | after-retract | 59、60 | 第 15 分钟撤回 s2，保留 s1 |
 | split-status | 59、60、61 | s2 与 s4 冲突，不能断言服务状态 |
 | settled-status | 59、60、61 | 撤回 s2 后，由 s4 支持 running |
+| probe-fresh | 59–62 | 第 15 分钟状态一致，先查 logs |
+| probe-expired | 59–62 | 第 16 分钟刚好过期，先查 status |
+| probe-conflict | 59–62 | 第 14 分钟仍有冲突，先查 status |
 
 ### 时序记忆
+
+单练 `python -m agent_lab 62`，再跑 `python -m agent_lab practice probe-expired`，对照 probe-fresh 和 probe-conflict。切到实时模拟，两个时间参数都等于当前分钟。只有一次只读调用机会，历史提示只影响顺序，live 行来自模拟工具。
 
 单练 `python -m agent_lab 61`，比较 `python -m agent_lab practice split-status` 和 settled-status。这次增加第二个探针 s4。两个探针对同一分钟的状态意见不同，晚入库的记录没有更高权威。
 

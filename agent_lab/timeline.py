@@ -2,11 +2,14 @@
 
 from dataclasses import dataclass
 
-from .runtime import Policies
+from .runtime import Policies, run
 
 CASES = {"as-known": (59,), "late-event": (59,),
          "before-retract": (59, 60), "after-retract": (59, 60),
          "split-status": (59, 60, 61), "settled-status": (59, 60, 61)}
+
+LIVE = {"probe-fresh": 15, "probe-expired": 16, "probe-conflict": 14}
+CASES.update({case: (59, 60, 61, 62) for case in LIVE})
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         history += (Record("s4", "status", "running", 9, 13),)
     if case in ("after-retract", "settled-status"):
         known = 15
+    if case in LIVE:
+        at = known = LIVE[case]
     rows = subset(history, policy.asof(history, at, known))
     if any(r.effective > at or r.recorded > known for r in rows):
         raise ValueError("越过时间边界")
@@ -70,4 +75,15 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         values = {r.value for r in rows}
         state = next(iter(values)) if len(values) == 1 else "conflict" if values else "unknown"
         trace += ("sources=" + ",".join(r.key for r in rows), f"status={state}")
+    if 62 in CASES[case]:
+        if policy.refresh is None:
+            raise ValueError("需要 LAB-62")
+        refresh = policy.refresh(rows, at, 7)
+        if type(refresh) is not bool:
+            raise ValueError("复查决策必须是布尔值")
+        first = "status" if refresh else "logs"
+        result = run(policy, select=lambda _: first, limit=1)
+        trace += (f"refresh={refresh}",)
+        trace += tuple(f"live {event.tool}={event.value}" for event in result.events)
+        trace += (result.result,)
     return trace

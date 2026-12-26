@@ -82,6 +82,7 @@ class Policies:
     asof: Callable | None = None
     retract: Callable | None = None
     project: Callable | None = None
+    refresh: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -36,3 +36,14 @@ class TimelineTests(TestCase):
         self.assertEqual(play(policy, "settled-status")[-2:], ("sources=s4", "status=running"))
         rows, field = policy.project.call_args.args
         self.assertEqual((tuple(r.key for r in rows), field), (("s1", "s4"), "status"))
+
+    def test_live_probe(self):
+        policy = Policies(asof=Mock(return_value=("s1", "s2", "s4")),
+                          retract=Mock(return_value=("s1", "s4")),
+                          project=Mock(return_value=("s4",)),
+                          refresh=Mock(side_effect=[False, True, 1]))
+        self.assertEqual(play(policy, "probe-fresh")[-2], "live logs=no space")
+        self.assertEqual(play(policy, "probe-expired")[-2], "live status=stopped")
+        self.assertEqual(policy.refresh.call_args.args[1:], (16, 7))
+        with self.assertRaisesRegex(ValueError, "布尔"):
+            play(policy, "probe-expired")
