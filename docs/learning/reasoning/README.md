@@ -195,3 +195,4 @@
 - [189 · 两版都有缺项，怎样判断长度限制是否增加](189-length-delta.md)
 - [190 · 截断总数没有变化，哪些试次换了结果](190-length-transitions.md)
 - [191 · 截断少了，是否只是因为更少任务进入模型](191-shared-model-trials.md)
+- [192 · 新增截断和评估退化发生在同一对试次上吗](192-regression-overlap.md)

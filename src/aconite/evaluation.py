@@ -313,7 +313,7 @@ def _length_change(before: list[str], after: list[str]) -> dict:
 
 
 def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> dict:
-    """比较同一清单中至少一次触及长度限制的试次数。此处不判定任务质量或是否发布。"""
+    """比较配对试次中的长度限制，另列课程评估退化的子集。不推断因果或决定发布。"""
     pairs = pair_trials(before.rows, after.rows)
     if set(before.trace_ids.values()) & set(after.trace_ids.values()):
         raise ValueError("两次独立执行不能复用轨迹编号")
@@ -329,7 +329,13 @@ def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> di
     # 共同分母必须按同一个试次选取。分别删除零调用行会破坏原先的配对关系。
     groups = {name: [] for name in ("both", "baseline_only", "candidate_only", "neither")}
     shared_before, shared_after = [], []
+    regressed_before, regressed_after = [], []
     for pair, old, new in zip(pairs, baseline, candidate, strict=True):
+        # 在同一对试次内取交集。使用课程原始成功标准，不把延迟或长度限制本身算作退化。
+        previous, current = pair
+        if success(previous.outcome) and not success(current.outcome):
+            regressed_before.append(old)
+            regressed_after.append(new)
         if old != "no_model" and new != "no_model":
             groups["both"].append(pair)
             shared_before.append(old)
@@ -345,4 +351,7 @@ def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> di
     # 全部试次仍保留在主报告。没有共同调用时，不能把无可比数据写成没有变化。
     report["both_invoked"] = _length_change(shared_before, shared_after) if shared_before else None
     report["outcomes_by_invocation"] = {name: _transitions(group) for name, group in groups.items()}
+    report["regressed_trials"] = (
+        _length_change(regressed_before, regressed_after) if regressed_before else None
+    )
     return report
