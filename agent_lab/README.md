@@ -78,6 +78,7 @@
 | 63 | [核对历史状态与现场观察](lab63_reconcile.py) | 区分变化、消歧与缺证 |
 | 64 | [检查轨迹的先后约束](lab64_violations.py) | 允许独立步骤换序 |
 | 65 | [逐项核验诊断报告](lab65_grounding.py) | 必需字段与最新证据 |
+| 66 | [估计重复运行的可靠性](lab66_reliability.py) | 无放回抽样与精确分数 |
 
 ## 故障演练
 
@@ -234,8 +235,12 @@
 | grade-guess | 64、65 | 猜对磁盘占用，但缺少观察 |
 | grade-early | 64、65 | 报告有证据，顺序违规 |
 | grade-clean | 64、65 | 报告和过程均通过 |
+| repeat-one | 64–66 | 三次中选一次，两项概率均为 2/3 |
+| repeat-two | 64–66 | 三次中选两次，至少一次通过为 1，全部通过为 1/3 |
 
 ### 轨迹评测
+
+单练 `python -m agent_lab 66`，比较 `python -m agent_lab practice repeat-one` 和 repeat-two。把同一任务的三次模拟运行看作有限样本，每个下标组合等可能。这里算的是抽取已录轨迹的概率，不预测线上独立请求。
 
 单练 `python -m agent_lab 65`，对照 `python -m agent_lab practice grade-guess`、grade-early 和 grade-clean。三份报告逐字相同。分别看 violations 和 unsupported 两行，判断要改调度器还是报告生成器。
 

@@ -1,3 +1,4 @@
+from fractions import Fraction
 from unittest import TestCase
 from unittest.mock import Mock
 
@@ -32,3 +33,18 @@ class EvaluationTests(TestCase):
         self.assertIn("disk", required)
         self.assertEqual(play(policy, "grade-early")[-1], "passed=False")
         self.assertEqual(play(policy, "grade-clean")[-1], "passed=True")
+
+    def test_repeated_runs_are_graded_separately(self):
+        policy = Policies(violations=Mock(side_effect=[(), RULES[:1], ()]),
+                          grounding=Mock(return_value=()),
+                          reliability=Mock(return_value=(Fraction(1), Fraction(1, 3))))
+        self.assertEqual(play(policy, "repeat-two")[-1], "any=1 all=1/3")
+        policy.reliability.assert_called_once_with((True, False, True), 2)
+        self.assertEqual(policy.grounding.call_count, 3)
+
+    def test_invalid_rates(self):
+        for rates in ((1.0, 0.0), (Fraction(0), Fraction(1)), (Fraction(2), Fraction(1))):
+            policy = Policies(violations=Mock(return_value=()), grounding=Mock(return_value=()),
+                              reliability=Mock(return_value=rates))
+            with self.assertRaisesRegex(ValueError, "概率"):
+                play(policy, "repeat-one")
