@@ -37,6 +37,7 @@
 | 24 | [区分截止、空闲和取消](lab24_deadline.py) | Go context 与读超时 |
 | 25 | [在上下文预算内挑选工具](lab25_pack.py) | 0/1 背包与稳定选择 |
 | 26 | [根据观察有界地扩展领域](lab26_expand.py) | 路由表与循环检测 |
+| 27 | [执行前重新检查授权](lab27_permit.py) | 资源授权与有效期 |
 
 ## 故障演练
 
@@ -98,8 +99,13 @@
 | expand | 25、26 | 查日志后切到 host，再查 disk |
 | no-credit | 25、26 | 无额外发现额度，只查 status 和 logs |
 | scoped | 25、26 | 有额度但不允许访问 host，不查 disk |
+| granted | 25–27 | 逐次检查后调用三个工具 |
+| revoked | 25–27 | 第 2 步日志授权撤销，只执行 status |
+| expired | 25–27 | 磁盘工具可见，授权在第 3 步到期，未调用 disk |
 
 ### 工具发现
+
+用 `python -m agent_lab 27` 单练，再比较 `python -m agent_lab practice granted`、revoked、expired。工单 DB-7 绑定数据库 db-a 与主机 host-a，模拟时钟以决策步数计。每次实际调用前重新读取授权快照。策略只有返回布尔真才会记为工具尝试。模拟使用单进程，未演练分布式撤销时延。
 
 用 `python -m agent_lab 26` 单练，再比较 `python -m agent_lab practice expand`、no-credit 和 scoped。初始领域 db 免费，每访问一个新领域扣一次额度。新工具列表替换旧列表，每次展示仍受描述预算限制。诊断脚本提供所需能力，领域提示只能来自可信路由表。没有工具时须停止，不能直接按模型给出的名字调用。
 

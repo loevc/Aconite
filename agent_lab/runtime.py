@@ -47,6 +47,7 @@ class Policies:
     deadline: Callable | None = None
     pack: Callable | None = None
     expand: Callable | None = None
+    permit: Callable | None = None
 
 
 class SelectionStopped(Exception):
@@ -76,7 +77,7 @@ SCRIPT = {
 }
 
 
-def run(policy: Policies, *, decide=None, select=None, on_failure=None, failures=None, limit=6,
+def run(policy: Policies, *, decide=None, select=None, on_failure=None, guard=None, failures=None, limit=6,
         checkpoint: Checkpoint | None = None) -> Run:
     """decide 从模型视图生成文本。select 从完整历史选择已结构化动作。"""
     if select is not None and decide is not None:
@@ -138,6 +139,9 @@ def run(policy: Policies, *, decide=None, select=None, on_failure=None, failures
             break
         if policy.repeat and policy.repeat(tuple(state.attempts), tool, 2):
             state.result = "重复调用"
+            break
+        if guard is not None and guard(tool, state.steps) is not True:
+            state.result = "执行授权拒绝"
             break
         state.attempts.append(tool)
         error = pending.pop(tool, None)

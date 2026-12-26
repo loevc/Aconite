@@ -32,13 +32,45 @@ HINTS = (Hint(Event("logs", "no space"), "host"),)
 
 
 @dataclass(frozen=True)
+class Request:
+    user: str
+    ticket: str
+    resource: str
+    tool: str
+
+
+@dataclass(frozen=True)
+class Grant:
+    request: Request
+    start: int
+    end: int
+    revoked: bool = False
+
+
+def request_for(tool: str) -> Request:
+    return Request("lin", "DB-7", "host-a" if tool == "disk" else "db-a", tool)
+
+
+def snapshot(now: int, change: str) -> tuple[Grant, ...]:
+    return (
+        Grant(request_for("status"), 0, 10),
+        Grant(request_for("logs"), 0, 10, revoked=change == "revoke" and now >= 2),
+        Grant(request_for("disk"), 0, 3 if change == "expire" else 10),
+    )
+
+
+@dataclass(frozen=True)
 class Case:
     budget: int
     domains: tuple[str, ...] = ("db", "host")
     expansions: int | None = None
+    change: str | None = None
 
 
 CASES = {
+    "granted": Case(6, expansions=1, change="none"),
+    "revoked": Case(6, expansions=1, change="revoke"),
+    "expired": Case(6, expansions=1, change="expire"),
     "catalog": Case(6),
     "narrow": Case(5),
     "db-only": Case(12, ("db",)),
@@ -49,7 +81,10 @@ CASES = {
 
 
 def lessons(case: Case) -> set[int]:
-    return {2, 3, 4, 25, 26} if case.expansions is not None else {25}
+    numbers = {2, 3, 4, 25, 26} if case.expansions is not None else {25}
+    if case.change is not None:
+        numbers.add(27)
+    return numbers
 
 
 def discover(policy: Policies, domains: tuple[str, ...], budget: int) -> tuple[Card, ...]:
@@ -75,6 +110,8 @@ def play(policy: Policies, case: Case) -> tuple[str, ...]:
 
 
 def diagnose(policy: Policies, case: Case) -> tuple[str, ...]:
+    if case.change is not None and policy.permit is None:
+        raise ValueError("执行授权需要先完成 LAB-27")
     if policy.expand is None or case.expansions is None:
         raise ValueError("领域再发现需要先完成 LAB-26")
     allowed = frozenset(case.domains)
@@ -101,6 +138,9 @@ def diagnose(policy: Policies, case: Case) -> tuple[str, ...]:
             cards = discover(policy, (domain,), case.budget)
         return tool
 
-    state = run(policy, select=select)
+    def guard(tool, step):
+        return policy.permit(request_for(tool), snapshot(step, case.change), step)
+
+    state = run(policy, select=select, guard=guard if case.change is not None else None)
     return (f"已访问领域 {visited}，剩余发现额度 {remaining}", f"调用顺序 {state.attempts}",
             state.result)

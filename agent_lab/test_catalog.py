@@ -3,11 +3,31 @@
 import unittest
 from unittest.mock import Mock
 
-from .catalog import CASES, REGISTRY, discover, play
+from .catalog import CASES, REGISTRY, discover, play, request_for
 from .runtime import Policies
 
 
 class CatalogTest(unittest.TestCase):
+    def test_permission_is_checked_with_fresh_snapshot(self):
+        policy = Policies(pack=Mock(return_value=("status", "logs")), expand=Mock(),
+                          permit=Mock(side_effect=[True, False]))
+        lines = play(policy, CASES["revoked"])
+        first, second = policy.permit.call_args_list
+        self.assertFalse(first.args[1][1].revoked)
+        self.assertTrue(second.args[1][1].revoked)
+        self.assertEqual(second.args[0], request_for("logs"))
+        self.assertEqual(lines[1:], ("调用顺序 ['status']", "执行授权拒绝"))
+        policy.expand.assert_not_called()
+
+    def test_expired_host_grant_at_boundary(self):
+        policy = Policies(pack=Mock(side_effect=[("status", "logs"), ("disk",)]),
+                          expand=Mock(return_value="host"), permit=Mock(side_effect=[True, True, 1]))
+        lines = play(policy, CASES["expired"])
+        request, snapshot, now = policy.permit.call_args.args
+        self.assertEqual(request.resource, "host-a")
+        self.assertEqual(now, snapshot[-1].end)
+        self.assertEqual(lines[1:], ("调用顺序 ['status', 'logs']", "执行授权拒绝"))
+
     def test_expansion_replaces_domain_before_execution(self):
         policy = Policies(pack=Mock(side_effect=[("status", "logs"), ("disk",)]),
                           expand=Mock(return_value="host"))
