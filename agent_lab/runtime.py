@@ -66,6 +66,7 @@ class Policies:
     usage: Callable | None = None
     batch: Callable | None = None
     timed: Callable | None = None
+    race: Callable | None = None
 
 
 class SelectionStopped(Exception):

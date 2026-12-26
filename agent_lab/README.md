@@ -58,6 +58,7 @@
 | 43 | [统计被拒绝回合的用量](lab43_usage.py) | 缺失值与对账 |
 | 44 | [限制异步工具并发](lab44_batch.py) | Semaphore 与完成顺序 |
 | 45 | [隔离单个工具超时](lab45_timeout.py) | 超时来源与资源释放 |
+| 46 | [竞速读取并回收子任务](lab46_race.py) | 结构化并发与取消传播 |
 
 ## 故障演练
 
@@ -165,8 +166,12 @@
 | ordered | 39、44 | 并发执行后按原始调用顺序交接 |
 | single-timeout | 45 | 调用 a 等待超时，无可用观察，活跃数归零 |
 | slow-batch | 44、45 | a 超时后仍保留 b、c、d 三条观察 |
+| replicas | 46 | mirror 返回状态，另两个阻塞副本被取消 |
+| cancel-batch | 46 | 三个副本都在等待时取消父任务，三次调用全部释放 |
 
 ### 异步工具执行
+
+单练 `python -m agent_lab 46`，比较 `python -m agent_lab practice replicas` 和 cancel-batch。前者因收到可用结果而结束，后者由外部取消。探针在返回之前检查仍在执行的调用数量，避免误把事件循环关闭时的自动清理当成你的实现正确。
 
 单练 `python -m agent_lab 45`，再比较 `python -m agent_lab practice single-timeout` 和 slow-batch。a 等待一个永远不会置位的事件，期限为 50 毫秒。看超时列表、实际收到取消的列表和仍在运行的调用数。此处使用事件循环的真实时间，所有工具都支持协作取消。
 

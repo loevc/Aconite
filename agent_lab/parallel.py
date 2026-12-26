@@ -10,9 +10,11 @@ from .runtime import Policies, SAMPLES
 
 Invoke = Callable[[Call], Awaitable[Result]]
 BATCH = (Call("a", "logs"), Call("b", "disk"), Call("c", "status"), Call("d", "logs"))
+REPLICAS = tuple(Call(key, "status") for key in ("primary", "backup", "mirror"))
 CASES = {
     "serial": (44,), "parallel": (44,), "ordered": (39, 44),
     "single-timeout": (45,), "slow-batch": (44, 45),
+    "replicas": (46,), "cancel-batch": (46,),
 }
 
 
@@ -79,7 +81,46 @@ async def timed_calls(policy: Policies, case: str) -> tuple[str, ...]:
     return (f"超时 {expired}，取消 {probe.cancelled}", f"可用观察 {evidence}，仍在执行 {probe.active}")
 
 
+async def cancel_race(race) -> int:
+    """等待子调用进入阻塞点，再从外部取消整次决策。"""
+    probe = Probe(blocked=frozenset(call.key for call in REPLICAS))
+    started = asyncio.Event()
+
+    async def invoke(call):
+        if probe.active + 1 == len(REPLICAS):
+            started.set()
+        return await probe.invoke(call)
+
+    parent = asyncio.create_task(race(REPLICAS, invoke))
+    try:
+        await started.wait()
+        parent.cancel()
+        try:
+            await parent
+        except asyncio.CancelledError:
+            if probe.active:
+                raise ValueError("父任务结束后仍有工具未释放")
+            return len(probe.cancelled)
+        raise ValueError("父任务吞掉了取消")
+    finally:
+        if not parent.done():
+            parent.cancel()
+        await asyncio.gather(parent, return_exceptions=True)
+
+
 async def exercise(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in ("replicas", "cancel-batch"):
+        if policy.race is None:
+            raise ValueError("副本竞速需要 LAB-46")
+        async with asyncio.timeout(2):
+            if case == "cancel-batch":
+                count = await cancel_race(policy.race)
+                return (f"父任务已取消，已取消工具 {count} 个",)
+            probe = Probe(blocked=frozenset({"primary", "backup"}))
+            winner = await policy.race(REPLICAS, probe.invoke)
+            if probe.active or winner is None:
+                raise ValueError("没有赢家或仍有工具未清理")
+            return (f"首个可用副本 {winner.key}，已取消 {sorted(probe.cancelled)}",)
     if case in ("single-timeout", "slow-batch"):
         async with asyncio.timeout(2):
             return await timed_calls(policy, case)

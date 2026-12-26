@@ -5,11 +5,34 @@ import unittest
 from unittest.mock import AsyncMock, Mock
 
 from .dialogue import Call, Result
-from .parallel import BATCH, Outcome, Probe, exercise
+from .parallel import BATCH, REPLICAS, Outcome, Probe, cancel_race, exercise
 from .runtime import Policies
 
 
 class ParallelTest(unittest.IsolatedAsyncioTestCase):
+    async def test_cancellation_probe_waits_for_all_replicas(self):
+        async def blocked(calls, invoke):
+            self.assertEqual(calls, REPLICAS)
+            async with asyncio.TaskGroup() as group:
+                for call in calls:
+                    group.create_task(invoke(call))
+
+        before = asyncio.all_tasks()
+        async with asyncio.timeout(1):
+            self.assertEqual(await cancel_race(blocked), 3)
+        self.assertEqual(asyncio.all_tasks(), before)
+
+    async def test_swallowed_parent_cancellation_is_not_success(self):
+        async def swallows(calls, invoke):
+            try:
+                await asyncio.gather(*(invoke(call) for call in calls))
+            except asyncio.CancelledError:
+                return None
+
+        async with asyncio.timeout(1):
+            with self.assertRaisesRegex(ValueError, "吞掉"):
+                await cancel_race(swallows)
+
     async def test_timeout_not_counted_as_evidence(self):
         policy = Policies(timed=AsyncMock(return_value=Outcome(BATCH[0], None)))
         lines = await exercise(policy, "single-timeout")
