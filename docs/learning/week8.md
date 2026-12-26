@@ -76,3 +76,5 @@
 [第 195 轮](reasoning/195-task-regressions.md)区分出现过退化的任务与净下降的任务。成功率对照显式传入 include_tasks=True 才返回任务明细。
 
 [第 196 轮](reasoning/196-exact-score.md)用精确分数计算任务等权成功率变化，避免中间舍入让持平的版本通过严格改善条件。
+
+[第 197 轮](reasoning/197-exact-eligibility.md)以精确分数判断质量改善。计数完整且试次数相等时，用整数总量比较平均用量。

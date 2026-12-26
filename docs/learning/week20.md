@@ -36,6 +36,8 @@
 
 [learning.py](../../src/aconite/learning.py) · `eligible`
 
+[第 197 轮](reasoning/197-exact-eligibility.md)在等样本量前提下比较完整的 Token 总数，使用精确评分的改善结论。
+
 复用第 8 周的批次比较。缺少成本证据、出现越权或质量没有改善时，候选仍留在草案区。逐次对应还需[共享试次标识](reasoning/158-trial-identity.md)。
 
 ## Day 140 · ACN-140 人工接纳与回退

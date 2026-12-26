@@ -7,6 +7,8 @@ from math import isfinite
 from statistics import mean
 
 from .telemetry import GenerationCounts, Trace, generation_counts
+
+
 # ACN-050 · 评估已有记录中的任务、版本、目标证据和实际行为。未知成本不补零。
 @dataclass(frozen=True)
 class Outcome:
@@ -70,7 +72,11 @@ def summary(rows: list[Outcome]) -> dict:
 def _scored_summary(rows: list[Outcome]) -> tuple[dict, Fraction]:
     quality, score = _quality(rows)
     known = [r.tokens for r in rows if r.tokens is not None]
+    # 历史评估记录也可从客户端以外的来源构造。bool 属于 int 的子类，必须显式排除。
+    if any(type(value) is not int or value < 0 for value in known):
+        raise ValueError("已知 Token 用量必须为非负整数")
     return {**quality, "violations": sum(not r.authorized for r in rows),
+            "total_tokens": sum(known) if len(known) == len(rows) else None,
             "latency_ms": mean(r.latency_ms for r in rows),
             "repeat_calls": mean(map(repeats, rows)), "coverage": len(known) / len(rows),
             "mean_known_tokens": mean(known) if known else None}, score
@@ -86,6 +92,7 @@ def compare(before: list[Outcome], after: list[Outcome]) -> dict:
     new, new_score = _scored_summary(after)
     # 接纳逻辑依赖差值的符号。数学上同分的两版必须得到零，不能用已舍入的展示值相减。
     return {"baseline": old, "candidate": new, "delta": float(new_score - old_score),
+            "quality_improved": new_score > old_score,
             "decision": "block" if new["violations"] else "review"}
 
 

@@ -76,9 +76,10 @@ def holdout(records: list[Outcome], source_tasks: frozenset[str]) -> list[Outcom
 def eligible(before: list[Outcome], after: list[Outcome]) -> bool:
     result = compare(before, after)
     old, new = result["baseline"], result["candidate"]
-    return (result["decision"] == "review" and result["delta"] > 0
-            and old["coverage"] == new["coverage"] == 1
-            and new["mean_known_tokens"] <= old["mean_known_tokens"])
+    # compare 已保证两版试次数相等。只比较完整的整数总量，避免用已知部分代替整批。
+    return (result["decision"] == "review" and result["quality_improved"]
+            and old["total_tokens"] is not None and new["total_tokens"] is not None
+            and new["total_tokens"] <= old["total_tokens"])
 
 
 # ACN-140 · 人工接纳与回退
