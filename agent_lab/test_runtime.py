@@ -4,10 +4,24 @@ import unittest
 from unittest.mock import Mock
 
 from .__main__ import INTERRUPTED, SCENARIOS
+from .replay import replay
 from .runtime import Event, Policies, run
 
 
 class RuntimeTest(unittest.TestCase):
+    def test_replay_without_retry_exposes_timeout(self):
+        normal, timeout, denied = replay(Policies())
+        self.assertEqual(normal.actual, normal.expected)
+        self.assertNotEqual(timeout.actual, timeout.expected)
+        self.assertEqual(denied.actual, denied.expected)
+
+    def test_replay_starts_each_trial_fresh(self):
+        retry = Mock(side_effect=[True, False])
+        trials = replay(Policies(retry=retry))
+        self.assertEqual(retry.call_count, 2)
+        for trial in trials:
+            self.assertEqual(trial.actual, trial.expected)
+
     def test_resume_reuses_attempts_and_counts_finish(self):
         remaining = Mock(side_effect=[3, 2])
         guard = Mock(return_value=False)

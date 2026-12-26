@@ -31,6 +31,7 @@ class Policies:
     visible: Callable | None = None
     rank: Callable | None = None
     cite: Callable | None = None
+    regressions: Callable | None = None
 
 
 @dataclass

@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from .memory import Citation, recall, render_quotes, search
+from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
 
 
@@ -17,6 +18,7 @@ SCENARIOS = {
     **{name: {} for name in CLAIMS},
     "memory": {},
     "search": {},
+    "replay": {},
     "resume": {"checkpoint": INTERRUPTED},
     "tight": {"checkpoint": INTERRUPTED, "limit": 4},
     "normal": {},
@@ -56,6 +58,16 @@ def main(command="demo", scenario="normal"):
             print("通过", path.name)
             setattr(policies, lesson.HOOK, lesson.solve)
     if command in ("demo", "practice"):
+        if scenario == "replay":
+            trials = replay(policies)
+            for trial in trials:
+                print(trial.name, "预期", trial.expected, "实际", trial.actual)
+            if policies.regressions is None:
+                print("回归汇总需要完成 LAB-11")
+                return 1
+            failed = policies.regressions(trials)
+            print("偏离预期的场景", failed)
+            return int(bool(failed))
         options = SCENARIOS[scenario]
         if "decide" in options and not policies.decode:
             print("自定义决策场景需要先完成 LAB-01")
