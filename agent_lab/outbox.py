@@ -1,7 +1,12 @@
 """临时 SQLite 发件箱。所有报告仅在本机演练。"""
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, replace
+import json
 from pathlib import Path
+import sqlite3
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 from .journal import connect
@@ -62,6 +67,9 @@ def publish(policy: Policies, path: Path, *, interrupt=False):
 
 
 CASES = {
+    "lost-ack": (20, 34, 35, 36, 37),
+    "old-reply": (20, 34, 35, 36, 37),
+    "body-conflict": (20, 34, 35, 36, 37),
     "outbox": (34,), "abort-report": (34,),
     "leased": (34, 35), "takeover": (34, 35),
     "late-ack": (34, 35, 36), "same-worker": (34, 35, 36),
@@ -102,6 +110,50 @@ def race(policy: Policies, path: Path, replacement: str) -> tuple[str, ...]:
     return (f"旧确认 {late}，新确认 {current}", f"发送标记 {sent}，保留代次 {generation}")
 
 
+@dataclass(frozen=True)
+class Receipt:
+    ticket: str
+    version: int
+    attempt: int
+    status: str
+
+
+def recover_delivery(policy: Policies, path: Path, case: str) -> tuple[str, ...]:
+    if not (policy.delivery and policy.receipt and policy.ack):
+        raise ValueError("投递恢复需要 LAB-20、34 至 37")
+    first = claim(policy, path, "A", 10)
+    if first is None:
+        raise ValueError("首次领取失败")
+    receiver = path.with_name("receiver.db")
+    subprocess.run([sys.executable, "-m", "agent_lab.first_delivery",
+                    str(path.resolve()), str(receiver.resolve())],
+                   cwd=Path(__file__).resolve().parent.parent, check=True, timeout=15)
+    current = claim(policy, path, "B", 15)
+    if current is None:
+        raise ValueError("接管失败")
+    with store(path) as db:
+        body, refs = db.execute("SELECT body, refs FROM reports WHERE ticket='DB-7' AND version=1").fetchone()
+    outgoing = Delivery("DB-7", 1, body, tuple(json.loads(refs)), current)
+    if case == "body-conflict":
+        outgoing = replace(outgoing, body="模拟传输内容变化")
+    with closing(sqlite3.connect(receiver)) as db:
+        records = tuple(Delivery(t, v, b, tuple(json.loads(r)), a)
+                        for t, v, b, r, a in db.execute("SELECT * FROM received"))
+    decision = policy.delivery(records, outgoing)
+    if decision not in ("duplicate", "conflict"):
+        raise ValueError("接收端已存在同一业务键，不能重复插入")
+    reply = Receipt(outgoing.ticket, outgoing.version, current, decision)
+    if case == "old-reply":
+        reply = replace(reply, attempt=first, status="accept")
+    confirmed = False
+    if policy.receipt(outgoing, reply) is True:
+        confirmed = acknowledge(policy, path, "B", current, 16)
+    with store(path) as db:
+        sent = db.execute("SELECT sent FROM outbox WHERE ticket='DB-7' AND version=1").fetchone()[0]
+    return (f"接收端已有 {len(records)} 条，重投判断 {decision}",
+            f"回执代次 {reply.attempt}，当前代次 {current}，确认 {confirmed}，发送标记 {sent}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with TemporaryDirectory() as root:
         path = Path(root) / "reports.db"
@@ -111,6 +163,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             status = "事务中断"
         else:
             status = "事务完成"
+        if case in ("lost-ack", "old-reply", "body-conflict"):
+            return recover_delivery(policy, path, case)
         if case in ("late-ack", "same-worker"):
             return race(policy, path, "A" if case == "same-worker" else "B")
         if case in ("leased", "takeover"):

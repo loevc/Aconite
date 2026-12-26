@@ -57,6 +57,7 @@ class Policies:
     enqueue: Callable | None = None
     claim: Callable | None = None
     ack: Callable | None = None
+    receipt: Callable | None = None
 
 
 class SelectionStopped(Exception):

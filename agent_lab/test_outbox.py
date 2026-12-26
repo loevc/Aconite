@@ -11,6 +11,34 @@ from .runtime import Policies
 
 
 class OutboxTest(unittest.TestCase):
+    def test_child_delivery_survives_missing_ack(self):
+        def seed(db, _):
+            db.execute("""INSERT INTO reports VALUES ('DB-7',1,'诊断摘要','[3, 1]')""")
+            db.execute("INSERT INTO outbox VALUES ('DB-7',1,'A',15,1,0)")
+
+        def mark(db, *_):
+            db.execute("UPDATE outbox SET sent=1")
+            return True
+
+        for case, decision, valid in (("lost-ack", "duplicate", True),
+                                      ("old-reply", "duplicate", False),
+                                      ("body-conflict", "conflict", False)):
+            with self.subTest(case=case):
+                policy = Policies(enqueue=seed, claim=Mock(side_effect=[1, 2]),
+                                  delivery=Mock(return_value=decision), ack=Mock(side_effect=mark),
+                                  receipt=Mock(return_value=valid))
+                lines = play(policy, case)
+                records, outgoing = policy.delivery.call_args.args
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0].body, "诊断摘要")
+                self.assertEqual(records[0].refs, (3, 1))
+                self.assertEqual((records[0].attempt, outgoing.attempt), (1, 2))
+                self.assertEqual(records[0].body == outgoing.body, case != "body-conflict")
+                _, reply = policy.receipt.call_args.args
+                self.assertEqual(reply.attempt, 1 if case == "old-reply" else 2)
+                self.assertEqual(policy.ack.call_count, int(valid))
+                self.assertTrue(lines[-1].endswith(f"发送标记 {int(valid)}"))
+
     def test_late_confirmation_carries_original_generation(self):
         for worker in ("A", "B"):
             with TemporaryDirectory() as root:

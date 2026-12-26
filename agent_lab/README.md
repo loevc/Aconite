@@ -49,6 +49,7 @@
 | 34 | [报告与投递意图一起提交](lab34_enqueue.py) | Transactional Outbox |
 | 35 | [限时领取待发送报告](lab35_claim.py) | 租约与代次 |
 | 36 | [拒绝过期发送者的确认](lab36_ack.py) | 条件更新与代次校验 |
+| 37 | [关联重投回执](lab37_receipt.py) | 业务幂等键与请求代次 |
 
 ## 故障演练
 
@@ -132,8 +133,13 @@
 | takeover | 34、35 | B 在 15 接管，获得第 2 代租约 |
 | late-ack | 34–36 | B 接管后 A 的迟到确认无效，B 确认成功 |
 | same-worker | 34–36 | 两次进程都叫 A，只有第 2 代可确认 |
+| lost-ack | 20、34–37 | 接收方已写入，重投返回 duplicate，B 可以确认 |
+| old-reply | 20、34–37 | A 的旧成功回执被送给 B，发送标记仍为 0 |
+| body-conflict | 20、34–37 | 同一业务键内容被改写，冲突不能当成投递成功 |
 
 ### 报告投递
+
+单练 `python -m agent_lab 37` 后，比较 `python -m agent_lab practice lost-ack`、old-reply 和 body-conflict。子进程把首次报告提交到独立的接收端库，正常退出但不更新发送端，模拟回执丢失。B 接管后由 LAB-20 判断重投内容，再用 LAB-37 关联本次回执，最后由 LAB-36 检查租约。两个临时库之间没有分布式事务，接收端只模拟已有业务键的重投。
 
 用 `python -m agent_lab 36` 单练，再比较 `python -m agent_lab practice late-ack` 和 same-worker。新进程在时刻 15 接管，旧回执于 16 到达，新回执于 17 到达。此处模拟回执，重点检查发送端的数据库状态。
 
