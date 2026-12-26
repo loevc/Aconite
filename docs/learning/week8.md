@@ -70,3 +70,5 @@
 [第 192 轮](reasoning/192-regression-overlap.md)在评估退化的试次内核对新增长度限制。共同出现只能提供排查线索。
 
 [第 193 轮](reasoning/193-task-length-weight.md)并列计算全量试次与任务等权的长度限制变化，保留每个任务的配对数和变化区间。
+
+[第 194 轮](reasoning/194-task-coverage.md)为共同调用和退化子组保留任务覆盖率与任务内配对数，区分未入组和无变化。

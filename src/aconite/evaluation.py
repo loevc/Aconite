@@ -301,17 +301,26 @@ def _change_direction(lower: int | Fraction, upper: int | Fraction) -> str:
     return "unresolved"
 
 
-def _task_length_change(tasks: list[str], before: list[str], after: list[str]) -> dict:
+@dataclass(frozen=True)
+class _LengthPair:
+    """同一试次的两侧证据始终一起筛选，保留任务归属。"""
+
+    task: str
+    before: str
+    after: str
+
+
+def _task_length_change(paired: list[_LengthPair], total_tasks: int) -> dict:
     """同一批配对先按任务归组，每个任务贡献一次比例区间。任务标识只供受信评估方查看。"""
     groups = defaultdict(list)
-    for task, old, new in zip(tasks, before, after, strict=True):
-        groups[task].append((old, new))
+    for row in paired:
+        groups[row.task].append(row)
 
     by_task = {}
     lower = upper = Fraction(0)
     for task, rows in groups.items():
-        old = _length_bounds([a for a, _ in rows])
-        new = _length_bounds([b for _, b in rows])
+        old = _length_bounds([row.before for row in rows])
+        new = _length_bounds([row.after for row in rows])
         low = new["lower"] - old["upper"]
         high = new["upper"] - old["lower"]
         size = len(rows)
@@ -324,13 +333,16 @@ def _task_length_change(tasks: list[str], before: list[str], after: list[str]) -
         }
     count = len(groups)
     return {
-        "tasks": count, "by_task": by_task, "direction": _change_direction(lower, upper),
+        "tasks": count, "total_tasks": total_tasks, "coverage": count / total_tasks,
+        "by_task": by_task, "direction": _change_direction(lower, upper),
         "delta_rate": (float(lower / count), float(upper / count)),
     }
 
 
-def _length_change(before: list[str], after: list[str]) -> dict:
+def _length_change(paired: list[_LengthPair], total_tasks: int) -> dict:
     """输入按试次一一对应。用计数判断方向，展示时才换算成相同分母的比例。"""
+    before = [row.before for row in paired]
+    after = [row.after for row in paired]
     old, new = _length_bounds(before), _length_bounds(after)
     lower = new["lower"] - old["upper"]
     upper = new["upper"] - old["lower"]
@@ -339,6 +351,7 @@ def _length_change(before: list[str], after: list[str]) -> dict:
     return {
         "baseline": old, "candidate": new, "direction": direction,
         "delta_trials": (lower, upper), "delta_rate": (lower / total, upper / total),
+        "task_weighted": _task_length_change(paired, total_tasks),
         **_length_transitions(before, after),
     }
 
@@ -359,18 +372,18 @@ def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> di
     baseline, candidate = states(before), states(after)
     # 共同分母必须按同一个试次选取。分别删除零调用行会破坏原先的配对关系。
     groups = {name: [] for name in ("both", "baseline_only", "candidate_only", "neither")}
-    shared_before, shared_after = [], []
-    regressed_before, regressed_after = [], []
+    total_tasks = len({task for task, _ in keys})
+    all_rows, shared, regressed = [], [], []
     for pair, old, new in zip(pairs, baseline, candidate, strict=True):
         # 在同一对试次内取交集。使用课程原始成功标准，不把延迟或长度限制本身算作退化。
         previous, current = pair
+        row = _LengthPair(previous.outcome.task, old, new)
+        all_rows.append(row)
         if success(previous.outcome) and not success(current.outcome):
-            regressed_before.append(old)
-            regressed_after.append(new)
+            regressed.append(row)
         if old != "no_model" and new != "no_model":
             groups["both"].append(pair)
-            shared_before.append(old)
-            shared_after.append(new)
+            shared.append(row)
         elif old != "no_model":
             groups["baseline_only"].append(pair)
         elif new != "no_model":
@@ -378,12 +391,9 @@ def compare_length_exposure(before: ExecutionBatch, after: ExecutionBatch) -> di
         else:
             groups["neither"].append(pair)
 
-    report = _length_change(baseline, candidate)
-    report["task_weighted"] = _task_length_change([task for task, _ in keys], baseline, candidate)
+    report = _length_change(all_rows, total_tasks)
     # 全部试次仍保留在主报告。没有共同调用时，不能把无可比数据写成没有变化。
-    report["both_invoked"] = _length_change(shared_before, shared_after) if shared_before else None
+    report["both_invoked"] = _length_change(shared, total_tasks) if shared else None
     report["outcomes_by_invocation"] = {name: _transitions(group) for name, group in groups.items()}
-    report["regressed_trials"] = (
-        _length_change(regressed_before, regressed_after) if regressed_before else None
-    )
+    report["regressed_trials"] = _length_change(regressed, total_tasks) if regressed else None
     return report
