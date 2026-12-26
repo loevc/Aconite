@@ -88,3 +88,5 @@
 [第 201 轮](reasoning/201-improvement-share.md)计算改善组占全部新增 Token 的比例范围。总新增量可能为零时不报告比例。
 
 [第 202 轮](reasoning/202-timely-token-share.md)在提供时限时单列按时改善组的新增占比。两张表使用同一批消耗，不可相加。
+
+[第 203 轮](reasoning/203-improvement-overlap.md)将课程改善和按时改善按试次对齐，核对共同改善与只在一个口径下改善的消耗。

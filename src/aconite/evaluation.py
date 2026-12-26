@@ -210,6 +210,7 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
         movements = {name: _token_movement(group) for name, group in timely.items()}
         report["timely_tokens_by_transition"] = movements
         report["timely_improved_added_share"] = _improved_added_share(movements)
+        report["improvement_overlap"] = _improvement_overlap(pairs, by_result["improved"], timely["improved"])
         report["timely_task_changes"] = _task_changes(grouped, deadlines, include_tasks)
 
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
@@ -247,6 +248,24 @@ def _token_movement(pairs: list[tuple[Trial, Trial]]) -> dict:
         "saved_upper": None if extra_saved is None else saved + extra_saved,
         "delta": added - saved if known == len(pairs) else None,
     }
+
+
+def _improvement_overlap(pairs: list[tuple[Trial, Trial]], quality: list[tuple[Trial, Trial]],
+                         timely: list[tuple[Trial, Trial]]) -> dict:
+    """比较同一批试次在两种改善定义下的归属，输出只保留分组计数和用量。"""
+    # pair_trials 已保证每个键只出现一次。不能按用量、数组下标或单独的试次编号关联。
+    quality_keys = {(old.outcome.task, old.trial_id) for old, _ in quality}
+    timely_keys = {(old.outcome.task, old.trial_id) for old, _ in timely}
+    groups = {name: [] for name in ("both", "quality_only", "timely_only", "neither")}
+    for pair in pairs:
+        old, _ = pair
+        key = (old.outcome.task, old.trial_id)
+        if key in quality_keys:
+            group = "both" if key in timely_keys else "quality_only"
+        else:
+            group = "timely_only" if key in timely_keys else "neither"
+        groups[group].append(pair)
+    return {name: _token_movement(group) for name, group in groups.items()}
 
 
 def _improved_added_share(movements: dict[str, dict]) -> dict:
