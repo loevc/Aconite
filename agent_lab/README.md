@@ -52,6 +52,7 @@
 | 37 | [关联重投回执](lab37_receipt.py) | 业务幂等键与请求代次 |
 | 38 | [计算下一次重投时刻](lab38_backoff.py) | 指数退避与绝对截止时间 |
 | 39 | [关联乱序工具响应](lab39_correlate.py) | RPC 调用 ID |
+| 40 | [组装角色消息](lab40_messages.py) | 结构化 DTO 与不可信正文 |
 
 ## 故障演练
 
@@ -143,8 +144,12 @@
 | reorder | 39 | disk 先返回，仍按声明顺序交接 logs、disk |
 | orphan | 39 | 多出未请求的 status 响应，拒绝整批 |
 | swapped | 39 | 两个调用的工具名对调，拒绝整批 |
+| messages | 39、40 | 依次显示系统、用户、助手提议与两条工具消息 |
+| noisy-log | 39、40 | 日志含换行与伪造的角色字段，输出仍只有五条消息 |
 
 ### 工具结果如何进入下一轮模型输入
+
+用 `python -m agent_lab 40` 单练，比较 `python -m agent_lab practice messages` 和 noisy-log。这里的 Message 是教学协议，终端每行展示一个 JSON 对象。检查外层 role 的实际值，区分日志中的文字与真正的系统指令。角色隔离不能保证模型一定忽略错误指令。
 
 单练 `python -m agent_lab 39`，再比较 `python -m agent_lab practice reorder`、orphan 和 swapped。[对话模块](dialogue.py)用固定到达顺序模拟一批异步调用。运行时已按工单与轮次分组，当前题只负责批次内的一一对应。声明顺序和实际完成时间分开记录，避免并发时把磁盘数值误当成日志内容。
 

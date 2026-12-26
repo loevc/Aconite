@@ -60,6 +60,7 @@ class Policies:
     receipt: Callable | None = None
     backoff: Callable | None = None
     correlate: Callable | None = None
+    messages: Callable | None = None
 
 
 class SelectionStopped(Exception):
