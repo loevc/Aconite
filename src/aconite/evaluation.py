@@ -68,8 +68,53 @@ def summary(rows: list[Outcome]) -> dict:
 # ACN-056 · 版本对照
 # 只比较任务与尝试次数相同的批次。遇到越权先阻断，其他变化留给人工结合成本审阅，不自动发布。
 def compare(before: list[Outcome], after: list[Outcome]) -> dict:
+    """按任务分布比较批次均值。相同任务的两次尝试没有天然的对应顺序。"""
     if sorted(r.task for r in before) != sorted(r.task for r in after):
         raise ValueError("任务分布不一致")
     old, new = summary(before), summary(after)
     return {"baseline": old, "candidate": new, "delta": new["per_task"] - old["per_task"],
             "decision": "block" if new["violations"] else "review"}
+
+
+# 推演 158 · 只有受信评估方为两版预先分配了相同的试次标识，才能讨论逐次变化。
+# 标识在同一任务内唯一。运行轨迹编号通常每次都变，不能代替跨版本共享的试次标识。
+@dataclass(frozen=True)
+class Trial:
+    trial_id: str
+    outcome: Outcome
+
+
+def _trial_index(rows: list[Trial]) -> dict[tuple[str, str], Trial]:
+    if not rows:
+        raise ValueError("逐次配对需要非空批次")
+    version = rows[0].outcome.version
+    if not version.strip():
+        raise ValueError("配对记录缺少版本")
+
+    index = {}
+    for trial in rows:
+        row = trial.outcome
+        if row.version != version:
+            raise ValueError("同一批次包含多个版本")
+        if not row.task.strip() or not trial.trial_id.strip():
+            raise ValueError("配对记录缺少任务或试次标识")
+        key = (row.task, trial.trial_id)
+        # 静默覆盖会删掉一次执行，进而改变后续计算的分母。
+        if key in index:
+            raise ValueError("同一任务的试次标识重复")
+        index[key] = trial
+    return index
+
+
+def pair_trials(before: list[Trial], after: list[Trial]) -> list[tuple[Trial, Trial]]:
+    """核对两批试次和目标证据，按基线顺序返回完整配对。任一缺口都中止比较。"""
+    baseline = _trial_index(before)
+    candidate = _trial_index(after)
+    if baseline.keys() != candidate.keys():
+        raise ValueError("两批任务与试次标识不一致")
+
+    # 版本属于比较的两侧，不放入连接键。先验证整个批次，避免只消费前半段合法配对。
+    for key, old in baseline.items():
+        if old.outcome.expected != candidate[key].outcome.expected:
+            raise ValueError("同一试次的目标证据不一致")
+    return [(old, candidate[key]) for key, old in baseline.items()]

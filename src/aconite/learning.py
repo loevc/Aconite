@@ -72,7 +72,7 @@ def holdout(records: list[Outcome], source_tasks: frozenset[str]) -> list[Outcom
 
 
 # ACN-139 · 改进门槛
-# 复用第 8 周的配对比较。缺少成本证据、出现越权或质量没有改善时，候选仍留在草案区。
+# 复用第 8 周的批次比较。缺少成本证据、出现越权或质量没有改善时，候选仍留在草案区。
 def eligible(before: list[Outcome], after: list[Outcome]) -> bool:
     result = compare(before, after)
     old, new = result["baseline"], result["candidate"]
