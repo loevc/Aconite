@@ -75,3 +75,5 @@
 需要响应与费用时直接选择 [complete_quoted_with_usage](reasoning/176-quoted-result.md)。旧入口仍只返回响应，两者共用同一条实现路径。
 
 [第 177 轮](reasoning/177-usage-verdict.md)用九种组合推导 limit_status。仅当输出和费用都明确未超限时，汇总结果才是 WITHIN。
+
+[第 182 轮](reasoning/182-quoted-truncation.md)按身份核对、费用核算、时限和长度的顺序处理响应。迟到且截断时从同一次异常读取两项证据。

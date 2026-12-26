@@ -185,3 +185,4 @@
 - [179 · 合法的工具 JSON 为什么仍要停止](179-truncated-decision.md)
 - [180 · 哪些结构化输出绕过了工具循环](180-truncated-data.md)
 - [181 · 本轮能展示的片段，可以带进下轮吗](181-truncated-history.md)
+- [182 · 回答既迟到又被截断，应该记录哪一种失败](182-quoted-truncation.md)

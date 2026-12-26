@@ -8,10 +8,11 @@ from time import monotonic_ns
 
 from ..context import Meter
 from ..llm.client import LLMClient, LLMError
-from ..llm.response import LLMResponse
+from ..llm.response import DoneReason, LLMResponse
 from ..models.router import Candidate, Demand, price, settle
 from ..security import Destination, SecurityEvent, guard
 from ..telemetry import Trace, model_tags
+from .generation import GenerationTruncated
 from .quoting import MessageSnapshot, RequestQuote, review_quote
 
 
@@ -36,7 +37,7 @@ def complete_quoted_with_usage(
     """仅显式调用时发起一次推理。调用方需独占客户端配置，并在授权时复核材料与当前任务。
 
     remaining.deadline_ms 是进入本函数时的余量。调用前的排队时间由上游扣除。
-    迟到时抛出带用量摘要的 LateQuotedReply。此处不交付回答，也不在通信失败后重发。
+    迟到或明确截断时，异常保留用量摘要。此处不交付回答，也不在通信失败后重发。
     """
     started = monotonic_ns()
 
@@ -67,7 +68,10 @@ def complete_quoted_with_usage(
     # 保留对应本次调用的用量证据，阻止调用方沿正常返回路径使用迟到的正文。
     usage = reconcile_usage(approved, reply)
     if (monotonic_ns() - started) / 1_000_000 >= approved.demand.deadline_ms:
-        raise LateQuotedReply(usage)
+        # 同时触及两个限制时只抛一次，保留结束原因，避免上层为两个原因重复入账。
+        raise LateQuotedReply(usage, reply.done_reason)
+    if reply.done_reason is DoneReason.LENGTH:
+        raise TruncatedQuotedReply(reply, usage)
     return QuotedResult(reply, usage)
 
 
@@ -134,8 +138,17 @@ class QuotedResult:
 class LateQuotedReply(TimeoutError):
     """模型已响应且身份一致。调用者应先处理该特例，再处理普通超时。"""
 
-    def __init__(self, usage: UsageVariance) -> None:
+    def __init__(self, usage: UsageVariance, done_reason: DoneReason = DoneReason.UNKNOWN) -> None:
         super().__init__("模型响应核对完成时已达到请求时限")
+        self.usage = usage
+        self.done_reason = done_reason
+
+
+class TruncatedQuotedReply(GenerationTruncated):
+    """保持通用循环的截断语义，同时让报价调用方能取得同一笔费用的核算依据。"""
+
+    def __init__(self, reply: LLMResponse, usage: UsageVariance) -> None:
+        super().__init__(reply)
         self.usage = usage
 
 
