@@ -62,6 +62,7 @@
 | 47 | [共享只读调用并隔离取消](lab47_shared.py) | singleflight 与任务生命周期 |
 | 48 | [把部分失败传回模型](lab48_envelope.py) | 结构化结果与错误语义 |
 | 49 | [决定何时暂停等待人工复核](lab49_route.py) | 权限边界与风险分级 |
+| 50 | [审批快照与恢复动作比对](lab50_match.py) | JSON 类型与值语义 |
 
 ## 故障演练
 
@@ -177,8 +178,13 @@
 | summary-only | 49 | 只引用状态和磁盘，允许生成本地摘要 |
 | review-logs | 49 | 引用了受限日志，暂停等待复核 |
 | outside | 49 | 请求外部投递，直接拒绝 |
+| snapshot | 49、50 | 对象键重排，内容一致，任务仍暂停 |
+| edited | 49、50 | 恢复时正文被替换，拒绝沿用审批 |
+| retarget | 49、50 | 恢复时目标改变，拒绝沿用审批 |
 
 ### 人工介入
+
+单练 `python -m agent_lab 50`，比较 `python -m agent_lab practice snapshot`、edited、retarget。这里复用仓库 [human.pause](../src/aconite/runtime/human.py) 固化目标、引用和正文，并把任务从运行版本 1 转为等待版本 2。快照一致只是恢复条件之一，不等于批准。
 
 用 `python -m agent_lab 49` 单练，再比较 `python -m agent_lab practice summary-only`、review-logs 和 outside。执行器先采集同一份模拟现场，路由策略只读取可信来源编号和级别。本组把日志设为需要审批的教学样本，所有目标均为场景标签，不会真实发送报告。
 

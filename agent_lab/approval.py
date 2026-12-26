@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 
+from src.aconite.runtime.human import pause
+from src.aconite.runtime.state import Phase, Task
+
 from .runtime import Event, Policies, run
 
 
@@ -17,7 +20,10 @@ class Source:
     level: str
 
 
-CASES = {"summary-only": (49,), "review-logs": (49,), "outside": (49,)}
+CASES = {
+    "summary-only": (49,), "review-logs": (49,), "outside": (49,),
+    "snapshot": (49, 50), "edited": (49, 50), "retarget": (49, 50),
+}
 
 
 def classify(events: tuple[Event, ...]) -> tuple[Source, ...]:
@@ -34,4 +40,21 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     route = policy.route(proposal, classify(events))
     if route not in ("allow", "pause", "deny"):
         raise ValueError("未知的人工介入路由")
-    return (f"目标 {proposal.destination}，请求引用 {proposal.refs}", f"路由 {route}")
+    lines = (f"目标 {proposal.destination}，请求引用 {proposal.refs}", f"路由 {route}")
+    if route != "pause" or 50 not in CASES[case]:
+        return lines
+    if policy.match is None:
+        raise ValueError("快照校验需要 LAB-50")
+    action = {"destination": proposal.destination, "refs": list(proposal.refs),
+              "body": "，".join(events[i - 1].value for i in proposal.refs)}
+    task = Task("DB-7", "生成诊断报告", Phase.RUNNING, version=1)
+    waiting, ticket = pause(task, "reviewer", action, expires=20)
+    candidate = dict(reversed(action.items()))
+    if case == "edited":
+        candidate["body"] = "替换后的正文"
+    elif case == "retarget":
+        candidate["destination"] = "external"
+    lines += (f"暂停版本 {waiting.version}",)
+    if policy.match(ticket, candidate) is not True:
+        return lines + ("操作已变更，拒绝恢复",)
+    return lines + ("快照一致",)
