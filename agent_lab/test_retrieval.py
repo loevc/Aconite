@@ -8,6 +8,20 @@ from .runtime import Policies
 
 
 class RetrievalTest(unittest.TestCase):
+    def test_cutoff_applies_after_fusion(self):
+        policy = Policies(visible=Mock(return_value=("m1", "m4")), cosine=Mock(side_effect=[0.9, 0.8]),
+                          rank=Mock(return_value=("m4",)), fuse=Mock(return_value=("m4",)))
+        self.assertEqual(play(policy, "fusion-one")[-1], "融合结果 ('m4',)")
+        policy.fuse.assert_called_once_with(("m4",), ("m1", "m4"), 1, 60)
+
+    def test_fusion_cannot_invent_or_repeat_candidates(self):
+        for keys in (("m5",), ("m4", "m4"), ("m1", "m4")):
+            policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
+                              cosine=Mock(side_effect=[0.9, 0.8, 0.]), rank=Mock(return_value=("m4",)),
+                              fuse=Mock(return_value=keys))
+            with self.subTest(keys=keys), self.assertRaisesRegex(ValueError, "融合结果"):
+                play(policy, "fusion-one")
+
     def test_semantic_scores_only_visible_notes(self):
         policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
                           cosine=Mock(side_effect=[0.5, 0.5, -0.2]))

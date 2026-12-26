@@ -21,10 +21,13 @@ class Query:
 
 QUERIES = (
     Query("storage full", (1., 0., 0.), frozenset({"m1", "m4"})),
-    Query("storage logs", (2., 1., 0.), frozenset({"m1", "m4"})),
+    Query("storage logs", (3., 1., 0.), frozenset({"m1", "m4"})),
     Query("running", (0., 0., 1.), frozenset({"m5"})),
 )
-CASES = {"semantic": (8, 54), "synonym": (8, 9, 54)}
+CASES = {
+    "semantic": (8, 54), "synonym": (8, 9, 54),
+    "fusion": (8, 9, 54, 55), "fusion-one": (8, 9, 54, 55),
+}
 
 
 def semantic(policy: Policies, notes: tuple[Note, ...], query: Query) -> tuple[str, ...]:
@@ -41,16 +44,39 @@ def semantic(policy: Policies, notes: tuple[Note, ...], query: Query) -> tuple[s
     return tuple(key for key, _ in scores)
 
 
+def validate(keys: tuple[str, ...], allowed: set[str], k: int, label: str):
+    if (type(keys) is not tuple or len(keys) > k
+            or any(type(key) is not str or key not in allowed for key in keys)
+            or len(set(keys)) != len(keys)):
+        raise ValueError(f"{label}结果越界或重复")
+
+
+def keywords(policy: Policies, notes: tuple[Note, ...], query: Query) -> tuple[str, ...]:
+    if policy.rank is None:
+        raise ValueError("关键词召回需要 LAB-09")
+    lexical = policy.rank(notes, query.text, len(notes))
+    validate(lexical, {n.key for n in notes}, len(notes), "关键词")
+    return lexical
+
+
+def combine(policy: Policies, lexical: tuple[str, ...], dense: tuple[str, ...], k: int):
+    if policy.fuse is None:
+        raise ValueError("排名融合需要 LAB-55")
+    keys = policy.fuse(lexical, dense, k, 60)
+    validate(keys, set(lexical) | set(dense), k, "融合")
+    return keys
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     notes = recall(policy, "lin", "db")
-    query = QUERIES[0]
+    query = QUERIES[1] if case.startswith("fusion") else QUERIES[0]
     dense = semantic(policy, notes, query)
     lines = (f"查询 {query.text}", f"向量召回 {dense}")
     if case == "semantic":
         return lines
-    if policy.rank is None:
-        raise ValueError("关键词召回需要 LAB-09")
-    lexical = policy.rank(notes, query.text, len(notes))
-    if type(lexical) is not tuple or any(key not in {n.key for n in notes} for key in lexical):
-        raise ValueError("关键词结果越界")
-    return lines + (f"关键词召回 {lexical}",)
+    lexical = keywords(policy, notes, query)
+    lines += (f"关键词召回 {lexical}",)
+    if case == "synonym":
+        return lines
+    fused = combine(policy, lexical, dense, 1 if case == "fusion-one" else 2)
+    return lines + (f"融合结果 {fused}",)

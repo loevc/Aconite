@@ -67,6 +67,7 @@
 | 52 | [一次性消费批准并入队](lab52_consume.py) | 条件更新与事务发件箱 |
 | 53 | [按独立身份汇总复核意见](lab53_quorum.py) | 去重计票与否决优先 |
 | 54 | [计算笔记向量相似度](lab54_cosine.py) | 余弦相似度与数值边界 |
+| 55 | [融合两份检索排名](lab55_fuse.py) | Reciprocal Rank Fusion |
 
 ## 故障演练
 
@@ -198,8 +199,12 @@
 | veto | 49–51、53 | 两名审核人同意后，第三名拒绝，任务取消 |
 | semantic | 08、54 | storage full 按相似度召回 m1、m4 |
 | synonym | 08、09、54 | 同一查询下关键词无命中，向量召回两条 |
+| fusion | 08、09、54、55 | storage logs 的向量首选 m1，融合后 m4 排第一 |
+| fusion-one | 08、09、54、55 | 两路完整排名融合后，仅保留 m4 |
 
 ### 混合检索
+
+用 `python -m agent_lab 55` 单练，再比较 `python -m agent_lab practice fusion` 与 fusion-one。查询 storage logs 时，向量更接近存储配额笔记 m1，关键词 logs 只命中 m4。两条路径均命中的 m4 能从融合中获益。尝试在纸上将两路各截为一条再合并，看看丢了哪一份排名信息。
 
 单练 `python -m agent_lab 54`，再比较 `python -m agent_lab practice semantic` 和 synonym。沿用 LAB-08 的用户与会话边界。[三维向量](retrieval.py) 是手工教学样本，分别表示存储、日志与运行状态。查询 storage full 与原文 disk quota 没有共同词项，向量路径仍能命中。这里没有调用真实嵌入模型。
 
