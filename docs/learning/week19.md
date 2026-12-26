@@ -38,6 +38,8 @@
 
 不同模型使用不同分词器时，按[第 166 轮](reasoning/166-model-inputs.md)提供各候选的输入计数，让窗口检查与费用排序使用一致的依据。
 
+计量前先在 Agent 侧固定[文本消息快照](reasoning/167-message-snapshot.md)，避免调用方改写共享字典后继续使用旧计数。
+
 ## Day 132 · ACN-132 有界回退
 
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
