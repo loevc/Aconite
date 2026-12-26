@@ -26,6 +26,8 @@
 
 先过滤无权接收数据的后端，再考虑窗口、质量和成本。保留原因便于解释为什么没有可用模型。
 
+[第 162 轮](reasoning/162-deadline-equality.md)调整了时间边界。预计延迟必须严格小于剩余时长，报价可以等于可用金额。
+
 ## Day 131 · ACN-131 确定性排序
 
 [models/router.py](../../src/aconite/models/router.py) · `rank`

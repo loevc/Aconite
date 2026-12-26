@@ -60,7 +60,8 @@ def exclusion(c: Candidate, d: Demand) -> str | None:
         return "unavailable"
     if c.context < d.inputs + d.outputs:
         return "context"
-    if c.quality < d.quality or c.latency_ms > d.deadline_ms:
+    # 循环在到达截止点时已停止接受回答。费用上限仍可用尽，两个端点含义不同。
+    if c.quality < d.quality or c.latency_ms >= d.deadline_ms:
         return "service_level"
     if price(c, d.inputs, d.outputs) > d.budget:
         return "budget"
