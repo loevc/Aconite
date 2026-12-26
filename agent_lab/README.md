@@ -46,6 +46,7 @@
 | 31 | [将观察与版本原子提交](lab31_atomic.py) | 事务边界与异常传播 |
 | 32 | [跨进程恢复运行时检查点](lab32_restore.py) | 事件重放与序号校验 |
 | 33 | [恢复后增量写回](lab33_delta.py) | 日志前缀一致性 |
+| 34 | [报告与投递意图一起提交](lab34_enqueue.py) | Transactional Outbox |
 
 ## 故障演练
 
@@ -123,6 +124,12 @@
 | restart-db | 07、32 | 子进程写入两条观察后退出，恢复后只新增 disk 调用 |
 | damaged-db | 07、32 | 版本为 2 但缺少第一条记录，拒绝恢复 |
 | writeback | 07、29–33 | 从版本 2 恢复，保存新增的 disk 观察，重连后无待写项 |
+| outbox | 34 | 报告和待投递任务各一条 |
+| abort-report | 34 | 提交前模拟故障，重连后两表均为空 |
+
+### 报告投递
+
+用 `python -m agent_lab 34` 单练，再比较 `python -m agent_lab practice outbox` 与 abort-report。诊断执行器生成一份固定观察摘要。报告正文和投递任务共享业务键，保存在同一临时 SQLite 文件中，后续发送方只读取已提交记录。对照[表结构](outbox.py)，解释为何不能在数据库事务中直接发出外部通知。全部演练仅在本机进行。
 
 ### SQLite 断点恢复
 

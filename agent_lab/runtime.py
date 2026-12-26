@@ -54,6 +54,7 @@ class Policies:
     atomic: Callable | None = None
     restore: Callable | None = None
     delta: Callable | None = None
+    enqueue: Callable | None = None
 
 
 class SelectionStopped(Exception):
