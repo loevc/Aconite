@@ -8,6 +8,38 @@ from .runtime import Policies, run
 
 
 class PlanTest(unittest.TestCase):
+    def test_leaf_failure_preserves_other_branch(self):
+        policy = Policies(ready=Mock(side_effect=[("status",), ("disk",), ("logs",)]),
+                          blocked=Mock(return_value=()), report=Mock())
+        state = execute(policy, DIAGNOSIS, failures={"disk": "denied"}, isolate=True)
+        policy.blocked.assert_called_once_with(DIAGNOSIS, frozenset({"disk"}))
+        self.assertEqual(state.failed, ["disk"])
+        self.assertEqual([e.tool for e in state.events], ["status", "logs"])
+        self.assertEqual(state.result, "计划未完整执行")
+        policy.report.assert_not_called()
+
+    def test_root_failure_leaves_no_runnable_step(self):
+        policy = Policies(ready=Mock(return_value=("status",)),
+                          blocked=Mock(return_value=("disk", "logs")))
+        state = execute(policy, DIAGNOSIS, failures={"status": "denied"}, isolate=True)
+        self.assertEqual(state.attempts, ["status"])
+        self.assertEqual(state.skipped, ("disk", "logs"))
+        self.assertEqual(state.events, [])
+
+    def test_retry_precedes_isolation(self):
+        policy = Policies(ready=Mock(return_value=("status",)), retry=Mock(return_value=True),
+                          blocked=Mock())
+        state = execute(policy, DIAGNOSIS, failures={"status": "busy"}, isolate=True, limit=2)
+        self.assertEqual(state.attempts, ["status", "status"])
+        self.assertEqual(state.failed, [])
+        policy.blocked.assert_not_called()
+
+    def test_blocked_cannot_erase_success(self):
+        policy = Policies(ready=Mock(side_effect=[("status",), ("disk",)]),
+                          blocked=Mock(return_value=("status",)))
+        with self.assertRaisesRegex(ValueError, "已完成"):
+            execute(policy, DIAGNOSIS, failures={"disk": "denied"}, isolate=True)
+
     def test_preflight_rejects_before_first_decision(self):
         for plan, verdict in [(CYCLIC, "cycle"), (MISSING, "missing")]:
             policy = Policies(validate=Mock(return_value=verdict), ready=Mock(), allow=Mock())

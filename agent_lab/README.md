@@ -24,6 +24,7 @@
 | 11 | [回放故障并查找轨迹差异](lab11_regressions.py) | 表驱动回归测试 |
 | 12 | [调度就绪节点](lab12_ready.py) | 依赖图与任务队列 |
 | 13 | [提前拒绝无效计划](lab13_validate.py) | 拓扑排序与配置校验 |
+| 14 | [传播失败并隔离分支](lab14_blocked.py) | CI 流水线的跳过规则 |
 
 ## 故障演练
 
@@ -49,8 +50,12 @@
 | plan-timeout | 12、06 | disk 首次超时，成功重试后才继续 logs |
 | cycle | 13 | logs 与 disk 相互依赖，零次调用 |
 | missing | 13 | logs 依赖未声明的 network，零次调用 |
+| leaf | 12、14 | disk 调用失败，仍读取独立的 logs |
+| root | 12、14 | status 调用失败，跳过 disk 和 logs |
 
 ### 从固定脚本切换到依赖图
+
+用 `python -m agent_lab 14` 单练失败传播。比较 `python -m agent_lab practice leaf` 与 `python -m agent_lab practice root`。这两个场景显式启用失败隔离，模拟工具收到请求后返回 denied。重试策略放弃后才记录失败，最后保留已收集的观察并标记计划未完整执行。LAB-02 在调用前拒绝则直接停止，既不执行工具也不切换分支。
 
 运行 `python -m agent_lab 13` 后，分别试 `python -m agent_lab practice cycle` 与 `python -m agent_lab practice missing`。两张图都有可执行的 status，但计划应整体拒绝。错误图可以单独练，不依赖 LAB-12。仅内置的合法诊断图在 LAB-13 尚未完成时可直接调度。
 

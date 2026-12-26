@@ -34,6 +34,7 @@ class Policies:
     regressions: Callable | None = None
     ready: Callable | None = None
     validate: Callable | None = None
+    blocked: Callable | None = None
 
 
 @dataclass
@@ -42,6 +43,8 @@ class Run:
     attempts: list[str] = field(default_factory=list)
     result: str = "步数耗尽"
     steps: int = 0
+    failed: list[str] = field(default_factory=list)
+    skipped: tuple[str, ...] = ()
 
 
 SAMPLES = {"status": "stopped", "logs": "no space", "disk": "100%"}
@@ -53,7 +56,7 @@ SCRIPT = {
 }
 
 
-def run(policy: Policies, *, decide=None, select=None, failures=None, limit=6,
+def run(policy: Policies, *, decide=None, select=None, on_failure=None, failures=None, limit=6,
         checkpoint: Checkpoint | None = None) -> Run:
     """decide 从模型视图生成文本。select 从完整历史选择已结构化动作。"""
     if select is not None and decide is not None:
@@ -94,7 +97,10 @@ def run(policy: Policies, *, decide=None, select=None, failures=None, limit=6,
                     state.result = "决策无效"
                     break
         if tool is None:
-            state.result = policy.report(history) if policy.report else "脚本结束"
+            if state.failed:
+                state.result = "计划未完整执行"
+            else:
+                state.result = policy.report(history) if policy.report else "脚本结束"
             break
         if policy.allow and not policy.allow(tool, frozenset(SAMPLES)):
             state.result = "策略拒绝"
@@ -109,6 +115,10 @@ def run(policy: Policies, *, decide=None, select=None, failures=None, limit=6,
         error = pending.pop(tool, None)
         if error:
             if policy.retry and policy.retry(error, state.attempts.count(tool), 2):
+                continue
+            state.failed.append(tool)
+            if on_failure is not None:
+                state.skipped = on_failure(frozenset(state.failed))
                 continue
             state.result = "工具失败"
             break

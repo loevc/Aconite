@@ -17,6 +17,8 @@ CLAIMS = {
 }
 SCENARIOS = {
     "plan": {"plan": DIAGNOSIS},
+    "leaf": {"plan": DIAGNOSIS, "isolate": True, "failures": {"disk": "denied"}},
+    "root": {"plan": DIAGNOSIS, "isolate": True, "failures": {"status": "denied"}},
     "cycle": {"plan": CYCLIC},
     "missing": {"plan": MISSING},
     "plan-timeout": {"plan": DIAGNOSIS, "failures": {"disk": "timeout"}},
@@ -100,6 +102,8 @@ def main(command="demo", scenario="normal"):
                 print(exc)
                 return 1
         print("调用顺序", state.attempts)
+        if state.failed:
+            print("调用失败", state.failed, "依赖阻断", state.skipped)
         for i, event in enumerate(state.events, 1):
             print(i, event.tool, "→", event.value)
         print(state.result, "尝试次数", len(state.attempts), "累计决策步数", state.steps)
