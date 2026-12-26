@@ -5,11 +5,30 @@ import unittest
 from unittest.mock import AsyncMock, Mock
 
 from .dialogue import Call, Result
-from .parallel import BATCH, REPLICAS, Outcome, Probe, cancel_race, exercise
+from .parallel import BATCH, REPLICAS, Outcome, Probe, cancel_race, exercise, shared_read
 from .runtime import Policies
 
 
 class ParallelTest(unittest.IsolatedAsyncioTestCase):
+    async def test_shared_probe_counts_unmerged_requests(self):
+        async def separate(pool, call, invoke):
+            return await invoke(call)
+
+        for cancel in (True, False):
+            before = asyncio.all_tasks()
+            stats = await shared_read(Policies(shared=separate), cancel)
+            self.assertEqual(stats.started, 2)
+            self.assertEqual(stats.keys, ("b",) if cancel else ("a", "b"))
+            self.assertEqual(asyncio.all_tasks(), before)
+
+    async def test_unfinished_lesson_does_not_wait_for_missing_query(self):
+        before = asyncio.all_tasks()
+        policy = Policies(shared=AsyncMock(side_effect=NotImplementedError))
+        async with asyncio.timeout(1):
+            with self.assertRaises(NotImplementedError):
+                await shared_read(policy, False)
+        self.assertEqual(asyncio.all_tasks(), before)
+
     async def test_cancellation_probe_waits_for_all_replicas(self):
         async def blocked(calls, invoke):
             self.assertEqual(calls, REPLICAS)

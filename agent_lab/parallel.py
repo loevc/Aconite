@@ -9,12 +9,14 @@ from .runtime import Policies, SAMPLES
 
 
 Invoke = Callable[[Call], Awaitable[Result]]
+Pool = dict[str, asyncio.Task[Result]]
 BATCH = (Call("a", "logs"), Call("b", "disk"), Call("c", "status"), Call("d", "logs"))
 REPLICAS = tuple(Call(key, "status") for key in ("primary", "backup", "mirror"))
 CASES = {
     "serial": (44,), "parallel": (44,), "ordered": (39, 44),
     "single-timeout": (45,), "slow-batch": (44, 45),
     "replicas": (46,), "cancel-batch": (46,),
+    "shared": (47,), "leave": (47,),
 }
 
 
@@ -108,7 +110,66 @@ async def cancel_race(race) -> int:
         await asyncio.gather(parent, return_exceptions=True)
 
 
+@dataclass(frozen=True)
+class SharedStats:
+    started: int
+    keys: tuple[str, ...]
+    remaining: int
+
+
+async def shared_read(policy: Policies, cancel: bool) -> SharedStats:
+    if policy.shared is None:
+        raise ValueError("共享读取需要 LAB-47")
+    pool: Pool = {}
+    release = asyncio.Event()
+    entered = asyncio.Event()
+    attempts = []
+
+    async def invoke(call):
+        attempts.append(call.key)
+        entered.set()
+        await release.wait()
+        return Result(call.key, call.tool, SAMPLES[call.tool])
+
+    readers = [asyncio.create_task(policy.shared(pool, Call(key, "disk"), invoke))
+               for key in ("a", "b")]
+    ready = asyncio.create_task(entered.wait())
+    try:
+        await asyncio.wait([ready, *readers], return_when=asyncio.FIRST_COMPLETED)
+        for reader in readers:
+            if reader.done():
+                reader.result()
+                raise ValueError("工具返回前等待者已结束")
+        if cancel:
+            readers[0].cancel()
+            await asyncio.sleep(0)
+        release.set()
+        outcomes = await asyncio.gather(*readers, return_exceptions=True)
+        await asyncio.sleep(0)
+        keys = []
+        for index, item in enumerate(outcomes):
+            if cancel and index == 0:
+                if not isinstance(item, asyncio.CancelledError):
+                    raise ValueError("等待者未传播取消")
+                continue
+            if item != Result(("a", "b")[index], "disk", SAMPLES["disk"]):
+                raise ValueError("等待者未收到自己的结果")
+            keys.append(item.key)
+        return SharedStats(len(attempts), tuple(keys), len(pool))
+    finally:
+        release.set()
+        tasks = [ready, *readers, *pool.values()]
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 async def exercise(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in ("shared", "leave"):
+        async with asyncio.timeout(2):
+            stats = await shared_read(policy, case == "leave")
+            return (f"实际查询 {stats.started} 次，收到结果 {stats.keys}，池中剩余 {stats.remaining}",)
     if case in ("replicas", "cancel-batch"):
         if policy.race is None:
             raise ValueError("副本竞速需要 LAB-46")

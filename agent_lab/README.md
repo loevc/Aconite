@@ -59,6 +59,7 @@
 | 44 | [限制异步工具并发](lab44_batch.py) | Semaphore 与完成顺序 |
 | 45 | [隔离单个工具超时](lab45_timeout.py) | 超时来源与资源释放 |
 | 46 | [竞速读取并回收子任务](lab46_race.py) | 结构化并发与取消传播 |
+| 47 | [共享只读调用并隔离取消](lab47_shared.py) | singleflight 与任务生命周期 |
 
 ## 故障演练
 
@@ -168,8 +169,12 @@
 | slow-batch | 44、45 | a 超时后仍保留 b、c、d 三条观察 |
 | replicas | 46 | mirror 返回状态，另两个阻塞副本被取消 |
 | cancel-batch | 46 | 三个副本都在等待时取消父任务，三次调用全部释放 |
+| shared | 47 | 两名等待者收到各自的响应，只读取一次磁盘 |
+| leave | 47 | a 离开，b 仍收到响应，共享池最终为空 |
 
 ### 异步工具执行
+
+用 `python -m agent_lab 47` 单练，再运行 `python -m agent_lab practice leave`。对照 cancel-batch，先判断谁拥有底层任务。共享读取由工单协调器持有，单个等待者只拥有自己的等待过程。这里的合并范围限定在同一工单、用户与参数，结束时协调器会回收残留任务。
 
 单练 `python -m agent_lab 46`，比较 `python -m agent_lab practice replicas` 和 cancel-batch。前者因收到可用结果而结束，后者由外部取消。探针在返回之前检查仍在执行的调用数量，避免误把事件循环关闭时的自动清理当成你的实现正确。
 
