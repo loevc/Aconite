@@ -205,3 +205,4 @@
 - [199 · 多花的 Token 集中在哪些试次上](199-tokens-by-transition.md)
 - [200 · 少了一侧计数，还能给新增消耗划出边界吗](200-partial-token-bounds.md)
 - [201 · 改善组至少占了多少新增 Token](201-improvement-share.md)
+- [202 · 迟到的改善消耗了多少 Token](202-timely-token-share.md)

@@ -149,7 +149,7 @@ def _transition_groups(pairs: list[tuple[Trial, Trial]],
         if deadline_ms is None:
             return success(row)
         # 失败行也要检查时间，避免在缺少计量依据时返回看似完整的对照结果。
-        if not isfinite(row.latency_ms) or row.latency_ms < 0:
+        if type(row.latency_ms) not in (int, float) or not isfinite(row.latency_ms) or row.latency_ms < 0:
             raise ValueError("时限比较需要有限且非负的延迟")
         return success(row) and row.latency_ms < deadline_ms
 
@@ -190,13 +190,13 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     by_result = _transition_groups(pairs)
     transitions = {name: len(group) for name, group in by_result.items()}
     # 在计算均值之前核对每一行的延迟，保留可诊断的失败原因。
-    timely = _transitions(pairs, deadlines) if deadlines is not None else None
+    timely = _transition_groups(pairs, deadlines) if deadlines is not None else None
     report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
     grouped = defaultdict(list)
     for pair in pairs:
         grouped[pair[0].outcome.task].append(pair)
     report["task_changes"] = _task_changes(grouped, None, include_tasks)
-    # 迟到或失败不会撤销已消耗的 Token。用量只统计一次，不跟随时限口径重复分组。
+    # 迟到或失败不会撤销已消耗的 Token。任务总量独立于成功口径。
     report["task_tokens"] = _task_tokens(grouped, include_tasks)
     report["tokens_by_transition"] = {name: _token_movement(group) for name, group in by_result.items()}
     report["improved_added_share"] = _improved_added_share(report["tokens_by_transition"])
@@ -205,7 +205,11 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
             report["deadline_ms"] = deadline_ms
         else:
             report["deadline_scope"] = "per_trial"
-        report["timely_transitions"] = timely
+        # 重新归类同一批用量。两种口径下的 Token 数不能跨表相加。
+        report["timely_transitions"] = {name: len(group) for name, group in timely.items()}
+        movements = {name: _token_movement(group) for name, group in timely.items()}
+        report["timely_tokens_by_transition"] = movements
+        report["timely_improved_added_share"] = _improved_added_share(movements)
         report["timely_task_changes"] = _task_changes(grouped, deadlines, include_tasks)
 
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。

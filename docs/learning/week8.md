@@ -86,3 +86,5 @@
 [第 200 轮](reasoning/200-partial-token-bounds.md)从计数非负的约束推导新增量和节省量的上下界，保留无法确定上界的情况。
 
 [第 201 轮](reasoning/201-improvement-share.md)计算改善组占全部新增 Token 的比例范围。总新增量可能为零时不报告比例。
+
+[第 202 轮](reasoning/202-timely-token-share.md)在提供时限时单列按时改善组的新增占比。两张表使用同一批消耗，不可相加。
