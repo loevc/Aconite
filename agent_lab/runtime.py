@@ -48,6 +48,7 @@ class Policies:
     pack: Callable | None = None
     expand: Callable | None = None
     permit: Callable | None = None
+    audit: Callable | None = None
 
 
 class SelectionStopped(Exception):
@@ -58,6 +59,13 @@ class InvalidTurn(ValueError):
     """模型回合不可用，不得提交其中的动作。"""
 
 
+@dataclass(frozen=True)
+class Audit:
+    step: int
+    tool: str
+    phase: str
+
+
 @dataclass
 class Run:
     events: list[Event] = field(default_factory=list)
@@ -66,6 +74,7 @@ class Run:
     steps: int = 0
     failed: list[str] = field(default_factory=list)
     skipped: tuple[str, ...] = ()
+    audit: list[Audit] = field(default_factory=list)
 
 
 SAMPLES = {"status": "stopped", "logs": "no space", "disk": "100%"}
@@ -140,11 +149,17 @@ def run(policy: Policies, *, decide=None, select=None, on_failure=None, guard=No
         if policy.repeat and policy.repeat(tuple(state.attempts), tool, 2):
             state.result = "重复调用"
             break
-        if guard is not None and guard(tool, state.steps) is not True:
-            state.result = "执行授权拒绝"
-            break
+        if guard is not None:
+            state.audit.append(Audit(state.steps, tool, "check"))
+            if guard(tool, state.steps) is not True:
+                state.audit.append(Audit(state.steps, tool, "denied"))
+                state.result = "执行授权拒绝"
+                break
+            state.audit.append(Audit(state.steps, tool, "dispatch"))
         state.attempts.append(tool)
         error = pending.pop(tool, None)
+        if guard is not None:
+            state.audit.append(Audit(state.steps, tool, "failure" if error else "success"))
         if error:
             if policy.retry and policy.retry(error, state.attempts.count(tool), 2):
                 continue

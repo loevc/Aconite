@@ -4,10 +4,35 @@ import unittest
 from unittest.mock import Mock
 
 from .catalog import CASES, REGISTRY, discover, play, request_for
-from .runtime import Policies
+from .runtime import Audit, Policies, run
 
 
 class CatalogTest(unittest.TestCase):
+    def test_denial_and_tool_failure_have_distinct_audit_traces(self):
+        for name, decisions, phases in (("audit", [True, False], ("check", "denied")),
+                                        ("audit-failure", [True, True], ("check", "dispatch", "failure"))):
+            policy = Policies(pack=Mock(return_value=("status", "logs")), expand=Mock(),
+                              permit=Mock(side_effect=decisions), audit=Mock(return_value=()))
+            play(policy, CASES[name])
+            exported = policy.audit.call_args.args[0]
+            self.assertEqual(exported[3:], tuple(Audit(2, "logs", phase) for phase in phases))
+            self.assertNotIn("stopped", str(exported))
+
+    def test_dropped_audit_event_does_not_change_calls(self):
+        policy = Policies(pack=Mock(side_effect=[("status", "logs"), ("disk",)]),
+                          expand=Mock(return_value="host"), permit=Mock(return_value=True),
+                          audit=Mock(return_value=(2,)))
+        lines = play(policy, CASES["audit-gap"])
+        self.assertEqual(lines[1], "调用顺序 ['status', 'logs', 'disk']")
+        self.assertNotIn("2 logs dispatch", lines)
+        self.assertIn("2 logs success", lines)
+
+    def test_retry_gets_its_own_audit_step(self):
+        state = run(Policies(retry=Mock(return_value=True)), guard=Mock(return_value=True),
+                    failures={"status": "busy"}, limit=2)
+        self.assertEqual(state.audit[2], Audit(1, "status", "failure"))
+        self.assertEqual(state.audit[5], Audit(2, "status", "success"))
+
     def test_permission_is_checked_with_fresh_snapshot(self):
         policy = Policies(pack=Mock(return_value=("status", "logs")), expand=Mock(),
                           permit=Mock(side_effect=[True, False]))

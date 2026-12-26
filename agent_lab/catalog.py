@@ -65,9 +65,13 @@ class Case:
     domains: tuple[str, ...] = ("db", "host")
     expansions: int | None = None
     change: str | None = None
+    audit_mode: str | None = None
 
 
 CASES = {
+    "audit": Case(6, expansions=1, change="revoke", audit_mode="normal"),
+    "audit-gap": Case(6, expansions=1, change="none", audit_mode="drop"),
+    "audit-failure": Case(6, expansions=1, change="none", audit_mode="failure"),
     "granted": Case(6, expansions=1, change="none"),
     "revoked": Case(6, expansions=1, change="revoke"),
     "expired": Case(6, expansions=1, change="expire"),
@@ -84,6 +88,8 @@ def lessons(case: Case) -> set[int]:
     numbers = {2, 3, 4, 25, 26} if case.expansions is not None else {25}
     if case.change is not None:
         numbers.add(27)
+    if case.audit_mode:
+        numbers.add(28)
     return numbers
 
 
@@ -141,6 +147,17 @@ def diagnose(policy: Policies, case: Case) -> tuple[str, ...]:
     def guard(tool, step):
         return policy.permit(request_for(tool), snapshot(step, case.change), step)
 
-    state = run(policy, select=select, guard=guard if case.change is not None else None)
-    return (f"已访问领域 {visited}，剩余发现额度 {remaining}", f"调用顺序 {state.attempts}",
-            state.result)
+    failures = {"logs": "denied"} if case.audit_mode == "failure" else None
+    state = run(policy, select=select, guard=guard if case.change is not None else None,
+                failures=failures)
+    lines = (f"已访问领域 {visited}，剩余发现额度 {remaining}", f"调用顺序 {state.attempts}",
+             state.result)
+    if case.audit_mode:
+        if policy.audit is None:
+            raise ValueError("审计回放需要完成 LAB-28")
+        exported = tuple(state.audit)
+        if case.audit_mode == "drop":
+            exported = tuple(e for e in exported if (e.step, e.phase) != (2, "dispatch"))
+        lines += tuple(f"{e.step} {e.tool} {e.phase}" for e in exported)
+        lines += (f"审计异常步骤 {policy.audit(exported)}",)
+    return lines

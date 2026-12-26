@@ -38,6 +38,7 @@
 | 25 | [在上下文预算内挑选工具](lab25_pack.py) | 0/1 背包与稳定选择 |
 | 26 | [根据观察有界地扩展领域](lab26_expand.py) | 路由表与循环检测 |
 | 27 | [执行前重新检查授权](lab27_permit.py) | 资源授权与有效期 |
+| 28 | [核对执行审计轨迹](lab28_audit.py) | 按步骤关联事件 |
 
 ## 故障演练
 
@@ -102,8 +103,13 @@
 | granted | 25–27 | 逐次检查后调用三个工具 |
 | revoked | 25–27 | 第 2 步日志授权撤销，只执行 status |
 | expired | 25–27 | 磁盘工具可见，授权在第 3 步到期，未调用 disk |
+| audit | 25–28 | 日志被拒绝，记录完整，审计无异常 |
+| audit-failure | 25–28 | 已发出日志调用但工具报错，审计仍完整 |
+| audit-gap | 25–28 | 三次调用成功，导出时丢失第 2 步 dispatch，审计异常 |
 
 ### 工具发现
+
+单练 `python -m agent_lab 28`，再比较 `python -m agent_lab practice audit`、audit-failure 和 audit-gap。先预测每一步有几条审计事件，再运行对照。只记录进入最终授权关口的步骤，不保存提示词、授权快照或工具返回值。早期策略拦截和未启用授权的场景不在这份记录中。
 
 用 `python -m agent_lab 27` 单练，再比较 `python -m agent_lab practice granted`、revoked、expired。工单 DB-7 绑定数据库 db-a 与主机 host-a，模拟时钟以决策步数计。每次实际调用前重新读取授权快照。策略只有返回布尔真才会记为工具尝试。模拟使用单进程，未演练分布式撤销时延。
 
