@@ -69,10 +69,10 @@ def price(c: Candidate, inputs: int, outputs: int) -> Decimal:
 # 先过滤无权接收数据的后端，再考虑窗口、质量和成本。保留原因便于解释为什么没有可用模型。
 def _quote(c: Candidate, d: Demand, input_counts: dict[str, int] | None) -> Decimal | str:
     """合格时返回本次排序使用的金额，否则返回首个不合格原因。零报价仍然有效。"""
-    if d.local_only and not c.local:
-        return "privacy"
-    if c.task != d.task or not c.available:
-        return "unavailable"
+    # 与 Agent 计量前共享同一组范围判断，直接传入计数表的调用方也必须经过过滤。
+    if reason := scope_exclusion(c, d):
+        return reason
+
     # 先过滤不适用的目标，避免为它们要求材料计量。不能用另一模型的长度补缺。
     if input_counts is not None:
         if c.model not in input_counts:
@@ -178,3 +178,12 @@ def fallback_from_history(models: list[Candidate], original: Demand,
         return fallback(models, original, tried, spent, elapsed_ms, input_counts=inputs)
     request = replace(original, inputs=inputs)
     return fallback(models, request, tried, spent, elapsed_ms)
+
+
+def scope_exclusion(c: Candidate, d: Demand) -> str | None:
+    """只检查不依赖消息长度的路由范围。目标与材料授权仍由受信应用负责。"""
+    if d.local_only and not c.local:
+        return "privacy"
+    if c.task != d.task or not c.available:
+        return "unavailable"
+    return None

@@ -1,8 +1,11 @@
 """Agent 持有本次请求的消息快照。计量由受信应用提供，模型客户端只负责推理。"""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
 
 from ..context import Meter
+from ..models.router import Candidate, Demand, exclusion, price, rank, scope_exclusion
+from ..security import Destination
 
 
 @dataclass(frozen=True)
@@ -42,3 +45,41 @@ class MessageSnapshot:
         if type(count) is not int or count < 0:
             raise ValueError("输入计数必须为非负整数")
         return count
+
+
+# 推演 168 · 一份报价对应一个目标上的一份消息。需求中的 inputs 已替换为入选模型的计数。
+@dataclass(frozen=True)
+class RequestQuote:
+    snapshot: MessageSnapshot
+    target: Destination = field(repr=False)
+    candidate: Candidate
+    demand: Demand
+
+    def __post_init__(self):
+        if exclusion(self.candidate, self.demand) is not None:
+            raise ValueError("报价与候选准入条件不符")
+
+    @property
+    def estimated_cost(self) -> Decimal:
+        return price(self.candidate, self.demand.inputs, self.demand.outputs)
+
+
+def quote_request(snapshot: MessageSnapshot, target: Destination, models: list[Candidate],
+                  demand: Demand, meters: dict[str, Meter]) -> RequestQuote:
+    """调用方提供该目标的受信候选和本地计量器。只在内存中选模，不发送材料。"""
+    candidates = list(models)
+    counts: dict[str, int] = {}
+    for candidate in candidates:
+        name = candidate.model
+        if scope_exclusion(candidate, demand) or name in counts:
+            continue
+        if name not in meters:
+            raise ValueError("缺少候选模型的本地计量器")
+        counts[name] = snapshot.count(meters[name])
+
+    choices = rank(candidates, demand, input_counts=counts)
+    if not choices:
+        raise LookupError("没有满足本次请求的候选模型")
+    selected = choices[0]
+    measured = replace(demand, inputs=counts[selected.model])
+    return RequestQuote(snapshot, target, selected, measured)

@@ -40,6 +40,8 @@
 
 计量前先在 Agent 侧固定[文本消息快照](reasoning/167-message-snapshot.md)，避免调用方改写共享字典后继续使用旧计数。
 
+需要把本轮结果交给后续步骤时，使用 [quote_request](reasoning/168-bound-quote.md) 将入选画像、对应计数与消息放在同一份报价中。
+
 ## Day 132 · ACN-132 有界回退
 
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
