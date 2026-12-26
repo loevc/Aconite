@@ -64,6 +64,7 @@ class Policies:
     trim: Callable | None = None
     accept: Callable | None = None
     usage: Callable | None = None
+    batch: Callable | None = None
 
 
 class SelectionStopped(Exception):
