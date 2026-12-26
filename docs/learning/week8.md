@@ -54,3 +54,5 @@
 4. 若不同试次的时间余量不同，按任务与试次给出[逐次时限](reasoning/161-trial-budgets.md)，避免把平均时间套到每次决策。
 
 [第 185 轮](reasoning/185-execution-report.md)使用 execution_report 对照同一批次的模型段正常退出比例与试次成功率。保留没有进入模型的试次。
+
+[第 186 轮](reasoning/186-trial-breakdown.md)按模型段状态和评估结果交叉统计，识别有异常却最终通过的试次。

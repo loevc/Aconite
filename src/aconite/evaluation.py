@@ -192,21 +192,28 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
     if len(by_id) != len(traces) or by_id.keys() != set(trace_ids.values()):
         raise ValueError("轨迹重复或与试次清单不匹配")
 
-    attempts = ok = passed = no_model = failed_after_ok = 0
+    # 先按试次归组。一个试次无论遇到多少次异常，都只能进入表中的一个单元格。
+    groups = {name: {"passed": 0, "failed": 0} for name in ("no_model", "all_ok", "some_error")}
+    attempts = ok = 0
     for key, trial in trials.items():
         counts = generation_counts(by_id[trace_ids[key]])
         attempts += counts.attempts
         ok += counts.span_ok
         accepted = success(trial.outcome)
-        passed += int(accepted)
         # 必须先排除零调用，避免把 0 == 0 解释为所有模型段正常退出。
         if not counts.attempts:
-            no_model += 1
-        elif counts.span_ok == counts.attempts and not accepted:
-            failed_after_ok += 1
+            group = "no_model"
+        elif counts.span_ok == counts.attempts:
+            group = "all_ok"
+        else:
+            group = "some_error"
+        groups[group]["passed" if accepted else "failed"] += 1
 
+    passed = sum(group["passed"] for group in groups.values())
     return {
         "model_spans": attempts, "model_ok": ok, "model_ok_rate": ok / attempts if attempts else None,
         "trials": len(trials), "passed": passed, "trial_success_rate": passed / len(trials),
-        "trials_without_model": no_model, "failed_with_all_model_spans_ok": failed_after_ok,
+        "trials_without_model": sum(groups["no_model"].values()),
+        "failed_with_all_model_spans_ok": groups["all_ok"]["failed"],
+        "by_model_status": groups,
     }
