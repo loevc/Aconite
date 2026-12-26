@@ -135,6 +135,10 @@ def fallback(models: list[Candidate], d: Demand, tried: set[str],
 def settle(c: Candidate, response) -> Decimal | None:
     if response.model_name != c.model:
         raise ValueError("实际模型与路由不一致")
+    # 即使无法完整结算，调用方仍可能用已知的一侧解释偏差。先验证，再判断缺失。
+    for count in (response.input_tokens, response.output_tokens):
+        if count is not None and not _valid_count(count):
+            raise ValueError("用量必须为非负整数")
     if response.input_tokens is None or response.output_tokens is None:
         return None
     return price(c, response.input_tokens, response.output_tokens)

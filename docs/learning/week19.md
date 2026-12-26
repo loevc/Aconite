@@ -61,3 +61,5 @@
 [models/router.py](../../src/aconite/models/router.py) · `settle`
 
 使用服务端返回值结算，缺失统计不等同于免费。模型名称不匹配时不能沿用之前的价目表。
+
+[第 171 轮](reasoning/171-quote-variance.md)用同一次调用的报价与响应分别核算输入偏差、输出预留差和金额差。

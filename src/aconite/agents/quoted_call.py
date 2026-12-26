@@ -1,11 +1,13 @@
 """带报价的单次模型调用。受信应用负责当前权限和目标配置，本模块不做自动回退。"""
 
 from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
 
 from ..context import Meter
 from ..llm.client import LLMClient, LLMError
 from ..llm.response import LLMResponse
-from ..models.router import Candidate, Demand
+from ..models.router import Candidate, Demand, settle
 from ..security import Destination, SecurityEvent, guard
 from ..telemetry import Trace, model_tags
 from .quoting import MessageSnapshot, RequestQuote, review_quote
@@ -37,3 +39,31 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
         if reply.model_name != approved.candidate.model:
             raise LLMError("实际响应模型与已授权的报价不一致")
         return reply
+
+
+@dataclass(frozen=True)
+class UsageVariance:
+    """正数表示超出报价用量或金额。输入比较本地估计，输出比较预留量。"""
+
+    input_delta: int | None
+    output_delta: int | None
+    estimated_cost: Decimal
+    settled_cost: Decimal | None
+
+    @property
+    def cost_delta(self) -> Decimal | None:
+        if self.settled_cost is None:
+            return None
+        return self.settled_cost - self.estimated_cost
+
+
+def reconcile_usage(quoted: RequestQuote, reply: LLMResponse) -> UsageVariance:
+    """调用方须传入同一次调用的报价与响应。模型名无法区分同一模型的并发请求。"""
+    cost = settle(quoted.candidate, reply)
+    # 缺一项时保留另一项的差值。零计数有明确含义，不能按布尔值判断是否缺失。
+    return UsageVariance(
+        input_delta=None if reply.input_tokens is None else reply.input_tokens - quoted.demand.inputs,
+        output_delta=None if reply.output_tokens is None else reply.output_tokens - quoted.demand.outputs,
+        estimated_cost=quoted.estimated_cost,
+        settled_cost=cost,
+    )
