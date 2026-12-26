@@ -74,6 +74,7 @@ class Policies:
     verdict: Callable | None = None
     consume: Callable | None = None
     quorum: Callable | None = None
+    cosine: Callable | None = None
 
 
 class SelectionStopped(Exception):
