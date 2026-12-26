@@ -36,6 +36,7 @@ class Policies:
     validate: Callable | None = None
     blocked: Callable | None = None
     priority: Callable | None = None
+    share: Callable | None = None
 
 
 @dataclass
