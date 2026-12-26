@@ -82,3 +82,5 @@
 [第 198 轮](reasoning/198-task-token-change.md)在配对试次中单列用量增加、下降、持平及缺少完整计数的任务数，保留失败调用的成本。
 
 [第 199 轮](reasoning/199-tokens-by-transition.md)在同一批配对中按成功状态变化分别累计新增和节省的 Token，保留完整计数覆盖情况。
+
+[第 200 轮](reasoning/200-partial-token-bounds.md)从计数非负的约束推导新增量和节省量的上下界，保留无法确定上界的情况。

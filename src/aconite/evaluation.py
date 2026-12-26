@@ -220,9 +220,17 @@ def _transitions(pairs: list[tuple[Trial, Trial]],
 def _token_movement(pairs: list[tuple[Trial, Trial]]) -> dict:
     """两侧计数均已知时才能计算一次增减。调用前已由 compare 校验计数范围。"""
     known = added = saved = 0
+    # 对计数不全的配对单独累计可能的额外增减。None 表示现有证据给不出有限上界。
+    extra_added: int | None = 0
+    extra_saved: int | None = 0
     for old, new in pairs:
         before, after = old.outcome.tokens, new.outcome.tokens
         if before is None or after is None:
+            # 基线最低为零，所以新增不超过候选用量。反方向由基线用量约束。
+            if extra_added is not None:
+                extra_added = None if after is None else extra_added + after
+            if extra_saved is not None:
+                extra_saved = None if before is None else extra_saved + before
             continue
         known += 1
         # 先对每对差值分离正负方向，避免一对的节省掩盖另一对的新增。
@@ -230,6 +238,8 @@ def _token_movement(pairs: list[tuple[Trial, Trial]]) -> dict:
         saved += max(before - after, 0)
     return {
         "pairs": len(pairs), "known_pairs": known, "added_known": added, "saved_known": saved,
+        "added_upper": None if extra_added is None else added + extra_added,
+        "saved_upper": None if extra_saved is None else saved + extra_saved,
         "delta": added - saved if known == len(pairs) else None,
     }
 
