@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
+from enum import Enum
 from time import monotonic_ns
 
 from ..context import Meter
@@ -70,6 +71,14 @@ def complete_quoted_with_usage(
     return QuotedResult(reply, usage)
 
 
+class LimitStatus(Enum):
+    """只描述输出预留与费用预算，不能单独决定回答是否允许交付。"""
+
+    WITHIN = "within"
+    EXCEEDED = "exceeded"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True)
 class UsageVariance:
     """正数表示超出报价用量或金额。输入比较本地估计，输出比较预留量。"""
@@ -96,6 +105,16 @@ class UsageVariance:
         if self.cost_floor is not None and self.cost_floor > self.budget:
             return True
         return None
+
+    @property
+    def limit_status(self) -> LimitStatus:
+        output, budget = self.output_exceeded, self.budget_exceeded
+        # 任一确定超限都足以停止严格流程。只有两项证据齐全才能证明均在范围内。
+        if output is True or budget is True:
+            return LimitStatus.EXCEEDED
+        if output is False and budget is False:
+            return LimitStatus.WITHIN
+        return LimitStatus.UNKNOWN
 
     @property
     def cost_delta(self) -> Decimal | None:
