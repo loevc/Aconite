@@ -43,6 +43,11 @@ class Policies:
     delivery: Callable | None = None
     frames: Callable | None = None
     assemble: Callable | None = None
+    bound: Callable | None = None
+
+
+class InvalidTurn(ValueError):
+    """模型回合不可用，不得提交其中的动作。"""
 
 
 @dataclass
@@ -97,7 +102,11 @@ def run(policy: Policies, *, decide=None, select=None, on_failure=None, failures
             else:
                 if not policy.decode:
                     raise ValueError("自定义决策需要解码器")
-                raw = decide(view)
+                try:
+                    raw = decide(view)
+                except InvalidTurn:
+                    state.result = "模型回合无效"
+                    break
             if policy.decode:
                 try:
                     tool = policy.decode(raw)

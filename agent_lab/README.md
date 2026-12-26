@@ -33,6 +33,7 @@
 | 20 | [已复核报告的幂等投递](lab20_delivery.py) | 消息重投与版本冲突 |
 | 21 | [从字节块恢复消息帧](lab21_frames.py) | Netty 半包与粘包 |
 | 22 | [组装完整的模型回合](lab22_assemble.py) | 有限状态机与提交条件 |
+| 23 | [限制传输成本并接入工具循环](lab23_bound.py) | 惰性迭代器与流量限制 |
 
 ## 故障演练
 
@@ -80,8 +81,14 @@
 | cutoff | 21、22 | length 表示截断，即使动作文本完整也拒绝 |
 | disconnect | 21、22 | 每行都完整，但缺少最终确认 |
 | double-stop | 21、22 | 重复的结束帧导致拒绝 |
+| stream | 01、21–23 | 两次只读调用后收到 finish，未收集磁盘证据 |
+| lost | 01、21–23 | 第二轮断流，只保留第一轮状态观察 |
+| flood | 01、21–23 | 连续空块耗尽读取次数，不调用工具 |
+| oversize | 01、21–23 | 空行占满字节额度，拒绝后续动作 |
 
 ### 离线流式模型
+
+用 `python -m agent_lab 23` 单练，再运行 `python -m agent_lab practice lost`。本组回放预录响应，每轮最多 8 块、1024 字节，单行上限 256 字节，拼接文本上限 512 字节。完整文本仍需通过 LAB-01，已完成的 LAB-02 至 05 也会接入执行器。响应内容固定，不随观察变化。与 stream 对照，确认失效回合也消耗一步。
 
 用 `python -m agent_lab 22` 单练，再比较 `python -m agent_lab practice complete` 和 cutoff、disconnect、double-stop。每次都能读到同一份完整的工具提议，只有结束状态不同。工具提议仍是字符串，此阶段不会执行。
 

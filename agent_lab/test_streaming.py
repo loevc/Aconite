@@ -4,10 +4,43 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .streaming import CASES, END, TEXT, WIRE, Frame, parse_frame, play
+from .streaming import CASES, END, TEXT, WIRE, Frame, parse_frame, play, run_stream
 
 
 class StreamTest(unittest.TestCase):
+    def test_interrupted_turn_preserves_previous_observation(self):
+        policy = Policies(bound=Mock(side_effect=[iter(()), iter(())]), frames=Mock(return_value=()),
+                          assemble=Mock(side_effect=["first", ValueError()]),
+                          decode=Mock(return_value="status"))
+        result = run_stream(policy, CASES["lost"])
+        policy.decode.assert_called_once_with("first")
+        self.assertEqual(result.attempts, ["status"])
+        self.assertEqual(result.events[0].value, "stopped")
+        self.assertEqual((result.result, result.steps), ("模型回合无效", 2))
+        self.assertEqual(policy.bound.call_count, 2)
+        self.assertEqual(policy.bound.call_args.args[1:], (1024, 8))
+
+    def test_ingress_rejection_stops_before_action(self):
+        for name in ("flood", "oversize"):
+            def refused():
+                raise ValueError("over budget")
+                yield
+
+            policy = Policies(bound=Mock(return_value=refused()), frames=lambda source, _: tuple(source),
+                              assemble=Mock(), decode=Mock())
+            result = run_stream(policy, CASES[name])
+            self.assertEqual(result.attempts, [])
+            policy.assemble.assert_not_called()
+            policy.decode.assert_not_called()
+
+    def test_stream_dispatch_checks_authorization(self):
+        policy = Policies(bound=Mock(), frames=Mock(return_value=()), assemble=Mock(return_value="ok"),
+                          decode=Mock(return_value="logs"), allow=Mock(return_value=False))
+        result = run_stream(policy, CASES["stream"])
+        self.assertEqual(result.result, "策略拒绝")
+        self.assertEqual(result.attempts, [])
+        policy.bound.assert_called_once()
+
     def test_frame_schema(self):
         self.assertEqual(parse_frame(TEXT), Frame("delta", "查状态"))
         for raw in ('{}', '[]', '{"delta":"x","delta":"y"}', '{"done":true}',
