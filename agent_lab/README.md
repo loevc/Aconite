@@ -72,6 +72,7 @@
 | 57 | [合并重叠的证据片段](lab57_spans.py) | 区间合并与来源追踪 |
 | 58 | [用检索结果调整诊断顺序](lab58_boost.py) | 加权排序与执行权限 |
 | 59 | [还原当时可知的事实](lab59_asof.py) | 生效时间与入库时间 |
+| 60 | [按记录撤回误报](lab60_retract.py) | 撤回时点与版本回退 |
 
 ## 故障演练
 
@@ -213,8 +214,12 @@
 | plan-logs | 08、09、12、15、54、55、58 | 日志查询优先 m4，先查状态再查日志 |
 | as-known | 59 | 第 10 分钟当时只知道 s1 |
 | late-event | 59 | 第 14 分钟回看第 10 分钟，增加 s2 |
+| before-retract | 59、60 | 第 14 分钟仍可引用 s2 |
+| after-retract | 59、60 | 第 15 分钟撤回 s2，保留 s1 |
 
 ### 时序记忆
+
+单练 `python -m agent_lab 60`，对照 `python -m agent_lab practice before-retract` 和 after-retract。撤回只影响知识视图，历史原件保留供审计。这种操作不适合处理要求物理删除的数据。
 
 单练 `python -m agent_lab 59`，再比较 `python -m agent_lab practice as-known` 和 late-event。固定同一次故障的观察时点，只移动知识截止线。提前入库的未来变更 s3 在两个视图中都不可见。
 

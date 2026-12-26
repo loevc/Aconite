@@ -80,6 +80,7 @@ class Policies:
     spans: Callable | None = None
     boost: Callable | None = None
     asof: Callable | None = None
+    retract: Callable | None = None
 
 
 class SelectionStopped(Exception):

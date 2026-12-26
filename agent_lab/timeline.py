@@ -4,7 +4,14 @@ from dataclasses import dataclass
 
 from .runtime import Policies
 
-CASES = {"as-known": (59,), "late-event": (59,)}
+CASES = {"as-known": (59,), "late-event": (59,),
+         "before-retract": (59, 60), "after-retract": (59, 60)}
+
+
+@dataclass(frozen=True)
+class Retraction:
+    target: str
+    recorded: int
 
 
 @dataclass(frozen=True)
@@ -36,8 +43,18 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if policy.asof is None:
         raise ValueError("需要 LAB-59")
     at, known = 10, 10 if case == "as-known" else 14
+    if case == "after-retract":
+        known = 15
     rows = subset(HISTORY, policy.asof(HISTORY, at, known))
     if any(r.effective > at or r.recorded > known for r in rows):
         raise ValueError("越过时间边界")
     trace = (f"at={at} known={known}", "visible=" + ",".join(r.key for r in rows))
+    if 60 in CASES[case]:
+        if policy.retract is None:
+            raise ValueError("需要 LAB-60")
+        notices = (Retraction("s2", 15),)
+        rows = subset(rows, policy.retract(rows, notices, known))
+        if any(n.target == r.key and n.recorded <= known for r in rows for n in notices):
+            raise ValueError("引用了已撤回记录")
+        trace += ("retained=" + ",".join(r.key for r in rows),)
     return trace

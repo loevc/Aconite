@@ -18,3 +18,12 @@ class TimelineTests(TestCase):
         for keys in (("s3",), ("s2",), ("other",), ("s1", "s1"), ["s1"]):
             with self.assertRaises(ValueError):
                 play(Policies(asof=Mock(return_value=keys)), "as-known")
+
+    def test_retraction_boundary(self):
+        policy = Policies(asof=Mock(return_value=("s1", "s2")),
+                          retract=Mock(side_effect=[("s1", "s2"), ("s1",), ("s2",)]))
+        self.assertEqual(play(policy, "before-retract")[-1], "retained=s1,s2")
+        self.assertEqual(play(policy, "after-retract")[-1], "retained=s1")
+        self.assertEqual(policy.retract.call_args.args[2], 15)
+        with self.assertRaisesRegex(ValueError, "撤回"):
+            play(policy, "after-retract")
