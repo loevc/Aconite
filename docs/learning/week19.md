@@ -42,6 +42,8 @@
 
 [第 163 轮](reasoning/163-finite-routing.md)区分零费用、计数缺失和无效金额。使用有限非负的 Decimal 或整数表示金额。
 
+连续回退时可用 [fallback_from_history](reasoning/164-retry-history.md) 从完整失败记录推导已试模型与累计费用。提供原始总预算、累计经过时间和下一次完整输入长度。
+
 ## Day 133 · ACN-133 实际费用
 
 [models/router.py](../../src/aconite/models/router.py) · `settle`

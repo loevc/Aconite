@@ -111,3 +111,41 @@ def settle(c: Candidate, response) -> Decimal | None:
     if response.input_tokens is None or response.output_tokens is None:
         return None
     return price(c, response.input_tokens, response.output_tokens)
+
+
+# 推演 164 · 一条记录只表示本次失败。保留当时的候选快照，不用最新配置重算历史支出。
+@dataclass(frozen=True)
+class FailedAttempt:
+    candidate: Candidate
+    spent: Decimal | None
+    retryable: bool
+
+
+def fallback_from_history(models: list[Candidate], original: Demand,
+                          failures: tuple[FailedAttempt, ...], *,
+                          elapsed_ms: float, inputs: int) -> Candidate:
+    """仅为同一次串行执行重选。传原始总预算、完整失败历史和本次重组后的总输入量。
+
+    elapsed_ms 从原始需求开始计时，含排队与重组时间。每条 spent 只覆盖一笔，
+    由受信调用方确认费用及重试资格。这里不发送请求，也不修改历史。
+    """
+    if not failures:
+        raise ValueError("回退需要至少一次失败记录")
+    tried = set()
+    spent = Decimal(0)
+    for attempt in failures:
+        candidate = attempt.candidate
+        if candidate.task != original.task or (original.local_only and not candidate.local):
+            raise ValueError("失败记录与原始路由范围不符")
+        if not candidate.model.strip() or candidate.model in tried:
+            raise ValueError("失败记录缺少模型名或重复使用同一模型")
+        if attempt.retryable is not True:
+            raise ValueError("失败未明确允许重试")
+        if attempt.spent is None or not _valid_amount(attempt.spent):
+            raise ValueError("每次失败都需要已确认的有效费用")
+        tried.add(candidate.model)
+        spent += attempt.spent
+
+    # 仅替换发送内容的长度。原期限和预算仍是总量，由 fallback 一次性扣减。
+    request = replace(original, inputs=inputs)
+    return fallback(models, request, tried, spent, elapsed_ms)
