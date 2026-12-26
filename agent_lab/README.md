@@ -32,6 +32,7 @@
 | 19 | [复核后有界补查](lab19_followup.py) | 重试预算与任务去重 |
 | 20 | [已复核报告的幂等投递](lab20_delivery.py) | 消息重投与版本冲突 |
 | 21 | [从字节块恢复消息帧](lab21_frames.py) | Netty 半包与粘包 |
+| 22 | [组装完整的模型回合](lab22_assemble.py) | 有限状态机与提交条件 |
 
 ## 故障演练
 
@@ -75,8 +76,14 @@
 | redelivery | 16–18、20 | 首次接收、忽略重投、阻止版本冲突，只保留一条 |
 | chunks | 21 | 汉字和 CRLF 都跨块，恢复两行消息 |
 | partial | 21 | 最后一行只有 JSON，没有结束换行，拒绝整次读取 |
+| complete | 21、22 | 收到唯一的 stop，展示待解码的动作 |
+| cutoff | 21、22 | length 表示截断，即使动作文本完整也拒绝 |
+| disconnect | 21、22 | 每行都完整，但缺少最终确认 |
+| double-stop | 21、22 | 重复的结束帧导致拒绝 |
 
 ### 离线流式模型
+
+用 `python -m agent_lab 22` 单练，再比较 `python -m agent_lab practice complete` 和 cutoff、disconnect、double-stop。每次都能读到同一份完整的工具提议，只有结束状态不同。工具提议仍是字符串，此阶段不会执行。
 
 本组使用自定义教学协议，每行一个 UTF-8 JSON 对象，行尾必须有 LF。真实模型适配器另见 [LLMResponse](../src/aconite/llm/response.py)。先运行 `python -m agent_lab 21`，再比较 `python -m agent_lab practice chunks` 与 `python -m agent_lab practice partial`。前者把同一个汉字拆在两次读取中，后者缺一个字节。分帧阶段只处理传输边界。
 

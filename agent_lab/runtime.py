@@ -42,6 +42,7 @@ class Policies:
     followup: Callable | None = None
     delivery: Callable | None = None
     frames: Callable | None = None
+    assemble: Callable | None = None
 
 
 @dataclass
