@@ -94,6 +94,7 @@ class Policies:
     fallback: Callable | None = None
     narrow: Callable | None = None
     question: Callable | None = None
+    revise: Callable | None = None
 
 
 class SelectionStopped(Exception):

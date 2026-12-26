@@ -86,6 +86,7 @@
 | 71 | [熔断后的降级诊断](lab71_fallback.py) | 按权限选工具并核验证据 |
 | 72 | [保留所有符合意图的诊断方案](lab72_narrow.py) | 字段内并集与跨字段交集 |
 | 73 | [选择最能缩小范围的追问](lab73_question.py) | 最坏情况与稳定决胜 |
+| 74 | [处理改口、撤销条件和取消](lab74_revise.py) | 增量更新与终止语义 |
 
 ## 故障演练
 
@@ -259,8 +260,13 @@
 | intent-empty | 72 | worker 没有磁盘探针，候选为空 |
 | ask-first | 72、73 | 五个候选，先问工具 |
 | ask-tie | 72、73 | 排除磁盘后两字段平局，先问服务 |
+| edit-target | 72–74 | 改查 worker，保留日志选择 |
+| edit-clear | 72–74 | 清除工具偏好后重新询问 |
+| edit-stop | 72–74 | 用户取消，忽略随后到达的回答 |
 
 ### 多轮澄清
+
+单练 `python -m agent_lab 74`，对照 `python -m agent_lab practice edit-target`、edit-clear 和 edit-stop。每个输入批次处理完才决定是否提问。修改偏好后从完整授权方案重新筛选，避免上一轮筛掉的合法选项永远消失。
 
 单练 `python -m agent_lab 73`，运行 `python -m agent_lab practice ask-first` 和 ask-tie。假设下一轮会回答一个确定的值。画出 service 和 tool 的分组，比较每种问法留下的最大分组。平局采用预设字段顺序。
 

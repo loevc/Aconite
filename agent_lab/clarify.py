@@ -10,6 +10,23 @@ FIELDS = ("service", "tool")
 
 
 @dataclass(frozen=True)
+class Edit:
+    field: str
+    values: frozenset[str] | None = None
+
+
+LOGS = Edit("tool", frozenset({"logs"}))
+API = Edit("service", frozenset({"api"}))
+WORKER = Edit("service", frozenset({"worker"}))
+EDITS = {
+    "edit-target": ((LOGS,), (API, WORKER)),
+    "edit-clear": ((LOGS,), (WORKER, Edit("tool"))),
+    "edit-stop": ((LOGS,), (Edit("cancel"), WORKER)),
+}
+CASES.update({case: (72, 73, 74) for case in EDITS})
+
+
+@dataclass(frozen=True)
 class Option:
     service: str
     tool: str
@@ -31,6 +48,8 @@ def candidates(policy: Policies, filters: dict[str, frozenset[str]]) -> tuple[Op
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in EDITS:
+        return replay(policy, EDITS[case])
     filters = {"service": frozenset({"api"})}
     if case == "intent-empty":
         filters = {"service": frozenset({"worker"}), "tool": frozenset({"disk"})}
@@ -57,3 +76,24 @@ def prompt(policy: Policies, options: tuple[Option, ...]) -> str:
     if len(values) < 2:
         raise ValueError("追问无法区分候选")
     return f"ask={field} [{', '.join(values)}]"
+
+
+def replay(policy: Policies, batches: tuple[tuple[Edit, ...], ...]) -> tuple[str, ...]:
+    if policy.revise is None:
+        raise ValueError("需要 LAB-74")
+    filters = {}
+    trace = []
+    for turn, edits in enumerate(batches, 1):
+        filters = policy.revise(filters.copy(), edits)
+        if any(edit.field == "cancel" for edit in edits) and filters is not None:
+            raise ValueError("取消后不能继续")
+        if filters is None:
+            trace.append(f"turn={turn} cancelled")
+            break
+        if not isinstance(filters, dict) or any(k not in FIELDS or not isinstance(v, frozenset)
+                                                for k, v in filters.items()):
+            raise ValueError("无效的偏好快照")
+        options = candidates(policy, filters)
+        names = ",".join(f"{o.service}/{o.tool}" for o in options)
+        trace.append(f"turn={turn} choices={names} {prompt(policy, options)}")
+    return tuple(trace)
