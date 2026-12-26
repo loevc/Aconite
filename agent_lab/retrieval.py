@@ -4,13 +4,20 @@ from dataclasses import dataclass
 from math import isfinite
 from statistics import fmean
 
-from .memory import Note, recall
+from .memory import Citation, Note, recall, render_quotes
 from .runtime import Policies
 
 
 Vector = tuple[float, ...]
 # 手工标注的三个概念维度依次为存储、日志、运行状态。
 VECTORS = {"m1": (1., 0., 0.), "m4": (3., 4., 0.), "m5": (0., 0., 1.)}
+
+
+@dataclass(frozen=True)
+class Span:
+    key: str
+    start: int
+    end: int
 
 
 @dataclass(frozen=True)
@@ -35,6 +42,7 @@ QUERIES = (
     Query("logs", (4., 1., 0.), frozenset({"m4"})),
 )
 CASES = {
+    "extract": (8, 9, 10, 54, 55, 57), "foreign-span": (8, 9, 10, 54, 55, 57),
     "eval-one": (8, 9, 54, 55, 56), "eval-two": (8, 9, 54, 55, 56),
     "semantic": (8, 54), "synonym": (8, 9, 54),
     "fusion": (8, 9, 54, 55), "fusion-one": (8, 9, 54, 55),
@@ -101,11 +109,29 @@ def evaluate(policy: Policies, notes: tuple[Note, ...], k: int) -> tuple[str, ..
     return tuple(lines)
 
 
+def extract(policy: Policies, notes: tuple[Note, ...], spans: tuple[Span, ...]) -> str:
+    if policy.spans is None or policy.cite is None:
+        raise ValueError("摘录需要 LAB-10、57")
+    by_id = {note.key: note.text for note in notes}
+    try:
+        merged = policy.spans(notes, spans)
+    except ValueError:
+        return "摘录被拒绝"
+    claims = []
+    for span in merged:
+        text = by_id.get(span.key)
+        if (text is None or type(span.start) is not int or type(span.end) is not int
+                or not 0 <= span.start < span.end <= len(text)):
+            return "摘录被拒绝"
+        claims.append(Citation(span.key, text[span.start:span.end]))
+    return render_quotes(policy, notes, tuple(claims))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     notes = recall(policy, "lin", "db")
     if case in ("eval-one", "eval-two"):
         return evaluate(policy, notes, 1 if case == "eval-one" else 2)
-    query = QUERIES[1] if case.startswith("fusion") else QUERIES[0]
+    query = QUERIES[0] if case in ("semantic", "synonym") else QUERIES[1]
     dense = semantic(policy, notes, query)
     lines = (f"查询 {query.text}", f"向量召回 {dense}")
     if case == "semantic":
@@ -115,4 +141,12 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if case == "synonym":
         return lines
     fused = combine(policy, lexical, dense, 1 if case == "fusion-one" else 2)
-    return lines + (f"融合结果 {fused}",)
+    lines += (f"融合结果 {fused}",)
+    if case in ("extract", "foreign-span"):
+        by_id = {n.key: n for n in notes}
+        selected = tuple(by_id[key] for key in fused)
+        spans = (Span("m1", 5, 10), Span("m4", 0, 6), Span("m4", 5, 9))
+        if case == "foreign-span":
+            spans += (Span("m5", 0, 6),)
+        lines += (extract(policy, selected, spans),)
+    return lines

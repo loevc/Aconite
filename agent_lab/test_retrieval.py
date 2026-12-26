@@ -3,11 +3,31 @@
 import unittest
 from unittest.mock import Mock
 
-from .retrieval import QUERIES, Scores, VECTORS, play
+from .memory import Citation
+from .retrieval import QUERIES, Scores, Span, VECTORS, play
 from .runtime import Policies
 
 
 class RetrievalTest(unittest.TestCase):
+    def test_excerpts_use_fusion_order_and_original_text(self):
+        policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
+                          cosine=Mock(side_effect=[0.9, 0.8, 0.]), rank=Mock(return_value=("m4",)),
+                          fuse=Mock(return_value=("m4", "m1")), cite=Mock(return_value=True),
+                          spans=Mock(return_value=(Span("m4", 0, 9), Span("m1", 5, 10))))
+        lines = play(policy, "extract")
+        selected, claims = policy.cite.call_args.args
+        self.assertEqual([n.key for n in selected], ["m4", "m1"])
+        self.assertEqual(claims, (Citation("m4", "logs disk"), Citation("m1", "quota")))
+        self.assertEqual(lines[-1], "[m4] logs disk\n[m1] quota")
+
+    def test_visible_but_not_retrieved_note_cannot_be_quoted(self):
+        policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
+                          cosine=Mock(side_effect=[0.9, 0.8, 0.]), rank=Mock(return_value=("m4",)),
+                          fuse=Mock(return_value=("m4", "m1")), cite=Mock(),
+                          spans=Mock(return_value=(Span("m5", 0, 6),)))
+        self.assertEqual(play(policy, "foreign-span")[-1], "摘录被拒绝")
+        policy.cite.assert_not_called()
+
     def test_eval_includes_empty_rankings_and_weights_queries_equally(self):
         policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
                           cosine=Mock(return_value=0.), rank=Mock(return_value=()), fuse=Mock(return_value=()),

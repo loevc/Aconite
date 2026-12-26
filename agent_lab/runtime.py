@@ -77,6 +77,7 @@ class Policies:
     cosine: Callable | None = None
     fuse: Callable | None = None
     measure: Callable | None = None
+    spans: Callable | None = None
 
 
 class SelectionStopped(Exception):

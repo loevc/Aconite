@@ -69,6 +69,7 @@
 | 54 | [计算笔记向量相似度](lab54_cosine.py) | 余弦相似度与数值边界 |
 | 55 | [融合两份检索排名](lab55_fuse.py) | Reciprocal Rank Fusion |
 | 56 | [用标注集评估检索](lab56_measure.py) | Precision、Recall、MRR |
+| 57 | [合并重叠的证据片段](lab57_spans.py) | 区间合并与来源追踪 |
 
 ## 故障演练
 
@@ -204,8 +205,12 @@
 | fusion-one | 08、09、54、55 | 两路完整排名融合后，仅保留 m4 |
 | eval-one | 08、09、54–56 | 比较四个查询的首条命中，向量路径在 logs 上误排 |
 | eval-two | 08、09、54–56 | 查看第二个位置带来的召回增量与空位成本 |
+| extract | 08–10、54、55、57 | 合并 m4 的重叠片段，依次引用 logs disk 与 quota |
+| foreign-span | 08–10、54、55、57 | m5 虽然可见却未入选本轮结果，整批拒绝 |
 
 ### 混合检索
+
+用 `python -m agent_lab 57` 单练，再比较 `python -m agent_lab practice extract` 和 foreign-span。LAB-57 只返回位置，运行时按位置从本轮原文截取，交给 LAB-10 做最终回查。两份不同来源即使内容相同也要分别保留引用。
 
 单练 `python -m agent_lab 56`，比较 `python -m agent_lab practice eval-one` 和 eval-two。逐个查询计分后做等权平均，零命中也计入。手工样本中 logs 的向量偏向磁盘，m1 会排在标注答案 m4 前面。观察增大 k 能否改善首次命中的位置。四个样本只能解释指标，不能证明哪条路径在生产中更好。
 
