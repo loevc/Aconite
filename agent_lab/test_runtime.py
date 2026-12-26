@@ -3,10 +3,39 @@
 import unittest
 from unittest.mock import Mock
 
+from .__main__ import INTERRUPTED, SCENARIOS
 from .runtime import Event, Policies, run
 
 
 class RuntimeTest(unittest.TestCase):
+    def test_resume_reuses_attempts_and_counts_finish(self):
+        remaining = Mock(side_effect=[3, 2])
+        guard = Mock(return_value=False)
+        policy = Policies(remaining=remaining, repeat=guard)
+        full = run(policy, **SCENARIOS["resume"])
+        remaining.assert_called_once_with(INTERRUPTED, 6)
+        self.assertEqual(guard.call_args_list[0].args, (("status", "logs"), "logs", 2))
+        self.assertEqual((full.steps, full.result), (5, "脚本结束"))
+        tight = run(policy, **SCENARIOS["tight"])
+        remaining.assert_called_with(INTERRUPTED, 4)
+        self.assertEqual((tight.steps, tight.result), (4, "步数耗尽"))
+        self.assertEqual(full.events, tight.events)
+        self.assertEqual(tight.attempts, ["status", "logs", "logs", "disk"])
+        self.assertEqual(len(INTERRUPTED.events), 1)
+
+    def test_resume_still_checks_permission(self):
+        policy = Policies(remaining=lambda *_: 1, allow=lambda *_: False)
+        result = run(policy, checkpoint=INTERRUPTED)
+        self.assertEqual(result.result, "策略拒绝")
+        self.assertEqual(result.steps, 3)
+        self.assertEqual(tuple(result.attempts), INTERRUPTED.attempts)
+
+    def test_no_remaining_steps_means_no_decision(self):
+        decide = Mock()
+        result = run(Policies(remaining=lambda *_: 0), decide=decide, checkpoint=INTERRUPTED)
+        decide.assert_not_called()
+        self.assertEqual(result.steps, 2)
+
     def test_demo(self):
         result = run(Policies())
         self.assertEqual(result.events, [

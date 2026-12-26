@@ -4,10 +4,13 @@ from importlib import import_module
 from pathlib import Path
 import sys
 
-from .runtime import Policies, run
+from .runtime import Checkpoint, Event, Policies, run
 
 
+INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
 SCENARIOS = {
+    "resume": {"checkpoint": INTERRUPTED},
+    "tight": {"checkpoint": INTERRUPTED, "limit": 4},
     "normal": {},
     "timeout": {"failures": {"logs": "timeout"}},
     "denied": {"failures": {"logs": "denied"}},
@@ -49,11 +52,14 @@ def main(command="demo", scenario="normal"):
         if "decide" in options and not policies.decode:
             print("自定义决策场景需要先完成 LAB-01")
             return 1
+        if "checkpoint" in options and not policies.remaining:
+            print("恢复场景需要先完成 LAB-07")
+            return 1
         state = run(policies, **options)
         print("调用顺序", state.attempts)
         for i, event in enumerate(state.events, 1):
             print(i, event.tool, "→", event.value)
-        print(state.result, "尝试次数", len(state.attempts))
+        print(state.result, "尝试次数", len(state.attempts), "累计决策步数", state.steps)
     return 0
 
 

@@ -10,6 +10,15 @@ class Event:
     value: str
 
 
+@dataclass(frozen=True)
+class Checkpoint:
+    """仅用于可信内存中、下一轮决策前的快照。"""
+    events: tuple[Event, ...]
+    attempts: tuple[str, ...]
+    used_steps: int
+    original_limit: int
+
+
 @dataclass
 class Policies:
     decode: Callable | None = None
@@ -18,6 +27,7 @@ class Policies:
     report: Callable | None = None
     window: Callable | None = None
     retry: Callable | None = None
+    remaining: Callable[[Checkpoint, int], int] | None = None
 
 
 @dataclass
@@ -25,6 +35,7 @@ class Run:
     events: list[Event] = field(default_factory=list)
     attempts: list[str] = field(default_factory=list)
     result: str = "步数耗尽"
+    steps: int = 0
 
 
 SAMPLES = {"status": "stopped", "logs": "no space", "disk": "100%"}
@@ -36,11 +47,23 @@ SCRIPT = {
 }
 
 
-def run(policy: Policies, *, decide=None, failures=None, limit=6) -> Run:
+def run(policy: Policies, *, decide=None, failures=None, limit=6,
+        checkpoint: Checkpoint | None = None) -> Run:
     """decide 接收观察快照，返回原始决策。failures 按工具注入一次故障。"""
-    state = Run()
+    if checkpoint is None:
+        state = Run()
+        budget = limit
+    else:
+        if policy.remaining is None:
+            raise ValueError("恢复需要 LAB-07")
+        budget = policy.remaining(checkpoint, limit)
+        if type(budget) is not int or not 0 <= budget <= limit:
+            raise ValueError("恢复策略返回无效步数")
+        state = Run(list(checkpoint.events), list(checkpoint.attempts),
+                    steps=checkpoint.used_steps)
     pending = dict(failures or {})
-    for _ in range(limit):
+    for _ in range(budget):
+        state.steps += 1
         history = tuple(state.events)
         view = policy.window(history, 2) if policy.window else history
         if decide is None:
