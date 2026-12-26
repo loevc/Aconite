@@ -83,3 +83,27 @@ def quote_request(snapshot: MessageSnapshot, target: Destination, models: list[C
     selected = choices[0]
     measured = replace(demand, inputs=counts[selected.model])
     return RequestQuote(snapshot, target, selected, measured)
+
+
+def review_quote(quoted: RequestQuote, current: MessageSnapshot, target: Destination,
+                 models: list[Candidate], remaining: Demand,
+                 meters: dict[str, Meter]) -> RequestQuote:
+    """只复核调用方提供的最新状态，不自动切换模型，也不授予发送权限。"""
+    if target != quoted.target:
+        raise PermissionError("报价目标发生变化")
+    if current != quoted.snapshot:
+        raise ValueError("请求消息发生变化，需要重新报价")
+
+    # inputs 将按当前消息重算。只有时间和金额允许收紧，其余需求变化须显式重选。
+    original = quoted.demand
+    if remaining.deadline_ms > original.deadline_ms or remaining.budget > original.budget:
+        raise ValueError("复核不能增加时限或费用预算")
+    permitted = replace(original, inputs=remaining.inputs, deadline_ms=remaining.deadline_ms,
+                        budget=remaining.budget)
+    if permitted != remaining:
+        raise ValueError("请求条件发生变化，需要重新报价")
+
+    reviewed = quote_request(current, target, models, remaining, meters)
+    if reviewed.candidate != quoted.candidate or reviewed.demand.inputs != original.inputs:
+        raise ValueError("候选画像、排序结果或输入计数发生变化，需要重新报价")
+    return reviewed

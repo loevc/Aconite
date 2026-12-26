@@ -42,6 +42,8 @@
 
 需要把本轮结果交给后续步骤时，使用 [quote_request](reasoning/168-bound-quote.md) 将入选画像、对应计数与消息放在同一份报价中。
 
+若调度过程中发生等待，参考 [review_quote](reasoning/169-quote-review.md) 重新核对当前消息、计量、目标和收紧后的时间与费用预算。
+
 ## Day 132 · ACN-132 有界回退
 
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
