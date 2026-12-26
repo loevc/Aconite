@@ -4,7 +4,7 @@ import json
 from time import perf_counter_ns
 from http.client import HTTPConnection, HTTPException
 
-from .response import LLMResponse
+from .response import DoneReason, LLMResponse
 
 
 class LLMError(Exception):
@@ -40,6 +40,16 @@ def _parse_response(body: bytes, elapsed_ms: float | None = None) -> LLMResponse
     if not isinstance(message, dict) or not isinstance(message.get("content"), str):
         raise LLMError("Ollama 响应缺少有效的 message.content")
 
+    # done 确认收到了最终响应。生成可能触及长度限制，此时仍需交给调用方核算用量。
+    # 只保留认识的协议值，避免将任意服务端字符串传入后续日志。
+    reason = data.get("done_reason")
+    if reason == "length":
+        done_reason = DoneReason.LENGTH
+    elif reason == "stop":
+        done_reason = DoneReason.STOP
+    else:
+        done_reason = DoneReason.UNKNOWN
+
     duration_ns = _read_stat(data, "total_duration")
     decode_ns = _read_stat(data, "eval_duration")
     return LLMResponse(
@@ -50,6 +60,7 @@ def _parse_response(body: bytes, elapsed_ms: float | None = None) -> LLMResponse
         total_duration_ms=None if duration_ns is None else duration_ns / 1_000_000,
         generation_ms=None if decode_ns is None else decode_ns / 1_000_000,
         round_trip_ms=elapsed_ms,
+        done_reason=done_reason,
     )
 
 

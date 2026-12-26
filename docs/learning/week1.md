@@ -6,6 +6,8 @@
 
 沿用 ff7d0ae 的 chat(prompt)。客户端用单调时钟包住 HTTP 往返，服务端 total_duration 可能还包括加载和 Prefill。只有 eval_duration 才能配合输出 Token 算 Decode 速度。统计缺失保留 None，计时为零不做除法。单次非流式响应无法测出首个 Token 到达时间。
 
+[第 178 轮](reasoning/178-generation-end.md)把最终响应、生成停止原因和输出计数分开。服务端报告长度限制时仍保留已发生的用量。
+
 ## Day 2 · ACN-002 会话与上下文
 
 [conversation.py](../../src/aconite/conversation.py) · 按轮截取历史，保留系统指令，清空会话。
