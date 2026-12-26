@@ -51,6 +51,7 @@ class Policies:
     audit: Callable | None = None
     append: Callable | None = None
     advance: Callable | None = None
+    atomic: Callable | None = None
 
 
 class SelectionStopped(Exception):

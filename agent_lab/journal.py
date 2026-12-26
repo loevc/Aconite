@@ -48,7 +48,41 @@ def version(db, task: str) -> int | None:
     return row[0] if row else None
 
 
-CASES = {"journal": (29,), "collision": (29,), "stale": (30,), "refresh": (30,)}
+CASES = {
+    "journal": (29,), "collision": (29,), "stale": (30,), "refresh": (30,),
+    "commit-step": (29, 30, 31), "rollback": (29, 30, 31), "write-fault": (29, 30, 31),
+}
+
+
+class WriteFault(RuntimeError):
+    """演练在两次写操作之间中断。"""
+
+
+def save(policy: Policies, db, item: Entry, *, fault=False) -> str:
+    if not (policy.append and policy.advance and policy.atomic):
+        raise ValueError("原子写入需要 LAB-29、30、31")
+
+    def advance():
+        if fault:
+            raise WriteFault
+        return policy.advance(db, item.task, item.seq - 1)
+
+    return policy.atomic(db, lambda: policy.append(db, item), advance)
+
+
+def commit_step(policy: Policies, path: Path, case: str) -> tuple[str, ...]:
+    seq = 2 if case == "rollback" else 1
+    item = Entry("DB-7", seq, run(Policies(), limit=seq).events[-1])
+    with connect(path) as db:
+        db.execute("INSERT INTO heads VALUES ('DB-7', 0)")
+        try:
+            outcome = save(policy, db, item, fault=case == "write-fault")
+        except WriteFault:
+            outcome = "模拟写入中断"
+        if db.in_transaction:
+            raise ValueError("事务尚未结束")
+    with connect(path) as db:
+        return (outcome, f"重连后版本 {version(db, item.task)}，日志 {len(read(db, item.task))} 条")
 
 
 def compete(policy: Policies, path: Path, refresh: bool) -> tuple[str, ...]:
@@ -70,6 +104,9 @@ def compete(policy: Policies, path: Path, refresh: bool) -> tuple[str, ...]:
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in ("commit-step", "rollback", "write-fault"):
+        with TemporaryDirectory() as folder:
+            return commit_step(policy, Path(folder) / "agent.db", case)
     if case in ("stale", "refresh"):
         with TemporaryDirectory() as folder:
             return compete(policy, Path(folder) / "agent.db", case == "refresh")

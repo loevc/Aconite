@@ -6,11 +6,32 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
-from .journal import Entry, connect, play, read, version
+from .journal import Entry, WriteFault, connect, play, read, save, version
 from .runtime import Event, Policies
 
 
 class JournalTest(unittest.TestCase):
+    def test_step_binds_both_operations_to_same_connection_and_version(self):
+        policy = Policies(atomic=Mock(), append=Mock(), advance=Mock())
+        item = Entry("DB-7", 2, Event("logs", "no space"))
+        with connect() as db:
+            save(policy, db, item)
+            handed_db, append, advance = policy.atomic.call_args.args
+            self.assertIs(handed_db, db)
+            policy.append.assert_not_called()
+            append()
+            advance()
+            policy.append.assert_called_once_with(db, item)
+            policy.advance.assert_called_once_with(db, "DB-7", 1)
+
+    def test_fault_occurs_before_advancing_version(self):
+        policy = Policies(atomic=Mock(), append=Mock(), advance=Mock())
+        with connect() as db:
+            save(policy, db, Entry("A", 1, Event("status", "off")), fault=True)
+            with self.assertRaises(WriteFault):
+                policy.atomic.call_args.args[2]()
+            policy.advance.assert_not_called()
+
     def test_second_writer_can_refresh_after_first_commit(self):
         def first_commit(db, task, expected):
             self.assertTrue(db.in_transaction)

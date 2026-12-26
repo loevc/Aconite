@@ -43,6 +43,7 @@
 | 28 | [核对执行审计轨迹](lab28_audit.py) | 按步骤关联事件 |
 | 29 | [幂等写入观察日志](lab29_append.py) | SQLite 主键与事务 |
 | 30 | [按预期版本推进工单](lab30_advance.py) | 乐观锁与受影响行数 |
+| 31 | [将观察与版本原子提交](lab31_atomic.py) | 事务边界与异常传播 |
 
 ## 故障演练
 
@@ -114,8 +115,13 @@
 | collision | 29 | 同一序号收到不同的状态，保留旧值 stopped |
 | stale | 30 | A、B 都读到 0，只有 A 推进成功，最终版本 1 |
 | refresh | 30 | B 在 A 提交后重新读取版本，两次推进成功，最终版本 2 |
+| commit-step | 29–31 | 写入序号 1，版本与日志条数都为 1 |
+| rollback | 29–31 | 跳到序号 2，预期版本 1 不匹配，回滚日志 |
+| write-fault | 29–31 | 在日志写入与版本更新之间抛异常，重连后两者均为 0 |
 
 ### SQLite 断点恢复
+
+用 `python -m agent_lab 31` 单练，验收使用独立探针表模拟两个写入回调。联调时比较 `python -m agent_lab practice commit-step`、rollback 与 write-fault。观察编号从 1 开始，编号 n 只能基于版本 n−1 追加。两个失败场景都不应留下孤立记录，但一个正常返回 stale，另一个通过异常退出事务。
 
 用 `python -m agent_lab 30` 单练，再比较 `python -m agent_lab practice stale` 和 refresh。两条连接按固定顺序读写，便于复现过期版本。这里仅推进版本号，真实任务还需重新计算基于最新状态的动作，不能只替换版本号重试。
 
