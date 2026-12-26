@@ -38,6 +38,7 @@ class Policies:
     priority: Callable | None = None
     share: Callable | None = None
     assess: Callable | None = None
+    review: Callable | None = None
 
 
 @dataclass

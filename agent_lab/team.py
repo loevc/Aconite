@@ -33,6 +33,8 @@ class Case:
     hidden: frozenset[int] = frozenset()
     limit: int = 4
     expected: tuple[Event, ...] = ()
+    review: bool = False
+    injected: Assessment | None = None
 
 
 CASES = {
@@ -41,11 +43,20 @@ CASES = {
     "support": Case(expected=DISK),
     "gap": Case(frozenset({2}), expected=DISK),
     "conflict": Case(expected=(Event("status", "running"),)),
+    "review": Case(expected=DISK, review=True),
+    "hold": Case(frozenset({2}), expected=DISK, review=True),
+    "forged": Case(frozenset({2}), expected=DISK, review=True,
+                   injected=Assessment("supported", (1, 2, 3))),
 }
 
 
 def lessons(case: Case) -> set[int]:
-    return {16, 17} if case.expected else {16}
+    numbers = {16}
+    if case.expected and case.injected is None:
+        numbers.add(17)
+    if case.review:
+        numbers.add(18)
+    return numbers
 
 
 def handoff(policy: Policies, events: tuple[Event, ...], hidden: frozenset[int]):
@@ -69,9 +80,21 @@ def collaborate(policy: Policies, case: Case) -> tuple[str, ...]:
     )
     if not case.expected:
         return lines
-    if policy.assess is None:
-        raise ValueError("分析假设需要先完成 LAB-17")
-    draft = policy.assess(case.expected, packet)
+    draft = case.injected
+    if draft is None:
+        if policy.assess is None:
+            raise ValueError("分析假设需要先完成 LAB-17")
+        draft = policy.assess(case.expected, packet)
     if not isinstance(draft, Assessment):
         raise ValueError("分析角色必须返回 Assessment")
-    return lines + (f"分析草稿 {draft}",)
+    if not case.review:
+        return lines + (f"分析草稿 {draft}",)
+    if policy.review is None:
+        raise ValueError("发布复核需要先完成 LAB-18")
+    action = policy.review(case.expected, packet, draft)
+    if action not in ("publish", "hold", "reject"):
+        raise ValueError("复核动作无效")
+    lines += (f"复核动作 {action}",)
+    if action == "publish":
+        lines += (f"通过复核的假设 {case.expected} 依据 {draft.refs}",)
+    return lines

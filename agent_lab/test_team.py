@@ -8,6 +8,30 @@ from .team import Assessment, CASES, DISK, Evidence, Header, collaborate, handof
 
 
 class TeamTest(unittest.TestCase):
+    def test_injected_draft_bypasses_analyst_but_not_review(self):
+        policy = Policies(share=Mock(return_value=(1, 3)), assess=Mock(),
+                          review=Mock(return_value="reject"))
+        case = CASES["forged"]
+        lines = collaborate(policy, case)
+        policy.assess.assert_not_called()
+        policy.review.assert_called_once_with(DISK, (Evidence(1, DISK[0]), Evidence(3, DISK[2])),
+                                              case.injected)
+        self.assertEqual(lines[-1], "复核动作 reject")
+        self.assertNotIn("no space", str(lines))
+
+    def test_only_explicit_publish_outputs_hypothesis(self):
+        draft = Assessment("supported", (1, 2, 3))
+        for action in ("publish", "hold", "reject"):
+            policy = Policies(share=Mock(return_value=draft.refs), assess=Mock(return_value=draft),
+                              review=Mock(return_value=action))
+            lines = collaborate(policy, CASES["review"])
+            self.assertEqual("通过复核的假设" in str(lines), action == "publish")
+
+    def test_unknown_review_fails_closed(self):
+        policy = Policies(share=Mock(return_value=(1, 3)), review=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "复核动作"):
+            collaborate(policy, CASES["forged"])
+
     def test_analyst_receives_only_shared_data_and_hypothesis(self):
         policy = Policies(share=Mock(return_value=(1, 3)),
                           assess=Mock(return_value=Assessment("incomplete", (1, 3), ("logs",))))

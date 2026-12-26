@@ -28,6 +28,7 @@
 | 15 | [优先采集高分证据](lab15_priority.py) | 优先队列与稳定排序 |
 | 16 | [采集角色交接证据](lab16_share.py) | DTO 与可见性 |
 | 17 | [分析角色检验假设](lab17_assess.py) | 三值逻辑与证据定位 |
+| 18 | [复核角色独立回查](lab18_review.py) | 发布前的契约校验 |
 
 ## 故障演练
 
@@ -62,8 +63,13 @@
 | support | 16、17 | 三条证据均支持磁盘已满假设 |
 | gap | 16、17 | 假设要求日志证据，实际交接缺失 logs |
 | conflict | 16、17 | 假设为服务正在运行，观察 1 直接反驳它 |
+| review | 16–18 | 复核完整证据，publish 后在终端展示假设 |
+| hold | 16–18 | 草稿如实标注缺失的日志，暂缓发布 |
+| forged | 16、18 | 注入声称已读到受限日志的草稿，拒绝发布 |
 
 ### 多角色协作
+
+用 `python -m agent_lab 18` 单练复核，再执行 `python -m agent_lab practice forged`。这一场景用固定的错误草稿替换分析器。对比 hold 和 forged，两个场景的交接包相同，分别对应信息不足与越界引用。publish 仅在本地打印结果，复核的正确性依赖你的实现。
 
 单练 `python -m agent_lab 17` 后，运行 `python -m agent_lab practice gap`，再换成 support 和 conflict。分析角色知道假设预期的值，却不知道受限记录的实际值。即使你看过脚本，分析草稿也只能引用这一次交接的内容。
 
