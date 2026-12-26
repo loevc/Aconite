@@ -41,6 +41,7 @@ class Policies:
     review: Callable | None = None
     followup: Callable | None = None
     delivery: Callable | None = None
+    frames: Callable | None = None
 
 
 @dataclass

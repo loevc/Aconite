@@ -31,6 +31,7 @@
 | 18 | [复核角色独立回查](lab18_review.py) | 发布前的契约校验 |
 | 19 | [复核后有界补查](lab19_followup.py) | 重试预算与任务去重 |
 | 20 | [已复核报告的幂等投递](lab20_delivery.py) | 消息重投与版本冲突 |
+| 21 | [从字节块恢复消息帧](lab21_frames.py) | Netty 半包与粘包 |
 
 ## 故障演练
 
@@ -72,6 +73,12 @@
 | short | 16–19 | 只允许补查一次，缺少磁盘证据，仍暂缓 |
 | sealed | 16–19 | 日志已采集但不可分享，保留两次额度并停止 |
 | redelivery | 16–18、20 | 首次接收、忽略重投、阻止版本冲突，只保留一条 |
+| chunks | 21 | 汉字和 CRLF 都跨块，恢复两行消息 |
+| partial | 21 | 最后一行只有 JSON，没有结束换行，拒绝整次读取 |
+
+### 离线流式模型
+
+本组使用自定义教学协议，每行一个 UTF-8 JSON 对象，行尾必须有 LF。真实模型适配器另见 [LLMResponse](../src/aconite/llm/response.py)。先运行 `python -m agent_lab 21`，再比较 `python -m agent_lab practice chunks` 与 `python -m agent_lab practice partial`。前者把同一个汉字拆在两次读取中，后者缺一个字节。分帧阶段只处理传输边界。
 
 ### 多角色协作
 
