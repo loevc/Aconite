@@ -32,6 +32,7 @@ class Policies:
     rank: Callable | None = None
     cite: Callable | None = None
     regressions: Callable | None = None
+    ready: Callable | None = None
 
 
 @dataclass
@@ -51,9 +52,11 @@ SCRIPT = {
 }
 
 
-def run(policy: Policies, *, decide=None, failures=None, limit=6,
+def run(policy: Policies, *, decide=None, select=None, failures=None, limit=6,
         checkpoint: Checkpoint | None = None) -> Run:
-    """decide 接收观察快照，返回原始决策。failures 按工具注入一次故障。"""
+    """decide 从模型视图生成文本。select 从完整历史选择已结构化动作。"""
+    if select is not None and decide is not None:
+        raise ValueError("只能使用一个决策来源")
     if checkpoint is None:
         state = Run()
         budget = limit
@@ -69,23 +72,26 @@ def run(policy: Policies, *, decide=None, failures=None, limit=6,
     for _ in range(budget):
         state.steps += 1
         history = tuple(state.events)
-        view = policy.window(history, 2) if policy.window else history
-        if decide is None:
-            pair = SCRIPT.get(view[-1] if view else None)
-            if pair is None:
-                state.result = "无匹配脚本"
-                break
-            raw, tool = pair
+        if select is not None:
+            tool = select(history)
         else:
-            if not policy.decode:
-                raise ValueError("自定义决策需要解码器")
-            raw = decide(view)
-        if policy.decode:
-            try:
-                tool = policy.decode(raw)
-            except ValueError:
-                state.result = "决策无效"
-                break
+            view = policy.window(history, 2) if policy.window else history
+            if decide is None:
+                pair = SCRIPT.get(view[-1] if view else None)
+                if pair is None:
+                    state.result = "无匹配脚本"
+                    break
+                raw, tool = pair
+            else:
+                if not policy.decode:
+                    raise ValueError("自定义决策需要解码器")
+                raw = decide(view)
+            if policy.decode:
+                try:
+                    tool = policy.decode(raw)
+                except ValueError:
+                    state.result = "决策无效"
+                    break
         if tool is None:
             state.result = policy.report(history) if policy.report else "脚本结束"
             break

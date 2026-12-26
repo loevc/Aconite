@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from .memory import Citation, recall, render_quotes, search
+from .planning import DIAGNOSIS, execute
 from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
 
@@ -15,6 +16,8 @@ CLAIMS = {
     "mismatch": (Citation("m4", "logs disk"), Citation("m4", "quota")),
 }
 SCENARIOS = {
+    "plan": {"plan": DIAGNOSIS},
+    "plan-timeout": {"plan": DIAGNOSIS, "failures": {"disk": "timeout"}},
     **{name: {} for name in CLAIMS},
     "memory": {},
     "search": {},
@@ -75,7 +78,11 @@ def main(command="demo", scenario="normal"):
         if "checkpoint" in options and not policies.remaining:
             print("恢复场景需要先完成 LAB-07")
             return 1
-        state = run(policies, **options)
+        try:
+            state = execute(policies, **options) if "plan" in options else run(policies, **options)
+        except ValueError as exc:
+            print(exc)
+            return 1
         if scenario in ("memory", "search") or scenario in CLAIMS:
             try:
                 if scenario == "memory":
