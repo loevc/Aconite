@@ -143,8 +143,8 @@ def pair_trials(before: list[Trial], after: list[Trial]) -> list[tuple[Trial, Tr
 TrialKey = tuple[str, str]
 
 
-def _transitions(pairs: list[tuple[Trial, Trial]],
-                 deadlines: dict[TrialKey, float] | None = None) -> dict[str, int]:
+def _transition_groups(pairs: list[tuple[Trial, Trial]],
+                       deadlines: dict[TrialKey, float] | None = None) -> dict[str, list[tuple[Trial, Trial]]]:
     def passed(row: Outcome, deadline_ms: float | None) -> bool:
         if deadline_ms is None:
             return success(row)
@@ -153,7 +153,7 @@ def _transitions(pairs: list[tuple[Trial, Trial]],
             raise ValueError("时限比较需要有限且非负的延迟")
         return success(row) and row.latency_ms < deadline_ms
 
-    transitions = {"both_success": 0, "improved": 0, "regressed": 0, "both_failed": 0}
+    groups = {name: [] for name in ("both_success", "improved", "regressed", "both_failed")}
     for old, new in pairs:
         # 试次配对已验证两侧键相同。共用一次查得的余量，避免按列表位置分配时限。
         limit = deadlines[(old.outcome.task, old.trial_id)] if deadlines is not None else None
@@ -163,8 +163,8 @@ def _transitions(pairs: list[tuple[Trial, Trial]],
             key = "both_success" if is_successful else "regressed"
         else:
             key = "improved" if is_successful else "both_failed"
-        transitions[key] += 1
-    return transitions
+        groups[key].append((old, new))
+    return groups
 
 
 # 推演 159、160 · 保留任务等权评分，另外展示试次等权变化和同一时限下的交付变化。
@@ -187,7 +187,8 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
                 raise ValueError("时限表与配对试次不一致")
         if any(type(ms) not in (int, float) or not isfinite(ms) or ms <= 0 for ms in deadlines.values()):
             raise ValueError("比较时限必须是有限正数")
-    transitions = _transitions(pairs)
+    by_result = _transition_groups(pairs)
+    transitions = {name: len(group) for name, group in by_result.items()}
     # 在计算均值之前核对每一行的延迟，保留可诊断的失败原因。
     timely = _transitions(pairs, deadlines) if deadlines is not None else None
     report = compare([old.outcome for old, _ in pairs], [new.outcome for _, new in pairs])
@@ -197,6 +198,7 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     report["task_changes"] = _task_changes(grouped, None, include_tasks)
     # 迟到或失败不会撤销已消耗的 Token。用量只统计一次，不跟随时限口径重复分组。
     report["task_tokens"] = _task_tokens(grouped, include_tasks)
+    report["tokens_by_transition"] = {name: _token_movement(group) for name, group in by_result.items()}
     if timely is not None:
         if deadline_ms is not None:
             report["deadline_ms"] = deadline_ms
@@ -208,6 +210,28 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     # 每个试次只有一个去向。配对阶段已排除空批次，分母包含两版结果相同的试次。
     net = transitions["improved"] - transitions["regressed"]
     return {**report, "transitions": transitions, "per_trial_delta": net / len(pairs)}
+
+
+def _transitions(pairs: list[tuple[Trial, Trial]],
+                 deadlines: dict[TrialKey, float] | None = None) -> dict[str, int]:
+    return {name: len(group) for name, group in _transition_groups(pairs, deadlines).items()}
+
+
+def _token_movement(pairs: list[tuple[Trial, Trial]]) -> dict:
+    """两侧计数均已知时才能计算一次增减。调用前已由 compare 校验计数范围。"""
+    known = added = saved = 0
+    for old, new in pairs:
+        before, after = old.outcome.tokens, new.outcome.tokens
+        if before is None or after is None:
+            continue
+        known += 1
+        # 先对每对差值分离正负方向，避免一对的节省掩盖另一对的新增。
+        added += max(after - before, 0)
+        saved += max(before - after, 0)
+    return {
+        "pairs": len(pairs), "known_pairs": known, "added_known": added, "saved_known": saved,
+        "delta": added - saved if known == len(pairs) else None,
+    }
 
 
 def _task_changes(groups: dict[str, list[tuple[Trial, Trial]]],

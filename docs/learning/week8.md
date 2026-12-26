@@ -80,3 +80,5 @@
 [第 197 轮](reasoning/197-exact-eligibility.md)以精确分数判断质量改善。计数完整且试次数相等时，用整数总量比较平均用量。
 
 [第 198 轮](reasoning/198-task-token-change.md)在配对试次中单列用量增加、下降、持平及缺少完整计数的任务数，保留失败调用的成本。
+
+[第 199 轮](reasoning/199-tokens-by-transition.md)在同一批配对中按成功状态变化分别累计新增和节省的 Token，保留完整计数覆盖情况。

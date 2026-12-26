@@ -202,3 +202,4 @@
 - [196 · 两版都是 15%，为什么改进门槛可能被放行](196-exact-score.md)
 - [197 · 平均成本不增加，为什么可以直接比较 Token 总数](197-exact-eligibility.md)
 - [198 · 整批少用了 Token，谁却付出了双倍成本](198-task-token-change.md)
+- [199 · 多花的 Token 集中在哪些试次上](199-tokens-by-transition.md)
