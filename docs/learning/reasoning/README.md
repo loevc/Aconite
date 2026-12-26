@@ -175,3 +175,4 @@
 - [169 · 消息没变，旧报价什么时候仍要作废](169-quote-review.md)
 - [170 · 报价复核通过后，谁有权让消息离开 Agent](170-quoted-call.md)
 - [171 · 多计了 20 个输入 Token，为什么总额反而下降](171-quote-variance.md)
+- [172 · 授权刚通过，为什么仍要放弃发送](172-admission-time.md)

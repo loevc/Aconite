@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from time import monotonic_ns
 
 from ..context import Meter
 from ..llm.client import LLMClient, LLMError
@@ -20,23 +21,31 @@ def complete_quoted(quoted: RequestQuote, client: LLMClient, *,
                     events: list[SecurityEvent]) -> LLMResponse:
     """仅显式调用时发起一次推理。调用方需独占客户端配置，并在授权时复核材料与当前任务。
 
+    remaining.deadline_ms 是进入本函数时的余量。调用前的排队时间由上游扣除。
     报价不能充当授权凭据。此处不向用户交付回答，也不在通信失败后重复提交。
     """
-    def admit() -> RequestQuote:
+    started = monotonic_ns()
+
+    def admit() -> list[dict[str, str]]:
         reviewed = review_quote(quoted, current, target, models, remaining, meters)
         if authorize(reviewed) is not True:
             raise PermissionError("当前任务未获准发送该请求")
         # 放在授权回调之后，避免回调期间的配置变更把材料交给另一目标。
         if reviewed.target.name != f"{client.host}:{client.port}" or client.model != reviewed.candidate.model:
             raise PermissionError("推理目标或模型与报价不符")
-        return reviewed
+        messages = reviewed.snapshot.messages()
+        # 复核与授权共用原来的时限。到达截止点已不能接受回答，等号也要拦截。
+        elapsed_ms = (monotonic_ns() - started) / 1_000_000
+        if reviewed.candidate.latency_ms >= reviewed.demand.deadline_ms - elapsed_ms:
+            raise TimeoutError("复核与授权后剩余时限不足")
+        return messages
 
     # 准入与推理分开记录。授权失败不产生 model 段，通信失败仍保留调用尝试。
-    approved = guard(events, trace.id, "quoted_input", admit)
+    approved_messages = guard(events, trace.id, "quoted_input", admit)
     with trace.span("model") as span:
-        reply = client.complete(approved.snapshot.messages())
+        reply = client.complete(approved_messages)
         model_tags(span, reply)
-        if reply.model_name != approved.candidate.model:
+        if reply.model_name != quoted.candidate.model:
             raise LLMError("实际响应模型与已授权的报价不一致")
         return reply
 

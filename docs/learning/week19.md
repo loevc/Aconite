@@ -28,6 +28,8 @@
 
 [第 162 轮](reasoning/162-deadline-equality.md)调整了时间边界。预计延迟必须严格小于剩余时长，报价可以等于可用金额。
 
+[第 172 轮](reasoning/172-admission-time.md)在单次报价调用中扣除本次复核、授权与准备消息的耗时，余量不足时停止发送。
+
 ## Day 131 · ACN-131 确定性排序
 
 [models/router.py](../../src/aconite/models/router.py) · `rank`
