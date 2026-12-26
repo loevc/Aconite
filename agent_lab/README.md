@@ -75,6 +75,7 @@
 | 60 | [按记录撤回误报](lab60_retract.py) | 撤回时点与版本回退 |
 | 61 | [投影同一时刻的冲突](lab61_project.py) | 保留相互矛盾的证据 |
 | 62 | [判断是否需要现场复查](lab62_refresh.py) | 按生效时间计算缓存期限 |
+| 63 | [核对历史状态与现场观察](lab63_reconcile.py) | 区分变化、消歧与缺证 |
 
 ## 故障演练
 
@@ -223,8 +224,13 @@
 | probe-fresh | 59–62 | 第 15 分钟状态一致，先查 logs |
 | probe-expired | 59–62 | 第 16 分钟刚好过期，先查 status |
 | probe-conflict | 59–62 | 第 14 分钟仍有冲突，先查 status |
+| review-fresh | 59–63 | 只有日志，状态未经核验 |
+| review-expired | 59–63 | 历史 running 与现场 stopped 不同 |
+| review-conflict | 59–63 | 现场结果支持冲突中的一个值 |
 
 ### 时序记忆
+
+单练 `python -m agent_lab 63`，再运行 `python -m agent_lab practice review-conflict`，对照 review-expired 和 review-fresh。解释为什么当前观测能支持一个候选值，却无法证明第 9 分钟哪个探针出错。结论只写入本次轨迹，历史记录保持原样。
 
 单练 `python -m agent_lab 62`，再跑 `python -m agent_lab practice probe-expired`，对照 probe-fresh 和 probe-conflict。切到实时模拟，两个时间参数都等于当前分钟。只有一次只读调用机会，历史提示只影响顺序，live 行来自模拟工具。
 

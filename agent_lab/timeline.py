@@ -10,6 +10,9 @@ CASES = {"as-known": (59,), "late-event": (59,),
 
 LIVE = {"probe-fresh": 15, "probe-expired": 16, "probe-conflict": 14}
 CASES.update({case: (59, 60, 61, 62) for case in LIVE})
+REVIEWS = {"review-fresh": 15, "review-expired": 16, "review-conflict": 14}
+CASES.update({case: (59, 60, 61, 62, 63) for case in REVIEWS})
+LIVE.update(REVIEWS)
 
 
 @dataclass(frozen=True)
@@ -86,4 +89,11 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         trace += (f"refresh={refresh}",)
         trace += tuple(f"live {event.tool}={event.value}" for event in result.events)
         trace += (result.result,)
+        if 63 in CASES[case]:
+            if policy.reconcile is None:
+                raise ValueError("需要 LAB-63")
+            verdict = policy.reconcile(rows, tuple(result.events))
+            if verdict not in ("unchecked", "new", "same", "changed", "supported", "novel"):
+                raise ValueError("无效核验结论")
+            trace += (f"comparison={verdict}",)
     return trace

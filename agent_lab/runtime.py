@@ -83,6 +83,7 @@ class Policies:
     retract: Callable | None = None
     project: Callable | None = None
     refresh: Callable | None = None
+    reconcile: Callable | None = None
 
 
 class SelectionStopped(Exception):

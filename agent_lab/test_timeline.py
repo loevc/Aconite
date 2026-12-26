@@ -47,3 +47,18 @@ class TimelineTests(TestCase):
         self.assertEqual(policy.refresh.call_args.args[1:], (16, 7))
         with self.assertRaisesRegex(ValueError, "布尔"):
             play(policy, "probe-expired")
+
+    def test_review_only_observes_this_run(self):
+        policy = Policies(asof=Mock(return_value=("s1", "s2", "s4")),
+                          retract=Mock(return_value=("s1", "s2", "s4")),
+                          project=Mock(return_value=("s2", "s4")),
+                          refresh=Mock(return_value=True),
+                          reconcile=Mock(side_effect=["supported", "unchecked"]))
+        self.assertEqual(play(policy, "review-conflict")[-1], "comparison=supported")
+        rows, events = policy.reconcile.call_args.args
+        self.assertEqual(tuple(r.key for r in rows), ("s2", "s4"))
+        self.assertEqual([(e.tool, e.value) for e in events], [("status", "stopped")])
+        denied = Policies(asof=policy.asof, retract=policy.retract, project=policy.project,
+                          refresh=policy.refresh, reconcile=policy.reconcile, allow=lambda *_: False)
+        self.assertEqual(play(denied, "review-conflict")[-2:], ("策略拒绝", "comparison=unchecked"))
+        self.assertEqual(policy.reconcile.call_args.args[1], ())
