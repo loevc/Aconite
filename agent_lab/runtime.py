@@ -69,6 +69,7 @@ class Policies:
     race: Callable | None = None
     shared: Callable | None = None
     envelope: Callable | None = None
+    route: Callable | None = None
 
 
 class SelectionStopped(Exception):
