@@ -78,6 +78,7 @@ class Policies:
     fuse: Callable | None = None
     measure: Callable | None = None
     spans: Callable | None = None
+    boost: Callable | None = None
 
 
 class SelectionStopped(Exception):

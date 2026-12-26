@@ -4,11 +4,38 @@ import unittest
 from unittest.mock import Mock
 
 from .memory import Citation
-from .retrieval import QUERIES, Scores, Span, VECTORS, play
+from .retrieval import QUERIES, Scores, Span, VECTORS, play, prioritize
 from .runtime import Policies
 
 
 class RetrievalTest(unittest.TestCase):
+    def test_ranked_hints_affect_only_ready_plan_nodes(self):
+        scores = {"status": 0, "disk": 1, "logs": 2}
+        policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
+                          cosine=Mock(side_effect=[0.9, 0.8, 0]), rank=Mock(return_value=("m4",)),
+                          fuse=Mock(return_value=("m4", "m1")), boost=Mock(return_value=scores),
+                          ready=Mock(side_effect=[("status",), ("disk", "logs")]),
+                          priority=Mock(side_effect=["status", "logs"]))
+        lines = play(policy, "plan-logs")
+        policy.boost.assert_called_once_with(("m4", "m1"), {"m1": ("disk",), "m4": ("logs",)},
+                                             frozenset(scores))
+        self.assertEqual(policy.priority.call_args_list[0].args, (("status",), scores))
+        self.assertEqual(lines[-3], "实际调用 ['status', 'logs']")
+        self.assertNotIn("busy", lines[-2])
+        self.assertEqual(lines[-1], "步数耗尽")
+
+    def test_scores_do_not_add_tools_or_bypass_authorization(self):
+        scores = {"status": 0, "disk": 1, "logs": 2}
+        policy = Policies(boost=Mock(return_value=scores | {"restart": 99}), ready=Mock())
+        with self.assertRaisesRegex(ValueError, "工具范围"):
+            prioritize(policy, ("m4",))
+        policy.ready.assert_not_called()
+        policy.boost.return_value = scores
+        policy.ready.return_value = ("status",)
+        policy.priority = Mock(return_value="status")
+        policy.allow = Mock(return_value=False)
+        self.assertEqual(prioritize(policy, ("m4",))[-1], "策略拒绝")
+
     def test_excerpts_use_fusion_order_and_original_text(self):
         policy = Policies(visible=Mock(return_value=("m1", "m4", "m5")),
                           cosine=Mock(side_effect=[0.9, 0.8, 0.]), rank=Mock(return_value=("m4",)),

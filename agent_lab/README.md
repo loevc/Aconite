@@ -70,6 +70,7 @@
 | 55 | [融合两份检索排名](lab55_fuse.py) | Reciprocal Rank Fusion |
 | 56 | [用标注集评估检索](lab56_measure.py) | Precision、Recall、MRR |
 | 57 | [合并重叠的证据片段](lab57_spans.py) | 区间合并与来源追踪 |
+| 58 | [用检索结果调整诊断顺序](lab58_boost.py) | 加权排序与执行权限 |
 
 ## 故障演练
 
@@ -207,8 +208,12 @@
 | eval-two | 08、09、54–56 | 查看第二个位置带来的召回增量与空位成本 |
 | extract | 08–10、54、55、57 | 合并 m4 的重叠片段，依次引用 logs disk 与 quota |
 | foreign-span | 08–10、54、55、57 | m5 虽然可见却未入选本轮结果，整批拒绝 |
+| plan-storage | 08、09、12、15、54、55、58 | 存储查询优先 m1，先查状态再查磁盘 |
+| plan-logs | 08、09、12、15、54、55、58 | 日志查询优先 m4，先查状态再查日志 |
 
 ### 混合检索
+
+综合练习先单跑 `python -m agent_lab 58`，再对照 `python -m agent_lab practice plan-storage` 和 plan-logs。LAB-58 从受信标签为候选工具打分，LAB-12 决定就绪节点，LAB-15 只在其中选出一个工具。两次运行都只有两步预算，无法生成最终报告。检查第二步的真实观察，区分历史笔记的 busy 与现场工具的 no space。
 
 用 `python -m agent_lab 57` 单练，再比较 `python -m agent_lab practice extract` 和 foreign-span。LAB-57 只返回位置，运行时按位置从本轮原文截取，交给 LAB-10 做最终回查。两份不同来源即使内容相同也要分别保留引用。
 

@@ -5,12 +5,14 @@ from math import isfinite
 from statistics import fmean
 
 from .memory import Citation, Note, recall, render_quotes
+from .planning import DIAGNOSIS, execute
 from .runtime import Policies
 
 
 Vector = tuple[float, ...]
 # 手工标注的三个概念维度依次为存储、日志、运行状态。
 VECTORS = {"m1": (1., 0., 0.), "m4": (3., 4., 0.), "m5": (0., 0., 1.)}
+TAGS = {"m1": ("disk",), "m4": ("logs",), "m5": ("status",)}
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,8 @@ QUERIES = (
     Query("logs", (4., 1., 0.), frozenset({"m4"})),
 )
 CASES = {
+    "plan-storage": (2, 3, 4, 8, 9, 12, 13, 15, 54, 55, 58),
+    "plan-logs": (2, 3, 4, 8, 9, 12, 13, 15, 54, 55, 58),
     "extract": (8, 9, 10, 54, 55, 57), "foreign-span": (8, 9, 10, 54, 55, 57),
     "eval-one": (8, 9, 54, 55, 56), "eval-two": (8, 9, 54, 55, 56),
     "semantic": (8, 54), "synonym": (8, 9, 54),
@@ -127,11 +131,24 @@ def extract(policy: Policies, notes: tuple[Note, ...], spans: tuple[Span, ...]) 
     return render_quotes(policy, notes, tuple(claims))
 
 
+def prioritize(policy: Policies, fused: tuple[str, ...]) -> tuple[str, ...]:
+    if policy.boost is None:
+        raise ValueError("证据加权需要 LAB-58")
+    allowed = frozenset(step.name for step in DIAGNOSIS)
+    tags = {key: TAGS[key] for key in fused if key in TAGS}
+    scores = policy.boost(fused, tags, allowed)
+    if (type(scores) is not dict or scores.keys() != allowed
+            or any(type(value) is not int or value < 0 for value in scores.values())):
+        raise ValueError("分值表不得改变工具范围")
+    state = execute(policy, DIAGNOSIS, limit=2, scores=scores)
+    return (f"实际调用 {state.attempts}", f"现场观察 {state.events}", state.result)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     notes = recall(policy, "lin", "db")
     if case in ("eval-one", "eval-two"):
         return evaluate(policy, notes, 1 if case == "eval-one" else 2)
-    query = QUERIES[0] if case in ("semantic", "synonym") else QUERIES[1]
+    query = QUERIES[0] if case in ("semantic", "synonym", "plan-storage") else QUERIES[1]
     dense = semantic(policy, notes, query)
     lines = (f"查询 {query.text}", f"向量召回 {dense}")
     if case == "semantic":
@@ -142,6 +159,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         return lines
     fused = combine(policy, lexical, dense, 1 if case == "fusion-one" else 2)
     lines += (f"融合结果 {fused}",)
+    if case in ("plan-storage", "plan-logs"):
+        return lines + prioritize(policy, fused)
     if case in ("extract", "foreign-span"):
         by_id = {n.key: n for n in notes}
         selected = tuple(by_id[key] for key in fused)
