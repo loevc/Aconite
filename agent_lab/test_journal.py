@@ -11,6 +11,39 @@ from .runtime import Checkpoint, Event, Policies
 
 
 class JournalTest(unittest.TestCase):
+    def test_writeback_reopens_before_verifying(self):
+        first = Event("status", "stopped")
+        second = Event("logs", "no space")
+        third = Event("disk", "100%")
+        added = Entry("DB-7", 3, third)
+        before = Checkpoint((first, second), ("status", "logs"), 2, 4)
+        after = Checkpoint((first, second, third), ("status", "logs", "disk"), 3, 4)
+
+        def fixed_commit(db, append, advance):
+            db.execute("INSERT INTO journal VALUES ('DB-7', 3, 'disk', '100%')")
+            db.execute("UPDATE heads SET version = 3")
+            return "saved"
+
+        policy = Policies(remaining=Mock(return_value=2), restore=Mock(side_effect=[before, after]),
+                          delta=Mock(side_effect=[(added,), ()]), atomic=Mock(side_effect=fixed_commit),
+                          append=Mock(), advance=Mock())
+        result = play(policy, "writeback")
+        self.assertEqual(policy.restore.call_args.args[1], 3)
+        self.assertEqual(policy.delta.call_args.args[1][-1], added)
+        policy.atomic.assert_called_once()
+        self.assertEqual(result[-1], "写回 1 条，重连版本 3，再次写回 0 条")
+
+    def test_writeback_stops_on_conflict(self):
+        before = Checkpoint((Event("status", "stopped"), Event("logs", "no space")),
+                            ("status", "logs"), 2, 4)
+        added = Entry("DB-7", 3, Event("disk", "100%"))
+        policy = Policies(remaining=Mock(return_value=2), restore=Mock(return_value=before),
+                          delta=Mock(return_value=(added,)), atomic=Mock(return_value="conflict"),
+                          append=Mock(), advance=Mock())
+        with self.assertRaisesRegex(ValueError, "写回冲突"):
+            play(policy, "writeback")
+        policy.restore.assert_called_once()
+
     def test_restart_reads_committed_child_data_and_resumes(self):
         first = Event("status", "stopped")
         second = Event("logs", "no space")
