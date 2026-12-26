@@ -92,6 +92,7 @@
 | 77 | [按成本和时限排列候选](lab77_shortlist.py) | 输入输出分别计价与稳定排序 |
 | 78 | [核算超时请求占用的预算](lab78_balance.py) | 未结算预留与幂等回执 |
 | 79 | [判断能否切换备用模型](lab79_reroute.py) | 已展示输出与重试边界 |
+| 80 | [选择接管后的有效响应](lab80_winner.py) | 迟到响应、批内去重与冲突 |
 
 ## 故障演练
 
@@ -283,8 +284,14 @@
 | switch-held | 76–79 | 首次请求未结算，余额不足以切换 |
 | switch-late | 76–79 | 剩余 79 毫秒，少一毫秒也停止 |
 | switch-visible | 76–79 | 已展示部分输出，停止自动切换 |
+| reply-duplicate | 01、42、76–80 | 原请求迟到，备用响应重复，只查一次日志 |
+| reply-stale | 01、42、76–80 | 只有旧响应，不能执行磁盘检查 |
+| reply-conflict | 01、42、76–80 | 同一请求返回两个不同动作，整批停止 |
+| reply-cut | 01、42、76–80 | 内容看似完整，但截断响应不能执行 |
 
 ### 模型路由
+
+单练 `python -m agent_lab 80`，再比较 `python -m agent_lab practice reply-duplicate`、reply-stale、reply-conflict 和 reply-cut。沿用 switch-ok 的账单，r2 接管后只处理一个已收齐的批次。LAB-80 选择响应，LAB-42 检查模型身份和结束原因，LAB-01 解码动作。模拟执行只给一步，看到“步数耗尽”时查看 tools 行确认实际调用。账单和响应分别送达，收到费用回执不保证拿到响应。
 
 单练 `python -m agent_lab 79`，再用 `python -m agent_lab practice switch-ok` 对照 switch-held、switch-late 和 switch-visible。先算首轮超时后的剩余时间和可用点数，再看第二次报价。备用模型模拟生成 10 个输出 token，实际结算 100 点。本题只模拟请求与费用，不把第二次输出送去执行工具。
 

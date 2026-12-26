@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .routing import MODELS, TOOLS, Balance, Quote, play
+from .routing import MODELS, TOOLS, Balance, Quote, deliver, play
 from .runtime import Policies
 
 
@@ -82,3 +82,36 @@ class RoutingTests(TestCase):
             with self.assertRaisesRegex(ValueError, "切换"):
                 play(policy, case)
             policy.balance.assert_called_once()
+
+    def test_backup_response_reaches_runtime_once(self):
+        policy = Policies(eligible=Mock(return_value=("swift", "steady")),
+                          shortlist=Mock(side_effect=[("swift", "steady"), ("steady",)]),
+                          balance=Mock(side_effect=[Balance(175, 0, 125), Balance(275, 0, 25)]),
+                          reroute=Mock(return_value="steady"), winner=Mock(return_value=1),
+                          accept=Mock(return_value='{"tool":"logs"}'), decode=Mock(return_value="logs"))
+        trace = play(policy, "reply-duplicate")
+        self.assertEqual(trace[-3:-1], ("reply=r2 index=1", "tools=logs"))
+        batch, active = policy.winner.call_args.args
+        self.assertEqual((active, [item.request for item in batch]), ("r2", ["r1", "r2", "r2"]))
+        self.assertEqual(batch[1], batch[2])
+        policy.accept.assert_called_once_with(batch[1].reply, "steady")
+        policy.decode.assert_called_once_with('{"tool":"logs"}')
+
+    def test_stale_conflicting_or_cut_responses_skip_decoding(self):
+        for case, winner, expected in (
+            ("reply-stale", Mock(return_value=None), "reply=missing"),
+            ("reply-conflict", Mock(side_effect=ValueError), "reply=conflict"),
+            ("reply-cut", Mock(return_value=1), "reply=rejected"),
+        ):
+            policy = Policies(winner=winner, accept=Mock(side_effect=ValueError), decode=Mock())
+            self.assertEqual(deliver(policy, case, "swift", "steady"), (expected,))
+            self.assertEqual(policy.accept.call_count, int(case == "reply-cut"))
+            policy.decode.assert_not_called()
+
+    def test_invalid_selection_cannot_reach_acceptance(self):
+        for case, index in (("reply-duplicate", 0), ("reply-conflict", 0),
+                            ("reply-cut", -1), ("reply-cut", True), ("reply-cut", 2)):
+            policy = Policies(winner=Mock(return_value=index), accept=Mock(), decode=Mock())
+            with self.assertRaises(ValueError):
+                deliver(policy, case, "swift", "steady")
+            policy.accept.assert_not_called()

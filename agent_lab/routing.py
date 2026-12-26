@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from .runtime import Policies
+from src.aconite.llm.response import DoneReason, LLMResponse
+
+from .runtime import Policies, run
 
 CASES = {"model-short": (76,), "model-long": (76,)}
 LIMITS = {"model-fast": (220, 80), "model-cheap": (120, 80), "model-tight": (120, 79)}
@@ -17,6 +19,9 @@ FAILOVERS = {
     "switch-visible": (60, True, "bill-late"),
 }
 CASES.update({case: (76, 77, 78, 79) for case in FAILOVERS})
+DELIVERIES = ("reply-duplicate", "reply-stale", "reply-conflict", "reply-cut")
+CASES.update({case: (1, 42, 76, 77, 78, 79, 80) for case in DELIVERIES})
+FAILOVERS.update({case: FAILOVERS["switch-ok"] for case in DELIVERIES})
 BILLS.update({name: BILLS[source] for name, (_, _, source) in FAILOVERS.items()})
 LIMITS.update({name: (300, 140) for name in BILLS})
 
@@ -113,11 +118,11 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
                 remaining = max(0, remaining - elapsed)
                 fresh = shortlist(policy, names, tokens, funds.available, remaining)
                 trace += (f"left_ms={remaining} visible={visible}",)
-                trace += failover(policy, first, fresh, visible, budget, BILLS[case])
+                trace += failover(policy, first, fresh, visible, budget, BILLS[case], case)
     return trace
 
 
-def failover(policy, first, fresh, visible, budget, receipts):
+def failover(policy, first, fresh, visible, budget, receipts, case):
     if policy.reroute is None:
         raise ValueError("需要 LAB-79")
     choices = tuple(q.name for q in fresh)
@@ -132,4 +137,45 @@ def failover(policy, first, fresh, visible, budget, receipts):
     in_rate, out_rate, _ = RATES[name]
     bills = receipts + (("r2", 80 * in_rate + 10 * out_rate),)
     final = account(policy, budget, reservations, bills)
-    return (f"retry={name}", f"spent={final.spent} held={final.held} available={final.available}")
+    trace = (f"retry={name}", f"spent={final.spent} held={final.held} available={final.available}")
+    if case in DELIVERIES:
+        trace += deliver(policy, case, first.name, name)
+    return trace
+
+
+@dataclass(frozen=True)
+class Delivery:
+    request: str
+    reply: LLMResponse
+
+
+def deliver(policy, case, original, backup):
+    if policy.winner is None or policy.accept is None or policy.decode is None:
+        raise ValueError("需要 LAB-80、LAB-42 和 LAB-01")
+    late = Delivery("r1", LLMResponse(original, '{"tool":"disk"}', done_reason=DoneReason.STOP))
+    current = Delivery("r2", LLMResponse(backup, '{"tool":"logs"}', done_reason=DoneReason.STOP))
+    other = Delivery("r2", LLMResponse(backup, '{"tool":"status"}', done_reason=DoneReason.STOP))
+    cut = Delivery("r2", LLMResponse(backup, '{"tool":"logs"}', done_reason=DoneReason.LENGTH))
+    batch = {
+        "reply-duplicate": (late, current, current),
+        "reply-stale": (late,),
+        "reply-conflict": (current, late, other),
+        "reply-cut": (late, cut),
+    }[case]
+    try:
+        index = policy.winner(batch, "r2")
+    except ValueError:
+        return ("reply=conflict",)
+    if index is None:
+        return ("reply=missing",)
+    if type(index) is not int or not 0 <= index < len(batch) or batch[index].request != "r2":
+        raise ValueError("无效的响应位置")
+    reply = batch[index].reply
+    if any(item.request == "r2" and item.reply != reply for item in batch):
+        raise ValueError("冲突响应不得执行")
+    try:
+        raw = policy.accept(reply, backup)
+    except ValueError:
+        return ("reply=rejected",)
+    state = run(policy, decide=lambda _: raw, limit=1)
+    return (f"reply=r2 index={index}", "tools=" + ",".join(state.attempts), state.result)
