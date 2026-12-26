@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from math import isfinite
 from statistics import mean
 
-from .telemetry import Trace, generation_counts
+from .telemetry import GenerationCounts, Trace, generation_counts
 
 # ACN-050 · 评估已有记录中的任务、版本、目标证据和实际行为。未知成本不补零。
 @dataclass(frozen=True)
@@ -183,14 +183,45 @@ def compare_trials(before: list[Trial], after: list[Trial], *,
     return {**report, "transitions": transitions, "per_trial_delta": net / len(pairs)}
 
 
-def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: list[Trace]) -> dict:
-    """按已终结试次对照模型段与课程成功。受信应用在执行时记录对应关系，包括零调用试次。"""
-    trials = _trial_index(rows)
+def _execution_counts(trials: dict[TrialKey, Trial], trace_ids: dict[TrialKey, str],
+                      traces: list[Trace]) -> dict[TrialKey, GenerationCounts]:
     if trials.keys() != trace_ids.keys() or len(set(trace_ids.values())) != len(trials):
         raise ValueError("试次映射缺失、多余或复用了轨迹编号")
     by_id = {trace.id: trace for trace in traces}
     if len(by_id) != len(traces) or by_id.keys() != set(trace_ids.values()):
         raise ValueError("轨迹重复或与试次清单不匹配")
+    return {key: generation_counts(by_id[trace_ids[key]]) for key in trials}
+
+
+def _length_evidence(counts: GenerationCounts) -> str:
+    # “至少一次”只需一条正面证据。其余段缺少标签也不能把这个试次退回未知。
+    if not counts.attempts:
+        return "no_model"
+    if counts.length:
+        return "observed"
+    if counts.unknown or counts.unrecorded:
+        return "unresolved"
+    return "all_stop"
+
+
+def _length_bounds(states: list[str]) -> dict:
+    """计数上下界共用同一批试次。未知只进入上界，零调用只进入全量分母。"""
+    total = len(states)
+    invoked = total - states.count("no_model")
+    lower = states.count("observed")
+    upper = lower + states.count("unresolved")
+    return {
+        "lower": lower, "upper": upper, "trials": total, "invoked": invoked,
+        "all_trials": (lower / total, upper / total) if total else None,
+        "with_model": (lower / invoked, upper / invoked) if invoked else None,
+    }
+
+
+def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: list[Trace]) -> dict:
+    """按已终结试次对照模型段与课程成功。受信应用在执行时记录对应关系，包括零调用试次。"""
+    trials = _trial_index(rows)
+    indexed = _execution_counts(trials, trace_ids, traces)
+    states = {key: _length_evidence(counts) for key, counts in indexed.items()}
 
     # 先按试次归组。一个试次无论遇到多少次异常，都只能进入表中的一个单元格。
     groups = {name: {"passed": 0, "failed": 0} for name in ("no_model", "all_ok", "some_error")}
@@ -199,7 +230,7 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
     generation = dict.fromkeys(("stopped", "length", "unknown", "unrecorded", "length_on_ok"), 0)
     attempts = ok = 0
     for key, trial in trials.items():
-        counts = generation_counts(by_id[trace_ids[key]])
+        counts = indexed[key]
         attempts += counts.attempts
         ok += counts.span_ok
         accepted = success(trial.outcome)
@@ -219,16 +250,7 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
         generation["unknown"] += counts.unknown
         generation["unrecorded"] += counts.unrecorded
         generation["length_on_ok"] += counts.length_on_ok
-        # “至少一次”只需一条正面证据。其余段缺少标签也不能把这个试次退回未知。
-        if not counts.attempts:
-            exposure = "no_model"
-        elif counts.length:
-            exposure = "observed"
-        elif counts.unknown or counts.unrecorded:
-            exposure = "unresolved"
-        else:
-            exposure = "all_stop"
-        by_length[exposure][outcome] += 1
+        by_length[states[key]][outcome] += 1
 
     passed = sum(group["passed"] for group in groups.values())
     return {
@@ -238,4 +260,5 @@ def execution_report(rows: list[Trial], trace_ids: dict[TrialKey, str], traces: 
         "failed_with_all_model_spans_ok": groups["all_ok"]["failed"],
         "by_model_status": groups,
         "generation": generation, "by_length_evidence": by_length,
+        "length_bounds": _length_bounds(list(states.values())),
     }
