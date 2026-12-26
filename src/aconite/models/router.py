@@ -31,7 +31,8 @@ class Candidate:
     available: bool = True
 
     def __post_init__(self):
-        if (not 0 <= self.quality <= 1 or not isfinite(self.latency_ms) or self.latency_ms < 0
+        if (not self.model.strip() or not 0 <= self.quality <= 1
+                or not isfinite(self.latency_ms) or self.latency_ms < 0
                 or not _valid_count(self.context)
                 or not _valid_amount(self.input_per_million) or not _valid_amount(self.output_per_million)):
             raise ValueError("模型画像无效")
@@ -84,7 +85,15 @@ def exclusion(c: Candidate, d: Demand) -> str | None:
 # ACN-131 · 确定性排序
 # 合格集合内先比较预估费用，再比较延迟和质量。名称打破平局，减少配置遍历顺序带来的抖动。
 def rank(models: list[Candidate], d: Demand) -> list[Candidate]:
-    return sorted((c for c in models if exclusion(c, d) is None),
+    # settle 和 tried 都按名称认模型。若合格画像互相矛盾，靠输入顺序选价目表会改变结算。
+    eligible: dict[str, Candidate] = {}
+    for c in models:
+        if exclusion(c, d) is not None:
+            continue
+        if c.model in eligible and eligible[c.model] != c:
+            raise ValueError("同一模型存在冲突的合格画像")
+        eligible[c.model] = c
+    return sorted(eligible.values(),
                   key=lambda c: (price(c, d.inputs, d.outputs), c.latency_ms, -c.quality, c.model))
 
 
@@ -97,10 +106,10 @@ def fallback(models: list[Candidate], d: Demand, tried: set[str],
     if not _valid_amount(spent) or not isfinite(elapsed_ms) or elapsed_ms < 0:
         raise ValueError("无效扣减")
     remaining = replace(d, deadline_ms=d.deadline_ms - elapsed_ms, budget=d.budget - spent)
-    for c in rank(models, remaining):
-        if c.model not in tried:
-            return c
-    raise LookupError("无可用后备模型")
+    choices = rank([c for c in models if c.model not in tried], remaining)
+    if not choices:
+        raise LookupError("无可用后备模型")
+    return choices[0]
 
 
 # ACN-133 · 实际费用

@@ -34,6 +34,8 @@
 
 合格集合内先比较预估费用，再比较延迟和质量。名称打破平局，减少配置遍历顺序带来的抖动。
 
+[第 165 轮](reasoning/165-ambiguous-profile.md)在合格范围内合并相同画像，拒绝同名冲突画像，避免配置次序影响结算。
+
 ## Day 132 · ACN-132 有界回退
 
 [models/router.py](../../src/aconite/models/router.py) · `fallback`
