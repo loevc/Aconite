@@ -51,6 +51,7 @@
 | 工具目录变更 | 172–174 | 模型思考期间工具定义或授权变了，旧提案还有效吗？ |
 | 读取与交付 | 175–177 | 快照内部一致，交付时还要重新核对哪些条件？ |
 | 观测时效 | 178–180 | 工具回复来得最晚，读数就一定最新吗？ |
+| 定时报告 | 181–183 | 为什么主动等待有时比立即补查更可靠？ |
 
 ## 从一次查询到多工单运行
 
@@ -79,6 +80,7 @@
 | [172](lab172_schema_drift.py) | drift-demo、screen-revoked、refresh-ok、refresh-busy | 沿定义追踪受影响的工具，再比较撤权与连续变更时的停止条件 |
 | [175](lab175_guarded_read.py) | gate-demo、pair-restore、inbox-restore、inbox-repair | 画出两个连接的事务时间线，标出模型真正收到数据的时刻 |
 | [178](lab178_sample_window.py) | clock-demo、newest-tie、age-ok、age-border | 将远端采样换算成本地时间，再判断是否有足够新的证据回答用户 |
+| [181](lab181_launch_window.py) | launch-demo、fallback-save、timed-last、timed-miss | 按报告时间倒推启动窗口，对比备用调用的预计费用与实际扣费 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

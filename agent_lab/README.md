@@ -197,6 +197,7 @@
 | 180 | [判断最近观测能否引用](lab180_freshness_decision.py) | 时效边界、冲突与补查 |
 | 181 | [计算补查启动窗口](lab181_launch_window.py) | 响应截止时间与读数最大年龄 |
 | 182 | [安排备用工具](lab182_fallback_plan.py) | 成功概率、期望费用与最坏预算 |
+| 183 | [按时生成观测报告](lab183_timed_report.py) | 初判、超时切换、合并证据与复判 |
 
 ## 故障演练
 
@@ -754,6 +755,11 @@
 | fallback-save | 181–182 | 3 点预算，mirror@124 → relay@126 |
 | fallback-late | 181–182 | 到 127 时只剩 mirror@127 |
 | fallback-none | 181–182 | 只允许 3 毫秒，2 点买不起 direct |
+| timed-cache | 178–183 | 允许 30 毫秒，缓存足够新，零调用 |
+| timed-first | 178–183 | direct 成功后停止，剩 3 点，读数年龄 8 毫秒 |
+| timed-last | 178–183 | 两次超时，relay 在 130 返回，剩 0 点，年龄 2 毫秒 |
+| timed-miss | 178–183 | 3 点预算全部用完，仍为 expired |
+| timed-poor | 178–183 | 预算不足以发起可用补查，保持初判 |
 
 ### 报告发出前的最后一次补查
 
@@ -765,6 +771,12 @@
 182 运行 `python -m agent_lab practice fallback-save`。单用 direct 和先试 mirror
 再用 relay 的成功率都是 90%。分别列出首轮成功和超时后的实际费用，
 再解释为何 3 点预算下最优方案会主动等待到第 124 毫秒。
+
+183 单练用 `python -m agent_lab 183`。联练用 `python -m agent_lab practice timed-last`。
+沿用 newest-late 的原始记录，初判和复判都按回答时刻 130 计算。
+每次预录调用占满最大耗时，成功时返回 42%，到达时年龄取工具允许的上限，
+并附带一次零偏移校时。成功率用于制定计划，回放由固定脚本指定成功工具。
+对照 timed-cache 和 timed-miss，解释两者为何都只判断一次却有不同的花费。
 
 ### 磁盘现在还满吗
 

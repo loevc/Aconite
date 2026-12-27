@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .freshness import Decision, GROUPS, Ping, Sample, candidates
 from .runtime import Policies
 
 
@@ -26,6 +27,14 @@ CASES["launch-demo"] = ()
 PLANS = {"fallback-full": (110, 10, 6), "fallback-save": (110, 10, 3),
          "fallback-late": (127, 10, 6), "fallback-none": (110, 3, 2)}
 CASES.update({case: (181, 182) for case in PLANS})
+REPORTS = {
+    "timed-cache": (30, 6, None),
+    "timed-first": (10, 6, "direct"),
+    "timed-last": (10, 6, "relay"),
+    "timed-miss": (10, 3, None),
+    "timed-poor": (3, 2, None),
+}
+CASES.update({case: tuple(range(178, 184)) for case in REPORTS})
 
 
 @dataclass(frozen=True)
@@ -58,6 +67,55 @@ def windows(policy, now, limit):
     return {r.name: policy.launch_window(r, now, REPORT, limit) for r in ROUTES}
 
 
+def report(policy, limit, budget, winner):
+    if policy.timed_report is None:
+        raise ValueError("需要 LAB-183")
+    trace = []
+    pending = None
+    received = None
+    initial = GROUPS["newest-late"]
+
+    def judge(samples):
+        if samples != (initial if received is None else (*initial, received)):
+            raise ValueError("请使用完整的实际观测记录")
+        rows = candidates(policy, samples)
+        if rows is None or policy.freshness_decision is None:
+            raise ValueError("请检查 LAB-178 至 LAB-180")
+        verdict = policy.freshness_decision(rows, REPORT, limit)
+        trace.append(f"at {REPORT}: {verdict.reason}")
+        return verdict
+
+    def schedule():
+        nonlocal pending
+        if pending is not None:
+            raise ValueError("本轮只能规划一次")
+        slots = plan(policy, 110, limit, budget)
+        pending = list(slots)
+        return slots
+
+    def fetch(slot):
+        nonlocal received, budget
+        if received is not None or not pending or slot != pending[0]:
+            raise ValueError("调用顺序与备用计划不符")
+        pending.pop(0)
+        route = next(r for r in ROUTES if r.name == slot.name)
+        budget -= route.cost
+        end = slot.start + route.slowest
+        outcome = "ok" if route.name == winner else "timeout"
+        trace.append(f"{route.name} {slot.start}..{end} {outcome} balance={budget}")
+        if outcome == "ok":
+            received = Sample(route.name, "42%", end - route.lag, end, (Ping(end, end, end),))
+        return received
+
+    result = policy.timed_report(initial, judge, schedule, fetch)
+    if not isinstance(result, Decision):
+        raise ValueError("需要返回 Decision")
+    if result.reason == "observed" and result.ages is not None:
+        low, high = result.ages
+        return (*trace, f"disk={result.value} age=[{low},{high}]")
+    return (*trace, f"recheck: {result.reason}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     if case == "launch-demo":
         return (f"now=110 report={REPORT} age_limit=10",
@@ -66,5 +124,7 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if case in PLANS:
         slots = plan(policy, *PLANS[case])
         return (" -> ".join(f"{s.name}@{s.start}" for s in slots) or "no plan",)
+    if case in REPORTS:
+        return report(policy, *REPORTS[case])
     bounds = windows(policy, *WINDOWS[case])
     return tuple(f"{key}={span}" for key, span in bounds.items())

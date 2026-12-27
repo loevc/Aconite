@@ -203,6 +203,7 @@ class Policies:
     freshness_decision: Callable | None = None
     launch_window: Callable | None = None
     fallback_plan: Callable | None = None
+    timed_report: Callable | None = None
 
 
 class SelectionStopped(Exception):
