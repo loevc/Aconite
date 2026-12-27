@@ -112,6 +112,7 @@
 | 97 | [核算复核后的实际损失](lab97_selective.py) | 自动覆盖率和条件错误率 |
 | 98 | [判定结论能否被当前证据支持](lab98_evaluate.py) | 未知、矛盾与最新引用 |
 | 99 | [选择可完成的诊断目标](lab99_target.py) | 规则优先级和整条路径的预算 |
+| 100 | [接管诊断 Agent 主循环](lab100_orchestrate.py) | 规划、调用、失败重算与证据报告 |
 
 ## 故障演练
 
@@ -370,8 +371,15 @@
 | target-limited | 98、99 | 剩余两点，只够补查日志 |
 | target-private | 98、99 | 日志不可读，选择状态和磁盘结论 |
 | target-none | 98、99 | 剩余一点，无可完成的结论 |
+| ticket-full | 98–100 | 六点完成三项检查，报告引用 1、2、3 |
+| ticket-timeout | 98–100 | 日志超时后查磁盘，只报告现象，引用 1、2 |
+| ticket-private | 98–100 | 日志未授权，查完状态和磁盘还剩两点 |
+| ticket-tight | 98–100 | 三点只能查状态和日志 |
+| ticket-empty | 98–100 | 两点无法完成任何结论，零调用转复核 |
 
 ### 综合工单
+
+单练 `python -m agent_lab 100`，回调由公开验收提供。联调只依赖 98、99、100 三题。运行 `python -m agent_lab progress ticket-full` 查看进度，再用 `python -m agent_lab practice ticket-timeout` 模拟日志超时。对照 ticket-private，二者的报告相同，余额却不同。运行时逐步核对你的调用顺序、余额和观察，所有工具均为本地样本，转复核只打印提示。
 
 单练 `python -m agent_lab 99`，运行 `python -m agent_lab practice target-full`，对照 target-limited、target-private 和 target-none。四组都已查到 stopped，余额已经扣除状态检查费用。补查日志花两点，磁盘花三点。target 是计划争取的结论，只有取得相应观察才能写进最终报告。
 

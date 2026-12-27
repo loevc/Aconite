@@ -9,6 +9,13 @@ from . import __main__ as cli
 
 
 class CliTest(unittest.TestCase):
+    def test_three_digit_lesson_is_independently_runnable(self):
+        lesson = Mock(HOOK="orchestrate")
+        with patch.object(cli, "import_module", return_value=lesson) as loader, redirect_stdout(StringIO()):
+            self.assertEqual(cli.main("100"), 0)
+        loader.assert_called_once_with(".lab100_orchestrate", "agent_lab")
+        self.assertEqual(cli.lesson_numbers("ticket-full"), {98, 99, 100})
+
     def test_progress_continues_after_errors(self):
         output = StringIO()
         pending = Mock()

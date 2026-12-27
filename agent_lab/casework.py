@@ -40,6 +40,14 @@ TARGETS = {
     "target-none": (1, frozenset(PRICES)),
 }
 CASES.update({case: (98, 99) for case in TARGETS})
+TICKETS = {
+    "ticket-full": (6, frozenset(PRICES), None),
+    "ticket-timeout": (6, frozenset(PRICES), "logs"),
+    "ticket-private": (6, frozenset({"status", "disk"}), None),
+    "ticket-tight": (3, frozenset(PRICES), None),
+    "ticket-empty": (2, frozenset(PRICES), None),
+}
+CASES.update({case: (98, 99, 100) for case in TICKETS})
 
 
 def assess(policy, rule, events):
@@ -77,6 +85,8 @@ def choose(policy, events, budget, allowed):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in TICKETS:
+        return ticket(policy, *TICKETS[case])
     if case in TARGETS:
         budget, allowed = TARGETS[case]
         events = tuple(run(Policies(), limit=1).events)
@@ -87,3 +97,51 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         return (f"target={index} {RULES[index].conclusion}", f"missing={selected.missing}")
     finding = assess(policy, RULES[0], SAMPLES[case])
     return (f"status={finding.status}", f"missing={finding.missing}", f"citations={finding.citations}")
+
+
+def ticket(policy, budget, allowed, failure):
+    if policy.orchestrate is None:
+        raise ValueError("需要 LAB-100")
+    prices = {k: v for k, v in PRICES.items() if k in allowed}
+    unused = prices.copy()
+    observed = []
+    trace = [f"工单 数据库连不上，禁止重启。预算 {budget} 点"]
+    left = budget
+    planned = False
+    target = None
+
+    def plan(events, remaining, available):
+        nonlocal planned, target
+        if planned or events != tuple(observed) or remaining != left or available != frozenset(unused):
+            raise ValueError("规划输入与执行记录不符")
+        target = choose(policy, events, remaining, available)
+        planned = True
+        return target
+
+    def probe(tool):
+        nonlocal planned, left
+        if not planned or target is None or target[1].status != "pending" or not target[1].missing:
+            raise ValueError("当前没有补查任务")
+        if tool != target[1].missing[0] or tool not in unused or unused[tool] > left:
+            raise ValueError("工具与计划、授权或余额不符")
+        planned = False
+        left -= unused.pop(tool)
+        faults = {tool: "timeout"} if tool == failure else {}
+        state = run(Policies(), select=lambda _: tool, failures=faults, limit=1)
+        if not state.events:
+            trace.append(f"{tool} 超时，剩余 {left} 点")
+            return None
+        event = state.events[0]
+        observed.append(event)
+        trace.append(f"[{len(observed)}] {tool} → {event.value}，剩余 {left} 点")
+        return event
+
+    result = policy.orchestrate(prices.copy(), budget, plan, probe)
+    if not planned:
+        raise ValueError("结束前必须根据最新现场重新规划")
+    if target is None and result is None:
+        return tuple(trace + ["证据不足，转人工复核"])
+    if target is None or target[1].status != "supported" or type(result) is not int or result != target[0]:
+        raise ValueError("结论尚未获得支持")
+    citations = ",".join(map(str, target[1].citations))
+    return tuple(trace + [f"{RULES[result].conclusion} [{citations}]"])

@@ -1,11 +1,50 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from .casework import Finding, RULES, SAMPLES, play
+from .casework import FULL, STOPPED, Finding, RULES, SAMPLES, play
 from .runtime import Policies
 
 
 class CaseworkTests(TestCase):
+    def test_timeout_spends_points_but_not_an_observation_index(self):
+        pair = Finding("pending", ("logs", "disk"), ())
+        disk = Finding("pending", ("disk",), ())
+        logs = Finding("pending", ("logs",), ())
+        both = Finding("supported", (), (1, 2))
+
+        def script(prices, budget, plan, probe):
+            plan((), 6, frozenset(prices))
+            self.assertEqual(probe("status"), STOPPED)
+            plan((STOPPED,), 5, frozenset({"logs", "disk"}))
+            self.assertIsNone(probe("logs"))
+            plan((STOPPED,), 3, frozenset({"disk"}))
+            self.assertEqual(probe("disk"), FULL)
+            plan((STOPPED, FULL), 0, frozenset())
+            return 1
+
+        initial = [Finding("pending", tuple(e.tool for e in rule.requires), ()) for rule in RULES]
+        policy = Policies(evaluate=Mock(side_effect=initial + [pair, disk, logs] * 2 + [logs, both, logs]),
+                          target=Mock(side_effect=[0, 0, 1, 1]), orchestrate=script)
+        trace = play(policy, "ticket-timeout")
+        self.assertEqual(trace[-3:], ("logs 超时，剩余 3 点", "[2] disk → 100%，剩余 0 点",
+                                     "停服且磁盘已满，原因待查 [1,2]"))
+
+    @patch("agent_lab.casework.run")
+    def test_runtime_rejects_fabricated_evidence_and_unauthorized_calls(self, execute):
+        for script in (lambda p, b, plan, probe: probe("logs"),
+                       lambda p, b, plan, probe: plan((STOPPED,), b, frozenset(p)),
+                       lambda p, b, plan, probe: plan((), b + 1, frozenset(p)),
+                       lambda p, b, plan, probe: 0):
+            with self.assertRaises(ValueError):
+                play(Policies(orchestrate=script), "ticket-private")
+        execute.assert_not_called()
+
+    def test_no_budget_for_complete_rule(self):
+        policy = Policies(evaluate=Mock(return_value=Finding("pending", ("status", "logs"), ())),
+                          target=Mock(return_value=None),
+                          orchestrate=lambda p, b, plan, probe: plan((), b, frozenset(p)))
+        self.assertEqual(play(policy, "ticket-empty")[-1], "证据不足，转人工复核")
+
     def test_scoped_price_table(self):
         both = Finding("pending", ("logs", "disk"), ())
         disk = Finding("pending", ("disk",), ())
