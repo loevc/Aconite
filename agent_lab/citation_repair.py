@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .runtime import Policies
-from .tool_receipts import Citation, LOG_CITE, STATUS_CITE, STATUS_ONLY
+from .tool_receipts import Citation, LOG_CITE, STATUS_CITE, STATUS_ONLY, wire
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,16 @@ PATCHES = {
     "cite-double": ((WRONG, STATUS_CITE), GOOD[::-1]),
 }
 CASES.update({key: (242, 243, 244) for key in PATCHES})
+REPAIRS = {
+    "revise-clean": (GOOD, 0, ()),
+    "revise-local": (GOOD + (EXTRA,), 0, ()),
+    "revise-twice": ((), 2, ((HIDDEN, WRONG), (STATUS_CITE,))),
+    "revise-exhaust": ((), 1, ((HIDDEN, WRONG),)),
+    "revise-stuck": ((HIDDEN, WRONG), 3, ((WRONG,),)),
+    "revise-reject": (GUESS, 2, (GOOD,)),
+}
+CASES.update({key: (242, 243, 244, 245) for key in REPAIRS})
+CASES["revise-demo"] = ()
 
 
 def inspect_draft(policy, messages, draft):
@@ -64,7 +74,58 @@ def revise(policy, messages, draft, issues, patch):
     return candidate
 
 
+def fallback(messages):
+    labels = {"omitted": "正文未提供", "conflict": "回执冲突", "timeout": "未按时返回"}
+    return tuple(f"{m.key} {m.text if m.state == 'ok' else labels[m.state]}" for m in messages)
+
+
+def request_patch(messages, issues, scripted_reply):
+    feedback = tuple(i for i in issues if i.key is not None)
+    requested = {i.key for i in feedback}
+    if not requested:
+        raise ValueError("没有需要模型修订的编号")
+    payload = wire(tuple(m for m in messages if m.key in requested))
+    return scripted_reply(payload, feedback)
+
+
+def repair(policy, draft, budget, scripts):
+    if policy.repair_action is None:
+        raise ValueError("需要 LAB-245")
+    previous = None
+    lines = []
+    used = 0
+    for _ in range(budget + 2):
+        issues = inspect_draft(policy, STATUS_ONLY, draft)
+        action = policy.repair_action(previous, issues, budget - used)
+        lines.append(f"requests={used} issues={len(issues)} action={action}")
+        if action == "publish":
+            accepted = policy.verify_digest(STATUS_ONLY, draft)
+            if issues or accepted is None:
+                raise ValueError("最终核验未通过")
+            return (*lines, *(f"{c.key} {c.quote if c.state == 'ok' else c.state}" for c in accepted))
+        if action == "fallback":
+            return (*lines, *fallback(STATUS_ONLY))
+        if action == "strip" and issues == (Issue(None, "foreign"),):
+            patch = ()
+        elif action == "retry" and used < budget and used < len(scripts):
+            response = scripts[used]
+            patch = request_patch(STATUS_ONLY, issues, lambda payload, feedback: response)
+            used += 1
+        else:
+            raise ValueError("修订动作非法、预算不足或脚本耗尽")
+        candidate = revise(policy, STATUS_ONLY, draft, issues, patch)
+        if candidate is None:
+            return (*lines, f"requests={used} patch-rejected", *fallback(STATUS_ONLY))
+        draft, previous = candidate, issues
+    raise ValueError("纠错循环未终止")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "revise-demo":
+        return ("初稿缺少 r2 和 r1。第一次修订后 r1 仍有偏移错误。",
+                "若此时预算耗尽，运行时可直接报告：", *fallback(STATUS_ONLY))
+    if case in REPAIRS:
+        return repair(policy, *REPAIRS[case])
     if case in PATCHES:
         draft, patch = PATCHES[case]
         issues = inspect_draft(policy, STATUS_ONLY, draft)

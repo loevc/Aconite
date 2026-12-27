@@ -73,6 +73,7 @@
 | 在途工具请求 | 234–236 | 撤销发生在发出请求、接收片段或发布回答之间，结果有何不同？ |
 | 模型事件流 | 237–239 | 两次调用交错生成，何时能开始执行第一项？ |
 | 回执与模型引用 | 240–242 | 如果模型猜中了窗口外的原文，引用是否成立？ |
+| 引用纠错 | 243–245 | 哪些错误可以本地修正，何时应停止请求模型？ |
 
 ## 从一次查询到多工单运行
 
@@ -122,6 +123,7 @@
 | [234](lab234_flight_actions.py) | flight-demo、flight-back、parts-gap、publish-back、publish-retry | 联调先补 231，按请求编号追踪取消、解码与发布 |
 | [237](lab237_event_blocks.py) | block-demo、calls-demo、calls-interleave、proposals-ok、proposals-denied | 独立练习，从字节边界追踪到整批提案审核 |
 | [240](lab240_settle_receipts.py) | receipt-demo、window-demo、digest-demo、digest-small、digest-guess | 前三个演示无需补题，最后两个串联 237–242 |
+| [243](lab243_citation_issues.py) | critique-demo、cite-overwrite、revise-demo、revise-twice、revise-stuck | 联调从 242 开始，记录每次修订前后的问题编号 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -265,6 +265,7 @@ class Policies:
     verify_digest: Callable | None = None
     citation_issues: Callable | None = None
     patch_citations: Callable | None = None
+    repair_action: Callable | None = None
 
 
 class SelectionStopped(Exception):
