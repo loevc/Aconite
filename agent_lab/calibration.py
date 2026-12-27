@@ -35,6 +35,17 @@ CASES = {case: (94,) for case in CUTOFFS}
 SCORES = {"score-day2": 2, "score-day5": 5, "score-day10": 10}
 CUTOFFS.update(SCORES)
 CASES.update({case: (94, 95) for case in SCORES})
+GROUPS = {"bins-one": (5, 1), "bins-two": (5, 2), "bins-late": (10, 2)}
+CUTOFFS.update({case: day for case, (day, _) in GROUPS.items()})
+CASES.update({case: (94, 96) for case in GROUPS})
+
+
+@dataclass(frozen=True)
+class Bin:
+    index: int
+    count: int
+    predicted: Fraction
+    observed: Fraction
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
@@ -52,10 +63,24 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         if closure is None or not row.at < closure.at <= cutoff:
             raise ValueError("预测或标签越过评测时间边界")
     trace = (f"cutoff={cutoff}", "tickets=" + ",".join(r.ticket for r in rows))
+    observations = tuple((r.probability, CLOSED[r.ticket].storage) for r in rows)
+    if case in GROUPS:
+        if policy.buckets is None:
+            raise ValueError("需要 LAB-96")
+        size = GROUPS[case][1]
+        bins = policy.buckets(observations, size)
+        if not isinstance(bins, tuple) or any(not isinstance(b, Bin) or b.count <= 0
+                                              or not 0 <= b.index < size for b in bins):
+            raise ValueError("无效概率分组")
+        if sum(b.count for b in bins) != len(rows) or len({b.index for b in bins}) != len(bins):
+            raise ValueError("分组重复或工单数量不符")
+        trace += tuple(f"bin={b.index} n={b.count} predicted={b.predicted} observed={b.observed}" for b in bins)
+        if rows:
+            error = sum(b.count * abs(b.predicted - b.observed) for b in bins) / len(rows)
+            trace += (f"weighted_gap={error}",)
     if case in SCORES:
         if policy.brier is None:
             raise ValueError("需要 LAB-95")
-        observations = tuple((r.probability, CLOSED[r.ticket].storage) for r in rows)
         baseline = tuple((Fraction(1, 2), actual) for _, actual in observations)
         for label, sample in (("agent", observations), ("baseline", baseline)):
             score = policy.brier(sample)

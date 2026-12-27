@@ -2,11 +2,30 @@ from fractions import Fraction
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .calibration import CLOSED, FORECASTS, play
+from .calibration import CLOSED, FORECASTS, Bin, play
 from .runtime import Policies
 
 
 class CalibrationTests(TestCase):
+    def test_grouping_can_reveal_opposite_errors(self):
+        f = Fraction
+        policy = Policies(cohort=Mock(return_value=(0, 2)),
+                          buckets=Mock(side_effect=[(Bin(0, 2, f(1, 2), f(1, 2)),),
+                                                    (Bin(0, 1, f(1, 5), f(0)), Bin(1, 1, f(4, 5), f(1)))]))
+        self.assertEqual(play(policy, "bins-one")[-1], "weighted_gap=0")
+        self.assertEqual(play(policy, "bins-two")[-1], "weighted_gap=1/5")
+        policy.buckets.assert_called_with(((f(4, 5), True), (f(1, 5), False)), 2)
+
+    def test_weighted_gap_uses_group_counts(self):
+        f = Fraction
+        policy = Policies(cohort=Mock(return_value=(0, 1, 2)),
+                          buckets=Mock(return_value=(Bin(0, 1, f(1, 5), f(0)),
+                                                     Bin(1, 2, f(4, 5), f(1, 2)))))
+        self.assertEqual(play(policy, "bins-late")[-1], "weighted_gap=4/15")
+        policy.buckets.return_value = ()
+        with self.assertRaisesRegex(ValueError, "工单"):
+            play(policy, "bins-late")
+
     def test_benchmark_uses_same_tickets(self):
         f = Fraction
         policy = Policies(cohort=Mock(return_value=(0, 1, 2, 3)),
