@@ -22,6 +22,10 @@ CAUSES = (
     cause("stale", "running", "invalid", "60%"),
 )
 CASES = {"cause-pair": (86,), "cause-full": (86,), "cause-open": (86,)}
+PRICES = (("status", 1), ("logs", 2), ("disk", 3))
+PLANS = {"probe-six": (6, PRICES), "probe-five": (5, PRICES),
+         "probe-discount": (3, (("status", 2), ("logs", 2), ("disk", 1)))}
+CASES.update({case: (86, 87) for case in PLANS})
 
 
 def remaining(policy, catalog, events):
@@ -37,8 +41,32 @@ def remaining(policy, catalog, events):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in PLANS:
+        return investigate(policy, *PLANS[case])
     catalog = CAUSES[1:] if case == "cause-open" else CAUSES
     state = run(Policies(), limit=2 if case == "cause-pair" else 3)
     options = remaining(policy, catalog, tuple(state.events))
     trace = tuple(f"{e.tool}={e.value}" for e in state.events)
     return trace + ("possible=" + ",".join(o.name for o in options),)
+
+
+def investigate(policy, budget, prices):
+    if policy.distinguish is None:
+        raise ValueError("需要 LAB-87")
+    trace = []
+    unused = dict(prices)
+
+    def select(events):
+        nonlocal budget
+        options = remaining(policy, CAUSES, events)
+        trace.append(f"left={budget} possible=" + ",".join(o.name for o in options))
+        tool = policy.distinguish(options, tuple(unused.items()), budget)
+        if tool is None:
+            return None
+        if type(tool) is not str or tool not in unused or unused[tool] > budget:
+            raise ValueError("检查重复、未知或超出预算")
+        budget -= unused.pop(tool)
+        return tool
+
+    state = run(Policies(), select=select, limit=len(prices) + 1)
+    return tuple(trace) + ("tools=" + ",".join(state.attempts),)

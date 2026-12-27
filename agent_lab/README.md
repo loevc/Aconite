@@ -99,6 +99,7 @@
 | 84 | [验证分页快照和游标链](lab84_pagechain.py) | 区分合法前缀、末页与循环 |
 | 85 | [按需拉取并逐页校验](lab85_paginate.py) | 惰性读取与调用预算 |
 | 86 | [根据观察排除故障假设](lab86_possible.py) | 多个解释和目录外故障 |
+| 87 | [选择最能区分原因的检查](lab87_distinguish.py) | 每点成本可区分的假设对数 |
 
 ## 故障演练
 
@@ -315,8 +316,13 @@
 | cause-pair | 86 | 前两条观察仍兼容 storage 和 quota |
 | cause-full | 86 | 查完磁盘只剩 storage |
 | cause-open | 86 | 移除 storage 后没有匹配解释 |
+| probe-six | 86、87 | 六点依次查状态、日志和磁盘 |
+| probe-five | 86、87 | 五点查完日志后无法再查磁盘 |
+| probe-discount | 86、87 | 磁盘降价后先查磁盘，再查日志 |
 
 ### 诊断推理
+
+单练 `python -m agent_lab 87`，再比较 `python -m agent_lab practice probe-six`、probe-five 和 probe-discount。默认状态、日志、磁盘分别花 1、2、3 点，第三组分别花 2、2、1 点。每次检查后都根据真实模拟观察重算候选。试着找出五点预算下另一条能确定原因的路径，解释贪心选择的局限。
 
 单练 `python -m agent_lab 86`，比较 `python -m agent_lab practice cause-pair`、cause-full 和 cause-open。先读 [故障假设表](diagnosis.py)，预测每次观察能排除哪些解释。这里把服务当成静态现场，假设每种故障都给出确定的观察值。实际排障中可能同时发生多种故障。
 
