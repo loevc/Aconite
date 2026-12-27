@@ -32,6 +32,7 @@ PANELS = {"panel-five": 5, "panel-four": 4}
 CASES.update({case: (86, 88) for case in PANELS})
 REPORTS = ("diagnose-ok", "diagnose-guess", "diagnose-wrong", "diagnose-early", "diagnose-cut")
 CASES.update({case: (1, 42, 65, 86, 89) for case in REPORTS})
+CASES["diagnosis-demo"] = ()
 
 
 def remaining(policy, catalog, events):
@@ -47,6 +48,8 @@ def remaining(policy, catalog, events):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "diagnosis-demo":
+        return demo()
     if case in REPORTS:
         return report_run(policy, case)
     if case in PANELS:
@@ -141,3 +144,23 @@ def report_run(policy, case):
     runtime = Policies(decode=policy.decode, report=finish)
     state = run(runtime, decide=decide, guard=lambda tool, _: tool in ("logs", "disk"), limit=len(actions))
     return tuple(trace) + ("tools=" + ",".join(state.attempts), f"result={state.result}")
+
+
+def demo() -> tuple[str, ...]:
+    """只重放两条固定轨迹，不调用学员策略。"""
+    trace = ["离线演示 · 每组预算 5 点，模型动作、候选和核验结论均为预录样本"]
+    samples = (
+        ("逐步检查", ("status", "logs"), ("storage,quota,deploy", "storage,quota"), "ambiguous"),
+        ("固定组合", ("logs", "disk"), ("storage,quota", "storage"), "publish"),
+    )
+    prices = dict(PRICES)
+    for title, script, expected, verdict in samples:
+        trace.append(title)
+        actions = iter(script)
+        state = run(Policies(), select=lambda _: next(actions, None), limit=3)
+        left = 5
+        for event, names in zip(state.events, expected, strict=True):
+            left -= prices[event.tool]
+            trace.append(f"  {event.tool} → {event.value}  剩余 {left} 点  候选 {names}")
+        trace.append(f"  finish → 断言 storage  核验 {verdict}")
+    return tuple(trace)

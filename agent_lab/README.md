@@ -318,6 +318,7 @@
 | cause-pair | 86 | 前两条观察仍兼容 storage 和 quota |
 | cause-full | 86 | 查完磁盘只剩 storage |
 | cause-open | 86 | 移除 storage 后没有匹配解释 |
+| diagnosis-demo | 无 | 同样五点预算，直接观看两种方案的离线演示 |
 | probe-six | 86、87 | 六点依次查状态、日志和磁盘 |
 | probe-five | 86、87 | 五点查完日志后无法再查磁盘 |
 | probe-discount | 86、87 | 磁盘降价后先查磁盘，再查日志 |
@@ -330,6 +331,8 @@
 | diagnose-cut | 01、42、65、86、89 | 响应截断，停止执行，不进入报告核验 |
 
 ### 诊断推理
+
+**先看演示**　运行 `python -m agent_lab practice diagnosis-demo`，无需补题。两组动作使用同一套模拟工具，余额按实际调用扣减。候选和核验结论为固定样本，演示不计入作业验收。先想想为何第一组还剩两点却无法继续，再用 86–89 题实现自己的策略。
 
 单练 `python -m agent_lab 89`，用 `python -m agent_lab progress diagnose-ok` 查看前置题。联调时先跑 `python -m agent_lab practice diagnose-ok`，再比较 diagnose-guess 和 diagnose-early。两者都只查日志，前者额外声称磁盘占用 100%。报告至少要覆盖日志。模拟模型给出预录动作，运行时只允许日志和磁盘检查，finish 才触发本轮核验。publish 只是本地判定，不发送报告。
 

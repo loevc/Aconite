@@ -6,6 +6,21 @@ from .runtime import Event, Policies
 
 
 class DiagnosisTests(TestCase):
+    def test_demo_needs_no_completed_lesson(self):
+        from .__main__ import lesson_numbers
+
+        self.assertEqual(lesson_numbers("diagnosis-demo"), set())
+        policy = Policies(possible=Mock(), panel=Mock(), publish=Mock())
+        trace = play(policy, "diagnosis-demo")
+        self.assertIn("预录", trace[0])
+        self.assertIn("logs → no space  剩余 2 点  候选 storage,quota", trace[3])
+        self.assertIn("ambiguous", trace[4])
+        self.assertIn("disk → 100%  剩余 0 点  候选 storage", trace[7])
+        self.assertIn("publish", trace[8])
+        policy.possible.assert_not_called()
+        policy.panel.assert_not_called()
+        policy.publish.assert_not_called()
+
     def test_model_finish_evaluates_only_current_observations(self):
         for case, tools, claim, missing, decision in (
             ("diagnose-ok", ("logs", "disk"), "storage", (), "publish"),
