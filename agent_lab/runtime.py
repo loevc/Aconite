@@ -216,6 +216,7 @@ class Policies:
     trial_counts: Callable | None = None
     adjusted_lift: Callable | None = None
     rollout_gate: Callable | None = None
+    apply_advice: Callable | None = None
 
 
 class SelectionStopped(Exception):

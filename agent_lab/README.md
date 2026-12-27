@@ -210,6 +210,7 @@
 | 193 | [按首次分配统计试运行结果](lab193_trial_counts.py) | 回退归属、晚到与缺失回执 |
 | 194 | [按目标流量比较成功率](lab194_adjusted_lift.py) | 分层差值与样本构成偏差 |
 | 195 | [逐批判断是否扩大灰度](lab195_rollout_gate.py) | 连续达标、分层退步与及时停止 |
+| 196 | [处理乱序灰度建议](lab196_apply_advice.py) | 版本比对、重复投递与回滚记录 |
 
 ## 故障演练
 
@@ -825,6 +826,17 @@
 | rollout-break | 193–195 | 中间批样本不足，连续计数中断，建议 hold |
 | rollout-recover | 193–195 | 中断后重新连续达标，第四批建议 expand |
 | rollout-skew | 193–195 | 第一批出现 mix-demo 中的反转，立即建议 rollback |
+| release-demo | 无 | 查看回滚、迟到扩量和再次扩量的到达顺序 |
+| release-copy | 196 | 重复扩量只接受一次，版本 8 占比 45% |
+| release-stale | 196 | 回滚后忽略旧建议，占比 0%，floor 为 8 |
+| release-reopen | 196 | 新建议重新扩到 25%，floor 仍为 8 |
+| release-hold | 196 | hold 也消费版本，迟到扩量无效，占比 20% |
+
+### 灰度变化期间的多轮会话
+
+运行 `python -m agent_lab practice release-demo`。起点为版本 7，新计划占 20%。
+每份建议都带生成它时的版本。196 用预录建议模拟 195 的输出，单独练习消息乱序。
+控制器按到达顺序串行处理，不涉及真实流量或多进程并发写入。
 
 ### 换序后的灰度试运行
 
