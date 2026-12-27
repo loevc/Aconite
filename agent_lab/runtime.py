@@ -133,6 +133,7 @@ class Policies:
     aliases: Callable | None = None
     evidence: Callable | None = None
     leaks: Callable | None = None
+    exclusive: Callable | None = None
 
 
 class SelectionStopped(Exception):
