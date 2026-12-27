@@ -7,6 +7,24 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_source_labels_keep_archive_duplicates_for_audit(self):
+        source = packets(REQUESTS, "ok")
+        a, b = source[0], source[4]
+        policy = Policies(settle_repair=Mock(return_value=Settlement(2, 1, (), (a, b))),
+                          packet_origins=Mock(return_value=((0, 1, "both"), (1, 2, "archive"))))
+        self.assertEqual(play(policy, "origin-replay"), ("[0,1) both", "[1,2) archive"))
+        policy.settle_repair.assert_called_once_with(a.key, (0, 1), (a,), (b, a, a))
+        policy.packet_origins.assert_called_once_with((a, b), (a,), (b, a, a))
+
+    def test_origin_standalone_and_incomplete_replay(self):
+        hook = Mock(return_value=((0, 2, "live"),))
+        policy = Policies(packet_origins=hook, settle_repair=Mock(return_value=Settlement(1, 0, (1,), ())))
+        self.assertEqual(play(policy, "origin-repeat"), ("[0,2) live",))
+        self.assertEqual(hook.call_args.args[2], ())
+        with self.assertRaises(ValueError):
+            play(policy, "origin-replay")
+        self.assertEqual(hook.call_count, 1)
+
     def test_stops_preserve_different_outstanding_packets(self):
         for case, cap, missing, cost in (("retry-stall", 3, (0, 1), 0), ("retry-limit", 1, (1,), 1)):
             def once(wanted, limit, fetch, reconcile):

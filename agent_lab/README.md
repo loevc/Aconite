@@ -169,6 +169,7 @@
 | 152 | [扣除迟到的数据包](lab152_revise_gaps.py) | 区间分裂、重复到达和预算重算 |
 | 153 | [结算已发出的补包请求](lab153_settle_repair.py) | 跨来源去重、冲突检测和费用 |
 | 154 | [只重取剩余缺包](lab154_retry_missing.py) | 累计结算、轮数上限和无进展停止 |
+| 155 | [给恢复后的证据标记来源](lab155_packet_origins.py) | 区分渠道重叠和同源副本 |
 
 ## 故障演练
 
@@ -611,6 +612,10 @@
 | retry-arrival | 153、154 | 第二轮由原包补齐，两轮共计费一包 |
 | retry-limit | 153、154 | 只有一轮，保留费用和剩余缺口 |
 | retry-stall | 153、154 | 初次请求无进展，提前停止 |
+| origin-split | 155 | 第 0 包来自原始通道，第 1 包来自档案 |
+| origin-overlap | 155 | 第 0 包两个渠道均有，第 1 包仅在档案中 |
+| origin-repeat | 155 | 同源重投仍为一个连续的 live 区间 |
+| origin-replay | 153、155 | 完成归并结算后，记录两个来源区间 |
 
 ### 只补缺失的工具回包
 
@@ -625,6 +630,8 @@
 单练 `python -m agent_lab 153`，运行 `python -m agent_lab practice settle-overlap`。与 repair-late 对照，注意此时档案请求已经发出。settle-missing 会保留费用信息并停止交付，settle-conflict 预期以状态码 1 退出。
 
 单练 `python -m agent_lab 154`。运行 `python -m agent_lab practice retry-tail` 和 retry-arrival，对照两次结算的累计费用。再比较 retry-limit 与 retry-stall，解释两者为何都只请求一次。档案和原始通道均使用内存样本。
+
+单练 `python -m agent_lab 155`。比较 `python -m agent_lab practice origin-repeat` 与 origin-overlap。再运行 origin-replay，解释为什么来源标记描述传输路径，不能直接用来计算独立证据条数。区间单位是包序号，左闭右开。
 
 ### 一轮模型提出多条调用
 

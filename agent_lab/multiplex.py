@@ -73,6 +73,9 @@ CASES.update({case: (153,) for case in SETTLEMENTS})
 RETRY_CASES = {"retry-tail": (2, "tail"), "retry-stall": (3, "stall"),
                "retry-limit": (1, "tail"), "retry-arrival": (2, "arrival")}
 CASES.update({case: (153, 154) for case in RETRY_CASES})
+ORIGINS = ("origin-split", "origin-overlap", "origin-repeat")
+CASES.update({case: (155,) for case in ORIGINS})
+CASES["origin-replay"] = (153, 155)
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,39 @@ class Settlement:
     redundant: int
     missing: tuple[int, ...]
     merged: tuple[Packet, ...]
+
+
+def provenance(policy, case):
+    if policy.packet_origins is None:
+        raise ValueError("需要 LAB-155")
+    source = packets(REQUESTS, "ok")
+    a, b = source[0], source[4]
+    live, stored = {
+        "origin-split": ((a,), (b,)),
+        "origin-overlap": ((a,), (b, a)),
+        "origin-repeat": ((b, a, b), ()),
+        "origin-replay": ((a,), (b, a, a)),
+    }[case]
+    merged = (a, b)
+    if case == "origin-replay":
+        if policy.settle_repair is None:
+            raise ValueError("需要 LAB-153")
+        result = policy.settle_repair(a.key, (0, 1), live, stored)
+        if not isinstance(result, Settlement) or result.missing or result.merged != merged:
+            raise ValueError("需要完整结算后才能标记来源")
+        merged = result.merged
+    spans = policy.packet_origins(merged, live, stored)
+    if not isinstance(spans, tuple):
+        raise ValueError("需要来源区间元组")
+    lines = []
+    for span in spans:
+        if not isinstance(span, tuple) or len(span) != 3:
+            raise ValueError("每段应包含起点、终点和来源")
+        start, end, origin = span
+        if type(start) is not int or type(end) is not int or origin not in ("live", "archive", "both"):
+            raise ValueError("无效的来源区间")
+        lines.append(f"[{start},{end}) {origin}")
+    return tuple(lines)
 
 
 def retry_replay(policy, limit, mode):
@@ -355,6 +391,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in ORIGINS or case == "origin-replay":
+        return provenance(policy, case)
     if case in RETRY_CASES:
         return retry_replay(policy, *RETRY_CASES[case])
     if case in SETTLEMENTS:
