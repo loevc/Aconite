@@ -6,6 +6,33 @@ from .runtime import Policies
 
 
 class LatencyTests(TestCase):
+    def test_each_configuration_recomputes_its_own_path(self):
+        disk = ("plan", "disk-wait", "disk", "report")
+        logs = ("plan", "log-wait", "logs", "report")
+
+        def compare(options, budget, measure):
+            self.assertEqual(budget, 4)
+            self.assertEqual(measure(()), 27)
+            self.assertEqual(measure(("logs",)), 27)
+            self.assertEqual(measure(("disk-wait",)), 24)
+            self.assertEqual(measure(("logs", "disk-wait")), 22)
+            return ("logs", "disk-wait")
+
+        policy = Policies(critical=Mock(side_effect=[disk, disk, logs, disk]), optimize=compare)
+        trace = play(policy, "tune-four")
+        self.assertEqual(trace[1], "before_ms=27 after_ms=22")
+        self.assertEqual(policy.critical.call_count, 4)
+        self.assertEqual([t.ms for t in policy.critical.call_args.args[0]], [5, 2, 7, 1, 10, 6])
+        self.assertEqual([t.ms for t in FLOW], [5, 2, 11, 6, 10, 6])
+
+    def test_no_overbudget_measurements(self):
+        for keys in (("report",), ("logs", "logs"), ("missing",), ("disk-wait", "logs")):
+            policy = Policies(critical=Mock(return_value=("plan", "disk-wait", "disk", "report")),
+                              optimize=Mock(return_value=keys))
+            with self.assertRaisesRegex(ValueError, "优化"):
+                play(policy, "tune-two")
+            policy.critical.assert_called_once()
+
     def test_report_path_includes_waits(self):
         disk = ("plan", "disk-wait", "disk", "report")
         logs = ("plan", "log-wait", "logs", "report")

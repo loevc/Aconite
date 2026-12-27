@@ -44,6 +44,34 @@ FLOW = (
 )
 WAITS = {"path-disk": 6, "path-tie": 3, "path-logs": 1}
 CASES.update({name: (115,) for name in WAITS})
+OPTIONS = (("logs", 2), ("disk-wait", 2), ("report", 3))
+SAVINGS = {"logs": 4, "disk-wait": 5, "report": 2}
+BUDGETS = {"tune-two": 2, "tune-four": 4, "tune-five": 5}
+CASES.update({name: (115, 116) for name in BUDGETS})
+
+
+def tune(policy, budget):
+    if policy.optimize is None:
+        raise ValueError("需要 LAB-116")
+    prices = dict(OPTIONS)
+    tested = {}
+
+    def measure(keys):
+        if (not isinstance(keys, tuple) or any(type(k) is not str or k not in prices for k in keys)
+                or keys != tuple(k for k in prices if k in keys)
+                or sum(prices[k] for k in keys) > budget):
+            raise ValueError("无效或超预算的优化组合")
+        if keys not in tested:
+            tasks = tuple(replace(t, ms=t.ms - SAVINGS[t.key]) if t.key in keys else t for t in FLOW)
+            tested[keys] = critical_path(policy, tasks)
+        return tested[keys][1]
+
+    before = measure(())
+    selected = policy.optimize(OPTIONS, budget, measure)
+    after = measure(selected)
+    path = tested[selected][0]
+    return (f"budget={budget} selected={selected}", f"before_ms={before} after_ms={after}",
+            "path=" + " → ".join(path))
 
 
 def critical_path(policy, tasks):
@@ -60,6 +88,8 @@ def critical_path(policy, tasks):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in BUDGETS:
+        return tune(policy, BUDGETS[case])
     if case in WAITS:
         tasks = tuple(replace(t, ms=WAITS[case]) if t.key == "disk-wait" else t for t in FLOW)
         path, duration = critical_path(policy, tasks)

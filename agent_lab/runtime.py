@@ -136,6 +136,7 @@ class Policies:
     exclusive: Callable | None = None
     concurrency: Callable | None = None
     critical: Callable | None = None
+    optimize: Callable | None = None
 
 
 class SelectionStopped(Exception):
