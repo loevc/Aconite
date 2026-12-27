@@ -266,6 +266,7 @@ class Policies:
     citation_issues: Callable | None = None
     patch_citations: Callable | None = None
     repair_action: Callable | None = None
+    pair_trials: Callable | None = None
 
 
 class SelectionStopped(Exception):
