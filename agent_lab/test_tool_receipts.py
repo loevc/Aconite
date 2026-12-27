@@ -1,7 +1,9 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from .runtime import Policies
+from .model_events import PAIR, Proposal
+from .tool_receipts import DIGESTS, LOG_CITE, STATUS_CITE
 from .tool_receipts import BATCH, CALLS, FAST, MAIL, MINIMAL, SLOW, STATUS_ONLY, Message, Outcome, play, wire
 
 
@@ -33,3 +35,37 @@ class ReceiptTests(unittest.TestCase):
             policy = Policies(settle_receipts=Mock(return_value=outcomes), pack_receipts=Mock(return_value=bad))
             with self.assertRaisesRegex(ValueError, "原始结果"):
                 play(policy, "window-clash")
+
+    @patch("agent_lab.tool_receipts.scripted_model")
+    def test_only_window_reaches_second_turn(self, model):
+        proposals = (Proposal("r2", "logs", '{"service":"api"}'), Proposal("r1", "status", '{"service":"api"}'))
+        model.return_value = DIGESTS["digest-guess"][1]
+        policy = Policies(event_blocks=Mock(return_value=PAIR), assemble_calls=Mock(return_value=proposals),
+                          admit_proposals=Mock(return_value=CALLS), pack_receipts=Mock(return_value=STATUS_ONLY),
+                          settle_receipts=Mock(return_value=(Outcome("r2", "ok", SLOW.text),
+                                                              Outcome("r1", "ok", FAST.text))),
+                          verify_digest=Mock(return_value=None))
+        self.assertEqual(play(policy, "digest-guess"), ("拒绝草稿，未发布引用",))
+        model.assert_called_once_with(wire(STATUS_ONLY), (LOG_CITE, STATUS_CITE))
+        policy.verify_digest.assert_called_once_with(STATUS_ONLY, model.return_value)
+        policy.verify_digest.return_value = model.return_value
+        with self.assertRaisesRegex(ValueError, "可见窗口"):
+            play(policy, "digest-guess")
+
+    def test_invalid_model_turn_skips_mailbox(self):
+        policy = Policies(event_blocks=Mock(return_value=PAIR), assemble_calls=Mock(side_effect=ValueError("cut")),
+                          admit_proposals=Mock(), settle_receipts=Mock(), verify_digest=Mock())
+        with self.assertRaisesRegex(ValueError, "cut"):
+            play(policy, "digest-ok")
+        policy.settle_receipts.assert_not_called()
+        policy.verify_digest.assert_not_called()
+
+    def test_approved_digest_uses_original_call_order(self):
+        proposals = (Proposal("r2", "logs", '{"service":"api"}'), Proposal("r1", "status", '{"service":"api"}'))
+        outcomes = (Outcome("r2", "ok", SLOW.text), Outcome("r1", "ok", FAST.text))
+        visible = (Message("r2", "ok", SLOW.text), Message("r1", "ok", FAST.text))
+        policy = Policies(event_blocks=Mock(return_value=PAIR), assemble_calls=Mock(return_value=proposals),
+                          admit_proposals=Mock(return_value=CALLS), settle_receipts=Mock(return_value=outcomes),
+                          pack_receipts=Mock(return_value=visible), verify_digest=Mock(return_value=(LOG_CITE, STATUS_CITE)))
+        self.assertEqual(play(policy, "digest-ok"), ("r2 [2] 连接超时", "r1 [0] 运行中"))
+        policy.verify_digest.assert_called_once_with(visible, (STATUS_CITE, LOG_CITE))

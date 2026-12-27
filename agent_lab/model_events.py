@@ -104,7 +104,7 @@ def sample(call):
     return f"{call.key} {call.target.service}/{call.target.tool} → {ANSWERS[call.target]}"
 
 
-def dispatch(policy, events, budget):
+def approved_calls(policy, events, budget):
     if policy.admit_proposals is None:
         raise ValueError("需要 LAB-239")
     proposals = assemble(policy, events)
@@ -117,7 +117,11 @@ def dispatch(policy, events, budget):
             raise ValueError("调用身份或权限不符")
     if len({c.target for c in calls}) != len(calls) or sum(PRICES[c.target] for c in calls) > budget:
         raise ValueError("调用重复或超出预算")
-    return tuple(sample(call) for call in calls)
+    return calls
+
+
+def dispatch(policy, events, budget):
+    return tuple(sample(call) for call in approved_calls(policy, events, budget))
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:

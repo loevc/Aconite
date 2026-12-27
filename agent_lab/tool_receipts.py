@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import json
 
-from .model_events import ANSWERS, LOG, STATUS, Call
+from .model_events import ANSWERS, LOG, PAIR, STATUS, Call, approved_calls
 from .runtime import Policies
 
 
@@ -66,6 +66,28 @@ CASES.update({name: (240, 241) for name in WINDOWS})
 CASES["window-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Citation:
+    key: str
+    state: str
+    start: int | None = None
+    quote: str | None = None
+
+
+STATUS_CITE = Citation("r1", "ok", 0, FAST.text)
+LOG_CITE = Citation("r2", "ok", 2, "连接超时")
+DIGESTS = {
+    "digest-ok": ("window-full", (STATUS_CITE, LOG_CITE)),
+    "digest-small": ("window-small", (Citation("r2", "omitted"), STATUS_CITE)),
+    "digest-guess": ("window-small", (LOG_CITE, STATUS_CITE)),
+    "digest-offset": ("window-full", (Citation("r2", "ok", 6, "连接超时"), STATUS_CITE)),
+    "digest-clash": ("window-clash", (STATUS_CITE, Citation("r2", "conflict"))),
+    "digest-missing": ("window-full", (STATUS_CITE,)),
+}
+CASES.update({name: (237, 238, 239, 240, 241, 242) for name in DIGESTS})
+CASES["digest-demo"] = ()
+
+
 def settle(policy, calls, records):
     if policy.settle_receipts is None:
         raise ValueError("需要 LAB-240")
@@ -93,7 +115,40 @@ def pack(policy, outcomes, limit):
     return messages
 
 
+def scripted_model(payload, draft):
+    # 用预录输出模拟模型，即使消息里没有足够证据，它也可能给出看似正确的引用。
+    if not json.loads(payload):
+        raise ValueError("缺少工具消息")
+    return draft
+
+
+def digest(policy, source, draft):
+    if policy.verify_digest is None:
+        raise ValueError("需要 LAB-242")
+    calls = approved_calls(policy, PAIR, 3)
+    if calls != CALLS:
+        raise ValueError("预录回执与批准的批次不匹配")
+    mailbox, limit = WINDOWS[source]
+    messages = pack(policy, settle(policy, calls, MAIL[mailbox]), limit)
+    proposed = scripted_model(wire(messages), draft)
+    accepted = policy.verify_digest(messages, proposed)
+    if accepted is None:
+        return ("拒绝草稿，未发布引用",)
+    if tuple(c.key for c in accepted) != tuple(m.key for m in messages) or set(accepted) != set(proposed):
+        raise ValueError("不能增删或改写引用")
+    lines = []
+    for m, c in zip(messages, accepted):
+        if c.state != m.state or (c.quote is not None and (m.text is None or c.quote not in m.text)):
+            raise ValueError("原文不在模型可见窗口内")
+        lines.append(f"{c.key} {c.state}" if c.quote is None else f"{c.key} [{c.start}] {c.quote}")
+    return tuple(lines)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "digest-demo":
+        return (wire(STATUS_ONLY).decode(), f"模型声称 r2 从索引 2 开始的原文是「{LOG_CITE.quote}」。")
+    if case in DIGESTS:
+        return digest(policy, *DIGESTS[case])
     if case == "window-demo":
         return tuple(f"{len(wire(items))} bytes {wire(items).decode()}" for items in (MINIMAL, STATUS_ONLY))
     if case in WINDOWS:

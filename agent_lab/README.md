@@ -260,6 +260,7 @@
 | 239 | [审核整批模型提案](lab239_admit_proposals.py) | 严格参数、授权交集与总价检查 |
 | 240 | [按批次结算工具回执](lab240_settle_receipts.py) | 跨轮编号复用、超时与冲突 |
 | 241 | [按字节预算组装工具消息](lab241_pack_receipts.py) | 保留全部调用状态，按顺序放入正文 |
+| 242 | [核验下一轮模型引用](lab242_verify_digest.py) | 可见窗口、逐字定位和整批拒绝 |
 
 ## 故障演练
 
@@ -1122,6 +1123,13 @@
 | window-floor | 240–241 | 只能容纳两个占位 |
 | window-short | 240–241 | 比占位版少一字节，预期拒绝 |
 | window-clash | 240–241 | 冲突不能被改写为省略 |
+| digest-demo | 无 | 检查模型声称引用的内容是否可见 |
+| digest-ok | 237–242 | 按调用顺序发布两条引用 |
+| digest-small | 237–242 | 保留日志省略状态与运行状态引用 |
+| digest-guess | 237–242 | 猜中被省略的日志也要拒绝 |
+| digest-offset | 237–242 | 混用字节偏移与字符位置 |
+| digest-clash | 237–242 | 报告冲突，不引用冲突正文 |
+| digest-missing | 237–242 | 缺少一个编号，整批拒绝 |
 
 ### 工具结果怎样进入下一轮对话
 
@@ -1130,6 +1138,10 @@
 
 运行 `python -m agent_lab practice window-demo`。窗口只衡量这一组工具消息的 UTF-8
 字节数，不代表模型的实际 token 数。比较 `window-small` 与 `window-clash` 的第一项。
+
+单练 242 前可运行 `python -m agent_lab practice digest-demo`。联调场景会从 237 的
+字节流开始，经过整批审核、回执结算、消息打包，最后核验第二轮预录草稿。
+比较 `digest-small` 和 `digest-guess`，两者的模型输入完全一样。拒绝草稿属于正常决策。
 
 ### 从模型事件流到工具调用
 
