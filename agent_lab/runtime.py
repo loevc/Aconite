@@ -166,6 +166,7 @@ class Policies:
     admit_write: Callable | None = None
     race_summary: Callable | None = None
     collect_slots: Callable | None = None
+    preflight_calls: Callable | None = None
 
 
 class SelectionStopped(Exception):

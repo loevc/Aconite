@@ -1,11 +1,25 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .multiplex import PARTS, STREAMS, Proposal, play
+from .dialogue import CALLS
+from .multiplex import COSTS, FOREIGN, PARTS, STREAMS, Proposal, play
 from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_entire_plan_checked_before_use(self):
+        proposals = (Proposal("c2", "raw1"), Proposal("c1", "raw2"))
+        hook = Mock(return_value=CALLS)
+        policy = Policies(collect_slots=Mock(return_value=proposals), preflight_calls=hook)
+        self.assertEqual(play(policy, "slots-ready"), ("c2 logs cost=2", "c1 disk cost=1"))
+        hook.assert_called_once_with(proposals, "db-a", COSTS, 3)
+        with self.assertRaises(ValueError):
+            play(policy, "slots-budget")
+        hook.return_value = CALLS[:1]
+        with self.assertRaises(ValueError):
+            play(policy, "slots-foreign")
+        self.assertEqual(tuple(policy.collect_slots.call_args.args[0]), FOREIGN)
+
     def test_demo_needs_no_hook(self):
         lines = play(Policies(), "slots-demo")
         self.assertEqual(lines[0], "slot=1 open disk-2")

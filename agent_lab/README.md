@@ -160,6 +160,7 @@
 | 143 | [控制原子回写](lab143_admit_write.py) | 版本检查与重复写入 |
 | 144 | [对比修复前后所有交错](lab144_race_summary.py) | 消除误读并保留正确命中 |
 | 145 | [拼接交错调用片段](lab145_collect_slots.py) | 多槽状态机与独立字节预算 |
+| 146 | [执行前检查整批调用](lab146_preflight_calls.py) | 主机授权、重复键和累计费用 |
 
 ## 故障演练
 
@@ -565,10 +566,15 @@
 | slots-full | 145 | disk 先关闭，最终按槽号输出 logs、disk |
 | slots-cut | 145 | 缺少最后一个 close，拒绝整轮 |
 | slots-late | 145 | 已关闭槽还有尾帧，拒绝整轮 |
+| slots-ready | 145、146 | 两条提议恰好用完 3 点预算 |
+| slots-budget | 145、146 | 只有 2 点预算，拒绝整批 |
+| slots-foreign | 145、146 | 第二条提议访问 db-b，拒绝整批 |
 
 ### 一轮模型提出多条调用
 
 先运行 `python -m agent_lab practice slots-demo`，按槽号手写两份参数。单练 `python -m agent_lab 145`，再用 `python -m agent_lab practice slots-full` 对照。slots-cut 和 slots-late 预期报错并以状态码 1 退出。本组使用自定义离线协议，单槽上限 64 字节。
+
+单练 `python -m agent_lab 146`。运行 `python -m agent_lab practice slots-ready`，再比较 slots-budget 和 slots-foreign。工单只允许访问 db-a，预检失败的两个场景都会以状态码 1 退出。
 
 ### 审核缓存的并发失效
 
