@@ -252,6 +252,7 @@ class Policies:
     scan_attempt: Callable | None = None
     audit_attempts: Callable | None = None
     grant_epochs: Callable | None = None
+    usable_notes: Callable | None = None
 
 
 class SelectionStopped(Exception):
