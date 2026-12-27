@@ -43,13 +43,53 @@ CASES = {name: (251,) for name in HISTORIES}
 CASES["forget-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Hit:
+    key: str
+    owner: Owner
+    refs: tuple[Change, ...]
+
+
+MIXED = Hit("summary-v1", LIN, (STYLE, LANG))
+FRESH = Hit("summary-v3", LIN, (AGAIN, LANG))
+LANGUAGE = Hit("lang", LIN, (LANG,))
+TABLE = Hit("table", LIN, (STYLE,))
+SHORT = Hit("short", LIN, (AGAIN,))
+FOREIGN = Hit("external", OTHER.owner, (OTHER,))
+INDEX = (FOREIGN, MIXED, FRESH, LANGUAGE, TABLE, SHORT)
+SEARCHES = {
+    "recall-original": ("forget-before", INDEX, 2),
+    "recall-forgotten": ("forget-late", INDEX, 2),
+    "recall-replaced": ("forget-again", INDEX, 2),
+    "recall-overlap": ("forget-before", (LANGUAGE, MIXED, TABLE), 2),
+    "recall-empty": ("forget-again", INDEX, 0),
+}
+CASES.update({name: (251, 252) for name in SEARCHES})
+
+
 def heads(policy, changes):
     if policy.memory_heads is None:
         raise ValueError("需要 LAB-251")
     return policy.memory_heads(LIN, changes)
 
 
+def select(policy, changes, hits, limit):
+    if policy.memory_hits is None:
+        raise ValueError("需要 LAB-252")
+    current = heads(policy, changes)
+    keys = policy.memory_hits(LIN, current.copy(), hits, limit)
+    local = {h.key for h in hits if h.owner == LIN}
+    if (not isinstance(keys, tuple) or len(keys) > limit or len(set(keys)) != len(keys)
+            or not set(keys) <= local):
+        raise ValueError("记忆编号重复、越界或超出数量限制")
+    return keys
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SEARCHES:
+        history, hits, limit = SEARCHES[case]
+        keys = select(policy, HISTORIES[history], hits, limit)
+        return ("selected=" + (",".join(keys) or "-"),)
     if case == "forget-demo":
         return ("用户：记住我偏好表格，用中文回答。", "用户：忘掉表格偏好。",
                 "副本：延迟送达第一条偏好。", "用户：以后请记住我喜欢短段落。")

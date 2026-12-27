@@ -272,6 +272,7 @@ class Policies:
     repair_allowance: Callable | None = None
     delivery_plan: Callable | None = None
     memory_heads: Callable | None = None
+    memory_hits: Callable | None = None
 
 
 class SelectionStopped(Exception):
