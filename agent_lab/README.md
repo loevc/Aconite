@@ -136,6 +136,7 @@
 | 119 | [推进工作线程时钟](lab119_tick.py) | 空闲跳时与超时计费 |
 | 120 | [统计工单等待时间](lab120_queue_stats.py) | 区分过期与执行失败 |
 | 121 | [撤销整张工单](lab121_prune_queue.py) | 排队过期与撤销的先后顺序 |
+| 122 | [写入前复查工单状态](lab122_publish_result.py) | 工具完成与上下文写入的时间差 |
 
 ## 故障演练
 
@@ -463,8 +464,14 @@
 | stop-before | 121 | 时刻 1 尚无撤销 |
 | stop-arrival | 121 | 时刻 2 撤销 A 的三个作业 |
 | stop-deadline | 121 | 时刻 4 撤销全部六项，包括同时到期的 b1 |
+| write-during | 122 | a1 在执行期间收到撤销，丢弃结果 |
+| write-gap | 122 | 工具完成后、写入前撤销，丢弃结果 |
+| write-tie | 122 | 写入与撤销同时发生，丢弃结果 |
+| write-after | 122 | 写入后才撤销，先前的 status 仍可见 |
 
 ### 工单撤销
+
+单练 `python -m agent_lab 122`，运行 `python -m agent_lab practice write-gap`。把撤销从时刻 5 移到 6 和 7，分别对照 write-tie 和 write-after。工具都在时刻 4 完成，写入固定在时刻 6。这里使用单线程离线回放，未模拟并发事务。
 
 单练 `python -m agent_lab 121`，比较 `python -m agent_lab practice stop-before`、stop-arrival 和 stop-deadline。三个快照沿用 [作业表](scheduler.py)，假设工作线程一直忙于其他任务。所有作业已登记，arrival 表示最早可执行时刻。
 

@@ -142,6 +142,7 @@ class Policies:
     tick: Callable | None = None
     queue_stats: Callable | None = None
     prune_queue: Callable | None = None
+    publish_result: Callable | None = None
 
 
 class SelectionStopped(Exception):
