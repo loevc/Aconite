@@ -219,6 +219,7 @@ class Policies:
     apply_advice: Callable | None = None
     bind_session: Callable | None = None
     resume_call: Callable | None = None
+    verify_disk: Callable | None = None
 
 
 class SelectionStopped(Exception):

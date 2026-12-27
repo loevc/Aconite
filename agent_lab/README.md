@@ -213,6 +213,7 @@
 | 196 | [处理乱序灰度建议](lab196_apply_advice.py) | 版本比对、重复投递与回滚记录 |
 | 197 | [跨轮恢复会话绑定](lab197_bind_session.py) | 稳定分桶与离线期间的回滚 |
 | 198 | [回滚后恢复工具调用](lab198_resume_call.py) | 在途等待、终态与避免重复发起 |
+| 199 | [核验模型的磁盘读数](lab199_verify_disk.py) | 跨轮重号、回执冲突和来源核对 |
 
 ## 故障演练
 
@@ -844,6 +845,17 @@
 | handover-done | 193–198 | 两个工具均已超时，返回 exhausted |
 | handover-sticky | 193–198 | 扩量后原有 old 会话仍先查 direct |
 | handover-start | 193–198 | 同桶新会话先查 mirror |
+| disk-draft-demo | 无 | 查看复用调用号的两轮读数与过期草稿 |
+| disk-grounded | 199 | 当前回合读到 42%，引用 direct 的 req-2 |
+| disk-stale | 199 | 模型误用上一轮的 100%，拒绝 |
+| disk-mixed | 199 | 数值正确但来源写成 mirror，拒绝 |
+| disk-ambiguous | 199 | 同轮同号对应不同读数，拒绝 |
+
+### 第 200 题综合演练
+
+先运行 `python -m agent_lab practice disk-draft-demo`。DB-7 上一轮和本轮都出现
+req-2，模型把旧值带进了新回答。199 只负责从已确认的工具证据里选出可引用的一条。
+答复格式由运行时控制，模型不能自行添加诊断结论。
 
 ### 灰度变化期间的多轮会话
 
