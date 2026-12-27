@@ -2,10 +2,43 @@ import unittest
 from unittest.mock import Mock, call
 
 from .runtime import Policies
-from .session_rollout import Binding, EXPAND, NEW, Release, START, STOP, play
+from .partial_logs import ORIGINAL, SWAP
+from .session_rollout import Binding, EXPAND, NEW, PENDING, Release, START, STOP, play
 
 
 class SessionRolloutTests(unittest.TestCase):
+    def test_rollback_keeps_pending_tool_visible(self):
+        def stop(batches):
+            next(batches)
+            next(batches)
+            return "rollback"
+
+        policy = Policies(trial_counts=Mock(return_value={}), adjusted_lift=Mock(return_value=None),
+                          rollout_gate=stop, apply_advice=Mock(return_value=Release(8, 0, 8)),
+                          bind_session=Mock(return_value=Binding("s1", "old", 8)),
+                          resume_call=Mock(return_value="wait"))
+        self.assertEqual(play(policy, "handover-wait"), ("rollback release=8 old@8", "next=wait"))
+        self.assertEqual(policy.trial_counts.call_count, 2)
+        policy.apply_advice.assert_called_once_with(START, STOP)
+        policy.bind_session.assert_called_once_with(Release(8, 0, 8), "s1", 10, NEW)
+        policy.resume_call.assert_called_once_with(ORIGINAL, (PENDING,))
+
+    def test_fresh_session_receives_new_order(self):
+        policy = Policies(rollout_gate=Mock(return_value="expand"),
+                          apply_advice=Mock(return_value=Release(8, 45, 0)),
+                          bind_session=Mock(return_value=Binding("s1", "new", 8)),
+                          resume_call=Mock(return_value="mirror"))
+        self.assertEqual(play(policy, "handover-start")[-1], "next=mirror")
+        policy.resume_call.assert_called_once_with(SWAP, ())
+
+    def test_simulator_blocks_duplicate_dispatch(self):
+        policy = Policies(rollout_gate=Mock(return_value="rollback"),
+                          apply_advice=Mock(return_value=Release(8, 0, 8)),
+                          bind_session=Mock(return_value=Binding("s1", "old", 8)),
+                          resume_call=Mock(return_value="mirror"))
+        with self.assertRaisesRegex(ValueError, "重复"):
+            play(policy, "handover-retry")
+
     def test_offline_session_only_sees_latest_release(self):
         current = Release(9, 25, 8)
         binder = Mock(return_value=Binding("s1", "old", 9))

@@ -218,6 +218,7 @@ class Policies:
     rollout_gate: Callable | None = None
     apply_advice: Callable | None = None
     bind_session: Callable | None = None
+    resume_call: Callable | None = None
 
 
 class SelectionStopped(Exception):

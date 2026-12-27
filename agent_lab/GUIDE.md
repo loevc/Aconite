@@ -56,6 +56,7 @@
 | 不完整调用日志 | 187–189 | 首选成功后没有再调用备用，如何判断交换顺序是否省钱？ |
 | 历史记录补查 | 190–192 | 哪些监测记录值得买，什么时候证据已经足够？ |
 | 灰度试运行 | 193–195 | 如果新策略总成功率上升，每类工单的表现也都变好了吗？ |
+| 会话与灰度回滚 | 196–198 | 离线会话错过回滚后，已经发出的工具调用如何继续？ |
 
 ## 从一次查询到多工单运行
 
@@ -89,6 +90,7 @@
 | [187](lab187_compatible_states.py) | partial-demo、gain-hit、gain-swap、gain-add | 从实际执行的前缀找出未知状态，再判断历史数据能否支持更换计划 |
 | [190](lab190_narrow_states.py) | archive-demo、pages-complete、inspect-early、inspect-short | 先用请求编号关联旁路记录，再比较提前停止与预算耗尽的结果 |
 | [193](lab193_trial_counts.py) | trial-demo、mix-demo、mix-even、rollout-harm | 追踪回退归属，按同一流量构成比较成功率，再判断是否继续试运行 |
+| [196](lab196_apply_advice.py) | release-demo、pin-missed、handover-wait、handover-retry | 分别追踪控制器版本、会话绑定版本和已发工具状态 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

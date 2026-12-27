@@ -212,6 +212,7 @@
 | 195 | [逐批判断是否扩大灰度](lab195_rollout_gate.py) | 连续达标、分层退步与及时停止 |
 | 196 | [处理乱序灰度建议](lab196_apply_advice.py) | 版本比对、重复投递与回滚记录 |
 | 197 | [跨轮恢复会话绑定](lab197_bind_session.py) | 稳定分桶与离线期间的回滚 |
+| 198 | [回滚后恢复工具调用](lab198_resume_call.py) | 在途等待、终态与避免重复发起 |
 
 ## 故障演练
 
@@ -837,6 +838,12 @@
 | pin-missed | 196–197 | 离线错过回滚，恢复时改绑 old@9 |
 | pin-reopened | 196–197 | 重新扩量后同桶新会话绑定 new@9 |
 | pin-edge | 196–197 | 占比 25% 时，25 号桶绑定 old@9 |
+| handover-wait | 193–198 | 回滚时 mirror 在途，等待结算 |
+| handover-success | 193–198 | mirror 已成功，直接 finish |
+| handover-retry | 193–198 | mirror 已确认超时，下一步 direct |
+| handover-done | 193–198 | 两个工具均已超时，返回 exhausted |
+| handover-sticky | 193–198 | 扩量后原有 old 会话仍先查 direct |
+| handover-start | 193–198 | 同桶新会话先查 mirror |
 
 ### 灰度变化期间的多轮会话
 
@@ -847,6 +854,12 @@
 197 运行 `python -m agent_lab practice pin-missed`，再比较 pin-reopened。
 两次模拟独立启动，都会看到版本 9、占比 25%、桶号 10。只有前一次带着
 版本 7 留下的绑定。输出中 @ 后的数字表示绑定生效时的版本。
+
+198 单练用 `python -m agent_lab 198`。联练用 `python -m agent_lab practice handover-wait`。
+193–195 产生建议，196 更新内存版本，197 决定会话顺序，198 给出下一步。
+前三个 handover 场景只改变 mirror 的状态，试着画出三条执行路径。
+本组只调整只读工具的优先级，假设权限、数据有效性和工具集合不变。
+模拟器只显示下一步，不发送请求。
 
 ### 换序后的灰度试运行
 
