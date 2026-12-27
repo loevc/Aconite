@@ -243,6 +243,7 @@ class Policies:
     reachable_counts: Callable | None = None
     explain_counts: Callable | None = None
     plan_at: Callable | None = None
+    scan_batch: Callable | None = None
 
 
 class SelectionStopped(Exception):
