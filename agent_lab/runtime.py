@@ -244,6 +244,7 @@ class Policies:
     explain_counts: Callable | None = None
     plan_at: Callable | None = None
     scan_batch: Callable | None = None
+    scan_decision: Callable | None = None
 
 
 class SelectionStopped(Exception):

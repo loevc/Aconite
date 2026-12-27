@@ -66,6 +66,7 @@
 | 多卷巡检 | 213–215 | 怎样共享采集请求，又让不同租户和卷的失败彼此隔离？ |
 | 巡检结果问答 | 216–218 | 少了一条采样，还能证明“至少一个”或“恰好一个”吗？ |
 | 共享写入额度 | 219–221 | 多个卷一起写入时，哪些写满数量真正可达？ |
+| 限额搜索 | 222–224 | 一次只能查两条，哪些结论可以立即发布？ |
 
 ## 从一次查询到多工单运行
 
@@ -108,6 +109,7 @@
 | [213](lab213_collector_batches.py) | fleet-demo、fleet-split、sample-clash、fleet-timeout | 对比批次顺序和任务顺序，追踪超时后每个卷的下一次采样 |
 | [216](lab216_risk_inventory.py) | inventory-demo、count-one、proof-demo、proof-extra | 从授权清单确定分母，再逐项隐藏引用检查结论 |
 | [219](lab219_reserve_write.py) | quota-demo、quota-copy、reach-gap、sparse-one、sparse-any | 推演整批复制，重放路径解释结论 |
+| [222](lab222_plan_at.py) | rank-demo、batch-resume、scan-pause、scan-split | 比较断点续查与正反例齐全时提前停止 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
