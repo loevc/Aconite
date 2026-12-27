@@ -205,6 +205,7 @@ class Policies:
     fallback_plan: Callable | None = None
     timed_report: Callable | None = None
     after_timeout: Callable | None = None
+    chain_forecast: Callable | None = None
 
 
 class SelectionStopped(Exception):

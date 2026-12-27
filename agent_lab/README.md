@@ -199,6 +199,7 @@
 | 182 | [安排备用工具](lab182_fallback_plan.py) | 成功概率、期望费用与最坏预算 |
 | 183 | [按时生成观测报告](lab183_timed_report.py) | 初判、超时切换、合并证据与复判 |
 | 184 | [超时后的成功率](lab184_after_timeout.py) | 联合观测与条件概率 |
+| 185 | [评估备用调用链](lab185_chain_forecast.py) | 可达分支、成功概率与期望费用 |
 
 ## 故障演练
 
@@ -766,6 +767,10 @@
 | outage-shared | 184 | direct 超时后，mirror 必失败 |
 | outage-reverse | 184 | shared 中 mirror 超时后 relay 成功率为 3/5 |
 | outage-impossible | 184 | split 中 direct 和 mirror 不可能同时超时 |
+| chain-split | 184–185 | direct → mirror → relay，必成功，期望费用 31/10 |
+| chain-shared | 184–185 | 同一顺序，成功率 9/10，期望费用 33/10 |
+| chain-cheap | 184–185 | shared 中 mirror → relay，成功率 4/5，期望费用 2 |
+| chain-reverse | 184–185 | shared 中 relay → mirror，成功率 4/5，期望费用 11/5 |
 
 ### 备用工具也依赖同一网关
 
@@ -773,6 +778,11 @@
 x4 表示同样的情况出现四次。两组的 direct、relay、mirror 单独成功率分别为
 90%、80%、50%，与 182 相同。每次请求只抽取一行，切换工具不重新抽取。
 圈出 direct 离线的行，预测两组中 mirror 的表现，再补 184。
+
+185 对照 `python -m agent_lab practice chain-split` 和 chain-shared。
+列出十次请求中每个工具实际启动的次数。split 中第三个工具根本不会启动，
+shared 中第三个工具会启动却帮不上忙。再对照 chain-cheap 和 chain-reverse，
+观察两项工具交换顺序后平均费用如何变化。
 
 ### 报告发出前的最后一次补查
 

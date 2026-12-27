@@ -28,6 +28,30 @@ PROBES = {
 }
 CASES = {case: (184,) for case in PROBES}
 CASES["outage-demo"] = ()
+CHAINS = {
+    "chain-split": ("split", ("direct", "mirror", "relay")),
+    "chain-shared": ("shared", ("direct", "mirror", "relay")),
+    "chain-cheap": ("shared", ("mirror", "relay")),
+    "chain-reverse": ("shared", ("relay", "mirror")),
+}
+CASES.update({case: (184, 185) for case in CHAINS})
+
+
+@dataclass(frozen=True)
+class Forecast:
+    success: Fraction
+    cost: Fraction
+
+
+def forecast(policy, profile, names):
+    if policy.chain_forecast is None:
+        raise ValueError("需要 LAB-185")
+
+    def lookup(missed, name):
+        return chance(policy, profile, missed, name)
+
+    costs = {route.name: route.cost for route in ROUTES}
+    return policy.chain_forecast(names, costs, lookup)
 
 
 def chance(policy, profile, missed, name):
@@ -43,6 +67,9 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if case == "outage-demo":
         return tuple(f"{key} x{w.weight} online={','.join(sorted(w.online)) or 'none'}"
                      for key, worlds in PROFILES.items() for w in worlds)
+    if case in CHAINS:
+        result = forecast(policy, *CHAINS[case])
+        return (f"success={result.success} expected_cost={result.cost}",)
     profile, missed, name = PROBES[case]
     value = chance(policy, profile, missed, name)
     return ("impossible history" if value is None else f"{name} success={value}",)
