@@ -29,6 +29,12 @@ CLAIMS = {
     "claim-repeat": Claim("U1", ("FULL", "FULL"), (1, 1)),
 }
 CASES.update({name: (109, 110, 111) for name in CLAIMS})
+SUFFIXES = {
+    "output-clean": ("，", "仅供排障"),
+    "output-split": ("，fixture", "-", "A"),
+    "output-two": ("，private-", "debug，synthetic-", "private-note"),
+}
+CASES.update({name: (109, 110, 111, 112) for name in SUFFIXES})
 
 
 def record(row, account):
@@ -69,6 +75,8 @@ def model_rows(policy, accounts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SUFFIXES:
+        return output(policy, case)
     if case in CLAIMS:
         return verify(policy, CLAIMS[case])
     if case in TICKETS:
@@ -98,3 +106,24 @@ def verify(policy, claim):
         raise ValueError("引用与事件码不符")
     positions = ",".join(map(str, claim.positions))
     return (f"{claim.actor} 本批事件 {'、'.join(codes)} [{positions}]",)
+
+
+def output(policy, case):
+    if policy.leaks is None:
+        raise ValueError("需要 LAB-112")
+    report = verify(policy, CLAIMS["claim-local"])
+    if report == ("claim=rejected",):
+        return report
+    # 仅模拟本地渲染器意外追加调试字段，任何片段都不能提前展示。
+    chunks = report + SUFFIXES[case]
+    private = {"account": ("fixture-A", "fixture-B"), "note": ("synthetic-private-note",),
+               "internal": ("private-debug",)}
+    hits = policy.leaks(chunks, private.copy())
+    if (not isinstance(hits, tuple) or any(type(k) is not str or k not in private for k in hits)
+            or hits != tuple(sorted(set(hits)))):
+        raise ValueError("只能返回排序去重的受限字段名")
+    if hits:
+        return ("blocked=" + ",".join(hits),)
+    if case != "output-clean":
+        raise ValueError("未拦截预置的泄漏样本")
+    return ("".join(chunks),)

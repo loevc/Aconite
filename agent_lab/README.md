@@ -126,6 +126,7 @@
 | 109 | [按需展示日志字段](lab109_expose.py) | 最小化投影与默认拒绝 |
 | 110 | [为一张工单生成局部别名](lab110_aliases.py) | 请求作用域与关联性 |
 | 111 | [核对同一别名的事件引用](lab111_evidence.py) | 多条证据的归属与顺序 |
+| 112 | [提交输出前检查跨片段泄漏](lab112_leaks.py) | 缓冲区检查与最小化告警 |
 
 ## 故障演练
 
@@ -424,8 +425,13 @@
 | claim-local | 109–111 | 第 1、3 行都属于 U1，支持两条事件 |
 | claim-mixed | 109–111 | 事件码正确，但第 2 行属于 U2 |
 | claim-repeat | 109–111 | 不能重复引用同一行来证明两次事件 |
+| output-clean | 109–112 | 核验通过，显示本地报告 |
+| output-split | 109–112 | 账号拆散在三个片段中，拦截并只返回字段名 |
+| output-two | 109–112 | 同时拦截调试字段和备注 |
 
 ### 日志脱敏与报告
+
+单练 `python -m agent_lab 112`，再比较 `python -m agent_lab practice output-clean`、output-split 和 output-two。模拟渲染器在引用核验后拼入额外片段。运行时保留整份短报告，等本地检查结束才展示。场景额外拦截已知错误样本，便于调试。精确子串检测可能误报，也不能识别改写内容，不能单独承担生产环境的数据保护。
 
 单练 `python -m agent_lab 111`，再比较 `python -m agent_lab practice claim-local`、claim-mixed 和 claim-repeat。核验只使用模型可见的字段，报告从通过核验的引用中提取事件码。注意引用顺序代表输入顺序，不能据此认定某个事件导致了另一个事件。
 

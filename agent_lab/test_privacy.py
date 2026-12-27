@@ -6,6 +6,29 @@ from .runtime import Policies
 
 
 class PrivacyTests(TestCase):
+    def test_final_output_is_buffered(self):
+        policy = Policies(expose=Mock(return_value=("service", "code")),
+                          aliases=Mock(return_value=(0, 1, 0)), evidence=Mock(return_value=True),
+                          leaks=Mock(side_effect=[(), ("account",), ("internal", "note")]))
+        self.assertEqual(play(policy, "output-clean"), ("U1 本批事件 FULL、ALERT [1,3]，仅供排障",))
+        self.assertEqual(play(policy, "output-split"), ("blocked=account",))
+        chunks, private = policy.leaks.call_args.args
+        self.assertIn(private["account"][0], "".join(chunks))
+        self.assertFalse(any(private["account"][0] in part for part in chunks))
+        self.assertEqual(play(policy, "output-two"), ("blocked=internal,note",))
+
+    def test_bad_detector_cannot_echo_private_fixture(self):
+        policy = Policies(expose=Mock(return_value=("service", "code")),
+                          aliases=Mock(return_value=(0, 1, 0)), evidence=Mock(return_value=True),
+                          leaks=Mock(side_effect=[(), ("fixture-A",)]))
+        for _ in range(2):
+            with self.assertRaises(ValueError) as error:
+                play(policy, "output-split")
+            self.assertNotIn("fixture-A", str(error.exception))
+        policy.evidence.return_value = False
+        self.assertEqual(play(policy, "output-clean"), ("claim=rejected",))
+        self.assertEqual(policy.leaks.call_count, 2)
+
     def test_claim_receives_only_projected_data(self):
         policy = Policies(expose=Mock(return_value=("service", "code")),
                           aliases=Mock(return_value=(0, 1, 0)), evidence=Mock(return_value=True))
