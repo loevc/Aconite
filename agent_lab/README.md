@@ -134,6 +134,7 @@
 | 117 | [找出每张工单的有效队首](lab117_heads.py) | 到达顺序和开始截止时间 |
 | 118 | [分配执行机会](lab118_fair.py) | 按权重比较历史服务时间 |
 | 119 | [推进工作线程时钟](lab119_tick.py) | 空闲跳时与超时计费 |
+| 120 | [统计工单等待时间](lab120_queue_stats.py) | 区分过期与执行失败 |
 
 ## 故障演练
 
@@ -456,14 +457,16 @@
 | worker-even | 117–119 | a1 结束时 b1 过期，最后 a3 在时刻 11 结束 |
 | worker-timeout | 117–119 | b2 超时仍占用 2 毫秒，b3 在时刻 6 开始 |
 | worker-idle | 117–119 | 跳到时刻 5，执行 b3 到时刻 7 |
+| queue-report | 120 | 独立快照中 B 没有发起调用，仍等待 3 毫秒 |
+| worker-report | 117–120 | 重跑超时场景，A 累计等待 16 毫秒，B 等待 6 毫秒 |
 
 ### 多工单调度
 
-单练 `python -m agent_lab 119`。运行 `python -m agent_lab practice worker-timeout`，和 worker-even 对照，找出哪一行变化。每次演练从零开始，等权调度，每项只调用一次离线工具。
+1. 单练 `python -m agent_lab 117`，比较 `python -m agent_lab practice queue-start`、queue-wait 和 queue-expire。三个场景独立查看同一份 [作业表](scheduler.py)，尚未发起调用。所有时间都是模拟毫秒，截止时间只约束何时能开始执行。
 
-单练 `python -m agent_lab 118`。用 `python -m agent_lab practice fair-even` 对照 fair-weight、fair-tie。三次都在时刻 3 选择，历史服务量来自前一批任务，A、B 分别已用 4、2 毫秒。
-
-单练 `python -m agent_lab 117`，比较 `python -m agent_lab practice queue-start`、queue-wait 和 queue-expire。三个场景独立查看同一份 [作业表](scheduler.py)，尚未发起调用。所有时间都是模拟毫秒，截止时间只约束何时能开始执行。
+2. 单练 `python -m agent_lab 118`。用 `python -m agent_lab practice fair-even` 对照 fair-weight、fair-tie。三次都在时刻 3 选择，历史服务量来自前一批任务，A、B 分别已用 4、2 毫秒。
+3. 单练 `python -m agent_lab 119`。运行 `python -m agent_lab practice worker-timeout`，和 worker-even 对照，找出哪一行变化。每次演练从零开始，等权调度，每项最多调用一次离线工具。
+4. 单练 `python -m agent_lab 120`，用 `python -m agent_lab practice queue-report` 检查零调用工单。最后运行 `python -m agent_lab practice worker-report`，逐行核对 B 的等待时间，解释为何失败和过期各有一条。
 
 ### 诊断耗时分析
 

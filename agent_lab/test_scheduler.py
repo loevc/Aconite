@@ -1,11 +1,28 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from .runtime import Policies
-from .scheduler import JOBS, play
+from .scheduler import JOBS, RUNS, Outcome, Totals, play
 
 
 class SchedulerTests(TestCase):
+    def test_report_keeps_expired_ticket(self):
+        policy = Policies(queue_stats=Mock(return_value={"B": Totals(0, 0, 1, 3), "A": Totals(1, 0, 0, 0)}))
+        self.assertEqual(play(policy, "queue-report"), ("A started=1 failed=0 expired=0 wait_ms=0",
+                                                       "B started=0 failed=0 expired=1 wait_ms=3"))
+        policy.queue_stats.assert_called_with((Outcome(JOBS[0], 0, True), Outcome(JOBS[2], None, False)))
+        policy.queue_stats.return_value = {"A": Totals(1, 0, 0, 0)}
+        with self.assertRaises(ValueError):
+            play(policy, "queue-report")
+
+    def test_worker_report_uses_live_outcomes(self):
+        rows = (Outcome(JOBS[3], 4, False),)
+        policy = Policies(queue_stats=Mock(return_value={"B": Totals(1, 1, 0, 2)}))
+        with patch("agent_lab.scheduler.simulate", return_value=(("trace",), rows)) as worker:
+            self.assertEqual(play(policy, "worker-report"), ("trace", "B started=1 failed=1 expired=0 wait_ms=2"))
+            worker.assert_called_once_with(policy, *RUNS["worker-timeout"])
+            policy.queue_stats.assert_called_once_with(rows)
+
     def test_idle_then_execute(self):
         policy = Policies(heads=Mock(side_effect=[(), ("b3",)]), fair=Mock(side_effect=[None, "b3"]),
                           tick=Mock(side_effect=[(5, {}), (7, {"B": 2})]))

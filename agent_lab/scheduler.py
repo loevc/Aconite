@@ -30,6 +30,7 @@ CASES.update({case: (117, 118) for case in SHARES})
 RUNS = {"worker-even": (JOBS, None), "worker-timeout": (JOBS, "b2"),
         "worker-idle": (JOBS[-1:], None)}
 CASES.update({case: (117, 118, 119) for case in RUNS})
+CASES.update({"queue-report": (120,), "worker-report": (117, 118, 119, 120)})
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,33 @@ def simulate(policy, jobs, timeout):
     return tuple(lines), tuple(outcomes)
 
 
+@dataclass(frozen=True)
+class Totals:
+    started: int
+    failed: int
+    expired: int
+    wait_ms: int
+
+
+def report(policy, outcomes):
+    if policy.queue_stats is None:
+        raise ValueError("需要 LAB-120")
+    totals = policy.queue_stats(outcomes)
+    if not isinstance(totals, dict) or set(totals) != {item.job.ticket for item in outcomes}:
+        raise ValueError("每张工单都需要统计")
+    if not all(isinstance(row, Totals) for row in totals.values()):
+        raise ValueError("统计值必须为 Totals")
+    return tuple(f"{ticket} started={row.started} failed={row.failed} "
+                 f"expired={row.expired} wait_ms={row.wait_ms}"
+                 for ticket, row in sorted(totals.items()))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "queue-report":
+        return report(policy, (Outcome(JOBS[0], 0, True), Outcome(JOBS[2], None, False)))
+    if case == "worker-report":
+        lines, outcomes = simulate(policy, *RUNS["worker-timeout"])
+        return lines + report(policy, outcomes)
     if case in RUNS:
         return simulate(policy, *RUNS[case])[0]
     if case in SHARES:

@@ -140,6 +140,7 @@ class Policies:
     heads: Callable | None = None
     fair: Callable | None = None
     tick: Callable | None = None
+    queue_stats: Callable | None = None
 
 
 class SelectionStopped(Exception):
