@@ -7,6 +7,64 @@ from .runtime import Policies
 
 
 class ContinuationTests(TestCase):
+    def test_empty_catalog_never_falls_back_to_old_tools(self):
+        spent = frozenset({"bind"})
+        waiting = Cursor(KNOWN, spent, 3, BIND)
+        ready = Cursor(KNOWN, spent, 3, None)
+
+        def resumed(cursor, settle, select, proceed):
+            self.assertEqual(settle(cursor), ready)
+            self.assertEqual(select(ready), ())
+            return proceed(KNOWN, (), 3)
+
+        def stopped(facts, available, budget, propose, invoke):
+            self.assertEqual(available, ())
+            self.assertIsNone(propose(facts, available, budget))
+            return facts
+
+        policy = Policies(resume_probes=resumed, replay_probes=Mock(side_effect=[waiting, ready]),
+                          reconcile_probe=Mock(return_value=EMPTY), refresh_probes=Mock(return_value=()),
+                          recheck_loop=stopped, residual_needs=Mock(return_value=()), cover_path=Mock(return_value=None))
+        self.assertEqual(play(policy, "resume-expensive"), ("依据不足，仍需复核。",))
+        policy.cover_path.assert_called_once_with((), (), 3)
+
+    def test_resume_hands_filtered_catalog_to_recheck_loop(self):
+        spent = frozenset({"bind"})
+        waiting = Cursor(KNOWN, spent, 3, BIND)
+        ready = Cursor(KNOWN, spent, 3, None)
+        tools = (CURRENT[3],)
+
+        def resumed(cursor, settle, select, proceed):
+            self.assertEqual(settle(cursor), ready)
+            self.assertEqual(select(ready), tools)
+            return proceed(KNOWN, tools, 3)
+
+        def loop(facts, available, budget, propose, invoke):
+            self.assertEqual((facts, available, budget), (KNOWN, tools, 3))
+            self.assertEqual(propose(facts, available, budget), ("snapshot",))
+            observed = invoke("snapshot")
+            self.assertEqual(propose(facts | observed, (), 0), ())
+            return facts | observed
+
+        policy = Policies(resume_probes=resumed, replay_probes=Mock(side_effect=[waiting, ready]),
+                          reconcile_probe=Mock(return_value=EMPTY), refresh_probes=Mock(return_value=tools),
+                          recheck_loop=loop, residual_needs=Mock(side_effect=[(frozenset({"disk-4"}),),
+                                                                             (frozenset(),)]),
+                          cover_path=Mock(side_effect=[("snapshot",), ()]))
+        lines = play(policy, "resume-snapshot")
+        self.assertEqual(lines[0], "snapshot received=disk-4,logs-1 balance=0")
+        self.assertIn("disk-4, logs-1", lines[1])
+
+    def test_pending_receipt_prevents_tool_selection(self):
+        def wait(cursor, settle, select, proceed):
+            self.assertEqual(settle(cursor), cursor)
+
+        policy = Policies(resume_probes=wait, replay_probes=Mock(return_value=Cursor(KNOWN, frozenset({"bind"}), 3, BIND)),
+                          reconcile_probe=Mock(return_value=None), refresh_probes=Mock(), recheck_loop=Mock())
+        self.assertEqual(play(policy, "resume-waiting"), ("waiting r1",))
+        policy.refresh_probes.assert_not_called()
+        policy.recheck_loop.assert_not_called()
+
     def test_replay_uses_old_prices_and_filter_uses_new_prices(self):
         cursor = Cursor(KNOWN, frozenset({"bind"}), 3, None)
         hook = Mock(return_value=(CURRENT[3],))

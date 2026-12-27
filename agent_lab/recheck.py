@@ -37,10 +37,10 @@ RUNS = {"recheck-bound": (KNOWN, 4, {}),
 CASES.update({case: (162, 163, 164) for case in RUNS})
 
 
-def run_recheck(policy, initial, budget, overrides):
+def run_recheck(policy, initial, budget, overrides, *, tools=TOOLS):
     if policy.recheck_loop is None:
         raise ValueError("需要 LAB-164")
-    known, remaining, balance = initial, TOOLS, budget
+    known, remaining, balance = initial, tools, budget
     trace = []
     pending = None
     finished = False
@@ -70,7 +70,7 @@ def run_recheck(policy, initial, budget, overrides):
         trace.append(f"{name} received={','.join(sorted(obtained)) or '-'} balance={balance}")
         return obtained
 
-    result = policy.recheck_loop(initial, TOOLS, budget, propose, invoke)
+    result = policy.recheck_loop(initial, tools, budget, propose, invoke)
     if not isinstance(result, frozenset) or result != known or not finished:
         raise ValueError("最终证据必须与实际调用记录一致")
     evidence = next((group for group in PATHS if group <= known), None)

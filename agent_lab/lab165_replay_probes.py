@@ -36,7 +36,7 @@ def check():
                    (other, Entry("2", "q", frozenset()), Entry("3", "q", None)),
                    (start, end, Entry("1", "q", None))):
         try:
-            solve(old, tools, 2, events)
+            solve(old, tools, 2 if events == (start, end, other) else 4, events)
         except ValueError:
             continue
         raise AssertionError(f"应拒绝 {events}")

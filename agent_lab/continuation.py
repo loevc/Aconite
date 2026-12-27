@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .recheck import KNOWN, TOOLS, Probe
+from .recheck import KNOWN, TOOLS, Probe, run_recheck
 from .runtime import Policies
 
 
@@ -39,6 +39,48 @@ ALL = frozenset().union(*(t.offers for t in CURRENT))
 CATALOGS = {"catalog-price": (CURRENT, ALL), "catalog-narrow": (TOOLS, frozenset({"disk-4"})),
             "catalog-closed": (CURRENT, frozenset({"disk-4"}))}
 CASES.update({case: (165, 167) for case in CATALOGS})
+RESUMES = {"resume-waiting": ("mail-wait", "catalog-price"),
+           "resume-confirmed": ("mail-bound", "catalog-price"),
+           "resume-snapshot": ("mail-empty", "catalog-price"),
+           "resume-expensive": ("mail-empty", "catalog-closed"),
+           "resume-disputed": ("mail-conflict", "catalog-price")}
+CASES.update({case: tuple(range(162, 169)) for case in RESUMES})
+
+
+def resume(policy, mail_case, catalog_case):
+    if policy.resume_probes is None:
+        raise ValueError("需要 LAB-168")
+    cursor = restore(policy, "cursor-open")
+    state = {}
+
+    def settle(current):
+        if current != cursor or "cursor" in state:
+            raise ValueError("只能核对原始在途请求一次")
+        state["cursor"] = reconcile(policy, current, MAIL[mail_case])
+        return state["cursor"]
+
+    def select(current):
+        if current != state.get("cursor") or current.pending or "tools" in state:
+            raise ValueError("只有完成对账后才能选择工具")
+        state["tools"] = refresh(policy, current, *CATALOGS[catalog_case])
+        return state["tools"]
+
+    def proceed(facts, tools, balance):
+        current = state.get("cursor")
+        if (current is None or "tools" not in state or "report" in state or
+                (facts, tools, balance) != (current.known, state["tools"], current.balance)):
+            raise ValueError("只能从最新核验状态继续一次")
+        state["report"] = run_recheck(policy, facts, balance, {}, tools=tools)
+        return state["report"]
+
+    output = policy.resume_probes(cursor, settle, select, proceed)
+    if "cursor" not in state:
+        raise ValueError("缺少在途请求核对")
+    if state["cursor"].pending is not None and output is None:
+        return ("waiting r1",)
+    if "report" not in state or output != state["report"]:
+        raise ValueError("请返回补查循环的原始报告")
+    return output
 
 
 def refresh(policy, cursor, catalog, allowed):
@@ -78,6 +120,8 @@ def restore(policy, case):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in RESUMES:
+        return resume(policy, *RESUMES[case])
     if case in CATALOGS:
         tools = refresh(policy, restore(policy, "cursor-empty"), *CATALOGS[case])
         return tuple(f"{tool.name} cost={tool.cost}" for tool in tools) or ("none",)

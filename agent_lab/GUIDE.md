@@ -46,6 +46,7 @@
 | 引用与报告 | 156–158 | 数据恢复成功后，哪些结论可以写进报告？ |
 | 证据更正 | 159–161 | 结论仍然成立时，是否需要更新报告引用？ |
 | 更正后补查 | 162–164 | 工具只返回部分证据，如何选择下一步？ |
+| 补查恢复 | 165–168 | 请求在途时中断，怎样避免重复调用或重复扣费？ |
 
 ## 从一次查询到多工单运行
 
@@ -69,6 +70,7 @@
 | [156](lab156_locate_quote.py) | excerpt-demo、source-mixed、report-restored、report-private | 核对字节位置、获准来源与报告条目，综合演练还需 153–155 |
 | [159](lab159_derive_claims.py) | derive-demo、proof-suspect、follow-recite、follow-withdraw | 标记每项判断依赖的证据，比较更新引用和撤回结论 |
 | [162](lab162_residual_needs.py) | needs-demo、cover-snapshot、recheck-switch、recheck-partial | 列出剩余路径，比较联合报价，按实际取得的证据重算计划 |
+| [165](lab165_replay_probes.py) | cursor-demo、mail-bound、catalog-price、resume-snapshot | 先核对回执，再刷新报价和权限，综合演练还需 162–164 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
