@@ -164,6 +164,7 @@ class Policies:
     interleave: Callable | None = None
     stale_steps: Callable | None = None
     admit_write: Callable | None = None
+    race_summary: Callable | None = None
 
 
 class SelectionStopped(Exception):

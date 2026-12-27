@@ -158,6 +158,7 @@
 | 141 | [枚举并发执行顺序](lab141_interleave.py) | 每个角色保留内部步骤顺序 |
 | 142 | [定位两种版本异常](lab142_stale_steps.py) | 区分缓存污染与实际误读 |
 | 143 | [控制原子回写](lab143_admit_write.py) | 版本检查与重复写入 |
+| 144 | [对比修复前后所有交错](lab144_race_summary.py) | 消除误读并保留正确命中 |
 
 ## 故障演练
 
@@ -556,6 +557,9 @@
 | guard-first | 143 | 首次写入版本 0，查询命中 |
 | guard-peer | 143 | S 写入版本 1，R 的旧结果不能覆盖它 |
 | guard-repeat | 143 | 两个线程读取同一版本，只写一次 |
+| race-one | 141–144 | 十二种顺序，修复 1 次误读，保留全部正确命中 |
+| race-two | 141–144 | 180 种顺序，修复 22 次误读，保留原有 46 次正确命中 |
+| race-block | 141、142、144 | 禁用所有回写，误读消失但损失 2 次正确命中 |
 
 ### 审核缓存的并发失效
 
@@ -566,6 +570,8 @@
 单练 `python -m agent_lab 142`，比较 `python -m agent_lab practice stale-hidden` 与 stale-seen。完成前两题后运行 stale-scan，把 Q 从 RURQ 的末尾挪到其他三个位置，检查污染和误读分别如何变化。
 
 单练 `python -m agent_lab 143`，运行 `python -m agent_lab practice guard-peer`。S 是第二个审核线程，与 R 共享缓存，各自保留读取时看到的版本。再运行 guard-repeat，比较两次 skip 的原因。
+
+单练 `python -m agent_lab 144`，再比较 `python -m agent_lab practice race-block`、race-one 和 race-two。每个顺序从空缓存分别回放旧版与新版。witness 是仍有异常或损失正确命中的最小字典序反例。演练只覆盖给定原子步骤的交错，未模拟真实线程的内存可见性。
 
 ### 缩减失败轨迹
 

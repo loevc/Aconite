@@ -15,6 +15,10 @@ CASES["stale-scan"] = (141, 142)
 GUARDS = {"guard-late": "RURQ", "guard-first": "RRQ", "guard-peer": "RUSSRQ",
           "guard-repeat": "RSSRQ"}
 CASES.update({case: (143,) for case in GUARDS})
+SWEEPS = {"race-one": COUNTS["weave-query"], "race-two": {"R": 2, "S": 2, "U": 1, "Q": 1},
+          "race-block": COUNTS["weave-query"]}
+CASES.update({case: (141, 142, 143, 144) for case in ("race-one", "race-two")})
+CASES["race-block"] = (141, 142, 144)
 
 
 @dataclass(frozen=True)
@@ -79,7 +83,51 @@ def observe(policy, frames):
     return found
 
 
+@dataclass(frozen=True)
+class RunResult:
+    stale_cache: int | None
+    stale_read: int | None
+    valid_hit: bool
+
+
+@dataclass(frozen=True)
+class Summary:
+    fixed: int
+    dirty: int
+    wrong: int
+    lost: int
+    witness: str | None
+
+
+def sweep(policy, case):
+    guard = policy.admit_write
+    if case == "race-block":
+        guard = reject_all
+    if guard is None:
+        raise ValueError("需要 LAB-143")
+    if policy.race_summary is None:
+        raise ValueError("需要 LAB-144")
+    orders = schedules(policy, SWEEPS[case])
+
+    def result(frames):
+        cached, served = observe(policy, frames)
+        return RunResult(cached, served, any(f.served == f.epoch for f in frames))
+
+    rows = tuple((order, result(replay(order)), result(replay(order, guard))) for order in orders)
+    stats = policy.race_summary(rows)
+    if not isinstance(stats, Summary) or (stats.witness is not None and stats.witness not in orders):
+        raise ValueError("需要 Summary 和可回放的反例")
+    return (f"orders={len(rows)} fixed={stats.fixed} dirty={stats.dirty} wrong={stats.wrong} "
+            f"lost={stats.lost} witness={stats.witness or '-'}",)
+
+
+def reject_all(captured, epoch, cached):
+    return False
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SWEEPS:
+        return sweep(policy, case)
     if case in GUARDS:
         if policy.admit_write is None:
             raise ValueError("需要 LAB-143")

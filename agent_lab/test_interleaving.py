@@ -1,11 +1,33 @@
+from itertools import permutations
 from unittest import TestCase
 from unittest.mock import Mock, call
 
-from .interleaving import Frame, play, replay
+from .interleaving import Frame, RunResult, Summary, play, replay
 from .runtime import Policies
 
 
 class InterleavingTests(TestCase):
+    def test_two_worker_baseline(self):
+        runs = [replay(order) for order in set(permutations("RRSSUQ"))]
+        self.assertEqual(len(runs), 180)
+        self.assertEqual(sum(any(f.served not in (None, f.epoch) for f in run) for run in runs), 22)
+        self.assertEqual(sum(any(f.served == f.epoch for f in run) for run in runs), 46)
+
+    def test_disabled_cache_loses_both_hits(self):
+        orders = tuple(sorted({"".join(p) for p in permutations("RRUQ")}))
+        summary = Mock(return_value=Summary(1, 0, 0, 2, "RRQU"))
+        observations = {"QRUR": (4, None), "RQUR": (4, None), "RUQR": (4, None), "RURQ": (3, 4)}
+        answers = [item for key in orders for item in (observations.get(key, (None, None)), (None, None))]
+        policy = Policies(interleave=Mock(return_value=orders), stale_steps=Mock(side_effect=answers),
+                          race_summary=summary)
+        self.assertEqual(play(policy, "race-block"),
+                         ("orders=12 fixed=1 dirty=0 wrong=0 lost=2 witness=RRQU",))
+        rows = summary.call_args.args[0]
+        self.assertEqual([k for k, old, new in rows if old.stale_read], ["RURQ"])
+        self.assertEqual([k for k, old, new in rows if old.valid_hit], ["RRQU", "URRQ"])
+        self.assertTrue(all(new == RunResult(None, None, False) for k, old, new in rows))
+        self.assertEqual(policy.stale_steps.call_count, 24)
+
     def test_independent_workers_preserve_newer_cache(self):
         guard = Mock(side_effect=[True, False])
         lines = play(Policies(admit_write=guard), "guard-peer")
