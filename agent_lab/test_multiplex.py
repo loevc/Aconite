@@ -2,11 +2,29 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from .dialogue import CALLS
-from .multiplex import COSTS, FOREIGN, PARTS, STREAMS, Proposal, play
+from .multiplex import COSTS, FOREIGN, PARTS, REQUESTS, STREAMS, Answer, Proposal, packets, play
 from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_partial_failure_is_visible_without_partial_text(self):
+        log, disk = REQUESTS
+        hook = Mock(return_value=(Answer(log, None, "timeout"), Answer(disk, "100%", None)))
+        lines = play(Policies(fold_packets=hook), "packets-timeout")
+        self.assertEqual(lines, ("logs-1 value=None error='timeout'", "disk-2 value='100%' error=None"))
+        self.assertEqual(hook.call_args.args[1][-1].kind, "error")
+        hook.return_value = (Answer(log, "partial", "timeout"), Answer(disk, "100%", None))
+        with self.assertRaises(ValueError):
+            play(Policies(fold_packets=hook), "packets-timeout")
+
+    def test_packets_have_distinct_faults(self):
+        ok = packets(REQUESTS, "ok")
+        self.assertEqual(ok[0], ok[-1])
+        self.assertEqual(packets(REQUESTS, "gap"), ok[:4])
+        conflict = packets(REQUESTS, "conflict")
+        self.assertEqual(conflict[-1].seq, ok[4].seq)
+        self.assertNotEqual(conflict[-1].text, ok[4].text)
+
     def test_entire_plan_checked_before_use(self):
         proposals = (Proposal("c2", "raw1"), Proposal("c1", "raw2"))
         hook = Mock(return_value=CALLS)

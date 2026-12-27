@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .dialogue import Call
-from .runtime import Policies
+from .runtime import Policies, SAMPLES
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,56 @@ PLANS = {"slots-ready": (PARTS, 3), "slots-budget": (PARTS, 2), "slots-foreign":
 CASES.update({case: (145, 146) for case in PLANS})
 
 
+@dataclass(frozen=True)
+class Packet:
+    key: str
+    seq: int
+    kind: str
+    text: str = ""
+
+
+@dataclass(frozen=True)
+class Answer:
+    call: Call
+    value: str | None
+    error: str | None
+
+
+REQUESTS = (Call("logs-1", "logs"), Call("disk-2", "disk"))
+FINISH = {"packets-ok": "ok", "packets-timeout": "timeout", "packets-gap": "gap",
+          "packets-conflict": "conflict"}
+CASES.update({case: (147,) for case in FINISH})
+
+
+def packets(calls, mode):
+    log, disk = calls
+    first = Packet(log.key, 0, "data", SAMPLES[log.tool][:3])
+    last = Packet(log.key, 1, "data", SAMPLES[log.tool][3:])
+    tail = (Packet(log.key, 2, "done"), last, first)
+    if mode == "timeout":
+        tail = (Packet(log.key, 1, "error", "timeout"),)
+    elif mode == "gap":
+        tail = (Packet(log.key, 2, "done"),)
+    elif mode == "conflict":
+        tail = (*tail, Packet(log.key, 1, "data", "changed"))
+    return (first, Packet(disk.key, 1, "done"), Packet(disk.key, 0, "data", SAMPLES[disk.tool]), *tail)
+
+
+def answers(policy, calls, stream):
+    if policy.fold_packets is None:
+        raise ValueError("需要 LAB-147")
+    items = policy.fold_packets(calls, stream)
+    if (not isinstance(items, tuple) or any(not isinstance(a, Answer) for a in items)
+            or tuple(a.call for a in items) != calls):
+        raise ValueError("必须按计划返回每个调用的终态")
+    for item in items:
+        if item.error is None and type(item.value) is str:
+            continue
+        if item.value is not None or type(item.error) is not str or not item.error:
+            raise ValueError("结果必须为成功值或错误码")
+    return items
+
+
 def plan(policy, parts, budget):
     if policy.preflight_calls is None:
         raise ValueError("需要 LAB-146")
@@ -55,6 +105,9 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in FINISH:
+        items = answers(policy, REQUESTS, packets(REQUESTS, FINISH[case]))
+        return tuple(f"{a.call.key} value={a.value!r} error={a.error!r}" for a in items)
     if case in PLANS:
         calls = plan(policy, *PLANS[case])
         return tuple(f"{c.key} {c.tool} cost={COSTS[c.tool]}" for c in calls)

@@ -161,6 +161,7 @@
 | 144 | [对比修复前后所有交错](lab144_race_summary.py) | 消除误读并保留正确命中 |
 | 145 | [拼接交错调用片段](lab145_collect_slots.py) | 多槽状态机与独立字节预算 |
 | 146 | [执行前检查整批调用](lab146_preflight_calls.py) | 主机授权、重复键和累计费用 |
+| 147 | [折叠乱序工具回包](lab147_fold_packets.py) | 序号去重、完整性与部分失败 |
 
 ## 故障演练
 
@@ -569,12 +570,18 @@
 | slots-ready | 145、146 | 两条提议恰好用完 3 点预算 |
 | slots-budget | 145、146 | 只有 2 点预算，拒绝整批 |
 | slots-foreign | 145、146 | 第二条提议访问 db-b，拒绝整批 |
+| packets-ok | 147 | 重复片段只拼一次，依次返回 no space、100% |
+| packets-timeout | 147 | 日志超时，丢弃半截内容，保留磁盘结果 |
+| packets-gap | 147 | 日志缺少序号 1，拒绝整轮 |
+| packets-conflict | 147 | 相同序号出现不同内容，拒绝整轮 |
 
 ### 一轮模型提出多条调用
 
 先运行 `python -m agent_lab practice slots-demo`，按槽号手写两份参数。单练 `python -m agent_lab 145`，再用 `python -m agent_lab practice slots-full` 对照。slots-cut 和 slots-late 预期报错并以状态码 1 退出。本组使用自定义离线协议，单槽上限 64 字节。
 
 单练 `python -m agent_lab 146`。运行 `python -m agent_lab practice slots-ready`，再比较 slots-budget 和 slots-foreign。工单只允许访问 db-a，预检失败的两个场景都会以状态码 1 退出。
+
+单练 `python -m agent_lab 147`。对照 `python -m agent_lab practice packets-timeout` 与 packets-gap。前者有明确失败末包，可以继续交给模型，后者传输不完整，应停止。packets-conflict 也应以状态码 1 退出。
 
 ### 审核缓存的并发失效
 
