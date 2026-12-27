@@ -1,11 +1,39 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from .reservation import play
+from .reservation import DONE, FAILED, FOREIGN, PENDING, play
 from .runtime import Policies
 
 
 class ReservationTests(TestCase):
+    @patch("agent_lab.reservation.run")
+    def test_recovery_reads_snapshot_without_reissuing(self, execute):
+        first = (FOREIGN, DONE)
+        for case, pages, complete, decision in (
+            ("recover-done", (first, (PENDING, DONE)), True, ("done", "no space")),
+            ("recover-partial", (first,), False, ("unknown", None)),
+            ("recover-clash", (first, (FAILED,)), True, ("conflict", None)),
+            ("recover-missing", ((FOREIGN, PENDING),), True, ("unknown", None)),
+        ):
+            with self.subTest(case=case):
+                policy = Policies(acquire=Mock(return_value=False), recover=Mock(return_value=decision))
+                trace = play(policy, case)
+                policy.recover.assert_called_once_with(("job", "r2", "logs"), pages, complete)
+                self.assertEqual(trace[:3], ("owner=A", "tools=", "reconcile"))
+                self.assertIn(f"status={decision[0]}", trace)
+                self.assertEqual("recovered=no space" in trace, case == "recover-done")
+        execute.assert_not_called()
+
+    @patch("agent_lab.reservation.run")
+    def test_reject_unsupported_recovery(self, execute):
+        for case, decision in (("recover-partial", ("done", "no space")),
+                               ("recover-clash", ("done", "no space")),
+                               ("recover-missing", ("done", "busy")),
+                               ("recover-done", ("unknown", "no space"))):
+            with self.assertRaises(ValueError):
+                play(Policies(acquire=Mock(return_value=False), recover=Mock(return_value=decision)), case)
+        execute.assert_not_called()
+
     def test_concurrent_connections_and_fixed_winner(self):
         for case, winner in (("reserve-race", "B"), ("reserve-mismatch", "A")):
             with self.subTest(case=case):

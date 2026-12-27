@@ -95,6 +95,7 @@
 | 80 | [选择接管后的有效响应](lab80_winner.py) | 迟到响应、批内去重与冲突 |
 | 81 | [跨批次处理重复动作](lab81_redelivery.py) | 调用前占位与结果未知 |
 | 82 | [并发争取工具调用权](lab82_acquire.py) | SQLite 原子占位和同名重启 |
+| 83 | [从分页回执恢复工具结果](lab83_recover.py) | 快照完整性与矛盾终态 |
 
 ## 故障演练
 
@@ -296,8 +297,14 @@
 | reserve-race | 82 | 两个执行器争取同一个请求，只有一方调用日志工具 |
 | reserve-mismatch | 82 | B 请求未登记的磁盘工具，只能由 A 获胜 |
 | reserve-restart | 82 | A 已占位，同名执行器重启也不能重发 |
+| recover-done | 82、83 | 两页一致，恢复 no space |
+| recover-partial | 82、83 | 第一页已有成功回执，未读完仍为 unknown |
+| recover-clash | 82、83 | 第二页出现失败终态，标记 conflict |
+| recover-missing | 82、83 | 只有其他任务成功，本任务仍为 unknown |
 
 ### 并发占位
+
+单练 `python -m agent_lab 83`，再比较 `python -m agent_lab practice recover-partial`、recover-done 和 recover-clash。三个场景有相同的第一页，试着解释第二页如何改变结论。recover-missing 还混入另一任务的同名请求。模拟器只读取固定回执快照，所有场景的 tools 行都应为空。
 
 单练 `python -m agent_lab 82`，再运行 `python -m agent_lab practice reserve-race`，对照 reserve-mismatch 和 reserve-restart。两个线程各自打开连接，在屏障处会合。第一种场景不规定赢家，核对 tools 行只有一次 logs。第三种场景预置旧占位来模拟重启，结果未知时转入对账。每次使用独立临时数据库，模拟器在两个线程结束并核验占位后才调用工具。此练习不保证跨进程崩溃后的恰好一次执行。
 

@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -10,6 +11,29 @@ from threading import Barrier
 from .runtime import Policies, run
 
 CASES = {name: (82,) for name in ("reserve-race", "reserve-mismatch", "reserve-restart")}
+
+
+@dataclass(frozen=True)
+class Receipt:
+    task: str
+    request: str
+    tool: str
+    status: str
+    value: str | None = None
+
+
+DONE = Receipt("job", "r2", "logs", "done", "no space")
+PENDING = Receipt("job", "r2", "logs", "pending")
+FAILED = Receipt("job", "r2", "logs", "failed")
+FOREIGN = Receipt("other", "r2", "logs", "done", "busy")
+# 同一快照的已读页，以及是否读完最后一页
+HISTORY = {
+    "recover-done": (((FOREIGN, DONE), (PENDING, DONE)), True),
+    "recover-partial": (((FOREIGN, DONE),), False),
+    "recover-clash": (((FOREIGN, DONE), (FAILED,)), True),
+    "recover-missing": (((FOREIGN, PENDING),), True),
+}
+CASES.update({case: (82, 83) for case in HISTORY})
 
 SCHEMA = """
 CREATE TABLE dispatch (
@@ -25,7 +49,7 @@ CREATE TABLE dispatch (
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     if policy.acquire is None:
         raise ValueError("需要 LAB-82")
-    previous = "A" if case == "reserve-restart" else None
+    previous = "A" if case == "reserve-restart" or case in HISTORY else None
     workers = (("A", "logs"), ("B", "disk" if case == "reserve-mismatch" else "logs"))
     ready = Barrier(2, timeout=5)
     with TemporaryDirectory() as folder:
@@ -55,6 +79,29 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if rows != [("job", "r2", "logs", owner)] or any(tool != "logs" for _, tool in winners):
         raise ValueError("占位与授权记录不符")
     if not winners:
-        return (f"owner={owner}", "tools=", "reconcile")
+        trace = (f"owner={owner}", "tools=", "reconcile")
+        if case in HISTORY:
+            if policy.recover is None:
+                raise ValueError("需要 LAB-83")
+            pages, complete = HISTORY[case]
+            key = rows[0][:3]
+            decision = policy.recover(key, pages, complete)
+            if not isinstance(decision, tuple) or len(decision) != 2:
+                raise ValueError("需要对账状态和值")
+            status, value = decision
+            if status == "done":
+                expected = Receipt(*key, "done", value)
+                if not complete or not isinstance(value, str) or not any(expected in page for page in pages):
+                    raise ValueError("恢复结果缺少完整快照或对应回执")
+                allowed = (Receipt(*key, "pending"), expected)
+                if any(r.task == key[0] and r.request == key[1] and r not in allowed
+                       for page in pages for r in page):
+                    raise ValueError("矛盾回执不能恢复为成功")
+            elif status not in ("unknown", "conflict", "failed") or value is not None:
+                raise ValueError("无效的对账结果")
+            trace += (f"pages={len(pages)} complete={complete}", f"status={status}")
+            if status == "done":
+                trace += (f"recovered={value}",)
+        return trace
     state = run(Policies(), select=lambda _: winners[0][1], limit=1)
     return (f"owner={owner}", "tools=" + ",".join(state.attempts))
