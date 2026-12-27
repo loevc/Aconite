@@ -227,6 +227,7 @@ class Policies:
     stable_tail: Callable | None = None
     growth_rates: Callable | None = None
     full_horizon: Callable | None = None
+    disk_risk: Callable | None = None
 
 
 class SelectionStopped(Exception):
