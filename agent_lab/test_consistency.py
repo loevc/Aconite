@@ -1,11 +1,24 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .consistency import BATCHES, TOOLS, play
+from .consistency import BATCHES, CACHES, FRESH, MIXED, NEW, TOOLS, play
 from .runtime import Policies
 
 
 class ConsistencyTests(TestCase):
+    def test_cache_inputs_and_display(self):
+        for case, kept, names in (("reuse-boot", FRESH[2:], "disk"),
+                                  ("reuse-duplicate", FRESH, "status,logs,disk"),
+                                  ("reuse-conflict", FRESH[:2], "status,logs")):
+            hook = Mock(return_value=kept)
+            self.assertEqual(play(Policies(reuse_reads=hook), case), ("reuse=" + names,))
+            hook.assert_called_once_with(TOOLS, CACHES[case], NEW)
+
+    def test_cache_guard(self):
+        for bad in (MIXED, FRESH, FRESH[2:] * 2):
+            with self.assertRaises(ValueError):
+                play(Policies(reuse_reads=Mock(return_value=bad)), "reuse-boot")
+
     def test_retry_uses_second_round_only(self):
         def two_rounds(tools, budget, fetch, judge):
             self.assertEqual((tools, budget), (TOOLS, 6))

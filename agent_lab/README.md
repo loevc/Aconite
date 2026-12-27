@@ -141,6 +141,7 @@
 | 124 | [核对三类耗时](lab124_reconcile_cost.py) | 计划、调用和写入记录的一致性 |
 | 125 | [检查诊断批次](lab125_batch_state.py) | 重启后修订号可能重复 |
 | 126 | [预算内重读整批](lab126_retry_batch.py) | 失败扣费与终止条件 |
+| 127 | [复用目标版本读数](lab127_reuse_reads.py) | 去重与同版本冲突 |
 
 ## 故障演练
 
@@ -483,6 +484,9 @@
 | read-retry | 125、126 | 6 点预算够读两批，只提交 boot2 的结果 |
 | read-tight | 125、126 | 5 点预算剩余 2 点，无法重读整批 |
 | read-unstable | 125、126 | 两轮都发生变化，耗尽预算仍无法判断 |
+| reuse-boot | 127 | 仅 disk 来自目标启动版本 |
+| reuse-duplicate | 127 | 相同副本合并，三项均可复用 |
+| reuse-conflict | 127 | 同版本出现两种磁盘读数，仅复用 status 和 logs |
 
 ### 诊断期间现场发生变化
 
@@ -491,6 +495,8 @@
 单练 `python -m agent_lab 125`，用 `python -m agent_lab practice read-reboot` 对照 read-change。模拟器假定所有相关更新都会改变版本，每项数据与版本一起读取。实际工具若不提供这种保证，需要另行确认一致性。
 
 单练 `python -m agent_lab 126`。比较 `python -m agent_lab practice read-retry`、read-tight 和 read-unstable，记录轮数、余额和最终提交的版本。每轮的三次读取各消耗一点。
+
+单练 `python -m agent_lab 127`，比较 `python -m agent_lab practice reuse-boot`、reuse-duplicate 和 reuse-conflict。目标版本由模拟器直接提供。缓存只在本次工单内使用。
 
 ### 工单撤销
 

@@ -40,6 +40,21 @@ FRESH = sample(NEW, NEW, NEW)
 RETRIES = {"read-retry": (6, (MIXED, FRESH)), "read-tight": (5, (MIXED,)),
            "read-unstable": (6, (BATCHES["read-change"], sample(EDIT, NEW, NEW)))}
 CASES.update({case: (125, 126) for case in RETRIES})
+CONFLICT = (*FRESH, Reading(NEW, Event("disk", "99%")))
+CACHES = {"reuse-boot": MIXED, "reuse-duplicate": (*FRESH, FRESH[0]), "reuse-conflict": CONFLICT}
+CASES.update({case: (127,) for case in CACHES})
+
+
+def reuse(policy, cache, target):
+    if policy.reuse_reads is None:
+        raise ValueError("需要 LAB-127")
+    kept = policy.reuse_reads(TOOLS, cache, target)
+    if not isinstance(kept, tuple) or any(r not in cache or r.version != target for r in kept):
+        raise ValueError("只能复用已有的目标版本读数")
+    names = tuple(r.event.tool for r in kept)
+    if names != tuple(t for t in TOOLS if t in names):
+        raise ValueError("请按工具顺序返回唯一读数")
+    return kept
 
 
 def describe(batch):
@@ -69,6 +84,9 @@ def retry(policy, budget, batches):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in CACHES:
+        kept = reuse(policy, CACHES[case], NEW)
+        return ("reuse=" + ",".join(r.event.tool for r in kept),)
     if case in RETRIES:
         return retry(policy, *RETRIES[case])
     if case == "read-demo":

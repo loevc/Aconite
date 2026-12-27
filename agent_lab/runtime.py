@@ -147,6 +147,7 @@ class Policies:
     reconcile_cost: Callable | None = None
     batch_state: Callable | None = None
     retry_batch: Callable | None = None
+    reuse_reads: Callable | None = None
 
 
 class SelectionStopped(Exception):
