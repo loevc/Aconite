@@ -172,6 +172,7 @@ class Policies:
     packet_gaps: Callable | None = None
     repair_packets: Callable | None = None
     repair_plan: Callable | None = None
+    revise_gaps: Callable | None = None
 
 
 class SelectionStopped(Exception):

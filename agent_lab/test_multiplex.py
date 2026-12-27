@@ -7,6 +7,32 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_late_copies_reduce_only_log_quota(self):
+        def scripted(key, spans, quota, fetch):
+            self.assertEqual(quota, 1)
+            return fetch(key, *spans[0])
+
+        items = (Answer(REQUESTS[0], "no space", None), Answer(REQUESTS[1], "100%", None))
+        policy = Policies(packet_gaps=Mock(side_effect=[((0, 1),), ((0, 2),)]),
+                          revise_gaps=Mock(return_value=((1, 2),)),
+                          repair_plan=Mock(return_value=(("logs-1", 1), ("disk-2", 1))),
+                          repair_packets=scripted, fold_packets=Mock(return_value=items))
+        self.assertEqual(play(policy, "repair-late"),
+                         ("archive_reads=2 tool_retries=0", "logs-1=no space", "disk-2=100%"))
+        policy.revise_gaps.assert_called_once_with(((0, 2),), (0, 0))
+        policy.repair_plan.assert_called_once_with(("logs-1", "disk-2"),
+                                                   {"logs-1": ((1, 2),), "disk-2": ((0, 1),)}, 2)
+        archive = packets(REQUESTS, "ok")
+        self.assertEqual(policy.fold_packets.call_args.args[1], tuple(archive[i] for i in (1, 3, 0, 5, 4, 2)))
+
+    def test_late_display_and_nonmaximal_interval_guard(self):
+        hook = Mock(side_effect=[((1, 2), (3, 4), (5, 6)), (), ((1, 2), (2, 3))])
+        policy = Policies(revise_gaps=hook)
+        self.assertEqual(play(policy, "late-middle"), ("missing=[1,2),[3,4),[5,6)",))
+        self.assertEqual(play(policy, "late-complete"), ("missing=none",))
+        with self.assertRaises(ValueError):
+            play(policy, "late-edges")
+
     def test_shared_budget_blocks_all_archive_reads(self):
         for case, disk in (("repair-over", ((0, 1),)), ("repair-wait", None)):
             policy = Policies(packet_gaps=Mock(side_effect=[disk, ((0, 2),)]),

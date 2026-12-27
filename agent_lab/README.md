@@ -166,6 +166,7 @@
 | 149 | [定位工具流缺包区间](lab149_packet_gaps.py) | 稀疏序号与按需补包 |
 | 150 | [在预算内从档案补包](lab150_repair_packets.py) | 逐段校验与完整交付 |
 | 151 | [分配多工具补包预算](lab151_repair_plan.py) | 先核算全批，再按调用分配 |
+| 152 | [扣除迟到的数据包](lab152_revise_gaps.py) | 区间分裂、重复到达和预算重算 |
 
 ## 故障演练
 
@@ -596,6 +597,10 @@
 | repair-all | 147、149–151 | 日志缺两包、磁盘缺一包，读两次档案后交付 |
 | repair-over | 147、149–151 | 全批预算只有两包，零次档案读取 |
 | repair-wait | 147、149–151 | 磁盘末包未到，暂缓全批补包 |
+| late-middle | 152 | 缺口 [1,6) 收到 2、4、2，剩下三个单包缺口 |
+| late-complete | 152 | 缺失的五个位置全部补齐 |
+| late-edges | 152 | 收到 0、1、5、6，剩下 [2,5) |
+| repair-late | 147、149–152 | 日志包 0 迟到两次，实际只节省一个配额，两点预算正好够用 |
 
 ### 只补缺失的工具回包
 
@@ -604,6 +609,8 @@
 单练 `python -m agent_lab 150`，再运行 `python -m agent_lab practice repair-both`。对照 repair-tight 和 repair-foreign，记录 archive_reads 与 tool_retries。这里预算按缺失数据包数量计算，档案重复返回的同一包只计一次。
 
 单练 `python -m agent_lab 151`。运行 `python -m agent_lab practice repair-all`，再对照 repair-over 和 repair-wait。这里两次调用共享一笔预算。先预测每次需要补多少个数据包，再核对档案读取次数。
+
+单练 `python -m agent_lab 152`，用 `python -m agent_lab practice late-middle` 检查重复包。再对照 repair-over 与 repair-late。两者预算都是两点，后者在分配预算前收到两个相同的日志包，最终仍需分别读取日志和磁盘档案。
 
 ### 一轮模型提出多条调用
 

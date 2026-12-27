@@ -64,9 +64,24 @@ REPAIRS = {"repair-both": (2, "ok"), "repair-tight": (1, "ok"),
 CASES.update({case: (147, 149, 150) for case in REPAIRS})
 SHARED = {"repair-all": (3, False), "repair-over": (2, False), "repair-wait": (3, True)}
 CASES.update({case: (147, 149, 150, 151) for case in SHARED})
+LATE = {"late-middle": (2, 4, 2), "late-complete": (5, 4, 1, 2, 3),
+        "late-edges": (0, 1, 5, 6)}
+CASES.update({case: (152,) for case in LATE})
+CASES["repair-late"] = (147, 149, 150, 151, 152)
 
 
-def shared_repair(policy, budget, missing_end):
+def revise(policy, spans, arrivals):
+    if policy.revise_gaps is None:
+        raise ValueError("需要 LAB-152")
+    remaining = policy.revise_gaps(spans, arrivals)
+    if (not isinstance(remaining, tuple) or any(not isinstance(s, tuple) or len(s) != 2
+            or any(type(i) is not int for i in s) or not 0 <= s[0] < s[1] for s in remaining)
+            or any(left[1] >= right[0] for left, right in zip(remaining, remaining[1:]))):
+        raise ValueError("需要按序排列、互不相邻的缺口区间")
+    return remaining
+
+
+def shared_repair(policy, budget, missing_end, late=False):
     if any(fn is None for fn in (policy.packet_gaps, policy.repair_plan,
                                  policy.repair_packets, policy.fold_packets)):
         raise ValueError("需要 LAB-147、149、150、151")
@@ -75,15 +90,22 @@ def shared_repair(policy, budget, missing_end):
                     not (missing_end and p.key == REQUESTS[1].key))
     keys = tuple(c.key for c in REQUESTS)
     gaps = {k: policy.packet_gaps(tuple(p for p in damaged if p.key == k)) for k in reversed(keys)}
+    if late:
+        arrivals = (archive[0], archive[-1])
+        gaps[keys[0]] = revise(policy, gaps[keys[0]], tuple(p.seq for p in arrivals))
+        damaged += arrivals
     plan_rows = policy.repair_plan(keys, gaps.copy(), budget)
     if plan_rows is None:
         return ("archive_reads=0 tool_retries=0", "stopped")
-    if missing_end or budget < 3 or plan_rows != ((keys[0], 2), (keys[1], 1)):
+    log_cost = 1 if late else 2
+    if missing_end or budget < log_cost + 1 or plan_rows != ((keys[0], log_cost), (keys[1], 1)):
         raise ValueError("整批补包计划未通过校验")
     restored, reads = [], []
     for key, quota in plan_rows:
+        offset = 1 if late and key == keys[0] else 0
+
         def fetch(request_key, start, end):
-            if request_key != key or (start, end) != (0, quota) or key in reads:
+            if request_key != key or (start, end) != (offset, offset + quota) or key in reads:
                 raise ValueError("档案请求与本次分配不符")
             reads.append(key)
             return tuple(p for p in archive if p.key == key and start <= p.seq < end)
@@ -91,7 +113,7 @@ def shared_repair(policy, budget, missing_end):
         items = policy.repair_packets(key, gaps[key], quota, fetch)
         if items is None:
             return (f"archive_reads={len(reads)} tool_retries=0", "stopped")
-        expected = tuple(sorted({p for p in archive if p.key == key and p.kind == "data"},
+        expected = tuple(sorted({p for p in archive if p.key == key and p.kind == "data" and p.seq >= offset},
                                 key=lambda p: p.seq))
         if key not in reads or items != expected:
             raise ValueError("补包与归档内容不一致")
@@ -263,6 +285,11 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in LATE:
+        remaining = revise(policy, ((1, 6),), LATE[case])
+        return ("missing=" + (",".join(f"[{a},{b})" for a, b in remaining) or "none"),)
+    if case == "repair-late":
+        return shared_repair(policy, 2, False, late=True)
     if case in SHARED:
         return shared_repair(policy, *SHARED[case])
     if case in REPAIRS:
