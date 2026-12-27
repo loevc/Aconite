@@ -9,6 +9,9 @@ from .runtime import Policies
 COUNTS = {"weave-two": {"R": 2, "U": 1}, "weave-query": {"R": 2, "U": 1, "Q": 1}}
 CASES = {case: (141,) for case in COUNTS}
 CASES["weave-demo"] = ()
+WATCH = {"stale-hidden": "RUQR", "stale-seen": "RURQ", "stale-clean": "RRQU"}
+CASES.update({case: (142,) for case in WATCH})
+CASES["stale-scan"] = (141, 142)
 
 
 @dataclass(frozen=True)
@@ -59,7 +62,24 @@ def schedules(policy, counts):
     return orders
 
 
+def observe(policy, frames):
+    if policy.stale_steps is None:
+        raise ValueError("需要 LAB-142")
+    found = policy.stale_steps(frames)
+    if (not isinstance(found, tuple) or len(found) != 2 or
+            any(i is not None and (type(i) is not int or not 1 <= i <= len(frames)) for i in found)):
+        raise ValueError("需要两个从 1 开始的步骤编号或 None")
+    return found
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in WATCH or case == "stale-scan":
+        orders = (WATCH[case],) if case in WATCH else schedules(policy, COUNTS["weave-query"])
+        lines = []
+        for order in orders:
+            cached, served = observe(policy, replay(order))
+            lines.append(f"{order} stale_cache={cached} stale_read={served}")
+        return tuple(lines)
     if case == "weave-demo":
         return tuple(f"{order} {f.action} epoch={f.epoch} cache={f.cached} served={f.served}"
                      for order in ("RRUQ", "RURQ") for f in replay(order))

@@ -156,6 +156,7 @@
 | 139 | [搜索全局最短复现轨迹](lab139_shortest_trace.py) | 按长度枚举与确定性决胜 |
 | 140 | [修复审核缓存键](lab140_review_key.py) | 同时验证错误隔离与正常复用 |
 | 141 | [枚举并发执行顺序](lab141_interleave.py) | 每个角色保留内部步骤顺序 |
+| 142 | [定位两种版本异常](lab142_stale_steps.py) | 区分缓存污染与实际误读 |
 
 ## 故障演练
 
@@ -546,12 +547,18 @@
 | weave-demo | 无 | 比较先回写后失效与先失效后回写 |
 | weave-two | 141 | 两次 R 和一次 U 共三种顺序 |
 | weave-query | 141 | 加入一次 Q，共十二种顺序 |
+| stale-hidden | 142 | RUQR 第四步缓存污染，查询发生在污染前 |
+| stale-seen | 142 | RURQ 第三步写入旧版，第四步读到旧版 |
+| stale-clean | 142 | RRQU 在失效前命中版本 0，结果正确 |
+| stale-scan | 141、142 | 十二种顺序中四种出现缓存污染，仅一种发生误读 |
 
 ### 审核缓存的并发失效
 
 先运行 `python -m agent_lab practice weave-demo`。同一张工单只有一个缓存槽，初始为空。R 第一步读取当前审核版本，第二步回写该版本的结果。U 将版本加一并清空缓存，Q 只查询缓存。epoch 是当前版本，cache 是存放的版本，served 是本步实际返回的版本，None 表示没有值。版本 0 有效。
 
 单练 `python -m agent_lab 141`，再用 `python -m agent_lab practice weave-query` 列出所有顺序。每个字符代表一个原子步骤。模拟器按顺序执行，不启动真实线程。
+
+单练 `python -m agent_lab 142`，比较 `python -m agent_lab practice stale-hidden` 与 stale-seen。完成前两题后运行 stale-scan，把 Q 从 RURQ 的末尾挪到其他三个位置，检查污染和误读分别如何变化。
 
 ### 缩减失败轨迹
 

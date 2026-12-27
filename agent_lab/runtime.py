@@ -162,6 +162,7 @@ class Policies:
     shortest_trace: Callable | None = None
     review_key: Callable | None = None
     interleave: Callable | None = None
+    stale_steps: Callable | None = None
 
 
 class SelectionStopped(Exception):

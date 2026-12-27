@@ -6,6 +6,19 @@ from .runtime import Policies
 
 
 class InterleavingTests(TestCase):
+    def test_observer_receives_full_history(self):
+        hook = Mock(side_effect=[(4, None), (3, 4), (None, None)])
+        for case, order, expected in (("stale-hidden", "RUQR", "4 stale_read=None"),
+                                      ("stale-seen", "RURQ", "3 stale_read=4"),
+                                      ("stale-clean", "RRQU", "None stale_read=None")):
+            self.assertEqual(play(Policies(stale_steps=hook), case), (f"{order} stale_cache={expected}",))
+            hook.assert_called_with(replay(order))
+
+    def test_impossible_step_rejected(self):
+        for bad in ((0, None), (None, 5), (True, 3), ()):
+            with self.assertRaises(ValueError):
+                play(Policies(stale_steps=Mock(return_value=bad)), "stale-seen")
+
     def test_race_reproduces_without_threads(self):
         self.assertEqual(replay("RURQ")[-1], Frame("lookup", 1, 0, 0))
         self.assertEqual(replay("RRUQ")[-1], Frame("lookup", 1, None, None))
