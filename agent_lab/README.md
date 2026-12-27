@@ -105,6 +105,7 @@
 | 90 | [用有噪声的探针更新判断](lab90_posterior.py) | 先验、误报与条件概率 |
 | 91 | [比较误判与人工复核的代价](lab91_risk.py) | 非对称损失与暂缓判断 |
 | 92 | [决定是否购买下一条观察](lab92_worth.py) | 信息价值与预期净收益 |
+| 93 | [识别同一次采样的多次转发](lab93_origins.py) | 证据来源与重复计数 |
 
 ## 故障演练
 
@@ -341,8 +342,14 @@
 | worth-confirm | 90–92 | 花 1 点补查，阳性后仍建议 storage |
 | worth-reverse | 90–92 | 同价补查，阴性后建议复核 |
 | worth-skip | 90–92 | 探针收费 2 点，跳过补查 |
+| signal-mirror | 90、91、93 | 同一采样转发两次，后验仍为 4/5 |
+| signal-second | 90、91、93 | 两次独立阳性，后验升至 16/17 |
+| signal-conflict | 90、91、93 | 同一采样出现相反读数，停止更新 |
+| signal-opposite | 90、91、93 | 两次独立采样一正一负，后验回到 1/2 |
 
 ### 不确定性与补查
+
+单练 `python -m agent_lab 93`，比较 `python -m agent_lab practice signal-mirror` 和 signal-second，两个渠道的告警看起来一样，只有原始采样 ID 不同。再比较 signal-conflict 和 signal-opposite。两者最后都建议复核，前者是数据冲突，后者是有效观测互相抵消。
 
 单练 `python -m agent_lab 92`，比较 `python -m agent_lab practice worth-confirm`、worth-reverse 和 worth-skip。第一次阳性后 storage 概率为 4/5。给定真实原因，第二个探针独立测量，命中率 9/10，误报率 1/10。运行时先预测两种结果的损失，再由 LAB-92 决定是否读取模拟值。末行 loss 是决策的条件期望损失，未加已经支付的检查费。
 

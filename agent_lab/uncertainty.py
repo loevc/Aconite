@@ -33,6 +33,24 @@ CHECKS = {"worth-confirm": (1, True), "worth-reverse": (1, False), "worth-skip":
 CASES.update({case: (90, 91, 92) for case in CHECKS})
 
 
+@dataclass(frozen=True)
+class Signal:
+    channel: str
+    origin: str
+    sensor: Sensor
+    positive: bool
+
+
+FIRST = Signal("dashboard", "sample-a", DISK, True)
+STREAMS = {
+    "signal-mirror": (FIRST, Signal("alert", "sample-a", DISK, True)),
+    "signal-second": (FIRST, Signal("alert", "sample-b", DISK, True)),
+    "signal-conflict": (FIRST, Signal("alert", "sample-a", DISK, False)),
+    "signal-opposite": (FIRST, Signal("alert", "sample-b", DISK, False)),
+}
+CASES.update({case: (90, 91, 93) for case in STREAMS})
+
+
 def decision(policy, belief, loss):
     if policy.risk is None:
         raise ValueError("需要 LAB-91")
@@ -52,6 +70,8 @@ def update(policy, prior, sensor, positive):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in STREAMS:
+        return combine(policy, STREAMS[case])
     prior = Fraction(1, 10) if case == "belief-rare" else Fraction(1, 2)
     positive = case != "belief-clear"
     belief = update(policy, prior, DISK, positive)
@@ -63,6 +83,26 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         action, cost = decision(policy, belief, LOSSES[case])
         trace += (f"action={action} loss={cost}",)
     return trace
+
+
+def combine(policy, signals):
+    if policy.origins is None:
+        raise ValueError("需要 LAB-93")
+    try:
+        indices = policy.origins(signals)
+    except ValueError:
+        return ("signals=conflict", "action=review")
+    if not isinstance(indices, tuple) or any(type(i) is not int or not 0 <= i < len(signals) for i in indices):
+        raise ValueError("无效的测量下标")
+    selected = tuple(signals[i] for i in indices)
+    if len({s.origin for s in selected}) != len(selected):
+        raise ValueError("同一测量被重复计入")
+    belief = Fraction(1, 2)
+    for signal in selected:
+        belief = update(policy, belief, signal.sensor, signal.positive)
+    action, loss = decision(policy, belief, DEFAULT)
+    return ("origins=" + ",".join(s.origin for s in selected),
+            f"storage={belief}", f"action={action} loss={loss}")
 
 
 def consider(policy, belief, price, read):

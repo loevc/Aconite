@@ -7,6 +7,27 @@ from .uncertainty import DISK, LOSSES, consider, play
 
 
 class UncertaintyTests(TestCase):
+    def test_transmission_count_is_not_sample_count(self):
+        f = Fraction
+        for case, indices, values in (("signal-mirror", (0,), [f(4, 5)]),
+                                      ("signal-second", (0, 1), [f(4, 5), f(16, 17)]),
+                                      ("signal-opposite", (0, 1), [f(4, 5), f(1, 2)])):
+            policy = Policies(origins=Mock(return_value=indices), posterior=Mock(side_effect=values),
+                              risk=Mock(return_value=("review", f(3))))
+            self.assertEqual(play(policy, case)[1], f"storage={values[-1]}")
+            self.assertEqual(policy.posterior.call_count, len(indices))
+            if len(indices) == 2:
+                policy.posterior.assert_called_with(f(4, 5), DISK, case == "signal-second")
+
+    def test_conflict_and_duplicate_do_not_update_belief(self):
+        policy = Policies(origins=Mock(side_effect=ValueError), posterior=Mock(), risk=Mock())
+        self.assertEqual(play(policy, "signal-conflict"), ("signals=conflict", "action=review"))
+        policy.origins = Mock(return_value=(0, 1))
+        with self.assertRaisesRegex(ValueError, "重复"):
+            play(policy, "signal-mirror")
+        policy.posterior.assert_not_called()
+        policy.risk.assert_not_called()
+
     def test_prospective_risk_does_not_require_reading_the_probe(self):
         f = Fraction
         for check, signal, expected in ((False, True, "storage"), (True, False, "review"),
