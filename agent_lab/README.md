@@ -131,6 +131,7 @@
 | 114 | [统计各并发度的持续时间](lab114_concurrency.py) | 扫描线与累计工作量 |
 | 115 | [定位报告生成的关键路径](lab115_critical.py) | 依赖图、排队等待与并行汇合 |
 | 116 | [在预算内选择优化组合](lab116_optimize.py) | 重新测量与瓶颈转移 |
+| 117 | [找出每张工单的有效队首](lab117_heads.py) | 到达顺序和开始截止时间 |
 
 ## 故障演练
 
@@ -444,6 +445,13 @@
 | tune-two | 115、116 | 两点缩短磁盘等待，报告用时 24 毫秒 |
 | tune-four | 115、116 | 四点同时优化日志和磁盘等待，用时 22 毫秒 |
 | tune-five | 115、116 | 两种组合都能达到 22 毫秒，优先花四点 |
+| queue-start | 117 | 时刻 0 只有 A 可参与调度 |
+| queue-wait | 117 | 时刻 3 的队首是 a1、b1 |
+| queue-expire | 117 | 时刻 4 的 b1 过期，b2 接替 |
+
+### 多工单调度
+
+单练 `python -m agent_lab 117`，比较 `python -m agent_lab practice queue-start`、queue-wait 和 queue-expire。三个场景独立查看同一份 [作业表](scheduler.py)，尚未发起调用。所有时间都是模拟毫秒，截止时间只约束何时能开始执行。
 
 ### 诊断耗时分析
 
