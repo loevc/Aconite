@@ -192,6 +192,7 @@ class Policies:
     schema_refs: Callable | None = None
     menu_score: Callable | None = None
     select_menu: Callable | None = None
+    schema_drift: Callable | None = None
 
 
 class SelectionStopped(Exception):

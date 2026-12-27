@@ -186,6 +186,7 @@
 | 169 | [压缩共享参数定义](lab169_schema_refs.py) | 传递引用、去重与可达性 |
 | 170 | [评估单工具故障的影响](lab170_menu_score.py) | 按目标计分与能力重叠 |
 | 171 | [选择满足故障保障的工具目录](lab171_select_menu.py) | 联合测量、双重约束与稳定决胜 |
+| 172 | [定位工具定义变更](lab172_schema_drift.py) | 反向依赖、环与缺失定义 |
 
 ## 故障演练
 
@@ -698,6 +699,17 @@
 | menu-tight | 169–171 | 201 字节，最差至少 4 分，无可行目录 |
 | menu-redundant | 169–171 | 220 字节，最差至少 12 分，选择 disk、logs、snapshot |
 | menu-full | 169–171 | 239 字节可放入全部工具，正常 14 分，最差 12 分 |
+| drift-demo | 无 | 对照模型看过的定义和当前定义 |
+| drift-window | 172 | 时间窗单位变化影响 logs、snapshot |
+| drift-host | 172 | 主机标识变化影响四个工具 |
+| drift-unused | 172 | 新增无引用的备注不影响调用 |
+| drift-missing | 172 | 删除磁盘卷定义影响 disk、snapshot |
+
+### 工具目录变更
+
+运行 `python -m agent_lab practice drift-demo`，从 snapshot 沿两条路径画到 host。
+先预测只改时间窗时还可以使用哪些工具，再补 172。这里把说明文字也视为模型契约的一部分。
+即使 JSON 类型没变，模型也可能按旧单位填写参数。
 
 ### 模型上下文里的工具目录
 
