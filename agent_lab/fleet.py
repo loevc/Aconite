@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass, replace
 
-from .disk_alarm import SAFE, SOON, Wake
+from .disk_alarm import Alarm, SAFE, SOON, STEADY, Wake
 from .disk_horizon import Horizon
-from .patrol import A, B, FRESH, OLD, Timer, due
+from .patrol import A, B, FRESH, OLD, RECOVERING, Timer, describe, due, evaluate, failed
 from .runtime import Policies
 
 
@@ -48,6 +48,13 @@ PACKETS = {
     "sample-foreign": (replace(ACK_A, endpoint=ROUTES["c"]), replace(ACK_B, volume="e")),
 }
 CASES.update({case: (214,) for case in PACKETS})
+TICKS = {
+    "fleet-conflict": (15, "sample-clash"),
+    "fleet-missing": (15, "sample-partial"),
+    "fleet-timeout": (15, "timeout"),
+    "fleet-cached": (14, "sample-reverse"),
+}
+CASES.update({case: tuple(range(207, 216)) for case in TICKS})
 
 
 def match(policy, key, group, packets):
@@ -61,6 +68,10 @@ def match(policy, key, group, packets):
 
 def batches(policy, now, limit):
     timers = due(policy, QUEUE, GENERATIONS, now)
+    return partition(policy, timers, limit)
+
+
+def partition(policy, timers, limit):
     if policy.collector_batches is None:
         raise ValueError("需要 LAB-213")
     groups = policy.collector_batches(timers, ROUTES.copy(), limit)
@@ -74,7 +85,52 @@ def batches(policy, now, limit):
     return groups
 
 
+def run_tick(policy, now, mode):
+    if policy.fleet_tick is None:
+        raise ValueError("需要 LAB-215")
+    if policy.patrol_step is None:
+        raise ValueError("需要 LAB-212")
+    timers = due(policy, QUEUE, GENERATIONS, now)
+    groups = partition(policy, timers, 2)
+    pending = list(groups)
+    trace = []
+    steps = []
+
+    def collect(group):
+        if not pending or group != pending[0]:
+            raise ValueError("未按计划读取批次")
+        pending.pop(0)
+        key = f"q{len(groups) - len(pending)}"
+        trace.append(f"{key} volumes={','.join(t.volume for t in group)}")
+        if key == "q1":
+            if mode == "timeout":
+                raise TimeoutError("east 超时")
+            packets = PACKETS[mode]
+        else:
+            packets = tuple(Packet(key, ROUTES[t.volume], t.volume, t.generation, SAFE) for t in group)
+        return match(policy, key, group, packets)
+
+    def advance(timer, span):
+        if pending or len(steps) >= len(timers) or timers[len(steps)] != timer:
+            raise ValueError("必须在收齐批次后按原任务顺序推进")
+        alarm = RECOVERING if timer.volume == "a" else Alarm(False, 0, 12)
+        failures = 2 if timer.volume == "b" else 0
+        step = policy.patrol_step(
+            Wake(now, timer.wake.action), STEADY, alarm.last_sample, lambda: span,
+            lambda value, at: evaluate(policy, alarm, value, at, now),
+            lambda: failed(policy, alarm, failures, now))
+        steps.append(step)
+        return step
+
+    results = policy.fleet_tick(timers, groups, collect, advance)
+    if pending or len(steps) != len(timers) or results != tuple(steps):
+        raise ValueError("巡检结果遗漏或顺序不符")
+    return (*trace, *(f"{t.volume} {describe(s)}" for t, s in zip(timers, results)))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in TICKS:
+        return run_tick(policy, *TICKS[case])
     if case in PACKETS:
         results = match(policy, "q1", (B, FRESH), PACKETS[case])
         return tuple(f"{key}={span if span is not None else 'failed'}" for key, span in results.items())

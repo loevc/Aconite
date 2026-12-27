@@ -235,6 +235,7 @@ class Policies:
     patrol_step: Callable | None = None
     collector_batches: Callable | None = None
     match_samples: Callable | None = None
+    fleet_tick: Callable | None = None
 
 
 class SelectionStopped(Exception):

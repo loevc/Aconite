@@ -233,6 +233,7 @@
 | 212 | [执行一次磁盘巡检](lab212_patrol_step.py) | 复评、采样、失败与跨轮状态 |
 | 213 | [按采集范围组批](lab213_collector_batches.py) | 租户隔离、批量上限与顺序 |
 | 214 | [核对采集器的部分回包](lab214_match_samples.py) | 复合键、乱序与单卷冲突 |
+| 215 | [编排一轮多卷巡检](lab215_fleet_tick.py) | 批次超时隔离与按原序回填 |
 
 ## 故障演练
 
@@ -956,6 +957,10 @@
 | sample-partial | 214 | b 成功，a 只有旧批次与旧代次回包 |
 | sample-clash | 214 | b 的成功与失败冲突，a 保留有效预测 |
 | sample-foreign | 214 | 租户不符或卷未请求，两条都忽略 |
+| fleet-conflict | 207–215 | b 冲突触发 degraded，a 成功解除告警 |
+| fleet-missing | 207–215 | b 开启告警，a 缺失并在 t=16 重试 |
+| fleet-timeout | 207–215 | 首批超时，c、d 仍收到有效读数 |
+| fleet-cached | 207–215 | t=14 的 a 只复评缓存，不消费采样回包 |
 
 ### 多卷巡检与部分失败
 
@@ -966,6 +971,11 @@
 214 运行 `python -m agent_lab practice sample-clash`。沿着 b 的三个回包观察，
 最后一个成功包是重放。a 的预测中两个时间都为空，表示在给定假设下不会写满，
 这条回执仍然有效。
+
+215 用 `python -m agent_lab 215` 单练。完成 207–215 后运行
+`python -m agent_lab practice fleet-timeout`，对照 fleet-conflict。a 已有一次恢复确认，
+b 已连续失败两次。前三个联练场景在 t=15 执行，b 虽然在 t=13 到期，
+其失败退避从实际执行时间起算。模拟器只推进一轮，采集使用预录数据。
 
 ### 用虚拟时钟驱动巡检
 
