@@ -28,6 +28,9 @@ DEFAULT = Loss(10, 10, 3)
 LOSSES = {"risk-normal": DEFAULT, "risk-cautious": Loss(20, 10, 3),
           "risk-tie": Loss(15, 10, 3)}
 CASES.update({case: (90, 91) for case in LOSSES})
+VERIFY = Sensor("verify", Fraction(9, 10), Fraction(1, 10))
+CHECKS = {"worth-confirm": (1, True), "worth-reverse": (1, False), "worth-skip": (2, False)}
+CASES.update({case: (90, 91, 92) for case in CHECKS})
 
 
 def decision(policy, belief, loss):
@@ -53,7 +56,35 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     positive = case != "belief-clear"
     belief = update(policy, prior, DISK, positive)
     trace = (f"prior={prior} disk_full={positive}", f"storage={belief} quota={1 - belief}")
-    if case in LOSSES:
+    if case in CHECKS:
+        price, sample = CHECKS[case]
+        trace += consider(policy, belief, price, lambda: sample)
+    elif case in LOSSES:
         action, cost = decision(policy, belief, LOSSES[case])
         trace += (f"action={action} loss={cost}",)
     return trace
+
+
+def consider(policy, belief, price, read):
+    if policy.worth is None:
+        raise ValueError("需要 LAB-92")
+    initial, loss = decision(policy, belief, DEFAULT)
+    # 给定真实原因，两次测量相互独立。先评估两条可能路径，不读取现场。
+    p = belief * VERIFY.hit + (1 - belief) * VERIFY.false_alarm
+    paths = {}
+    for signal, probability in ((True, p), (False, 1 - p)):
+        if probability:
+            revised = update(policy, belief, VERIFY, signal)
+            paths[signal] = decision(policy, revised, DEFAULT)
+    branches = tuple((weight, paths[s][1]) for s, weight in ((True, p), (False, 1 - p)) if weight)
+    check = policy.worth(loss, price, branches)
+    if type(check) is not bool:
+        raise ValueError("补查决策必须为布尔值")
+    trace = (f"current={initial} loss={loss} price={price}",)
+    if not check:
+        return trace + ("verify=skipped", f"action={initial} loss={loss}")
+    signal = read()
+    if signal not in paths:
+        raise ValueError("观测与预测分布不符")
+    action, revised_loss = paths[signal]
+    return trace + (f"verify={signal}", f"action={action} loss={revised_loss}")

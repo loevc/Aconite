@@ -104,6 +104,7 @@
 | 89 | [核验模型提出的诊断结论](lab89_publish.py) | 事实依据、歧义和结论矛盾 |
 | 90 | [用有噪声的探针更新判断](lab90_posterior.py) | 先验、误报与条件概率 |
 | 91 | [比较误判与人工复核的代价](lab91_risk.py) | 非对称损失与暂缓判断 |
+| 92 | [决定是否购买下一条观察](lab92_worth.py) | 信息价值与预期净收益 |
 
 ## 故障演练
 
@@ -337,8 +338,13 @@
 | risk-normal | 90、91 | 误报代价 10，建议 storage |
 | risk-cautious | 90、91 | 误报代价增至 20，建议复核 |
 | risk-tie | 90、91 | 误报代价 15，平局优先复核 |
+| worth-confirm | 90–92 | 花 1 点补查，阳性后仍建议 storage |
+| worth-reverse | 90–92 | 同价补查，阴性后建议复核 |
+| worth-skip | 90–92 | 探针收费 2 点，跳过补查 |
 
 ### 不确定性与补查
+
+单练 `python -m agent_lab 92`，比较 `python -m agent_lab practice worth-confirm`、worth-reverse 和 worth-skip。第一次阳性后 storage 概率为 4/5。给定真实原因，第二个探针独立测量，命中率 9/10，误报率 1/10。运行时先预测两种结果的损失，再由 LAB-92 决定是否读取模拟值。末行 loss 是决策的条件期望损失，未加已经支付的检查费。
 
 单练 `python -m agent_lab 91`，比较 `python -m agent_lab practice risk-normal`、risk-cautious 和 risk-tie。三组均得到 4/5 的 storage 后验，漏报代价固定为 10 点，复核代价为 3 点。只改变误报代价，观察 Agent 的建议如何变化。
 

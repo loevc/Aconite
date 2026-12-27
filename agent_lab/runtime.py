@@ -112,6 +112,7 @@ class Policies:
     publish: Callable | None = None
     posterior: Callable | None = None
     risk: Callable | None = None
+    worth: Callable | None = None
 
 
 class SelectionStopped(Exception):

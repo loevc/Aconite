@@ -3,10 +3,32 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .uncertainty import DISK, LOSSES, play
+from .uncertainty import DISK, LOSSES, consider, play
 
 
 class UncertaintyTests(TestCase):
+    def test_prospective_risk_does_not_require_reading_the_probe(self):
+        f = Fraction
+        for check, signal, expected in ((False, True, "storage"), (True, False, "review"),
+                                         (True, True, "storage")):
+            policy = Policies(posterior=Mock(side_effect=[f(36, 37), f(4, 13)]),
+                              risk=Mock(side_effect=[("storage", f(2)), ("storage", f(10, 37)),
+                                                     ("review", f(3))]),
+                              worth=Mock(return_value=check))
+            read = Mock(return_value=signal)
+            trace = consider(policy, f(4, 5), 1, read)
+            policy.worth.assert_called_once_with(f(2), 1, ((f(37, 50), f(10, 37)), (f(13, 50), f(3))))
+            self.assertEqual(read.call_count, int(check))
+            self.assertIn(f"action={expected}", trace[-1])
+
+    def test_invalid_purchase_never_reads(self):
+        policy = Policies(posterior=Mock(return_value=Fraction(1, 2)),
+                          risk=Mock(return_value=("review", Fraction(3))), worth=Mock(return_value=1))
+        read = Mock()
+        with self.assertRaisesRegex(ValueError, "布尔"):
+            consider(policy, Fraction(1, 2), 1, read)
+        read.assert_not_called()
+
     def test_same_belief_different_costs(self):
         for case, action, points in (("risk-normal", "storage", 2), ("risk-cautious", "review", 3),
                                      ("risk-tie", "review", 3)):
