@@ -148,6 +148,7 @@
 | 131 | [审核结构化草稿](lab131_check_draft.py) | 单位、方向与因果边界 |
 | 132 | [驱动模型按意见改稿](lab132_redraft.py) | 反馈传递、循环检测与交付 |
 | 133 | [重排证据并更新引用](lab133_remap_refs.py) | 验证输入顺序变化时语义不变 |
+| 134 | [生成单字段反例](lab134_mutants.py) | 隔离每个审核规则 |
 
 ## 故障演练
 
@@ -513,10 +514,14 @@
 | rewrite-limit | 129–132 | 两次提议都未通过，转人工 |
 | permute-reverse | 133 | 倒序后第 4、1 行仍为 20% 和 35% |
 | permute-mix | 133 | 混排后第 1、3 行仍为 20% 和 35% |
+| mutate-points | 134 | 百分点草稿的数值反例为 16 |
+| mutate-relative | 134 | 相对变化草稿的数值反例为 751，即 75.1% |
 
 ### 给报告审核器做回归评测
 
 单练 `python -m agent_lab 133`。先用 `python -m agent_lab practice pair-demo` 看旧行号，再运行 `python -m agent_lab practice permute-mix`。只调整证据的存储顺序，采集时间和草稿的含义保持不变。这种通过改变输入检查输出关系的方法称为蜕变测试。
+
+单练 `python -m agent_lab 134`。运行 `python -m agent_lab practice mutate-points` 和 mutate-relative。每行展示一份独立草稿中发生改变的字段。预期错误码来自题目的规则，不能让待测审核器给自己出标准答案。
 
 ### 对比报告的数值核验
 

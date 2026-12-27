@@ -1,12 +1,29 @@
 """用证据重排与单字段变异测试对比报告审核器。"""
 
-from .comparison import DRAFTS, HISTORY, Draft
+from .comparison import DRAFTS, FIXED, HISTORY, Draft
 from .runtime import Policies
 
 
 BASE = DRAFTS["draft-points"]
 ORDERS = {"permute-reverse": (6, 5, 4, 3, 2, 1), "permute-mix": (3, 1, 6, 4, 2, 5)}
 CASES = {case: (133,) for case in ORDERS}
+SEEDS = {"mutate-points": BASE, "mutate-relative": FIXED}
+LABELS = ("refs", "cause", "metric", "amount")
+CASES.update({case: (134,) for case in SEEDS})
+
+
+def variants(policy, seed):
+    if policy.mutants is None:
+        raise ValueError("需要 LAB-134")
+    items = policy.mutants(seed)
+    if (not isinstance(items, tuple) or len(items) != len(LABELS)
+            or any(not isinstance(d, Draft) for d in items)):
+        raise ValueError("需要四个草稿组成的元组")
+    for label, draft in zip(LABELS, items):
+        changed = [key for key in LABELS if getattr(seed, key) != getattr(draft, key)]
+        if changed != [label]:
+            raise ValueError(f"本例只应修改 {label}")
+    return items
 
 
 def permute(policy, order):
@@ -22,5 +39,8 @@ def permute(policy, order):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SEEDS:
+        drafts = variants(policy, SEEDS[case])
+        return tuple(f"{key}={getattr(d, key)}" for key, d in zip(LABELS, drafts))
     rows, draft = permute(policy, ORDERS[case])
     return tuple(f"[{i}] {rows[i - 1].event.tool}={rows[i - 1].event.value}" for i in draft.refs)

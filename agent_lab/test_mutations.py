@@ -1,12 +1,25 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .comparison import Draft
+from .comparison import BAD, CAUSE, DRAFTS, Draft
 from .mutations import BASE, ORDERS, play
 from .runtime import Policies
 
 
 class MutationTests(TestCase):
+    def test_only_changed_fields_are_printed(self):
+        drafts = (Draft((6, 3), "points", 15), CAUSE, Draft((3, 6), "unknown", 15),
+                  Draft((3, 6), "points", 16))
+        hook = Mock(return_value=drafts)
+        self.assertEqual(play(Policies(mutants=hook), "mutate-points"),
+                         ("refs=(6, 3)", "cause=restart", "metric=unknown", "amount=16"))
+        hook.assert_called_once_with(BASE)
+
+    def test_reject_multiple_simultaneous_edits(self):
+        for draft in (DRAFTS["draft-reversed"], BAD, BASE):
+            with self.assertRaisesRegex(ValueError, "refs"):
+                play(Policies(mutants=Mock(return_value=(draft,) * 4)), "mutate-points")
+
     def test_display_resolves_new_positions(self):
         for case, refs in (("permute-mix", (1, 3)), ("permute-reverse", (4, 1))):
             hook = Mock(return_value=Draft(refs, "points", 15))

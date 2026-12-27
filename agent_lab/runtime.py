@@ -154,6 +154,7 @@ class Policies:
     check_draft: Callable | None = None
     redraft: Callable | None = None
     remap_refs: Callable | None = None
+    mutants: Callable | None = None
 
 
 class SelectionStopped(Exception):
