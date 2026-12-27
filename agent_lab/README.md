@@ -234,6 +234,7 @@
 | 213 | [按采集范围组批](lab213_collector_batches.py) | 租户隔离、批量上限与顺序 |
 | 214 | [核对采集器的部分回包](lab214_match_samples.py) | 复合键、乱序与单卷冲突 |
 | 215 | [编排一轮多卷巡检](lab215_fleet_tick.py) | 批次超时隔离与按原序回填 |
+| 216 | [按授权范围整理风险清单](lab216_risk_inventory.py) | 缺失证据、可能风险与已排除项 |
 
 ## 故障演练
 
@@ -961,6 +962,18 @@
 | fleet-missing | 207–215 | b 开启告警，a 缺失并在 t=16 重试 |
 | fleet-timeout | 207–215 | 首批超时，c、d 仍收到有效读数 |
 | fleet-cached | 207–215 | t=14 的 a 只复评缓存，不消费采样回包 |
+| inventory-demo | 无 | 只展示 ops 的四个卷和采样时间 |
+| inventory-mixed | 207、214、216 | b 确定，d 可能，a 和 e 已排除 |
+| inventory-gap | 207、214、216 | a 缺数据，b 确定，d 可能，e 已排除 |
+| inventory-clash | 207、214、216 | b 回包冲突，列入缺数据 |
+| inventory-empty | 207、214、216 | q1 无回包，d 与 e 仍有独立读数 |
+
+### 用户问哪些卷会在 40 分钟内写满
+
+运行 `python -m agent_lab practice inventory-demo`。在 t=15 复核 ops 的四个卷，
+其中 a、b 复用 214 的批次回包，d 和 e 有各自的预测。先用 207 对齐到同一评估时间。
+所有结论都以容量不变且原增速持续为前提，只适用于指定期限。
+卷 c 属于其他租户，不应出现在回答或统计分母里。
 
 ### 多卷巡检与部分失败
 

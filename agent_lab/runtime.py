@@ -236,6 +236,7 @@ class Policies:
     collector_batches: Callable | None = None
     match_samples: Callable | None = None
     fleet_tick: Callable | None = None
+    risk_inventory: Callable | None = None
 
 
 class SelectionStopped(Exception):
