@@ -6,6 +6,24 @@ from .runtime import Policies
 
 
 class PrivacyTests(TestCase):
+    def test_claim_receives_only_projected_data(self):
+        policy = Policies(expose=Mock(return_value=("service", "code")),
+                          aliases=Mock(return_value=(0, 1, 0)), evidence=Mock(return_value=True))
+        self.assertEqual(play(policy, "claim-local"), ("U1 本批事件 FULL、ALERT [1,3]",))
+        rows, claim = policy.evidence.call_args.args
+        self.assertEqual(claim.positions, (1, 3))
+        self.assertTrue(all(set(row) == {"code", "actor", "service"} for row in rows))
+        self.assertNotIn("fixture-", str(rows))
+
+    def test_claim_rejection_is_generic(self):
+        policy = Policies(expose=Mock(return_value=("service", "code")),
+                          aliases=Mock(return_value=(0, 1, 0)), evidence=Mock(return_value=False))
+        for case in ("claim-mixed", "claim-repeat"):
+            self.assertEqual(play(policy, case), ("claim=rejected",))
+        policy.evidence.return_value = True
+        with self.assertRaises(ValueError):
+            play(policy, "claim-repeat")
+
     def test_aliases_are_local_and_missing_is_omitted(self):
         policy = Policies(expose=Mock(return_value=("service", "code")),
                           aliases=Mock(side_effect=[(0, 1, 0), (0, 1, None)]))

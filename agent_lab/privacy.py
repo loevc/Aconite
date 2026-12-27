@@ -1,5 +1,7 @@
 """使用虚构日志练习字段最小化。固定样本不连接模型或外部服务。"""
 
+from dataclasses import dataclass
+
 from .logtool import LOGS
 from .runtime import Policies
 
@@ -12,6 +14,21 @@ TICKETS = {
     "alias-next": ("fixture-B", "fixture-A", None),
 }
 CASES.update({name: (109, 110) for name in TICKETS})
+
+
+@dataclass(frozen=True)
+class Claim:
+    actor: str
+    codes: tuple[str, ...]
+    positions: tuple[int, ...]
+
+
+CLAIMS = {
+    "claim-local": Claim("U1", ("FULL", "ALERT"), (1, 3)),
+    "claim-mixed": Claim("U1", ("FULL", "STOP"), (1, 2)),
+    "claim-repeat": Claim("U1", ("FULL", "FULL"), (1, 1)),
+}
+CASES.update({name: (109, 110, 111) for name in CLAIMS})
 
 
 def record(row, account):
@@ -52,9 +69,32 @@ def model_rows(policy, accounts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in CLAIMS:
+        return verify(policy, CLAIMS[case])
     if case in TICKETS:
         return tuple(f"row={row}" for row in model_rows(policy, TICKETS[case]))
     raw = record(LOGS[2], "fixture-A")
     requested = {"view-model": MODEL, "view-operator": PUBLIC,
                  "view-none": frozenset({"internal", "account"})}[case]
     return (f"visible={view(policy, raw, requested)}",)
+
+
+def verify(policy, claim):
+    if policy.evidence is None:
+        raise ValueError("需要 LAB-111")
+    rows = model_rows(policy, TICKETS["alias-first"])
+    accepted = policy.evidence(tuple(row.copy() for row in rows), claim)
+    if type(accepted) is not bool:
+        raise ValueError("证据判定必须是布尔值")
+    if not accepted:
+        return ("claim=rejected",)
+    if not claim.positions or tuple(sorted(set(claim.positions))) != claim.positions:
+        raise ValueError("重复或乱序引用不能进入报告")
+    selected = tuple(rows[i - 1] for i in claim.positions)
+    if any(row.get("actor") != claim.actor for row in selected):
+        raise ValueError("引用与局部别名不符")
+    codes = tuple(row.get("code") for row in selected)
+    if codes != claim.codes:
+        raise ValueError("引用与事件码不符")
+    positions = ",".join(map(str, claim.positions))
+    return (f"{claim.actor} 本批事件 {'、'.join(codes)} [{positions}]",)

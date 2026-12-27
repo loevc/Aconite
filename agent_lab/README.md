@@ -125,6 +125,7 @@
 | 108 | [比较共享与逐单查询结果](lab108_discrepancies.py) | 差异定位与顺序回归 |
 | 109 | [按需展示日志字段](lab109_expose.py) | 最小化投影与默认拒绝 |
 | 110 | [为一张工单生成局部别名](lab110_aliases.py) | 请求作用域与关联性 |
+| 111 | [核对同一别名的事件引用](lab111_evidence.py) | 多条证据的归属与顺序 |
 
 ## 故障演练
 
@@ -420,8 +421,13 @@
 | view-none | 109 | 全部字段都不允许展示，得到空对象 |
 | alias-first | 109、110 | 同一工单三条日志分别显示 U1、U2、U1 |
 | alias-next | 109、110 | 新工单重新编号，缺失账号不显示别名 |
+| claim-local | 109–111 | 第 1、3 行都属于 U1，支持两条事件 |
+| claim-mixed | 109–111 | 事件码正确，但第 2 行属于 U2 |
+| claim-repeat | 109–111 | 不能重复引用同一行来证明两次事件 |
 
 ### 日志脱敏与报告
+
+单练 `python -m agent_lab 111`，再比较 `python -m agent_lab practice claim-local`、claim-mixed 和 claim-repeat。核验只使用模型可见的字段，报告从通过核验的引用中提取事件码。注意引用顺序代表输入顺序，不能据此认定某个事件导致了另一个事件。
 
 单练 `python -m agent_lab 110`，比较 `python -m agent_lab practice alias-first` 和 alias-next。本地适配器单独获准给模型提供工单内别名。两批中账号顺序互换，模型都先看到 U1。别名只在本批有效，仍然能看出重复出现的模式，不提供匿名性保证。
 
