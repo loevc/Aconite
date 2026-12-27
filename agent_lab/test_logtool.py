@@ -6,6 +6,30 @@ from .runtime import Policies
 
 
 class LogToolTests(TestCase):
+    def test_negative_evidence_requires_time_and_page_coverage(self):
+        for case, minutes, count, code, verdict in (
+            ("find-hit", 5, 1, "STOP", "found"),
+            ("find-open", 3, 2, "ERROR", "unknown"),
+            ("find-clipped", 5, 3, "ERROR", "unknown"),
+            ("find-absent", 3, 3, "ERROR", "absent"),
+        ):
+            with self.subTest(case=case):
+                pages = ((LOGS[6], LOGS[4]), (LOGS[2], LOGS[1]), ())
+                policy = Policies(arguments=Mock(return_value=Query("api", minutes, 2)),
+                                  scope=Mock(return_value=Scope("api", 7, 10, 2)),
+                                  scanlogs=Mock(side_effect=pages), absence=Mock(return_value=verdict))
+                self.assertEqual(play(policy, case)[-1], f"{code}={verdict}")
+                self.assertEqual(policy.scanlogs.call_count, count)
+                policy.absence.assert_called_once_with(sum(pages[:count], ()), code, minutes == 3, count == 3)
+
+    def test_unfinished_search_cannot_claim_absence(self):
+        policy = Policies(arguments=Mock(return_value=Query("api", 3, 2)),
+                          scope=Mock(return_value=Scope("api", 7, 10, 2)),
+                          scanlogs=Mock(side_effect=[(LOGS[6], LOGS[4]), (LOGS[2], LOGS[1])]),
+                          absence=Mock(return_value="absent"))
+        with self.assertRaisesRegex(ValueError, "证据不足"):
+            play(policy, "find-open")
+
     def test_late_insert_and_cursor(self):
         history = []
         scope = Scope("api", 7, 10, 2)

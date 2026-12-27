@@ -118,6 +118,7 @@
 | 101 | [严格解析日志工具参数](lab101_arguments.py) | 必填项、默认值和类型边界 |
 | 102 | [限定工单可读时间范围](lab102_scope.py) | 半开区间与行数上限 |
 | 103 | [读取稳定的日志分页](lab103_scanlogs.py) | SQLite 复合游标与入库上界 |
+| 104 | [核验日志缺失的结论](lab104_absence.py) | 时间覆盖与翻页完整性 |
 
 ## 故障演练
 
@@ -393,8 +394,14 @@
 | scan-first | 101–103 | 第 9 分钟的日志先取 7、5 |
 | scan-all | 101–103 | 同一分钟续读 3，再取第 7 分钟的 2 |
 | scan-late | 101–103 | 翻页前插入第 8 条，仍返回 7、5、3、2 |
+| find-hit | 101–104 | 首页面已命中 STOP，确认存在 |
+| find-open | 101–104 | 只读两页且均为满页，ERROR 仍未知 |
+| find-clipped | 101–104 | 已读完但时间被缩短，ERROR 仍未知 |
+| find-absent | 101–104 | 完整区间且读到空页，快照内无 ERROR |
 
 ### 带参数的日志工具
+
+单练 `python -m agent_lab 104`，运行 `python -m agent_lab practice find-open`，对照 find-clipped 和 find-absent。三次都返回同样的四条记录。前两页恰好填满时，必须还有额度读取第三页才能确认没有更多记录。结论仅适用于本次入库快照。
 
 单练 `python -m agent_lab 103`，再比较 `python -m agent_lab practice scan-first`、scan-all 和 scan-late。运行时固定查询时间和首次读取时的最大入库序号。scan-late 会在第二页前写入一条旧时间的新日志，检查它有没有混入快照。所有数据保存在临时内存 SQLite 中。
 

@@ -57,6 +57,16 @@ LOGS = (Log(1, "api", 6, "BOOT"), Log(2, "api", 7, "READY"),
 SCANS = {"scan-first": 1, "scan-all": 3, "scan-late": 3}
 CASES.update({case: (101, 102, 103) for case in SCANS})
 WINDOWS.update({case: (BASE, 10) for case in SCANS})
+SEARCHES = {
+    "find-hit": (5, 1, "STOP"),
+    "find-open": (3, 2, "ERROR"),
+    "find-clipped": (5, 3, "ERROR"),
+    "find-absent": (3, 3, "ERROR"),
+}
+for name, (minutes, pages, _) in SEARCHES.items():
+    CASES[name] = (101, 102, 103, 104)
+    WINDOWS[name] = (dict(BASE, minutes=minutes), 10)
+    SCANS[name] = pages
 
 
 def database(rows):
@@ -73,6 +83,7 @@ def scan(policy, case, scope):
     watermark = max(r.seq for r in LOGS)
     cursor = None
     result = []
+    exhausted = False
     with closing(database(LOGS)) as db:
         for page in range(SCANS[case]):
             if page == 1 and case == "scan-late":
@@ -89,8 +100,9 @@ def scan(policy, case, scope):
                 cursor = key
                 result.append(row)
             if len(rows) < scope.limit:
+                exhausted = True
                 break
-    return tuple(result)
+    return tuple(result), exhausted
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
@@ -119,6 +131,19 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     clipped = scope != Scope(query.service, now - query.minutes, now, query.limit)
     trace += (f"window=[{scope.start},{scope.end}) limit={scope.limit} clipped={clipped}",)
     if case in SCANS:
-        rows = scan(policy, case, scope)
+        rows, exhausted = scan(policy, case, scope)
         trace += ("seq=" + ",".join(str(row.seq) for row in rows),)
+        if case in SEARCHES:
+            if policy.absence is None:
+                raise ValueError("需要 LAB-104")
+            code = SEARCHES[case][2]
+            full_window = (scope.start, scope.end) == (now - query.minutes, now)
+            verdict = policy.absence(rows, code, full_window, exhausted)
+            if verdict not in ("found", "unknown", "absent"):
+                raise ValueError("未知的日志检索结论")
+            if verdict == "absent" and (not full_window or not exhausted or any(r.code == code for r in rows)):
+                raise ValueError("证据不足以断言未出现")
+            if verdict == "found" and not any(r.code == code for r in rows):
+                raise ValueError("没有可引用的匹配记录")
+            trace += (f"full_window={full_window} exhausted={exhausted}", f"{code}={verdict}")
     return trace

@@ -124,6 +124,7 @@ class Policies:
     arguments: Callable | None = None
     scope: Callable | None = None
     scanlogs: Callable | None = None
+    absence: Callable | None = None
 
 
 class SelectionStopped(Exception):
