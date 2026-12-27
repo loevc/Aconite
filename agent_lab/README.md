@@ -6,7 +6,7 @@
 
 ## 每次有 20 分钟时
 
-想按主题挑题或直接挑战第 100 题，先看 [前 100 题学习导航](GUIDE.md)。运行 `python -m agent_lab practice ticket-demo` 可以直接对比两份故障工单，无需补题。
+想按主题挑题或直接挑战第 100 题，先看 [学习导航](GUIDE.md)。运行 `python -m agent_lab practice ticket-demo` 可以直接对比两份故障工单，无需补题。
 
 隔一段时间回来，运行 `python -m agent_lab progress` 汇总全部单题，或用 `python -m agent_lab progress audit` 只看审计场景涉及的题目，含可选策略。命令逐题导入模块并执行公开验收，不运行演练或保存进度。统计反映当前代码，出现未通过时返回非零，只有待补全时仍可正常查看。单题与 next 的待补全退出码仍为 1。
 
