@@ -13,7 +13,8 @@ from . import (approval, breaker, calibration, casework, catalog, clarify, diagn
                evaluation, grouped, journal, latency, logtool, outbox, parallel, privacy,
                reservation, retrieval, routing, scheduler, streaming, team, timeline, uncertainty,
                withdrawal, consistency, comparison, mutations, trace_debug, interleaving, multiplex, excerpts,
-               corrections, recheck, continuation, tool_menu, menu_drift, snapshot_gate, freshness)
+               corrections, recheck, continuation, tool_menu, menu_drift, snapshot_gate, freshness,
+               timed_refresh)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -26,7 +27,8 @@ MODULES = {name: module for module in (journal, outbox, dialogue, evaluation, pa
                                         reservation, diagnosis, uncertainty, calibration, casework, logtool, grouped,
                                         privacy, latency, scheduler, withdrawal, consistency, comparison, mutations,
                                         trace_debug, interleaving, multiplex, excerpts, corrections, recheck,
-                                        continuation, tool_menu, menu_drift, snapshot_gate, freshness)
+                                        continuation, tool_menu, menu_drift, snapshot_gate, freshness,
+                                        timed_refresh)
            for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},
