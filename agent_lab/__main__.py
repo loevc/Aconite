@@ -14,7 +14,7 @@ from . import (approval, breaker, calibration, casework, catalog, clarify, diagn
                reservation, retrieval, routing, scheduler, streaming, team, timeline, uncertainty,
                withdrawal, consistency, comparison, mutations, trace_debug, interleaving, multiplex, excerpts,
                corrections, recheck, continuation, tool_menu, menu_drift, snapshot_gate, freshness,
-               timed_refresh)
+               timed_refresh, shared_outages)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -27,7 +27,7 @@ PRACTICE_MODULES = (
     clarify, routing, reservation, diagnosis, uncertainty, calibration, casework, logtool, grouped,
     privacy, latency, scheduler, withdrawal, consistency, comparison, mutations, trace_debug,
     interleaving, multiplex, excerpts, corrections, recheck, continuation, tool_menu, menu_drift,
-    snapshot_gate, freshness, timed_refresh,
+    snapshot_gate, freshness, timed_refresh, shared_outages,
 )
 MODULES = {name: module for module in PRACTICE_MODULES for name in module.CASES}
 SCENARIOS = {

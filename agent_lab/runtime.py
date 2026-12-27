@@ -204,6 +204,7 @@ class Policies:
     launch_window: Callable | None = None
     fallback_plan: Callable | None = None
     timed_report: Callable | None = None
+    after_timeout: Callable | None = None
 
 
 class SelectionStopped(Exception):

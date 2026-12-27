@@ -198,6 +198,7 @@
 | 181 | [计算补查启动窗口](lab181_launch_window.py) | 响应截止时间与读数最大年龄 |
 | 182 | [安排备用工具](lab182_fallback_plan.py) | 成功概率、期望费用与最坏预算 |
 | 183 | [按时生成观测报告](lab183_timed_report.py) | 初判、超时切换、合并证据与复判 |
+| 184 | [超时后的成功率](lab184_after_timeout.py) | 联合观测与条件概率 |
 
 ## 故障演练
 
@@ -760,6 +761,18 @@
 | timed-last | 178–183 | 两次超时，relay 在 130 返回，剩 0 点，年龄 2 毫秒 |
 | timed-miss | 178–183 | 3 点预算全部用完，仍为 expired |
 | timed-poor | 178–183 | 预算不足以发起可用补查，保持初判 |
+| outage-demo | 无 | 对比两组各十次请求的工具可用记录 |
+| outage-split | 184 | direct 超时后，mirror 必成功 |
+| outage-shared | 184 | direct 超时后，mirror 必失败 |
+| outage-reverse | 184 | shared 中 mirror 超时后 relay 成功率为 3/5 |
+| outage-impossible | 184 | split 中 direct 和 mirror 不可能同时超时 |
+
+### 备用工具也依赖同一网关
+
+运行 `python -m agent_lab practice outage-demo`。每行记录同一请求上所有可用工具，
+x4 表示同样的情况出现四次。两组的 direct、relay、mirror 单独成功率分别为
+90%、80%、50%，与 182 相同。每次请求只抽取一行，切换工具不重新抽取。
+圈出 direct 离线的行，预测两组中 mirror 的表现，再补 184。
 
 ### 报告发出前的最后一次补查
 
