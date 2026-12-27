@@ -225,6 +225,7 @@ class Policies:
     used_range: Callable | None = None
     usage_change: Callable | None = None
     stable_tail: Callable | None = None
+    growth_rates: Callable | None = None
 
 
 class SelectionStopped(Exception):
