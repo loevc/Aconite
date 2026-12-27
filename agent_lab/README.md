@@ -183,6 +183,7 @@
 | 166 | [核对在途补查回执](lab166_reconcile_probe.py) | 乱序、重复与矛盾终态 |
 | 167 | [刷新恢复后的工具目录](lab167_refresh_probes.py) | 历史扣款、当前价格与授权范围 |
 | 168 | [让补查循环断点续跑](lab168_resume_probes.py) | 等待、对账、刷新目录与重新规划 |
+| 169 | [压缩共享参数定义](lab169_schema_refs.py) | 传递引用、去重与可达性 |
 
 ## 故障演练
 
@@ -683,6 +684,14 @@
 | resume-snapshot | 162–168 | 空回执后用剩余 3 点执行联合快照 |
 | resume-expensive | 162–168 | 价格与权限使补查不可行，报告依据不足 |
 | resume-disputed | 162–168 | 两份回执冲突，停止并以状态码 1 退出 |
+| schema-demo | 无 | 查看工具和参数定义之间的引用 |
+| schema-status | 169 | status 只需要 host 和 scope |
+| schema-pair | 169 | 日志和磁盘共用主机与工单范围 |
+| schema-snapshot | 169 | 联合快照需要同样四项定义，工具入口只有一个 |
+
+### 模型上下文里的工具目录
+
+先运行 `python -m agent_lab practice schema-demo`，沿引用找到 logs 和 disk 共享的定义。单练 `python -m agent_lab 169`，再比较 schema-pair 和 schema-snapshot。这里按实际序列化的 UTF-8 字节数收费，包含 JSON 外层结构。真实模型的 token 数需要另行测量。
 
 ### 中断后继续补查
 

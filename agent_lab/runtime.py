@@ -189,6 +189,7 @@ class Policies:
     reconcile_probe: Callable | None = None
     refresh_probes: Callable | None = None
     resume_probes: Callable | None = None
+    schema_refs: Callable | None = None
 
 
 class SelectionStopped(Exception):
