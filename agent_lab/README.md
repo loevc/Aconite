@@ -96,6 +96,7 @@
 | 81 | [跨批次处理重复动作](lab81_redelivery.py) | 调用前占位与结果未知 |
 | 82 | [并发争取工具调用权](lab82_acquire.py) | SQLite 原子占位和同名重启 |
 | 83 | [从分页回执恢复工具结果](lab83_recover.py) | 快照完整性与矛盾终态 |
+| 84 | [验证分页快照和游标链](lab84_pagechain.py) | 区分合法前缀、末页与循环 |
 
 ## 故障演练
 
@@ -301,8 +302,14 @@
 | recover-partial | 82、83 | 第一页已有成功回执，未读完仍为 unknown |
 | recover-clash | 82、83 | 第二页出现失败终态，标记 conflict |
 | recover-missing | 82、83 | 只有其他任务成功，本任务仍为 unknown |
+| pages-end | 82–84 | 末页为空，完整快照仍能恢复日志 |
+| pages-pause | 82–84 | 只拿到首页，按不完整证据对账 |
+| pages-drift | 82–84 | 第二页切换快照，停止对账 |
+| pages-loop | 82–84 | 下一游标指回首页，拒绝循环 |
 
 ### 并发占位
+
+单练 `python -m agent_lab 84`，比较 `python -m agent_lab practice pages-end`、pages-pause、pages-drift 和 pages-loop。四组离线样本共用一条成功回执。先看 chain 行，再判断 LAB-83 能否读取正文。快照变化时应丢弃这批数据，不能把不同时间的回执拼成一次对账。
 
 单练 `python -m agent_lab 83`，再比较 `python -m agent_lab practice recover-partial`、recover-done 和 recover-clash。三个场景有相同的第一页，试着解释第二页如何改变结论。recover-missing 还混入另一任务的同名请求。模拟器只读取固定回执快照，所有场景的 tools 行都应为空。
 

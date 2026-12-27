@@ -104,6 +104,7 @@ class Policies:
     redelivery: Callable | None = None
     acquire: Callable | None = None
     recover: Callable | None = None
+    pagechain: Callable | None = None
 
 
 class SelectionStopped(Exception):

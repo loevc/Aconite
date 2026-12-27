@@ -1,11 +1,44 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from .reservation import DONE, FAILED, FOREIGN, PENDING, play
+from .reservation import CHAINS, DONE, FAILED, FOREIGN, PENDING, play
 from .runtime import Policies
 
 
 class ReservationTests(TestCase):
+    @patch("agent_lab.reservation.run")
+    def test_valid_prefix_preserves_empty_page_and_completeness(self, execute):
+        for case, verdict, pages, result in (
+            ("pages-end", "complete", ((DONE,), ()), ("done", "no space")),
+            ("pages-pause", "partial", ((DONE,),), ("unknown", None)),
+        ):
+            policy = Policies(acquire=Mock(return_value=False), pagechain=Mock(return_value=verdict),
+                              recover=Mock(return_value=result))
+            trace = play(policy, case)
+            policy.pagechain.assert_called_once_with(CHAINS[case])
+            policy.recover.assert_called_once_with(("job", "r2", "logs"), pages, verdict == "complete")
+            self.assertIn(f"chain={verdict}", trace)
+            self.assertIn(f"status={result[0]}", trace)
+        execute.assert_not_called()
+
+    @patch("agent_lab.reservation.run")
+    def test_invalid_chain_never_reaches_recovery(self, execute):
+        for case in ("pages-drift", "pages-loop"):
+            policy = Policies(acquire=Mock(return_value=False), pagechain=Mock(return_value="invalid"),
+                              recover=Mock())
+            self.assertEqual(play(policy, case)[-1], "chain=invalid")
+            policy.pagechain.assert_called_once_with(CHAINS[case])
+            policy.recover.assert_not_called()
+        execute.assert_not_called()
+
+    def test_cannot_claim_complete_for_mixed_or_unfinished_snapshot(self):
+        for case in ("pages-drift", "pages-pause", "pages-loop"):
+            policy = Policies(acquire=Mock(return_value=False), pagechain=Mock(return_value="complete"),
+                              recover=Mock())
+            with self.assertRaises(ValueError):
+                play(policy, case)
+            policy.recover.assert_not_called()
+
     @patch("agent_lab.reservation.run")
     def test_recovery_reads_snapshot_without_reissuing(self, execute):
         first = (FOREIGN, DONE)

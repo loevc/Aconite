@@ -35,6 +35,24 @@ HISTORY = {
 }
 CASES.update({case: (82, 83) for case in HISTORY})
 
+
+@dataclass(frozen=True)
+class Page:
+    snapshot: str
+    cursor: str
+    following: str | None
+    receipts: tuple[Receipt, ...]
+
+
+HEAD = Page("v1", "start", "p2", (DONE,))
+CHAINS = {
+    "pages-end": (HEAD, Page("v1", "p2", None, ())),
+    "pages-pause": (HEAD,),
+    "pages-drift": (HEAD, Page("v2", "p2", None, (FAILED,))),
+    "pages-loop": (HEAD, Page("v1", "p2", "start", ())),
+}
+CASES.update({case: (82, 83, 84) for case in CHAINS})
+
 SCHEMA = """
 CREATE TABLE dispatch (
     task TEXT NOT NULL,
@@ -49,7 +67,7 @@ CREATE TABLE dispatch (
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     if policy.acquire is None:
         raise ValueError("需要 LAB-82")
-    previous = "A" if case == "reserve-restart" or case in HISTORY else None
+    previous = "A" if case == "reserve-restart" or 83 in CASES[case] else None
     workers = (("A", "logs"), ("B", "disk" if case == "reserve-mismatch" else "logs"))
     ready = Barrier(2, timeout=5)
     with TemporaryDirectory() as folder:
@@ -80,10 +98,27 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         raise ValueError("占位与授权记录不符")
     if not winners:
         trace = (f"owner={owner}", "tools=", "reconcile")
-        if case in HISTORY:
+        if 83 in CASES[case]:
             if policy.recover is None:
                 raise ValueError("需要 LAB-83")
-            pages, complete = HISTORY[case]
+            if case in CHAINS:
+                if policy.pagechain is None:
+                    raise ValueError("需要 LAB-84")
+                chain = CHAINS[case]
+                verdict = policy.pagechain(chain)
+                if verdict == "invalid":
+                    return trace + ("chain=invalid",)
+                if verdict not in ("complete", "partial"):
+                    raise ValueError("未知分页状态")
+                complete = verdict == "complete"
+                if complete and chain[-1].following is not None:
+                    raise ValueError("未到末页")
+                if any(page.snapshot != chain[0].snapshot for page in chain):
+                    raise ValueError("禁止合并不同快照")
+                trace += (f"chain={verdict}",)
+                pages = tuple(page.receipts for page in chain)
+            else:
+                pages, complete = HISTORY[case]
             key = rows[0][:3]
             decision = policy.recover(key, pages, complete)
             if not isinstance(decision, tuple) or len(decision) != 2:
