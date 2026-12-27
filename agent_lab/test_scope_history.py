@@ -1,0 +1,18 @@
+import unittest
+from unittest.mock import Mock
+
+from .runtime import Policies
+from .scope_history import FULL, LIMITED, LOG, OPTIONS, STATUS, play
+
+
+class ScopeHistoryTests(unittest.TestCase):
+    def test_same_final_scope_different_history(self):
+        self.assertEqual(len(play(Policies(), "grant-demo")), 3)
+        hook = Mock(return_value={LOG: 3, STATUS: 1})
+        self.assertEqual(play(Policies(grant_epochs=hook), "grant-back"),
+                         ("api/status since=1", "api/logs since=3"))
+        hook.assert_called_once_with(OPTIONS, (FULL, LIMITED, FULL))
+
+    def test_withdrawn_item_cannot_be_displayed(self):
+        with self.assertRaisesRegex(ValueError, "范围"):
+            play(Policies(grant_epochs=Mock(return_value={LOG: 1})), "grant-narrow")

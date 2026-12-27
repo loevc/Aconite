@@ -251,6 +251,7 @@ class Policies:
     debit_scan: Callable | None = None
     scan_attempt: Callable | None = None
     audit_attempts: Callable | None = None
+    grant_epochs: Callable | None = None
 
 
 class SelectionStopped(Exception):
