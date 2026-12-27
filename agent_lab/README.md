@@ -102,6 +102,7 @@
 | 87 | [选择最能区分原因的检查](lab87_distinguish.py) | 每点成本可区分的假设对数 |
 | 88 | [找出成本最低的固定检查组合](lab88_panel.py) | 全局规划与可行性 |
 | 89 | [核验模型提出的诊断结论](lab89_publish.py) | 事实依据、歧义和结论矛盾 |
+| 90 | [用有噪声的探针更新判断](lab90_posterior.py) | 先验、误报与条件概率 |
 
 ## 故障演练
 
@@ -329,6 +330,13 @@
 | diagnose-early | 01、42、65、86、89 | 只报告已观察的日志，但原因仍有歧义 |
 | diagnose-wrong | 01、42、65、86、89 | 字段均正确，结论 quota 与证据矛盾 |
 | diagnose-cut | 01、42、65、86、89 | 响应截断，停止执行，不进入报告核验 |
+| belief-full | 90 | 均匀先验下收到阳性，storage 升到 4/5 |
+| belief-clear | 90 | 均匀先验下收到阴性，storage 降到 1/5 |
+| belief-rare | 90 | 先验只有 1/10，阳性后也只有 4/13 |
+
+### 不确定性与补查
+
+单练 `python -m agent_lab 90`，对照 `python -m agent_lab practice belief-full`、belief-clear 和 belief-rare。沿用 LAB-86 日志显示 no space 后的两个解释。这里假定探针命中率 4/5、误报率 1/5，概率只用于离线教学。试着用 100 次故障中各类告警的数量解释最后一组结果。
 
 ### 诊断推理
 

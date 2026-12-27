@@ -110,6 +110,7 @@ class Policies:
     distinguish: Callable | None = None
     panel: Callable | None = None
     publish: Callable | None = None
+    posterior: Callable | None = None
 
 
 class SelectionStopped(Exception):
