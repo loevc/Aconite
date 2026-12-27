@@ -176,6 +176,7 @@ class Policies:
     settle_repair: Callable | None = None
     retry_missing: Callable | None = None
     packet_origins: Callable | None = None
+    locate_quote: Callable | None = None
 
 
 class SelectionStopped(Exception):

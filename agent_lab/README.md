@@ -170,6 +170,7 @@
 | 153 | [结算已发出的补包请求](lab153_settle_repair.py) | 跨来源去重、冲突检测和费用 |
 | 154 | [只重取剩余缺包](lab154_retry_missing.py) | 累计结算、轮数上限和无进展停止 |
 | 155 | [给恢复后的证据标记来源](lab155_packet_origins.py) | 区分渠道重叠和同源副本 |
+| 156 | [定位日志引用覆盖的包](lab156_locate_quote.py) | UTF-8 字节偏移与跨包引用 |
 
 ## 故障演练
 
@@ -616,6 +617,15 @@
 | origin-overlap | 155 | 第 0 包两个渠道均有，第 1 包仅在档案中 |
 | origin-repeat | 155 | 同源重投仍为一个连续的 live 区间 |
 | origin-replay | 153、155 | 完成归并结算后，记录两个来源区间 |
+| excerpt-demo | 无 | 查看三段日志的原始文本和字节数 |
+| excerpt-full | 156 | no space 横跨第 0 和第 1 包 |
+| excerpt-word | 156 | space 只来自第 1 包 |
+| excerpt-cut | 156 | 起点落在汉字内部，拒绝 |
+| excerpt-fake | 156 | 引用内容被替换，拒绝 |
+
+### 恢复日志后的报告核验
+
+直接运行 `python -m agent_lab practice excerpt-demo`。把三个包按序连接，先手算 no space 的 UTF-8 起止位置。单练 `python -m agent_lab 156`，再运行 `python -m agent_lab practice excerpt-full` 并对照 excerpt-word。保留第 0 包末尾的空格。
 
 ### 只补缺失的工具回包
 
