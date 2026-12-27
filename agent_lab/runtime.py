@@ -213,6 +213,7 @@ class Policies:
     narrow_states: Callable | None = None
     archive_pages: Callable | None = None
     inspect_history: Callable | None = None
+    trial_counts: Callable | None = None
 
 
 class SelectionStopped(Exception):
