@@ -9,7 +9,7 @@ from .memory import Citation, recall, render_quotes, search
 from .planning import CYCLIC, DIAGNOSIS, MISSING, execute
 from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
-from . import (approval, breaker, calibration, catalog, clarify, diagnosis, dialogue, evaluation, journal, outbox,
+from . import (approval, breaker, calibration, casework, catalog, clarify, diagnosis, dialogue, evaluation, journal, outbox,
                parallel, reservation, retrieval, routing, streaming, team, timeline, uncertainty)
 
 
@@ -20,7 +20,7 @@ CLAIMS = {
 }
 MODULES = {name: module for module in (journal, outbox, dialogue, evaluation, parallel,
                                         approval, retrieval, timeline, breaker, clarify, routing,
-                                        reservation, diagnosis, uncertainty, calibration)
+                                        reservation, diagnosis, uncertainty, calibration, casework)
            for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},

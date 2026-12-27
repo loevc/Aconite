@@ -118,6 +118,7 @@ class Policies:
     brier: Callable | None = None
     buckets: Callable | None = None
     selective: Callable | None = None
+    evaluate: Callable | None = None
 
 
 class SelectionStopped(Exception):

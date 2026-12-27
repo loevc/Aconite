@@ -110,6 +110,7 @@
 | 95 | [比较概率预测的平方误差](lab95_brier.py) | 二分类 Brier 分数与固定基线 |
 | 96 | [按预测概率分组检查偏差](lab96_buckets.py) | 分组边界和实际发生率 |
 | 97 | [核算复核后的实际损失](lab97_selective.py) | 自动覆盖率和条件错误率 |
+| 98 | [判定结论能否被当前证据支持](lab98_evaluate.py) | 未知、矛盾与最新引用 |
 
 ## 故障演练
 
@@ -361,6 +362,13 @@
 | review-standard | 91、94、97 | 四单全部自动判断，错一单 |
 | review-careful | 91、94、97 | 两单复核，另两单自动判断正确 |
 | review-all | 91、94、97 | 全部复核，自动判断错误率无定义 |
+| rule-partial | 98 | 尚缺磁盘读数，可以补查 |
+| rule-corrected | 98 | 新读数推翻旧结论，不能引用旧位置 |
+| rule-supported | 98 | 三条证据齐全，引用顺序为 2、3、1 |
+
+### 综合工单
+
+单练 `python -m agent_lab 98`，再比较 `python -m agent_lab practice rule-partial`、rule-corrected 和 rule-supported。工单仍是「数据库连不上，禁止重启」。[规则表](casework.py) 按结论信息量排序，优先争取能解释故障的证据，证据不足时允许只报告已观察到的现象。
 
 ### 概率评测
 
