@@ -171,6 +171,7 @@
 | 154 | [只重取剩余缺包](lab154_retry_missing.py) | 累计结算、轮数上限和无进展停止 |
 | 155 | [给恢复后的证据标记来源](lab155_packet_origins.py) | 区分渠道重叠和同源副本 |
 | 156 | [定位日志引用覆盖的包](lab156_locate_quote.py) | UTF-8 字节偏移与跨包引用 |
+| 157 | [选择获准的引用来源](lab157_quote_source.py) | 单渠道覆盖与混合引用 |
 
 ## 故障演练
 
@@ -622,10 +623,16 @@
 | excerpt-word | 156 | space 只来自第 1 包 |
 | excerpt-cut | 156 | 起点落在汉字内部，拒绝 |
 | excerpt-fake | 156 | 引用内容被替换，拒绝 |
+| source-live | 155–157 | 实时流单独覆盖整句 |
+| source-archive | 155–157 | 档案单独覆盖整句 |
+| source-mixed | 155–157 | 两条渠道合用才能覆盖 |
+| source-denied | 155–157 | 仅允许实时来源，第二个包不可引用 |
 
 ### 恢复日志后的报告核验
 
 直接运行 `python -m agent_lab practice excerpt-demo`。把三个包按序连接，先手算 no space 的 UTF-8 起止位置。单练 `python -m agent_lab 156`，再运行 `python -m agent_lab practice excerpt-full` 并对照 excerpt-word。保留第 0 包末尾的空格。
+
+单练 `python -m agent_lab 157`，再运行 `python -m agent_lab practice source-mixed` 和 source-denied。两次读取的日志字节完全一致，只有报告可引用的渠道发生变化。这里的权限只约束报告引用。
 
 ### 只补缺失的工具回包
 

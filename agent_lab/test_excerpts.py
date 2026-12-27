@@ -1,11 +1,27 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .excerpts import ALERT, LOG, play
+from .excerpts import ALERT, BOTH, LOG, play
 from .runtime import Policies
 
 
 class ExcerptTests(TestCase):
+    def test_same_quote_with_different_source_permissions(self):
+        spans = ((0, 1, "live"), (1, 2, "archive"), (2, 3, "live"))
+        policy = Policies(locate_quote=Mock(return_value=(0, 1)), packet_origins=Mock(return_value=spans),
+                          quote_source=Mock(side_effect=["mixed", None]))
+        self.assertEqual(play(policy, "source-mixed"), ("source=mixed",))
+        policy.packet_origins.assert_called_once_with(LOG, (LOG[0], LOG[2]), (LOG[1],))
+        policy.quote_source.assert_called_with((0, 1), spans, BOTH)
+        self.assertEqual(play(policy, "source-denied"), ("source=denied",))
+        policy.quote_source.assert_called_with((0, 1), spans, frozenset({"live"}))
+
+    def test_invalid_quote_short_circuits_attribution(self):
+        policy = Policies(locate_quote=Mock(return_value=None), packet_origins=Mock(), quote_source=Mock())
+        self.assertEqual(play(policy, "source-live"), ("source=denied",))
+        policy.packet_origins.assert_not_called()
+        policy.quote_source.assert_not_called()
+
     def test_demo_preserves_whitespace_and_byte_lengths(self):
         self.assertEqual(play(Policies(), "excerpt-demo"),
                          ("seq=0 bytes=10 text='告警 no '", "seq=1 bytes=5 text='space'",

@@ -177,6 +177,7 @@ class Policies:
     retry_missing: Callable | None = None
     packet_origins: Callable | None = None
     locate_quote: Callable | None = None
+    quote_source: Callable | None = None
 
 
 class SelectionStopped(Exception):
