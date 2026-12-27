@@ -32,6 +32,34 @@ CASES = {case: (196,) for case in UPDATES}
 CASES["release-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Binding:
+    session: str
+    arm: str
+    revision: int
+
+
+OLD = Binding("s1", "old", 7)
+NEW = Binding("s1", "new", 7)
+SESSIONS = {
+    "pin-existing": ((EXPAND,), 30, OLD),
+    "pin-fresh": ((EXPAND,), 30, None),
+    "pin-missed": (REOPEN, 10, NEW),
+    "pin-reopened": (REOPEN, 10, None),
+    "pin-edge": (REOPEN, 25, None),
+}
+CASES.update({case: (196, 197) for case in SESSIONS})
+
+
+def bind(policy, current, bucket, saved):
+    if policy.bind_session is None:
+        raise ValueError("需要 LAB-197")
+    binding = policy.bind_session(current, "s1", bucket, saved)
+    if binding.session != "s1" or binding.arm not in ("old", "new"):
+        raise ValueError("会话绑定无效")
+    return binding
+
+
 def update(policy, messages):
     if policy.apply_advice is None:
         raise ValueError("需要 LAB-196")
@@ -42,6 +70,11 @@ def update(policy, messages):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SESSIONS:
+        messages, bucket, saved = SESSIONS[case]
+        current = update(policy, messages)
+        result = bind(policy, current, bucket, saved)
+        return (f"release={current.revision} session={result.session} {result.arm}@{result.revision}",)
     if case == "release-demo":
         return (f"start={START}", *(f"received={m}" for m in (STOP, EXPAND, REOPEN[-1])))
     current = update(policy, UPDATES[case])
