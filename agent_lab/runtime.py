@@ -238,6 +238,7 @@ class Policies:
     fleet_tick: Callable | None = None
     risk_inventory: Callable | None = None
     count_claim: Callable | None = None
+    audit_proof: Callable | None = None
 
 
 class SelectionStopped(Exception):

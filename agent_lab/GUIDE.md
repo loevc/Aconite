@@ -64,6 +64,7 @@
 | 容量告警 | 207–209 | 什么时候该复评已有预测，什么时候必须重新采样？ |
 | 定时巡检 | 210–212 | 收到重复回调或采集器故障时，怎样避免重复执行和误解除？ |
 | 多卷巡检 | 213–215 | 怎样共享采集请求，又让不同租户和卷的失败彼此隔离？ |
+| 巡检结果问答 | 216–218 | 少了一条采样，还能证明“至少一个”或“恰好一个”吗？ |
 
 ## 从一次查询到多工单运行
 
@@ -104,6 +105,7 @@
 | [207](lab207_disk_risk.py) | risk-demo、alarm-repeat、wake-crossing、wake-watch | 区分采样与评估时间，观察风险升级和恢复确认 |
 | [210](lab210_due_timers.py) | timer-demo、miss-third、patrol-demo、patrol-recover | 按代次去重，画出采样失败后恢复确认的时间线 |
 | [213](lab213_collector_batches.py) | fleet-demo、fleet-split、sample-clash、fleet-timeout | 对比批次顺序和任务顺序，追踪超时后每个卷的下一次采样 |
+| [216](lab216_risk_inventory.py) | inventory-demo、count-one、proof-demo、proof-extra | 从授权清单确定分母，再逐项隐藏引用检查结论 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

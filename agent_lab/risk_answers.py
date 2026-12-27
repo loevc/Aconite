@@ -51,6 +51,51 @@ WORDS = {"at_least": "至少", "at_most": "至多", "exactly": "恰好"}
 ANSWERS = {"yes": "是", "no": "否", "unknown": "无法确定"}
 
 
+@dataclass(frozen=True)
+class Draft:
+    answer: str
+    citations: tuple[str, ...]
+
+
+DRAFTS = {
+    "proof-any": ("count-any", Draft("yes", ("b",))),
+    "proof-wrong": ("count-any", Draft("yes", ("a",))),
+    "proof-extra": ("count-any", Draft("yes", ("b", "e"))),
+    "proof-all": ("count-all", Draft("no", ("e",))),
+    "proof-foreign": ("count-limit", Draft("yes", ("c",))),
+    "proof-unsure": ("count-one", Draft("unknown", ())),
+    "proof-overclaim": ("count-one", Draft("yes", ("b",))),
+}
+CASES.update({case: (207, 214, 216, 217, 218) for case in DRAFTS})
+CASES["proof-demo"] = ()
+
+
+def audit(policy, question, draft):
+    if policy.audit_proof is None:
+        raise ValueError("需要 LAB-218")
+    data = inventory(policy, REPORTS["inventory-gap"])
+    claim = QUESTIONS[question]
+    scope = frozenset(SCOPE)
+
+    def assess(visible):
+        if not isinstance(visible, frozenset) or not visible <= scope:
+            raise ValueError("可见引用超出授权范围")
+        def keep(group):
+            return tuple(k for k in group if k in visible)
+
+        missing = tuple(sorted((scope - visible).union(data.missing)))
+        masked = Inventory(keep(data.certain), keep(data.possible), missing, keep(data.excluded))
+        return judge(policy, masked, claim).answer
+
+    if policy.audit_proof(scope, draft, assess) is not True:
+        return ("退回草稿。",)
+    if not set(draft.citations) <= scope:
+        raise ValueError("不能输出范围外引用")
+    note = f"依据卷 {','.join(draft.citations)} 的预测。" if draft.citations else ""
+    return (f"若容量和增速不变，40 分钟内{WORDS[claim.relation]} {claim.count} 个卷写满吗？",
+            f"{ANSWERS[draft.answer]}。{note}")
+
+
 def judge(policy, data, claim):
     if policy.count_claim is None:
         raise ValueError("需要 LAB-217")
@@ -75,6 +120,11 @@ def inventory(policy, packets):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "proof-demo":
+        return ("至少一个卷会写满吗？", "b 确定，d 可能，a 缺数据，e 已排除。",
+                *(str(DRAFTS[k][1]) for k in ("proof-any", "proof-wrong", "proof-extra")))
+    if case in DRAFTS:
+        return audit(policy, *DRAFTS[case])
     if case in QUESTIONS:
         claim = QUESTIONS[case]
         data = inventory(policy, REPORTS["inventory-gap"])
