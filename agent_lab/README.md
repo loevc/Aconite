@@ -203,6 +203,7 @@
 | 186 | [跨故障分布选择计划](lab186_robust_choice.py) | 成功率下限、最坏期望费用和预算 |
 | 187 | [从短路调用日志恢复可能状态](lab187_compatible_states.py) | 区分未调用、失败与日志截断 |
 | 188 | [同一请求上的计划对比](lab188_paired_gain.py) | 净收益上下界与对应的在线集合 |
+| 189 | [评估切换计划的收益](lab189_gain_review.py) | 按请求加权、严格门槛与证据不足 |
 
 ## 故障演练
 
@@ -788,6 +789,10 @@
 | gain-rescue | 187–188 | 仅 mirror 救场，换序节省 3 点 |
 | gain-miss | 187–188 | 两次都超时，换序增益为 0 |
 | gain-common | 187–188 | 都先查 relay，再分别查 direct 或 mirror，增益为 [0,2] |
+| gain-swap | 187–189 | 交换顺序，平均增益 [-1/2,19/10]，建议 inspect |
+| gain-add | 187–189 | 从只用 direct 改为增加 mirror 备用，平均增益 3/10，建议 switch |
+| gain-remove | 187–189 | 删除 mirror 备用，平均增益 -3/10，建议 keep |
+| gain-equal | 187–189 | 增加备用但门槛为 3/10，刚好相等，建议 keep |
 
 ### 用旧日志评估新计划
 
@@ -800,6 +805,11 @@
 运行 `python -m agent_lab practice gain-hit`，用 worst 和 best 两行复算费用。
 再看 gain-common。这里用同一份旧日志比较两份尚未部署的计划，
 只比较可用性与费用，假设时间足够且换序不会改变工具状态。
+
+189 运行 `python -m agent_lab practice gain-swap`。先把 gain-hit、gain-rescue、
+gain-miss 的结果各写一行，标上请求数，再复算均值范围。对照 gain-add 和
+gain-equal，解释两次建议不同的原因。本练习只评估这十次请求，不预测未来流量，
+也不会修改工具配置。
 
 ### 备用工具也依赖同一网关
 

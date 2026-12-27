@@ -1,6 +1,7 @@
 """用首个成功即停止的历史日志，离线比较备用工具顺序。"""
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 from .runtime import Policies
 from .shared_outages import ALL
@@ -30,6 +31,13 @@ PAIRS = {
     "gain-common": (MISS, ("relay", "direct"), ("relay", "mirror")),
 }
 CASES.update({case: (187, 188) for case in PAIRS})
+REVIEWS = {
+    "gain-swap": (ORIGINAL, SWAP, Fraction(0)),
+    "gain-add": (("direct",), ORIGINAL, Fraction(0)),
+    "gain-remove": (ORIGINAL, ("direct",), Fraction(0)),
+    "gain-equal": (("direct",), ORIGINAL, Fraction(3, 10)),
+}
+CASES.update({case: (187, 188, 189) for case in REVIEWS})
 
 
 @dataclass(frozen=True)
@@ -38,6 +46,25 @@ class Gain:
     high: int
     worst: frozenset[str]
     best: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Review:
+    low: Fraction
+    high: Fraction
+    action: str
+
+
+def review(policy, baseline, proposed, threshold):
+    if policy.gain_review is None:
+        raise ValueError("需要 LAB-189")
+    groups = tuple((count, compare(policy, attempts, baseline, proposed))
+                   for count, attempts in HISTORY)
+    result = policy.gain_review(groups, threshold)
+    if result.action not in ("switch", "keep", "inspect"):
+        raise ValueError("未知评估建议")
+    return (f"mean=[{result.low},{result.high}] threshold={threshold}",
+            f"recommend={result.action}")
 
 
 def compare(policy, attempts, baseline, proposed):
@@ -64,6 +91,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         return (f"tools={','.join(sorted(ALL))} plan={' -> '.join(ORIGINAL)}",
                 *(f"x{count} " + " ".join(f"{a.name}={'ok' if a.success else 'timeout'}"
                                          for a in attempts) for count, attempts in HISTORY))
+    if case in REVIEWS:
+        return review(policy, *REVIEWS[case])
     if case in PAIRS:
         gain = compare(policy, *PAIRS[case])
         return (f"gain=[{gain.low},{gain.high}]",

@@ -209,6 +209,7 @@ class Policies:
     robust_choice: Callable | None = None
     compatible_states: Callable | None = None
     paired_gain: Callable | None = None
+    gain_review: Callable | None = None
 
 
 class SelectionStopped(Exception):
