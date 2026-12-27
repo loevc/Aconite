@@ -142,6 +142,7 @@
 | 125 | [检查诊断批次](lab125_batch_state.py) | 重启后修订号可能重复 |
 | 126 | [预算内重读整批](lab126_retry_batch.py) | 失败扣费与终止条件 |
 | 127 | [复用目标版本读数](lab127_reuse_reads.py) | 去重与同版本冲突 |
+| 128 | [补齐缺项并复核版本](lab128_fill_reads.py) | 调用顺序与交付前检查 |
 
 ## 故障演练
 
@@ -487,6 +488,9 @@
 | reuse-boot | 127 | 仅 disk 来自目标启动版本 |
 | reuse-duplicate | 127 | 相同副本合并，三项均可复用 |
 | reuse-conflict | 127 | 同版本出现两种磁盘读数，仅复用 status 和 logs |
+| fill-tight | 125、127、128 | 剩余两点补读 status、logs，复用 disk |
+| fill-short | 125、127、128 | 剩余一点不够补齐，零次补读 |
+| fill-moved | 125、127、128 | 补读完成后修订号又变，放弃提交 |
 
 ### 诊断期间现场发生变化
 
@@ -497,6 +501,8 @@
 单练 `python -m agent_lab 126`。比较 `python -m agent_lab practice read-retry`、read-tight 和 read-unstable，记录轮数、余额和最终提交的版本。每轮的三次读取各消耗一点。
 
 单练 `python -m agent_lab 127`，比较 `python -m agent_lab practice reuse-boot`、reuse-duplicate 和 reuse-conflict。目标版本由模拟器直接提供。缓存只在本次工单内使用。
+
+单练 `python -m agent_lab 128`，用 `python -m agent_lab practice fill-tight` 对照 read-tight。同样是总预算 5 点，fill-tight 从第一轮已用 3 点的时刻接手，剩余 2 点。再试 fill-moved，复核只保证读数在检查时仍对应目标版本。这里没有锁定后续写入。
 
 ### 工单撤销
 

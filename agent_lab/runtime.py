@@ -148,6 +148,7 @@ class Policies:
     batch_state: Callable | None = None
     retry_batch: Callable | None = None
     reuse_reads: Callable | None = None
+    fill_reads: Callable | None = None
 
 
 class SelectionStopped(Exception):

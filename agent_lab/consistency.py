@@ -43,6 +43,38 @@ CASES.update({case: (125, 126) for case in RETRIES})
 CONFLICT = (*FRESH, Reading(NEW, Event("disk", "99%")))
 CACHES = {"reuse-boot": MIXED, "reuse-duplicate": (*FRESH, FRESH[0]), "reuse-conflict": CONFLICT}
 CASES.update({case: (127,) for case in CACHES})
+NEXT = Version("db-a", "boot2", 8)
+FILLS = {"fill-tight": (2, NEW), "fill-short": (1, NEW), "fill-moved": (2, NEXT)}
+CASES.update({case: (125, 127, 128) for case in FILLS})
+
+
+def fill(policy, budget, final):
+    if policy.fill_reads is None or policy.batch_state is None:
+        raise ValueError("需要 LAB-125、127、128")
+    kept = reuse(policy, MIXED, NEW)
+    calls = []
+    checked = []
+
+    def read(tool):
+        if checked or tool not in TOOLS or tool in calls or len(calls) >= budget:
+            raise ValueError("非法、重复、超预算或复核后的读取")
+        calls.append(tool)
+        return FRESH[TOOLS.index(tool)]
+
+    def current():
+        if checked:
+            raise ValueError("只能复核一次")
+        checked.append(final)
+        return final
+
+    selected = policy.fill_reads(TOOLS, kept, NEW, budget, read, current, policy.batch_state)
+    if not isinstance(selected, tuple):
+        raise ValueError("需要读数元组")
+    if selected and (checked != [NEW] or selected != FRESH or
+                     any(r not in kept and r.event.tool not in calls for r in selected)):
+        raise ValueError("结果必须来自本次读取或缓存，并通过最终版本复核")
+    return ("calls=" + ",".join(calls), f"remaining={budget - len(calls)}",
+            *(describe(selected) if selected else ("inconclusive",)))
 
 
 def reuse(policy, cache, target):
@@ -84,6 +116,8 @@ def retry(policy, budget, batches):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in FILLS:
+        return fill(policy, *FILLS[case])
     if case in CACHES:
         kept = reuse(policy, CACHES[case], NEW)
         return ("reuse=" + ",".join(r.event.tool for r in kept),)

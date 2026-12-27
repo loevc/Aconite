@@ -6,6 +6,34 @@ from .runtime import Policies
 
 
 class ConsistencyTests(TestCase):
+    def test_fill_uses_real_cache_and_checks_version(self):
+        def fixture(tools, kept, target, budget, read, current, judge):
+            self.assertEqual((tools, kept, target, budget), (TOOLS, FRESH[2:], NEW, 2))
+            batch = (read("status"), read("logs"), kept[0])
+            self.assertEqual(judge(batch, tools), "accept")
+            self.assertEqual(current(), NEW)
+            return batch
+
+        policy = Policies(reuse_reads=Mock(return_value=FRESH[2:]), fill_reads=fixture,
+                          batch_state=Mock(return_value="accept"))
+        lines = play(policy, "fill-tight")
+        self.assertEqual(lines[:2], ("calls=status,logs", "remaining=0"))
+        self.assertEqual(len(lines), 5)
+        policy.batch_state.assert_called_once_with(FRESH, TOOLS)
+
+    def test_final_change_blocks_report(self):
+        def stale(tools, kept, target, budget, read, current, judge):
+            read("status")
+            read("logs")
+            current()
+            return FRESH
+
+        policy = Policies(reuse_reads=Mock(return_value=FRESH[2:]), fill_reads=stale, batch_state=Mock())
+        with self.assertRaisesRegex(ValueError, "复核"):
+            play(policy, "fill-moved")
+        with self.assertRaisesRegex(ValueError, "预算"):
+            play(policy, "fill-short")
+
     def test_cache_inputs_and_display(self):
         for case, kept, names in (("reuse-boot", FRESH[2:], "disk"),
                                   ("reuse-duplicate", FRESH, "status,logs,disk"),
