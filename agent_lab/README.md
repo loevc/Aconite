@@ -6,7 +6,7 @@
 
 ## 每次有 20 分钟时
 
-想按主题挑题或直接挑战第 100 题，先看 [学习导航](GUIDE.md)。运行 `python -m agent_lab practice ticket-demo` 可以直接对比两份故障工单，无需补题。
+想按主题挑题，先看 [学习导航](GUIDE.md)。第 100 题的 `python -m agent_lab practice ticket-demo` 可以直接对比两份故障工单。第 200 题的 `python -m agent_lab practice disk-agent-demo` 可以体验一次回滚后的问答，详见 [综合实验单](CAPSTONE.md)。两份演示都无需补题。
 
 隔一段时间回来，运行 `python -m agent_lab progress` 汇总全部单题，或用 `python -m agent_lab progress audit` 只看审计场景涉及的题目，含可选策略。命令逐题导入模块并执行公开验收，不运行演练或保存进度。统计反映当前代码，出现未通过时返回非零，只有待补全时仍可正常查看。单题与 next 的待补全退出码仍为 1。
 
@@ -19,8 +19,12 @@
 
 | 阶段 | 你控制的判断 | 对照后端经验 |
 | --- | --- | --- |
-| 01–03 | 决策解码、只读授权、重复调用 | DTO、拦截器、限流 |
-| 04–06 | 证据归因、上下文裁剪、失败重试 | 日志关联、分页、异常分类 |
+| 01 | [决策解码](lab01_decode.py) | DTO 与输入校验 |
+| 02 | [只读授权](lab02_allow.py) | 请求拦截器 |
+| 03 | [重复调用](lab03_repeat.py) | 限流与重试上限 |
+| 04 | [证据归因](lab04_report.py) | 日志关联 |
+| 05 | [上下文裁剪](lab05_window.py) | 分页与窗口 |
+| 06 | [失败重试](lab06_retry.py) | 异常分类 |
 | 07 | [恢复跨中断的步数预算](lab07_remaining.py) | 消息消费与重投 |
 | 08 | [按用户和会话隔离记忆](lab08_visible.py) | 缓存键与数据权限 |
 | 09 | [对候选记忆做 Top-K 排序](lab09_rank.py) | 倒排检索与稳定排序 |
