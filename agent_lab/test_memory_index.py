@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock
 
 from .memory_forget import FORGET, OTHER, STYLE
-from .memory_index import advance, connect, play, read_heads, seed
+from .memory_index import advance, connect, documents, play, read_heads, seed
 from .runtime import Policies
 
 
@@ -37,3 +37,31 @@ class IndexTests(unittest.TestCase):
                     advance(Policies(advance_index=broken), db, FORGET)
                 self.assertFalse(db.in_transaction)
                 self.assertEqual(read_heads(db), before)
+
+    def test_cleanup_failure_rolls_back_both_changes(self):
+        def write(db, change):
+            db.execute("UPDATE heads SET version=2, source=NULL WHERE tenant='ops' AND slot='style'")
+            return "applied"
+
+        def cleanup(db, owner):
+            self.assertIsNone(read_heads(db)[1][2])
+            db.execute("DELETE FROM docs WHERE tenant='ops' AND doc='summary-v1'")
+            self.assertEqual(db.execute("SELECT count(*) FROM refs WHERE doc='summary-v1'").fetchone(), (0,))
+            raise ValueError("cleanup failed")
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.db"
+            seed(path)
+            policy = Policies(advance_index=write, prune_memory=cleanup)
+            with connect(path) as db:
+                with self.assertRaisesRegex(ValueError, "cleanup failed"):
+                    advance(policy, db, FORGET, prune=True)
+            with connect(path) as db:
+                self.assertEqual(read_heads(db)[1], ("style", 1, "m1"))
+                self.assertIn("summary-v1", documents(db))
+                self.assertEqual(db.execute("SELECT count(*) FROM refs WHERE doc='summary-v1'").fetchone(), (2,))
+
+    def test_cleanup_runs_even_on_replayed_event(self):
+        policy = Policies(advance_index=Mock(return_value="duplicate"), prune_memory=Mock(return_value=0))
+        play(policy, "prune-idempotent")
+        self.assertEqual(policy.prune_memory.call_count, 2)

@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 
-from .memory_forget import AGAIN, FORGET, LANG, LIN, OTHER, STYLE
+from .memory_forget import AGAIN, FORGET, LANG, LANGUAGE, LIN, MIXED, OTHER, STYLE, TABLE
 from .runtime import Policies
 
 
@@ -15,6 +15,16 @@ CREATE TABLE heads (
     tenant TEXT NOT NULL, user TEXT NOT NULL, slot TEXT NOT NULL,
     version INTEGER NOT NULL, source TEXT,
     PRIMARY KEY (tenant, user, slot)
+);
+CREATE TABLE docs (
+    tenant TEXT NOT NULL, user TEXT NOT NULL, doc TEXT NOT NULL,
+    PRIMARY KEY (tenant, user, doc)
+);
+CREATE TABLE refs (
+    tenant TEXT NOT NULL, user TEXT NOT NULL, doc TEXT NOT NULL,
+    slot TEXT NOT NULL, version INTEGER NOT NULL, source TEXT NOT NULL,
+    PRIMARY KEY (tenant, user, doc, slot),
+    FOREIGN KEY (tenant, user, doc) REFERENCES docs ON DELETE CASCADE
 );
 """
 
@@ -27,6 +37,13 @@ STREAMS = {
 }
 CASES = {name: (254,) for name in STREAMS}
 CASES["index-demo"] = ()
+PRUNES = {
+    "prune-forget": (FORGET,),
+    "prune-update": (AGAIN, FORGET),
+    "prune-idempotent": (FORGET, FORGET),
+    "prune-unchanged": (LANG,),
+}
+CASES.update({name: (254, 255) for name in PRUNES})
 
 
 def connect(path):
@@ -41,6 +58,17 @@ def seed(path):
         db.executemany("INSERT INTO heads VALUES (?,?,?,?,?)", [
             (c.owner.tenant, c.owner.user, c.slot, c.version, c.source) for c in (STYLE, LANG, OTHER)
         ])
+        neighbor = replace(TABLE, owner=OTHER.owner, refs=(OTHER,))
+        for hit in (TABLE, MIXED, LANGUAGE, neighbor):
+            key = (hit.owner.tenant, hit.owner.user, hit.key)
+            db.execute("INSERT INTO docs VALUES (?,?,?)", key)
+            db.executemany("INSERT INTO refs VALUES (?,?,?,?,?,?)",
+                           [(*key, ref.slot, ref.version, ref.source) for ref in hit.refs])
+
+
+def documents(db, owner=LIN):
+    return tuple(row[0] for row in db.execute(
+        "SELECT doc FROM docs WHERE tenant=? AND user=? ORDER BY doc", (owner.tenant, owner.user)))
 
 
 def read_heads(db, owner=LIN):
@@ -48,18 +76,29 @@ def read_heads(db, owner=LIN):
                             (owner.tenant, owner.user)))
 
 
-def advance(policy, db, change):
+def advance(policy, db, change, *, prune=False):
     if policy.advance_index is None:
         raise ValueError("需要 LAB-254")
     with db:
         db.execute("BEGIN IMMEDIATE")
-        return policy.advance_index(db, change)
+        status = policy.advance_index(db, change)
+        if not prune:
+            return status
+        if policy.prune_memory is None:
+            raise ValueError("需要 LAB-255")
+        removed = policy.prune_memory(db, change.owner)
+        return f"{status} removed={removed}"
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with TemporaryDirectory() as folder:
         path = Path(folder) / "index.db"
         seed(path)
+        if case in PRUNES:
+            with connect(path) as db:
+                lines = [advance(policy, db, c, prune=True) for c in PRUNES[case]]
+            with connect(path) as db:
+                return (*lines, f"remaining={documents(db)}")
         with connect(path) as db:
             if case == "index-demo":
                 return (f"ops/lin {read_heads(db)}", "待投递 style@3 重新记住、style@2 遗忘、style@1 旧副本")
