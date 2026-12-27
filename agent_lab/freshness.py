@@ -34,11 +34,48 @@ CASES = {case: (178,) for case in SINGLES}
 CASES["clock-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Observation:
+    source: str
+    value: str
+    earliest: int
+    latest: int
+
+
+LIVE = Sample("probe", "40%", 50, 105, (Ping(90, 40, 93),))
+EDGE = Sample("probe", "40%", 46, 105, LIVE.pings)
+AGREE = Sample("probe", OLD.value, 46, 105, LIVE.pings)
+GROUPS = {
+    "newest-late": (LIVE, OLD),
+    "newest-tie": (EDGE, OLD),
+    "newest-agree": (AGREE, OLD),
+    "newest-invalid": (LIVE, SINGLES["clock-jump"]),
+}
+CASES.update({case: (178, 179) for case in GROUPS})
+
+
+def candidates(policy, samples):
+    if policy.latest_samples is None:
+        raise ValueError("需要 LAB-179")
+    observations = []
+    for sample in samples:
+        bounds = policy.sample_window(sample)
+        if bounds is None:
+            return None
+        observations.append(Observation(sample.source, sample.value, *bounds))
+    return policy.latest_samples(tuple(observations))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     if case == "clock-demo":
         return (f"disk={OLD.value} remote_stamp={OLD.stamp} local_arrival={OLD.arrived}",
                 *(f"local={p.sent} -> remote={p.remote} -> local={p.received}" for p in OLD.pings))
     if policy.sample_window is None:
         raise ValueError("需要 LAB-178")
+    if case in GROUPS:
+        rows = candidates(policy, GROUPS[case])
+        if rows is None:
+            return ("invalid",)
+        return tuple(f"{r.source}={r.value} [{r.earliest},{r.latest}]" for r in rows)
     window = policy.sample_window(SINGLES[case])
     return ("invalid" if window is None else f"local=[{window[0]},{window[1]}]",)
