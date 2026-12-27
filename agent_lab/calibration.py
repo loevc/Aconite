@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from .runtime import Policies
+from .uncertainty import DEFAULT, Loss, decision
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,17 @@ CASES.update({case: (94, 95) for case in SCORES})
 GROUPS = {"bins-one": (5, 1), "bins-two": (5, 2), "bins-late": (10, 2)}
 CUTOFFS.update({case: day for case, (day, _) in GROUPS.items()})
 CASES.update({case: (94, 96) for case in GROUPS})
+REVIEWS = {"review-standard": DEFAULT, "review-careful": Loss(20, 10, 3),
+           "review-all": Loss(10, 10, 1)}
+CUTOFFS.update({case: 10 for case in REVIEWS})
+CASES.update({case: (91, 94, 97) for case in REVIEWS})
+
+
+@dataclass(frozen=True)
+class Summary:
+    coverage: Fraction | None
+    error: Fraction | None
+    total_loss: int
 
 
 @dataclass(frozen=True)
@@ -64,6 +76,23 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             raise ValueError("预测或标签越过评测时间边界")
     trace = (f"cutoff={cutoff}", "tickets=" + ",".join(r.ticket for r in rows))
     observations = tuple((r.probability, CLOSED[r.ticket].storage) for r in rows)
+    if case in REVIEWS:
+        if policy.selective is None:
+            raise ValueError("需要 LAB-97")
+        loss = REVIEWS[case]
+        actions = tuple(decision(policy, p, loss)[0] for p, _ in observations)
+        outcomes = tuple((action, truth) for action, (_, truth) in zip(actions, observations, strict=True))
+        summary = policy.selective(outcomes, loss)
+        if not isinstance(summary, Summary) or type(summary.total_loss) is not int or summary.total_loss < 0:
+            raise ValueError("无效的损失汇总")
+        for value, defined in ((summary.coverage, bool(actions)),
+                               (summary.error, any(a != "review" for a in actions))):
+            if defined and (not isinstance(value, Fraction) or not 0 <= value <= 1):
+                raise ValueError("无效的评测比例")
+            if not defined and value is not None:
+                raise ValueError("分母为零时比例不可用")
+        trace += ("actions=" + ",".join(actions),
+                  f"coverage={summary.coverage} error={summary.error} loss={summary.total_loss}")
     if case in GROUPS:
         if policy.buckets is None:
             raise ValueError("需要 LAB-96")

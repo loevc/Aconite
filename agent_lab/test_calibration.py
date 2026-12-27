@@ -2,11 +2,32 @@ from fractions import Fraction
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .calibration import CLOSED, FORECASTS, Bin, play
+from .calibration import CLOSED, FORECASTS, REVIEWS, Bin, Summary, play
 from .runtime import Policies
 
 
 class CalibrationTests(TestCase):
+    def test_labels_go_to_scoring_only(self):
+        f = Fraction
+        policy = Policies(cohort=Mock(return_value=(0, 1, 2, 3)),
+                          risk=Mock(side_effect=[("review", f(3))] * 2 + [("quota", f(2))] * 2),
+                          selective=Mock(return_value=Summary(f(1, 2), f(0), 6)))
+        self.assertEqual(play(policy, "review-careful")[-1], "coverage=1/2 error=0 loss=6")
+        costs = REVIEWS["review-careful"]
+        self.assertEqual([c.args for c in policy.risk.call_args_list],
+                         [(f(4, 5), costs)] * 2 + [(f(1, 5), costs)] * 2)
+        policy.selective.assert_called_once_with(
+            (("review", True), ("review", False), ("quota", False), ("quota", False)), costs)
+
+    def test_review_all_has_no_automatic_error_rate(self):
+        policy = Policies(cohort=Mock(return_value=(0, 1, 2, 3)),
+                          risk=Mock(return_value=("review", Fraction(1))),
+                          selective=Mock(return_value=Summary(Fraction(0), None, 4)))
+        self.assertEqual(play(policy, "review-all")[-1], "coverage=0 error=None loss=4")
+        policy.selective.return_value = Summary(Fraction(0), Fraction(0), 4)
+        with self.assertRaisesRegex(ValueError, "分母"):
+            play(policy, "review-all")
+
     def test_grouping_can_reveal_opposite_errors(self):
         f = Fraction
         policy = Policies(cohort=Mock(return_value=(0, 2)),

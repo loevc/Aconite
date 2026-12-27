@@ -117,6 +117,7 @@ class Policies:
     cohort: Callable | None = None
     brier: Callable | None = None
     buckets: Callable | None = None
+    selective: Callable | None = None
 
 
 class SelectionStopped(Exception):

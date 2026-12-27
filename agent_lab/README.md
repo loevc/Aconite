@@ -109,6 +109,7 @@
 | 94 | [选择已结案工单的首次预测](lab94_cohort.py) | 标签延迟与样本选择 |
 | 95 | [比较概率预测的平方误差](lab95_brier.py) | 二分类 Brier 分数与固定基线 |
 | 96 | [按预测概率分组检查偏差](lab96_buckets.py) | 分组边界和实际发生率 |
+| 97 | [核算复核后的实际损失](lab97_selective.py) | 自动覆盖率和条件错误率 |
 
 ## 故障演练
 
@@ -357,8 +358,13 @@
 | bins-one | 94、96 | 第 5 天合成一组，平均偏差为零 |
 | bins-two | 94、96 | 同样两单分两组，加权绝对偏差为 1/5 |
 | bins-late | 94、96 | 第 10 天高概率组实际发生率为 1/2 |
+| review-standard | 91、94、97 | 四单全部自动判断，错一单 |
+| review-careful | 91、94、97 | 两单复核，另两单自动判断正确 |
+| review-all | 91、94、97 | 全部复核，自动判断错误率无定义 |
 
 ### 概率评测
+
+单练 `python -m agent_lab 97`，再比较 `python -m agent_lab practice review-standard`、review-careful 和 review-all。相同四张工单使用三套成本参数，先由 LAB-91 在不知道标签的情况下做决定，再用结案标签核算损失。由于误判或复核的单价也改变了，不能按三组总损失直接排名。复核只做模拟计费。
 
 单练 `python -m agent_lab 96`，对照 `python -m agent_lab practice bins-one` 和 bins-two。运行时先算每组平均预测和实际发生率之差的绝对值，再按组内工单数加权平均。两单只用来说明分组的影响，无法据此判断线上概率是否可靠。
 
