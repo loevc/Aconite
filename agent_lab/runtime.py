@@ -123,6 +123,7 @@ class Policies:
     orchestrate: Callable | None = None
     arguments: Callable | None = None
     scope: Callable | None = None
+    scanlogs: Callable | None = None
 
 
 class SelectionStopped(Exception):

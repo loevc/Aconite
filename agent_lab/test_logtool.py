@@ -1,11 +1,31 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .logtool import BASE, GRANT, Query, Scope, play
+from .logtool import BASE, GRANT, LOGS, Log, Query, Scope, play, scan
 from .runtime import Policies
 
 
 class LogToolTests(TestCase):
+    def test_late_insert_and_cursor(self):
+        history = []
+        scope = Scope("api", 7, 10, 2)
+        pages = iter(((LOGS[6], LOGS[4]), (LOGS[2], LOGS[1]), ()))
+
+        def fixture(db, window, watermark, cursor):
+            history.append((db.execute("SELECT max(seq) FROM logs").fetchone()[0], watermark, cursor))
+            return next(pages)
+
+        policy = Policies(arguments=Mock(return_value=Query("api", 5, 2)),
+                          scope=Mock(return_value=scope), scanlogs=fixture)
+        self.assertEqual(play(policy, "scan-late")[-1], "seq=7,5,3,2")
+        self.assertEqual(history, [(7, 7, None), (8, 7, (9, 5)), (8, 7, (7, 2))])
+
+    def test_bad_page_cannot_escape_scope(self):
+        for page in ((LOGS[3],), (LOGS[0],), (LOGS[5],), (LOGS[2], LOGS[2]),
+                     (Log(8, "api", 8, "LATE"),), (LOGS[2], LOGS[6])):
+            with self.assertRaises(ValueError):
+                scan(Policies(scanlogs=Mock(return_value=page)), "scan-first", Scope("api", 7, 10, 2))
+
     def test_window_is_bound_to_runtime_grant(self):
         query = Query("api", 5, 2)
         policy = Policies(arguments=Mock(return_value=query),

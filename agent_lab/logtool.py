@@ -1,6 +1,8 @@
 """离线日志查询工具，时间单位为相对故障起点的整数分钟。"""
 
+from contextlib import closing
 from dataclasses import dataclass
+import sqlite3
 
 from .runtime import Policies
 
@@ -40,6 +42,57 @@ WINDOWS = {
 CASES.update({case: (101, 102) for case in WINDOWS})
 
 
+@dataclass(frozen=True)
+class Log:
+    seq: int
+    service: str
+    minute: int
+    code: str
+
+
+LOGS = (Log(1, "api", 6, "BOOT"), Log(2, "api", 7, "READY"),
+        Log(3, "api", 9, "FULL"), Log(4, "worker", 9, "RETRY"),
+        Log(5, "api", 9, "STOP"), Log(6, "api", 10, "RESTART"),
+        Log(7, "api", 9, "ALERT"))
+SCANS = {"scan-first": 1, "scan-all": 3, "scan-late": 3}
+CASES.update({case: (101, 102, 103) for case in SCANS})
+WINDOWS.update({case: (BASE, 10) for case in SCANS})
+
+
+def database(rows):
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("CREATE TABLE logs(seq INTEGER PRIMARY KEY, service TEXT, minute INTEGER, code TEXT)")
+    db.execute("CREATE INDEX by_service ON logs(service, minute, seq)")
+    db.executemany("INSERT INTO logs VALUES (?,?,?,?)", ((r.seq, r.service, r.minute, r.code) for r in rows))
+    return db
+
+
+def scan(policy, case, scope):
+    if policy.scanlogs is None:
+        raise ValueError("需要 LAB-103")
+    watermark = max(r.seq for r in LOGS)
+    cursor = None
+    result = []
+    with closing(database(LOGS)) as db:
+        for page in range(SCANS[case]):
+            if page == 1 and case == "scan-late":
+                db.execute("INSERT INTO logs VALUES (8, 'api', 8, 'LATE')")
+            rows = policy.scanlogs(db, scope, watermark, cursor)
+            if not isinstance(rows, tuple) or len(rows) > scope.limit:
+                raise ValueError("无效页或行数超限")
+            for row in rows:
+                if row not in LOGS or row.service != scope.service or not scope.start <= row.minute < scope.end:
+                    raise ValueError("日志不在授权快照中")
+                key = (row.minute, row.seq)
+                if cursor is not None and key >= cursor:
+                    raise ValueError("日志未严格降序")
+                cursor = key
+                result.append(row)
+            if len(rows) < scope.limit:
+                break
+    return tuple(result)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     if policy.arguments is None:
         raise ValueError("需要 LAB-101")
@@ -64,4 +117,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             or not 0 < scope.limit <= min(query.limit, GRANT.limit)):
         raise ValueError("查询超出请求或授权范围")
     clipped = scope != Scope(query.service, now - query.minutes, now, query.limit)
-    return trace + (f"window=[{scope.start},{scope.end}) limit={scope.limit} clipped={clipped}",)
+    trace += (f"window=[{scope.start},{scope.end}) limit={scope.limit} clipped={clipped}",)
+    if case in SCANS:
+        rows = scan(policy, case, scope)
+        trace += ("seq=" + ",".join(str(row.seq) for row in rows),)
+    return trace

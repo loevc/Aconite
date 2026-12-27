@@ -117,6 +117,7 @@
 | 100 | [接管诊断 Agent 主循环](lab100_orchestrate.py) | 规划、调用、失败重算与证据报告 |
 | 101 | [严格解析日志工具参数](lab101_arguments.py) | 必填项、默认值和类型边界 |
 | 102 | [限定工单可读时间范围](lab102_scope.py) | 半开区间与行数上限 |
+| 103 | [读取稳定的日志分页](lab103_scanlogs.py) | SQLite 复合游标与入库上界 |
 
 ## 故障演练
 
@@ -389,8 +390,13 @@
 | scope-service | 101、102 | 请求 worker，授权只覆盖 api |
 | scope-empty | 101、102 | 两个区间相邻，没有交集 |
 | scope-cap | 101、102 | 授权同时缩短结束时间并将行数限制为三 |
+| scan-first | 101–103 | 第 9 分钟的日志先取 7、5 |
+| scan-all | 101–103 | 同一分钟续读 3，再取第 7 分钟的 2 |
+| scan-late | 101–103 | 翻页前插入第 8 条，仍返回 7、5、3、2 |
 
 ### 带参数的日志工具
+
+单练 `python -m agent_lab 103`，再比较 `python -m agent_lab practice scan-first`、scan-all 和 scan-late。运行时固定查询时间和首次读取时的最大入库序号。scan-late 会在第二页前写入一条旧时间的新日志，检查它有没有混入快照。所有数据保存在临时内存 SQLite 中。
 
 单练 `python -m agent_lab 102`，再比较 `python -m agent_lab practice scope-clipped` 与 scope-exact。两次实际范围相同，只有前者丢失了用户想看的部分时间。scope-service 和 scope-empty 都会停止查询，scope-cap 同时收窄时间和单页条数。
 
