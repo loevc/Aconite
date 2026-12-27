@@ -106,6 +106,7 @@ class Policies:
     recover: Callable | None = None
     pagechain: Callable | None = None
     paginate: Callable | None = None
+    possible: Callable | None = None
 
 
 class SelectionStopped(Exception):

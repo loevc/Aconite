@@ -98,6 +98,7 @@
 | 83 | [从分页回执恢复工具结果](lab83_recover.py) | 快照完整性与矛盾终态 |
 | 84 | [验证分页快照和游标链](lab84_pagechain.py) | 区分合法前缀、末页与循环 |
 | 85 | [按需拉取并逐页校验](lab85_paginate.py) | 惰性读取与调用预算 |
+| 86 | [根据观察排除故障假设](lab86_possible.py) | 多个解释和目录外故障 |
 
 ## 故障演练
 
@@ -311,6 +312,13 @@
 | fetch-limit | 82–85 | 只允许读取首页，结果仍未知 |
 | fetch-cycle | 82–85 | 第二页发现循环，不再请求首页 |
 | fetch-zero | 82–85 | 零预算时不调用取页和校验回调 |
+| cause-pair | 86 | 前两条观察仍兼容 storage 和 quota |
+| cause-full | 86 | 查完磁盘只剩 storage |
+| cause-open | 86 | 移除 storage 后没有匹配解释 |
+
+### 诊断推理
+
+单练 `python -m agent_lab 86`，比较 `python -m agent_lab practice cause-pair`、cause-full 和 cause-open。先读 [故障假设表](diagnosis.py)，预测每次观察能排除哪些解释。这里把服务当成静态现场，假设每种故障都给出确定的观察值。实际排障中可能同时发生多种故障。
 
 ### 并发占位
 
