@@ -120,6 +120,7 @@
 | 103 | [读取稳定的日志分页](lab103_scanlogs.py) | SQLite 复合游标与入库上界 |
 | 104 | [核验日志缺失的结论](lab104_absence.py) | 时间覆盖与翻页完整性 |
 | 105 | [合并同一授权范围的查询](lab105_coalesce.py) | 区间连通与快照隔离 |
+| 106 | [把共享日志分回各个请求](lab106_distribute.py) | 独立过滤和条数限制 |
 
 ## 故障演练
 
@@ -402,8 +403,12 @@
 | group-overlap | 105 | 三个相交时间窗可以共享读取 |
 | group-separate | 105 | 时间窗相同，授权或快照不同，分三组 |
 | group-gap | 105 | 两个请求之间有未覆盖的时间，分两组 |
+| share-range | 105、106 | 一次读取，new 得到 6、7，old 得到 2，last 得到 7 |
+| share-snapshot | 105、106 | 相同窗口不同快照，分别读到 7 和 5 |
 
 ### 批量日志读取
+
+单练 `python -m agent_lab 106`，再比较 `python -m agent_lab practice share-range` 与 share-snapshot。每组执行一次内存 SQLite 查询，先按事件时间倒序，同一分钟内按入库序号倒序。观察第 7 条日志如何同时出现在两个请求中，以及为什么不能交给 old。
 
 单练 `python -m agent_lab 105`，对照 `python -m agent_lab practice group-overlap`、group-separate 和 group-gap。请求已分别授权，来自 [批量查询样本](grouped.py)。合并只减少底层读取，每个请求仍保留自己的时间范围和返回条数上限。
 

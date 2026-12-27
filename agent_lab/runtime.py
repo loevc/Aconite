@@ -126,6 +126,7 @@ class Policies:
     scanlogs: Callable | None = None
     absence: Callable | None = None
     coalesce: Callable | None = None
+    distribute: Callable | None = None
 
 
 class SelectionStopped(Exception):
