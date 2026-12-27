@@ -249,6 +249,7 @@ class Policies:
     save_scan: Callable | None = None
     reconcile_scan: Callable | None = None
     debit_scan: Callable | None = None
+    scan_attempt: Callable | None = None
 
 
 class SelectionStopped(Exception):
