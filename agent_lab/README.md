@@ -146,6 +146,7 @@
 | 129 | [核对前后两次磁盘读数](lab129_disk_pair.py) | 引用行号、版本与百分数格式 |
 | 130 | [计算两种变化量](lab130_measure_change.py) | 相对变化、零基准与舍入 |
 | 131 | [审核结构化草稿](lab131_check_draft.py) | 单位、方向与因果边界 |
+| 132 | [驱动模型按意见改稿](lab132_redraft.py) | 反馈传递、循环检测与交付 |
 
 ## 故障演练
 
@@ -505,6 +506,10 @@
 | draft-relative | 129–131 | 相对上升 15%，返回 amount |
 | draft-cause | 129–131 | 断言是重启导致的变化，返回 cause |
 | draft-reversed | 129–131 | 颠倒引用，返回 refs |
+| rewrite-first | 129–132 | 首稿通过，提交百分点变化 |
+| rewrite-fixed | 129–132 | 先去除因果断言，再纠正相对变化，第三稿通过 |
+| rewrite-cycle | 129–132 | 第三稿与第一稿相同，停止并转人工 |
+| rewrite-limit | 129–132 | 两次提议都未通过，转人工 |
 
 ### 对比报告的数值核验
 
@@ -515,6 +520,8 @@
 单练 `python -m agent_lab 130`。运行 `python -m agent_lab practice delta-up` 验证两份草稿的区别，再用 delta-down 检查负数舍入。delta-zero 中只有百分点变化可以直接报告。
 
 单练 `python -m agent_lab 131`。比较 `python -m agent_lab practice draft-points` 和 draft-cause。两份提议的引用与数值一致，后者额外断言了因果关系。每次审核只返回一条修改意见。
+
+单练 `python -m agent_lab 132`。运行 `python -m agent_lab practice rewrite-fixed`，核对每轮收到的问题码。再运行 rewrite-cycle，观察第三次提议后是否还会审核。模拟模型按 [预录脚本](comparison.py) 返回结构化提议，交付文本由程序生成，不调用外部模型。
 
 ### 诊断期间现场发生变化
 

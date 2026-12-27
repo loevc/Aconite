@@ -7,6 +7,33 @@ from .runtime import Policies
 
 
 class ComparisonTests(TestCase):
+    def test_scripted_rewrite(self):
+        def rounds(limit, propose, inspect):
+            self.assertEqual(limit, 3)
+            self.assertEqual(inspect(propose(None)), "cause")
+            self.assertEqual(inspect(propose("cause")), "amount")
+            final = propose("amount")
+            self.assertEqual(inspect(final), "ok")
+            return final
+
+        policy = Policies(disk_pair=Mock(return_value=(20, 35)), measure_change=Mock(return_value=Change(15, 750)),
+                          check_draft=Mock(side_effect=["cause", "amount", "ok"]), redraft=rounds)
+        lines = play(policy, "rewrite-fixed")
+        self.assertEqual(lines[-1], "磁盘使用率相对变化 +75.0% [3,6]")
+        self.assertEqual(policy.disk_pair.call_count, 3)
+
+    def test_unreviewed_or_rejected_draft_cannot_escape(self):
+        def rejected(limit, propose, inspect):
+            draft = propose(None)
+            inspect(draft)
+            return draft
+
+        for hook in (rejected, lambda n, p, i: p(None), lambda n, p, i: p("ok")):
+            policy = Policies(disk_pair=Mock(return_value=(20, 35)), measure_change=Mock(return_value=Change(15, 750)),
+                              check_draft=Mock(return_value="cause"), redraft=hook)
+            with self.assertRaises(ValueError):
+                play(policy, "rewrite-limit")
+
     def test_invalid_reference_skips_arithmetic(self):
         policy = Policies(disk_pair=Mock(return_value=None), measure_change=Mock(),
                           check_draft=Mock(return_value="refs"))

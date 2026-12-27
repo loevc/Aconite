@@ -152,6 +152,7 @@ class Policies:
     disk_pair: Callable | None = None
     measure_change: Callable | None = None
     check_draft: Callable | None = None
+    redraft: Callable | None = None
 
 
 class SelectionStopped(Exception):
