@@ -6,6 +6,17 @@ from .runtime import Policies
 
 
 class LatencyTests(TestCase):
+    def test_load_uses_direct_children_only(self):
+        policy = Policies(exclusive=Mock(return_value=2), concurrency=Mock(return_value={2: 7, 0: 2, 1: 7}))
+        self.assertEqual(play(policy, "load-tools")[-2:], ("load_ms={0: 2, 1: 7, 2: 7}", "child_ms=21"))
+        policy.concurrency.assert_called_once_with(TRACE[2], TRACE[3:5])
+
+    def test_load_conservation(self):
+        for bins in ({0: 3, 1: 5, 2: 8}, {0: 2, 1: 14}, {0: 2, 1: 7, 2: 6}, {0: 2, 3: 14}):
+            policy = Policies(exclusive=Mock(return_value=2), concurrency=Mock(return_value=bins))
+            with self.assertRaises(ValueError):
+                play(policy, "load-tools")
+
     def test_each_level_receives_the_same_trace(self):
         for case, key, total, own in (("time-agent", "agent", 30, 3), ("time-tools", "tools", 16, 2),
                                       ("time-leaf", "disk", 10, 10)):

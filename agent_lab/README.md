@@ -128,6 +128,7 @@
 | 111 | [核对同一别名的事件引用](lab111_evidence.py) | 多条证据的归属与顺序 |
 | 112 | [提交输出前检查跨片段泄漏](lab112_leaks.py) | 缓冲区检查与最小化告警 |
 | 113 | [计算父调用的自身耗时](lab113_exclusive.py) | 并行区间与重复计时 |
+| 114 | [统计各并发度的持续时间](lab114_concurrency.py) | 扫描线与累计工作量 |
 
 ## 故障演练
 
@@ -432,8 +433,13 @@
 | time-agent | 113 | 整体 30 毫秒，未被子调用覆盖的时间为 3 毫秒 |
 | time-tools | 113 | 工具阶段 16 毫秒，扣除并行部分后剩 2 毫秒 |
 | time-leaf | 113 | 磁盘检查没有子调用，自身耗时为 10 毫秒 |
+| load-agent | 113、114 | 根节点有 27 毫秒恰好一个直接子调用 |
+| load-tools | 113、114 | 并发度 0、1、2 分别持续 2、7、7 毫秒 |
+| load-leaf | 113、114 | 磁盘检查全程没有子调用 |
 
 ### 诊断耗时分析
+
+单练 `python -m agent_lab 114`，对照 `python -m agent_lab practice load-tools`、load-agent 和 load-leaf。每个并发度的时长相加应等于父区间长度。再用并发度乘以对应时长后求和，结果应等于所有直接子调用的耗时之和。零并发只表示没有记录到直接子调用。
 
 单练 `python -m agent_lab 113`，再比较 `python -m agent_lab practice time-agent`、time-tools 和 time-leaf。先画出 [固定调用轨迹](latency.py) 中的日志与磁盘检查。两者用时相加超过父调用时长，因为它们重叠了 7 毫秒。所有时间均为离线样本，不做真实等待。
 
