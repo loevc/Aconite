@@ -26,6 +26,15 @@ DRAFTS = {
 }
 CASES = {key: (242, 243) for key in DRAFTS}
 CASES["critique-demo"] = ()
+PATCHES = {
+    "cite-fix": (GUESS, (HIDDEN,)),
+    "cite-overwrite": (GUESS, GOOD),
+    "cite-partial": ((), (HIDDEN,)),
+    "cite-untrusted": (GOOD + (EXTRA,), ()),
+    "cite-wrong": ((HIDDEN, WRONG), (WRONG,)),
+    "cite-double": ((WRONG, STATUS_CITE), GOOD[::-1]),
+}
+CASES.update({key: (242, 243, 244) for key in PATCHES})
 
 
 def inspect_draft(policy, messages, draft):
@@ -45,7 +54,25 @@ def inspect_draft(policy, messages, draft):
     return issues
 
 
+def revise(policy, messages, draft, issues, patch):
+    if policy.patch_citations is None:
+        raise ValueError("需要 LAB-244")
+    keys = tuple(m.key for m in messages)
+    candidate = policy.patch_citations(keys, draft, issues, patch)
+    if candidate is not None and tuple(c.key for c in candidate) != keys:
+        raise ValueError("修订后编号不完整或顺序错误")
+    return candidate
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in PATCHES:
+        draft, patch = PATCHES[case]
+        issues = inspect_draft(policy, STATUS_ONLY, draft)
+        candidate = revise(policy, STATUS_ONLY, draft, issues, patch)
+        if candidate is None:
+            return ("patch-rejected",)
+        remaining = inspect_draft(policy, STATUS_ONLY, candidate)
+        return (f"issues={len(issues)} remaining={len(remaining)}",)
     if case == "critique-demo":
         return ("可见消息：r2 正文已省略，r1 状态为运行中。", "草稿：r1 出现两次，另有一个陌生编号。")
     issues = inspect_draft(policy, STATUS_ONLY, DRAFTS[case])
