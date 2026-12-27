@@ -6,6 +6,34 @@ from .snapshot_gate import collect, play, store
 
 
 class GateTests(unittest.TestCase):
+    def test_incomplete_pair_never_reaches_inbox(self):
+        policy = Policies(guarded_read=Mock(), read_snapshot=Mock(return_value=None),
+                          deliver_snapshot=Mock())
+        self.assertEqual(play(policy, "inbox-restore"), ("incomplete",))
+        policy.deliver_snapshot.assert_not_called()
+
+    def test_no_payload_in_withheld_output(self):
+        policy = Policies(guarded_read=Mock(), read_snapshot=Mock(return_value=("x", "y")),
+                          deliver_snapshot=Mock(return_value=False))
+        self.assertEqual(play(policy, "inbox-revoke"), ("withheld",))
+        self.assertEqual(policy.deliver_snapshot.call_args.args[1:],
+                         ("DB-7", 3, "turn-1", '{"logs": "x", "disk": "y"}'))
+
+    def test_delivery_must_be_visible_to_second_connection(self):
+        policy = Policies(guarded_read=Mock(), read_snapshot=Mock(return_value=("x", "y")),
+                          deliver_snapshot=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "已提交"):
+            play(policy, "inbox-repair")
+
+    def test_inbox_reports_persisted_payload(self):
+        def fixture(db, *args):
+            db.execute("INSERT INTO inbox(ticket,generation,turn,payload) VALUES (?,?,?,?)", args)
+            return True
+
+        policy = Policies(guarded_read=Mock(), read_snapshot=Mock(return_value=("x", "y")),
+                          deliver_snapshot=fixture)
+        self.assertEqual(play(policy, "inbox-repair"), ('inbox={"logs": "x", "disk": "y"}',))
+
     def test_writer_advances_while_reader_keeps_old_view(self):
         with store() as (db, admin):
             def probe(conn, tools, read):

@@ -1,6 +1,7 @@
 """预检后并发修改授权。两个 SQLite 连接分别模拟 Agent 和管理端。"""
 
 from contextlib import closing, contextmanager
+import json
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -17,6 +18,10 @@ CREATE TABLE reading(
     host TEXT NOT NULL, tool TEXT NOT NULL, value TEXT NOT NULL,
     PRIMARY KEY(host, tool)
 );
+CREATE TABLE inbox(
+    ticket TEXT NOT NULL, turn TEXT NOT NULL, generation INTEGER NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY(ticket, turn)
+);
 INSERT INTO access_rule VALUES ('DB-7','alpha',3,1), ('DB-8','beta',3,1);
 INSERT INTO reading VALUES ('beta','logs','healthy');
 """
@@ -25,6 +30,8 @@ CASES = {name: (175,) for name in SINGLE}
 CASES["gate-demo"] = ()
 PAIRS = {"pair-repair": (), "pair-revoke": (0,), "pair-restore": (0, 1)}
 CASES.update({case: (175, 176) for case in PAIRS})
+DELIVERIES = {"inbox-repair": (), "inbox-revoke": (0,), "inbox-restore": (0, 1)}
+CASES.update({case: (175, 176, 177) for case in DELIVERIES})
 
 
 @contextmanager
@@ -68,6 +75,26 @@ def collect(policy, agent, admin, flags):
     return result
 
 
+def deliver(policy, agent, admin, flags):
+    if policy.deliver_snapshot is None:
+        raise ValueError("需要 LAB-177")
+    pair = collect(policy, agent, admin, flags)
+    if pair is None:
+        return ("incomplete",)
+    if not isinstance(pair, tuple) or len(pair) != 2 or not all(isinstance(x, str) for x in pair):
+        raise ValueError("要求完整的两项工具读数")
+    payload = json.dumps(dict(zip(("logs", "disk"), pair)), ensure_ascii=False)
+    inserted = policy.deliver_snapshot(agent, "DB-7", 3, "turn-1", payload)
+    rows = admin.execute("SELECT ticket, generation, turn, payload FROM inbox").fetchall()
+    if agent.in_transaction or type(inserted) is not bool or inserted != bool(rows):
+        raise ValueError("返回结果和已提交的收件箱记录不符")
+    if not inserted:
+        return ("withheld",)
+    if rows != [("DB-7", 3, "turn-1", payload)]:
+        raise ValueError("收件箱记录与原始批次不符")
+    return ("inbox=" + rows[0][3],)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with store() as (agent, admin):
         if case == "gate-demo":
@@ -81,6 +108,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             return tuple(trace)
         if policy.guarded_read is None:
             raise ValueError("需要 LAB-175")
+        if case in DELIVERIES:
+            return deliver(policy, agent, admin, DELIVERIES[case])
         if case in PAIRS:
             pair = collect(policy, agent, admin, PAIRS[case])
             return ("incomplete" if pair is None else "buffered=" + ",".join(pair),)

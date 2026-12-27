@@ -191,6 +191,7 @@
 | 174 | [刷新后重新提案](lab174_refresh_turn.py) | 有限重试与旧批次隔离 |
 | 175 | [授权与读取共用一条查询](lab175_guarded_read.py) | 预检后的撤权与重新授权 |
 | 176 | [多次读取共用快照](lab176_read_snapshot.py) | WAL 并发读写、异常与回滚 |
+| 177 | [原子投递工具快照](lab177_deliver_snapshot.py) | 重新核对授权与防止覆盖 |
 
 ## 故障演练
 
@@ -722,6 +723,9 @@
 | pair-repair | 175–176 | 管理端清理磁盘后，事务内仍读到 100% |
 | pair-revoke | 175–176 | 读取间撤权，旧快照仍能读完 |
 | pair-restore | 175–176 | 读取间撤权再恢复，旧快照仍为第 3 代 |
+| inbox-repair | 175–177 | 只改磁盘用量，旧快照可投递 |
+| inbox-revoke | 175–177 | 撤权后 withheld，无读数输出 |
+| inbox-restore | 175–177 | 恢复权限后仍拒绝第 3 代快照 |
 
 ### 工具读取期间的权限变化
 
@@ -734,6 +738,12 @@
 运行 `python -m agent_lab practice pair-revoke`。预期调试输出为
 `buffered=no space,100%`。这里刻意显示内部缓冲区，尚未将读数交给模型。
 如果你看到 40% 或 incomplete，先检查每次读取使用的是哪个事务。
+
+177 将本地收件箱写入视为交付点。对照 pair-restore 与 inbox-restore，
+解释为什么缓冲区有完整结果，模型却没收到数据。再运行
+`python -m agent_lab practice inbox-repair`，确认交付的是同一时刻的快照。
+本题允许数据滞后，要求交付时授权仍有效。范围只覆盖本地数据库事务，
+未模拟外部模型请求或交付后的撤回。
 
 ### 工具目录变更
 
