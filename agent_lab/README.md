@@ -221,6 +221,7 @@
 | 200 | [恢复并完成磁盘问答](lab200_disk_agent.py) | 灰度、调度、额度、证据与最终回答 |
 | 201 | [找到用户所说的上次读数](lab201_prior_disk.py) | 对话范围、交付状态与挂载点复用 |
 | 202 | [还原已用空间的范围](lab202_used_range.py) | 四舍五入边界与精确整数运算 |
+| 203 | [回答已用空间变化](lab203_usage_change.py) | 有符号增量、方向与双轮来源 |
 
 ## 故障演练
 
@@ -876,6 +877,13 @@
 | meter-empty | 202 | 1000 MiB 显示 0%，可能已用 0–4 MiB |
 | meter-small | 202 | 3 MiB 的卷不可能显示 42% |
 | meter-exact | 202 | 100 MiB 显示 42%，唯一可能是 42 MiB |
+| usage-demo | 无 | 两轮显示均为 100% 到 42%，只改变本轮容量 |
+| usage-drop | 201–203 | 容量不变，已用空间减少 571–585 MiB |
+| usage-overlap | 201–203 | 扩至 2400 MiB，增量 [-4,24] MiB，方向不确定 |
+| usage-grow | 201–203 | 扩至 3000 MiB，已用空间增加 245–279 MiB |
+| usage-replaced | 201–203 | 挂载点换卷，不输出增量 |
+| usage-invalid | 201–203 | 读数与容量矛盾，提示复查 |
+| usage-flat | 201–203 | 两轮都能精确还原为 42 MiB，确认不变 |
 
 ### 追问磁盘用量变化
 
@@ -886,6 +894,11 @@
 202 采用明确的教学计量规则，实际用量精确到整数 MiB，显示比例四舍五入。
 运行 `python -m agent_lab practice meter-current`，再手算 414、415、424、425 MiB
 分别显示什么百分比。这个约定只适用于本组离线样本。
+
+203 先跑 `python -m agent_lab practice usage-demo` 预测三个场景的变化方向。
+补完三题后再跑 `python -m agent_lab practice usage-grow` 和 usage-overlap。
+报告中的区间始终按本次减上次计算，负数表示减少。两轮可能复用同一个调用号，
+引用时要同时标明回合。不要从用量变化直接推断原因。
 
 ### 第 200 题综合演练
 

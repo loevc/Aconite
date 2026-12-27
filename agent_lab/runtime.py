@@ -223,6 +223,7 @@ class Policies:
     disk_agent: Callable | None = None
     prior_disk: Callable | None = None
     used_range: Callable | None = None
+    usage_change: Callable | None = None
 
 
 class SelectionStopped(Exception):

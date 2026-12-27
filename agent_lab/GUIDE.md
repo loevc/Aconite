@@ -59,6 +59,7 @@
 | 灰度试运行 | 193–195 | 如果新策略总成功率上升，每类工单的表现也都变好了吗？ |
 | 会话与灰度回滚 | 196–198 | 离线会话错过回滚后，已经发出的工具调用如何继续？ |
 | 综合磁盘问答 | 199–200 | 最后一次调用用完额度后，怎样核验回答并保留来源？ |
+| 追问用量变化 | 201–203 | 扩容后占用率降低，实际使用的空间也减少了吗？ |
 
 ## 从一次查询到多工单运行
 
@@ -94,6 +95,7 @@
 | [193](lab193_trial_counts.py) | trial-demo、mix-demo、mix-even、rollout-harm | 追踪回退归属，按同一流量构成比较成功率，再判断是否继续试运行 |
 | [196](lab196_apply_advice.py) | release-demo、pin-missed、handover-wait、handover-retry | 分别追踪控制器版本、会话绑定版本和已发工具状态 |
 | [199](lab199_verify_disk.py) | disk-draft-demo、disk-agent-demo、disk-resume、disk-rollback | 从草稿核验练到八题联调，逐步检查决策与工具记录 |
+| [201](lab201_prior_disk.py) | prior-demo、meter-current、usage-demo、usage-grow | 核对上次读数的卷标识，用取整范围比较两轮实际用量 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
