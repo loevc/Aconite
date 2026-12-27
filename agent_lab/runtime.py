@@ -233,6 +233,7 @@ class Policies:
     due_timers: Callable | None = None
     missed_sample: Callable | None = None
     patrol_step: Callable | None = None
+    collector_batches: Callable | None = None
 
 
 class SelectionStopped(Exception):
