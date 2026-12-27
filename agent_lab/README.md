@@ -179,6 +179,7 @@
 | 162 | [重算补查缺项](lab162_residual_needs.py) | 可替代路径与冗余缺项 |
 | 163 | [选择补查工具组合](lab163_cover_path.py) | 联合报价与整条路径的可行性 |
 | 164 | [按实际返回重新规划](lab164_recheck_loop.py) | 部分成功、空结果与替代路径 |
+| 165 | [重放补查日志](lab165_replay_probes.py) | 发起即扣费、空回执与在途状态 |
 
 ## 故障演练
 
@@ -662,6 +663,15 @@
 | recheck-switch | 162–164 | 核实失败，剩 3 点改查磁盘，引用 disk-4 |
 | recheck-short | 162–164 | 核实失败，剩 2 点，证据不足 |
 | recheck-partial | 162–164 | 联合快照只返回日志，再花 1 点确认备用主机 |
+| cursor-demo | 无 | 对比两次中断时留下的记录 |
+| cursor-open | 165 | 剩余 3 点，r1 在途 |
+| cursor-empty | 165 | 剩余 3 点，r1 已完成但无新证据 |
+| cursor-partial | 165 | 联合快照只返回日志，剩余 1 点 |
+| cursor-bad | 165 | 回执编号与发起记录不符，拒绝恢复 |
+
+### 中断后继续补查
+
+先运行 `python -m agent_lab practice cursor-demo`。单练 `python -m agent_lab 165` 后对比 cursor-open 与 cursor-empty。两者余额和证据相同，能否马上补查取决于请求是否已完成。cursor-bad 预期退出码为 1。使用预录内存事件，不连接真实任务队列。
 
 ### 更正后如何补查
 

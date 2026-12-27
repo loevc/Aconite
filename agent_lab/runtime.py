@@ -185,6 +185,7 @@ class Policies:
     residual_needs: Callable | None = None
     cover_path: Callable | None = None
     recheck_loop: Callable | None = None
+    replay_probes: Callable | None = None
 
 
 class SelectionStopped(Exception):
