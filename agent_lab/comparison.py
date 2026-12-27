@@ -76,10 +76,10 @@ def rewrite(policy, script):
     return (*lines, f"磁盘使用率{amount} [{result.refs[0]},{result.refs[1]}]")
 
 
-def review(policy, draft):
+def review(policy, draft, history=HISTORY):
     if policy.check_draft is None:
         raise ValueError("需要 LAB-131")
-    pair = resolve(policy, draft.refs)
+    pair = resolve(policy, draft.refs, history)
     change = None if pair is None else measure(policy, pair)
     verdict = policy.check_draft(draft, change)
     if verdict not in VERDICTS:
@@ -97,10 +97,10 @@ def measure(policy, pair):
     return result
 
 
-def resolve(policy, refs):
+def resolve(policy, refs, history=HISTORY):
     if policy.disk_pair is None:
         raise ValueError("需要 LAB-129")
-    values = policy.disk_pair(HISTORY, (EDIT, NEW), refs)
+    values = policy.disk_pair(history, (EDIT, NEW), refs)
     if values is not None and (not isinstance(values, tuple) or len(values) != 2 or
                                any(type(v) is not int or not 0 <= v <= 100 for v in values)):
         raise ValueError("需要两个整数百分数或 None")

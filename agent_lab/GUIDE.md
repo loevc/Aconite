@@ -38,6 +38,7 @@
 | 工单撤销 | 121–124 | 结果没有进入上下文，是否说明工具没有运行？ |
 | 诊断一致性 | 125–128 | 主机重启前后的成功读数能否组合成一份报告？ |
 | 报告改稿 | 129–132 | 引用行号都正确，为什么仍要退回草稿？ |
+| 审核回归评测 | 133–136 | 正确率一样时，如何定位不同的漏检？ |
 
 ## 从一次查询到多工单运行
 
@@ -53,6 +54,7 @@
 | [121](lab121_prune_queue.py) | write-open、cost-withdrawn | 用作业编号连接排期、调用记录和可见结果，核算每毫秒去了哪里 |
 | [125](lab125_batch_state.py) | read-demo、read-tight、fill-tight、fill-moved | 先看免补题演示，再对比整批重读与只补缺项的调用次数、余额和版本 |
 | [129](lab129_disk_pair.py) | pair-demo、rewrite-fixed、rewrite-cycle | 比较两份草稿的单位，记录每次退回的理由与停止条件 |
+| [133](lab133_remap_refs.py) | trial-trade、probe-live、probe-fault | 先看预录结果，再对自己的审核器测试两种排列，区分稳定性与正确性 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

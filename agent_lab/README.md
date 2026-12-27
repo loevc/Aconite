@@ -150,6 +150,7 @@
 | 133 | [重排证据并更新引用](lab133_remap_refs.py) | 验证输入顺序变化时语义不变 |
 | 134 | [生成单字段反例](lab134_mutants.py) | 隔离每个审核规则 |
 | 135 | [定位每个样本的回归](lab135_transitions.py) | 按标注对齐新旧错误码 |
+| 136 | [检查审核结果是否依赖排列](lab136_order_probe.py) | 完整遍历测试组合与定位差异 |
 
 ## 故障演练
 
@@ -520,6 +521,8 @@
 | trial-clean | 135 | 新版修好 reason 和 offset |
 | trial-trade | 135 | 两版均答对三例，修好 reason 却漏掉 swap |
 | trial-code | 135 | offset 仍报错理由不对，标为 miss |
+| probe-live | 129–131、133–136 | 实际运行两种排列各五例，预期结果一致 |
+| probe-fault | 129–131、133–136 | 仅混排时放过颠倒引用的草稿，报告 unstable=swap |
 
 ### 给报告审核器做回归评测
 
@@ -528,6 +531,8 @@
 单练 `python -m agent_lab 134`。运行 `python -m agent_lab practice mutate-points` 和 mutate-relative。每行展示一份独立草稿中发生改变的字段。预期错误码来自题目的规则，不能让待测审核器给自己出标准答案。
 
 单练 `python -m agent_lab 135`，再运行 `python -m agent_lab practice trial-trade`。样本 original 为原稿，swap、reason、unit、offset 分别改动引用、原因、指标、数值。这里用预录的两组审核码，检查为什么只看正确率会漏掉问题。
+
+单练 `python -m agent_lab 136`。用 `python -m agent_lab progress probe-live` 查看依赖。完成后运行 `python -m agent_lab practice probe-live` 和 probe-fault。两组都调用你写的审核器，后者在混排的 swap 样本审核后把返回码改成 ok，模拟一次漏检。每行先与固定旧版比较，最后一行单独比较两种排列。即使最后一行没有差异，也要检查前面是否存在两种排列都犯的错误。
 
 ### 对比报告的数值核验
 

@@ -1,6 +1,6 @@
 """用证据重排与单字段变异测试对比报告审核器。"""
 
-from .comparison import DRAFTS, FIXED, HISTORY, Draft
+from .comparison import DRAFTS, FIXED, HISTORY, Draft, review
 from .runtime import Policies
 
 
@@ -15,6 +15,36 @@ BASELINE = {**GOLD, "reason": "ok", "offset": "metric"}
 TRIALS = {"trial-clean": GOLD, "trial-trade": {**GOLD, "swap": "ok", "offset": "metric"},
           "trial-code": {**BASELINE, "offset": "refs"}}
 CASES.update({case: (135,) for case in TRIALS})
+PROBES = {"probe-live": None, "probe-fault": "swap"}
+CASES.update({case: (129, 130, 131, 133, 134, 135, 136) for case in PROBES})
+
+
+def probe(policy, fault):
+    if policy.order_probe is None:
+        raise ValueError("需要 LAB-136")
+    layouts = {}
+    for name, order in ORDERS.items():
+        rows, seed = permute(policy, order)
+        layouts[name] = rows, dict(zip(GOLD, (seed, *variants(policy, seed)), strict=True))
+    observed = {name: {} for name in layouts}
+
+    def evaluate(name, key):
+        if name not in layouts or key not in GOLD or key in observed[name]:
+            raise ValueError("只能检查已登记的组合一次")
+        rows, drafts = layouts[name]
+        code = review(policy, drafts[key], rows)
+        if name == "permute-mix" and key == fault:
+            code = "ok"
+        observed[name][key] = code
+        return code
+
+    unstable = policy.order_probe(tuple(layouts), tuple(GOLD), evaluate)
+    if any(set(results) != set(GOLD) for results in observed.values()):
+        raise ValueError("未评测全部组合")
+    if not isinstance(unstable, tuple) or any(k not in GOLD for k in unstable):
+        raise ValueError("需要不稳定样本编号元组")
+    lines = tuple(name + " " + " ".join(compare(policy, results)) for name, results in observed.items())
+    return (*lines, "unstable=" + (",".join(unstable) or "none"))
 
 
 def compare(policy, candidate):
@@ -55,6 +85,8 @@ def permute(policy, order):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in PROBES:
+        return probe(policy, PROBES[case])
     if case in TRIALS:
         return compare(policy, TRIALS[case])
     if case in SEEDS:
