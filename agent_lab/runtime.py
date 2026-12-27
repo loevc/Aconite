@@ -200,6 +200,7 @@ class Policies:
     deliver_snapshot: Callable | None = None
     sample_window: Callable | None = None
     latest_samples: Callable | None = None
+    freshness_decision: Callable | None = None
 
 
 class SelectionStopped(Exception):

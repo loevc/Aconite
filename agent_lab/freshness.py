@@ -54,6 +54,44 @@ GROUPS = {
 CASES.update({case: (178, 179) for case in GROUPS})
 
 
+@dataclass(frozen=True)
+class Decision:
+    reason: str
+    value: str | None = None
+    ages: tuple[int, int] | None = None
+
+
+QUESTIONS = {
+    "age-ok": ("newest-late", 10),
+    "age-border": ("newest-late", 9),
+    "age-expired": ("newest-late", 6),
+    "age-conflict": ("newest-tie", 14),
+    "age-agree": ("newest-agree", 14),
+    "age-invalid": ("newest-invalid", 14),
+}
+CASES.update({case: (178, 179, 180) for case in QUESTIONS})
+
+
+def answer(policy, case):
+    group, limit = QUESTIONS[case]
+    rows = candidates(policy, GROUPS[group])
+    if rows is None:
+        return ("recheck: invalid clock",)
+    if policy.freshness_decision is None:
+        raise ValueError("需要 LAB-180")
+    decision = policy.freshness_decision(rows, 110, limit)
+    if decision.reason == "observed":
+        if decision.value is None or decision.ages is None:
+            raise ValueError("回答缺少读数或年龄范围")
+        low, high = decision.ages
+        return (f"最近一次观测在 {low}–{high} 毫秒前，磁盘用量为 {decision.value}。",)
+    if decision.reason not in ("missing", "expired", "uncertain", "conflict"):
+        raise ValueError("未知补查原因")
+    if decision.value is not None or decision.ages is not None:
+        raise ValueError("补查时不能附带观测结论")
+    return (f"recheck: {decision.reason}",)
+
+
 def candidates(policy, samples):
     if policy.latest_samples is None:
         raise ValueError("需要 LAB-179")
@@ -72,6 +110,8 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
                 *(f"local={p.sent} -> remote={p.remote} -> local={p.received}" for p in OLD.pings))
     if policy.sample_window is None:
         raise ValueError("需要 LAB-178")
+    if case in QUESTIONS:
+        return answer(policy, case)
     if case in GROUPS:
         rows = candidates(policy, GROUPS[case])
         if rows is None:

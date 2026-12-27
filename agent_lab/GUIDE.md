@@ -50,6 +50,7 @@
 | 工具目录预算 | 169–171 | 共享定义节省多少空间，工具失效时还能完成哪些目标？ |
 | 工具目录变更 | 172–174 | 模型思考期间工具定义或授权变了，旧提案还有效吗？ |
 | 读取与交付 | 175–177 | 快照内部一致，交付时还要重新核对哪些条件？ |
+| 观测时效 | 178–180 | 工具回复来得最晚，读数就一定最新吗？ |
 
 ## 从一次查询到多工单运行
 
@@ -77,6 +78,7 @@
 | [169](lab169_schema_refs.py) | schema-demo、loss-pair、menu-compact、menu-steady | 先画参数依赖图，再用相同的字节预算比较两种故障保障要求 |
 | [172](lab172_schema_drift.py) | drift-demo、screen-revoked、refresh-ok、refresh-busy | 沿定义追踪受影响的工具，再比较撤权与连续变更时的停止条件 |
 | [175](lab175_guarded_read.py) | gate-demo、pair-restore、inbox-restore、inbox-repair | 画出两个连接的事务时间线，标出模型真正收到数据的时刻 |
+| [178](lab178_sample_window.py) | clock-demo、newest-tie、age-ok、age-border | 将远端采样换算成本地时间，再判断是否有足够新的证据回答用户 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
