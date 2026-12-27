@@ -1,7 +1,8 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from .model_events import BLOCKS, PAIR, SAMPLE, Event, Proposal, encode, play
+from .model_events import ALLOWED, BATCHES, BLOCKS, LOG, PAIR, PRICES, SAMPLE, STATUS, WORKER
+from .model_events import Call, Event, Proposal, encode, play
 from .runtime import Policies
 
 
@@ -34,3 +35,26 @@ class ModelEventTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "truncated"):
             play(policy, "calls-interleave")
         policy.assemble_calls.assert_not_called()
+
+    def test_offline_batch_in_open_order(self):
+        proposals = (Proposal("r2", "logs", '{"service":"api"}'), Proposal("r1", "status", '{"service":"api"}'))
+        policy = Policies(event_blocks=Mock(return_value=PAIR), assemble_calls=Mock(return_value=proposals),
+                          admit_proposals=Mock(return_value=(Call("r2", LOG), Call("r1", STATUS))))
+        self.assertEqual(play(policy, "proposals-ok"), ("r2 api/logs → 发现连接超时", "r1 api/status → 运行中"))
+        policy.admit_proposals.assert_called_once_with(proposals, PRICES, ALLOWED, 3)
+
+    @patch("agent_lab.model_events.sample")
+    def test_batch_failure_has_no_partial_reads(self, sample):
+        proposals = (Proposal("r2", "logs", '{"service":"api"}'), Proposal("r1", "status", '{"service":"worker"}'))
+        for case, target in (("proposals-denied", WORKER), ("proposals-tight", STATUS)):
+            policy = Policies(event_blocks=Mock(return_value=BATCHES[case][0]),
+                              assemble_calls=Mock(return_value=proposals),
+                              admit_proposals=Mock(return_value=(Call("r2", LOG), Call("r1", target))))
+            with self.assertRaises(ValueError):
+                play(policy, case)
+            sample.assert_not_called()
+
+    def test_second_argument_only_is_replaced(self):
+        events, _ = BATCHES["proposals-duplicate"]
+        self.assertEqual(events[:3] + events[4:], PAIR[:3] + PAIR[4:])
+        self.assertEqual(events[3].data.count("service"), 2)

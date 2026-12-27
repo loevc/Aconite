@@ -259,6 +259,7 @@ class Policies:
     release_keys: Callable | None = None
     event_blocks: Callable | None = None
     assemble_calls: Callable | None = None
+    admit_proposals: Callable | None = None
 
 
 class SelectionStopped(Exception):

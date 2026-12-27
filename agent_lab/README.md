@@ -257,6 +257,7 @@
 | 236 | [发出回答前复核授权](lab236_release_keys.py) | 同轮重试、最终权限和可发布结果 |
 | 237 | [拆分模型事件块](lab237_event_blocks.py) | 字节分块、空行边界与多行数据 |
 | 238 | [拼装交错的调用参数](lab238_assemble_calls.py) | 多请求状态机与回合结束条件 |
+| 239 | [审核整批模型提案](lab239_admit_proposals.py) | 严格参数、授权交集与总价检查 |
 
 ## 故障演练
 
@@ -1101,6 +1102,12 @@
 | calls-unsealed | 237–238 | 有调用尚未封口就收到 done |
 | calls-after | 237–238 | 回合结束后又收到片段 |
 | calls-reuse | 237–238 | 封口后重用编号 |
+| proposals-ok | 237–239 | 两项合计 3 点，按打开顺序读取样本 |
+| proposals-tight | 237–239 | 预算仅 2 点，整批拒绝 |
+| proposals-denied | 237–239 | 第二项请求目录里有但未授权的 worker |
+| proposals-extra | 237–239 | 模型夹带租户字段 |
+| proposals-duplicate | 237–239 | 同一参数出现两次 |
+| proposals-cut | 237–239 | 缺回合结束事件，不能进入参数审核 |
 
 ### 从模型事件流到工具调用
 
@@ -1110,6 +1117,10 @@
 
 运行 `python -m agent_lab practice calls-demo`。先按编号画两列，把每个片段填入对应列。
 联调时运行器将这份事件表编码后每 13 字节切一次。238 只负责收齐提案，参数校验留到下一步。
+
+补完 239 后运行 `python -m agent_lab practice proposals-ok`，再把场景换成
+`proposals-denied`。第一项日志调用在两个场景中完全相同。解释为什么第二次连它的结果
+也不应显示。整批检查只保证拒绝时没有提前读取，未模拟外部工具执行失败后的事务回滚。
 
 ### 发出取消通知之后
 

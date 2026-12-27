@@ -71,6 +71,7 @@
 | 重启与预算 | 228–230 | 进度没有保存，已消耗的探测额度怎么办？ |
 | 多轮诊断授权 | 231–233 | 用户重新允许查日志后，旧摘要是否还能放进回答？ |
 | 在途工具请求 | 234–236 | 撤销发生在发出请求、接收片段或发布回答之间，结果有何不同？ |
+| 模型事件流 | 237–239 | 两次调用交错生成，何时能开始执行第一项？ |
 
 ## 从一次查询到多工单运行
 
@@ -118,6 +119,7 @@
 | [228](lab228_debit_scan.py) | debit-demo、attempt-probe、ledger-demo、budget-pause、budget-finish | 把尝试次数和持久化的搜索位置分开记录 |
 | [231](lab231_grant_epochs.py) | grant-demo、lineage-back、reply-recollect、reply-restricted | 独立小组，追踪授权变化对原始观察、摘要和补查的影响 |
 | [234](lab234_flight_actions.py) | flight-demo、flight-back、parts-gap、publish-back、publish-retry | 联调先补 231，按请求编号追踪取消、解码与发布 |
+| [237](lab237_event_blocks.py) | block-demo、calls-demo、calls-interleave、proposals-ok、proposals-denied | 独立练习，从字节边界追踪到整批提案审核 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
