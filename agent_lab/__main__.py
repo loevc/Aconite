@@ -11,7 +11,8 @@ from .replay import replay
 from .runtime import Checkpoint, Event, Policies, run
 from . import (approval, breaker, calibration, casework, catalog, clarify, diagnosis, dialogue,
                evaluation, grouped, journal, latency, logtool, outbox, parallel, privacy,
-               reservation, retrieval, routing, scheduler, streaming, team, timeline, uncertainty)
+               reservation, retrieval, routing, scheduler, streaming, team, timeline, uncertainty,
+               withdrawal)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -22,7 +23,7 @@ CLAIMS = {
 MODULES = {name: module for module in (journal, outbox, dialogue, evaluation, parallel,
                                         approval, retrieval, timeline, breaker, clarify, routing,
                                         reservation, diagnosis, uncertainty, calibration, casework, logtool, grouped,
-                                        privacy, latency, scheduler)
+                                        privacy, latency, scheduler, withdrawal)
            for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},

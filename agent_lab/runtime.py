@@ -141,6 +141,7 @@ class Policies:
     fair: Callable | None = None
     tick: Callable | None = None
     queue_stats: Callable | None = None
+    prune_queue: Callable | None = None
 
 
 class SelectionStopped(Exception):

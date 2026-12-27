@@ -135,6 +135,7 @@
 | 118 | [分配执行机会](lab118_fair.py) | 按权重比较历史服务时间 |
 | 119 | [推进工作线程时钟](lab119_tick.py) | 空闲跳时与超时计费 |
 | 120 | [统计工单等待时间](lab120_queue_stats.py) | 区分过期与执行失败 |
+| 121 | [撤销整张工单](lab121_prune_queue.py) | 排队过期与撤销的先后顺序 |
 
 ## 故障演练
 
@@ -459,6 +460,13 @@
 | worker-idle | 117–119 | 跳到时刻 5，执行 b3 到时刻 7 |
 | queue-report | 120 | 独立快照中 B 没有发起调用，仍等待 3 毫秒 |
 | worker-report | 117–120 | 重跑超时场景，A 累计等待 16 毫秒，B 等待 6 毫秒 |
+| stop-before | 121 | 时刻 1 尚无撤销 |
+| stop-arrival | 121 | 时刻 2 撤销 A 的三个作业 |
+| stop-deadline | 121 | 时刻 4 撤销全部六项，包括同时到期的 b1 |
+
+### 工单撤销
+
+单练 `python -m agent_lab 121`，比较 `python -m agent_lab practice stop-before`、stop-arrival 和 stop-deadline。三个快照沿用 [作业表](scheduler.py)，假设工作线程一直忙于其他任务。所有作业已登记，arrival 表示最早可执行时刻。
 
 ### 多工单调度
 
