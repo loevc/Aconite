@@ -103,6 +103,7 @@
 | 88 | [找出成本最低的固定检查组合](lab88_panel.py) | 全局规划与可行性 |
 | 89 | [核验模型提出的诊断结论](lab89_publish.py) | 事实依据、歧义和结论矛盾 |
 | 90 | [用有噪声的探针更新判断](lab90_posterior.py) | 先验、误报与条件概率 |
+| 91 | [比较误判与人工复核的代价](lab91_risk.py) | 非对称损失与暂缓判断 |
 
 ## 故障演练
 
@@ -333,8 +334,13 @@
 | belief-full | 90 | 均匀先验下收到阳性，storage 升到 4/5 |
 | belief-clear | 90 | 均匀先验下收到阴性，storage 降到 1/5 |
 | belief-rare | 90 | 先验只有 1/10，阳性后也只有 4/13 |
+| risk-normal | 90、91 | 误报代价 10，建议 storage |
+| risk-cautious | 90、91 | 误报代价增至 20，建议复核 |
+| risk-tie | 90、91 | 误报代价 15，平局优先复核 |
 
 ### 不确定性与补查
+
+单练 `python -m agent_lab 91`，比较 `python -m agent_lab practice risk-normal`、risk-cautious 和 risk-tie。三组均得到 4/5 的 storage 后验，漏报代价固定为 10 点，复核代价为 3 点。只改变误报代价，观察 Agent 的建议如何变化。
 
 单练 `python -m agent_lab 90`，对照 `python -m agent_lab practice belief-full`、belief-clear 和 belief-rare。沿用 LAB-86 日志显示 no space 后的两个解释。这里假定探针命中率 4/5、误报率 1/5，概率只用于离线教学。试着用 100 次故障中各类告警的数量解释最后一组结果。
 

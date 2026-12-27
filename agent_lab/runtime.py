@@ -111,6 +111,7 @@ class Policies:
     panel: Callable | None = None
     publish: Callable | None = None
     posterior: Callable | None = None
+    risk: Callable | None = None
 
 
 class SelectionStopped(Exception):
