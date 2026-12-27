@@ -1,11 +1,23 @@
 import unittest
 from unittest.mock import Mock
 
-from .fleet import B, C, FRESH, QUEUE, ROUTES, play
+from .disk_alarm import SAFE
+from .fleet import B, C, FRESH, PACKETS, PRIMARY, QUEUE, ROUTES, play
 from .runtime import Policies
 
 
 class FleetTests(unittest.TestCase):
+    def test_results_keep_failure_position_and_static_forecast(self):
+        hook = Mock(return_value={"b": None, "a": SAFE})
+        lines = play(Policies(match_samples=hook), "sample-clash")
+        hook.assert_called_once_with("q1", PRIMARY, (B, FRESH), PACKETS["sample-clash"])
+        self.assertEqual(lines, ("b=failed", f"a={SAFE}"))
+
+    def test_omitted_result_fails_fast(self):
+        policy = Policies(match_samples=Mock(return_value={"a": SAFE}))
+        with self.assertRaisesRegex(ValueError, "每个卷"):
+            play(policy, "sample-partial")
+
     def test_demo_keeps_original_queue(self):
         lines = play(Policies(), "fleet-demo")
         self.assertEqual(len(lines), len(QUEUE))

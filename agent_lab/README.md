@@ -232,6 +232,7 @@
 | 211 | [处理采集器连续失败](lab211_missed_sample.py) | 退避上限、告警隔离与恢复中断 |
 | 212 | [执行一次磁盘巡检](lab212_patrol_step.py) | 复评、采样、失败与跨轮状态 |
 | 213 | [按采集范围组批](lab213_collector_batches.py) | 租户隔离、批量上限与顺序 |
+| 214 | [核对采集器的部分回包](lab214_match_samples.py) | 复合键、乱序与单卷冲突 |
 
 ## 故障演练
 
@@ -951,12 +952,20 @@
 | fleet-pair | 210、213 | t=15，首批 b 和 a 共用 east |
 | fleet-split | 210、213 | t=16，上限 2，e 另起第四批 |
 | fleet-wide | 210、213 | t=16，上限 3，首批 b、a、e |
+| sample-reverse | 214 | 先收到 a，仍按 b、a 返回，两者均成功 |
+| sample-partial | 214 | b 成功，a 只有旧批次与旧代次回包 |
+| sample-clash | 214 | b 的成功与失败冲突，a 保留有效预测 |
+| sample-foreign | 214 | 租户不符或卷未请求，两条都忽略 |
 
 ### 多卷巡检与部分失败
 
 运行 `python -m agent_lab practice fleet-demo`。先用 210 排除旧代次和重复任务，
 再给每个需要采样的卷标注租户与采集器。注意 b 和 c 虽然都走 east，
 却属于不同租户。213 的批次顺序由首个任务决定，不能按卷名字母顺序重排。
+
+214 运行 `python -m agent_lab practice sample-clash`。沿着 b 的三个回包观察，
+最后一个成功包是重放。a 的预测中两个时间都为空，表示在给定假设下不会写满，
+这条回执仍然有效。
 
 ### 用虚拟时钟驱动巡检
 
