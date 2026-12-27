@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .scan_store import BASE, KEY, MIXED, PLAN, START, connect, identity, play, read, seed
+from .scan_store import BASE, KEY, LONG, MIXED, PLAN, SHORT, START, connect, identity, play, read, seed
 
 
 class ScanStoreTests(unittest.TestCase):
@@ -29,3 +29,12 @@ class ScanStoreTests(unittest.TestCase):
         row, key, plan, total, volumes = hook.call_args.args
         self.assertNotEqual(row.plan, plan)
         self.assertEqual((key, plan, total, volumes), (KEY, PLAN, 6, 4))
+
+    def test_workers_read_before_either_writes(self):
+        for case, order in (("save-race", [SHORT, LONG]), ("save-reverse", [LONG, SHORT])):
+            hook = Mock(return_value=False)
+            lines = play(Policies(save_scan=hook), case)
+            first, second = hook.call_args_list
+            self.assertIsNot(first.args[0], second.args[0])
+            self.assertEqual([call.args[1:] for call in hook.call_args_list], [(BASE, c) for c in order])
+            self.assertEqual(lines[-1], "revision=1 next=2 evidence=[[0,0]]")

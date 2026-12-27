@@ -44,6 +44,10 @@ READS = {
 }
 CASES = {case: (225,) for case in READS}
 CASES["scan-store-demo"] = ()
+SHORT = Cursor(3, ((0, 0), (2, 2)))
+LONG = Cursor(5, ((0, 0), (1, 4), (2, 2)))
+WRITES = {"save-short": (SHORT,), "save-race": (SHORT, LONG), "save-reverse": (LONG, SHORT)}
+CASES.update({case: (226,) for case in WRITES})
 
 
 def connect(path):
@@ -67,10 +71,30 @@ def restore(policy, row) -> Cursor | None:
     return policy.restore_scan(row, KEY, PLAN, 6, len(SCOPE))
 
 
+def save(policy, db, row, cursor):
+    if policy.save_scan is None:
+        raise ValueError("需要 LAB-226")
+    return policy.save_scan(db, row, cursor)
+
+
+def race(policy, path, proposals):
+    with connect(path) as one, connect(path) as two:
+        workers = ((one, read(one)), (two, read(two)))
+        lines = []
+        for (db, row), cursor in zip(workers, proposals):
+            accepted = save(policy, db, row, cursor)
+            lines.append(f"from={row.revision} next={cursor.offset} saved={accepted}")
+    with connect(path) as db:
+        current = read(db)
+        return (*lines, f"revision={current.revision} next={current.position} evidence={current.evidence}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with TemporaryDirectory() as folder:
         path = Path(folder) / "scan.db"
         seed(path, READS.get(case, BASE))
+        if case in WRITES:
+            return race(policy, path, WRITES[case])
         with connect(path) as db:
             row = read(db)
         if case == "scan-store-demo":
