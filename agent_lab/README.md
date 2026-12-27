@@ -181,6 +181,7 @@
 | 164 | [按实际返回重新规划](lab164_recheck_loop.py) | 部分成功、空结果与替代路径 |
 | 165 | [重放补查日志](lab165_replay_probes.py) | 发起即扣费、空回执与在途状态 |
 | 166 | [核对在途补查回执](lab166_reconcile_probe.py) | 乱序、重复与矛盾终态 |
+| 167 | [刷新恢复后的工具目录](lab167_refresh_probes.py) | 历史扣款、当前价格与授权范围 |
 
 ## 故障演练
 
@@ -673,12 +674,17 @@
 | mail-bound | 165、166 | 收到两份相同的主机确认，只追加一次 |
 | mail-empty | 165、166 | 空结果重投两次，结束等待，不再扣款 |
 | mail-conflict | 165、166 | 同一请求既返回空结果又确认主机，拒绝恢复 |
+| catalog-price | 165、167 | disk 涨至 4 点，只有 3 点的 snapshot 可用 |
+| catalog-narrow | 165、167 | 只允许新采集 disk-4，旧价下 disk 可用 |
+| catalog-closed | 165、167 | 同样的权限，涨价后无可用工具 |
 
 ### 中断后继续补查
 
 先运行 `python -m agent_lab practice cursor-demo`。单练 `python -m agent_lab 165` 后对比 cursor-open 与 cursor-empty。两者余额和证据相同，能否马上补查取决于请求是否已完成。cursor-bad 预期退出码为 1。使用预录内存事件，不连接真实任务队列。
 
 单练 `python -m agent_lab 166`，再运行 `python -m agent_lab practice mail-bound`。对照 mail-wait 与 mail-empty，观察 pending 和 known。mail-conflict 预期报错退出，不能自动挑选一份回执。
+
+单练 `python -m agent_lab 167`，比较 `python -m agent_lab practice catalog-narrow` 和 catalog-closed。两个场景都已经花掉 1 点，历史账单不变。当前授权只允许新增磁盘证据，即使已持有日志，也不能再次通过联合工具采集日志。
 
 ### 更正后如何补查
 

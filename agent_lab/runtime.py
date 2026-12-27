@@ -187,6 +187,7 @@ class Policies:
     recheck_loop: Callable | None = None
     replay_probes: Callable | None = None
     reconcile_probe: Callable | None = None
+    refresh_probes: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .recheck import KNOWN, TOOLS
+from .recheck import KNOWN, TOOLS, Probe
 from .runtime import Policies
 
 
@@ -34,6 +34,22 @@ BOUND = Entry("r1", "bind", frozenset({"host-match"}))
 MAIL = {"mail-wait": (PARTIAL,), "mail-bound": (BOUND, PARTIAL, BOUND),
         "mail-empty": (EMPTY, EMPTY), "mail-conflict": (EMPTY, BOUND)}
 CASES.update({case: (165, 166) for case in MAIL})
+CURRENT = (TOOLS[0], Probe("disk", 4, TOOLS[1].offers), TOOLS[2], TOOLS[3])
+ALL = frozenset().union(*(t.offers for t in CURRENT))
+CATALOGS = {"catalog-price": (CURRENT, ALL), "catalog-narrow": (TOOLS, frozenset({"disk-4"})),
+            "catalog-closed": (CURRENT, frozenset({"disk-4"}))}
+CASES.update({case: (165, 167) for case in CATALOGS})
+
+
+def refresh(policy, cursor, catalog, allowed):
+    if policy.refresh_probes is None:
+        raise ValueError("需要 LAB-167")
+    tools = policy.refresh_probes(cursor, catalog, allowed)
+    if not isinstance(tools, tuple) or any(not isinstance(t, Probe) or t not in catalog for t in tools):
+        raise ValueError("只能使用当前目录中的工具")
+    if any(t.name in cursor.spent_tools or not t.offers <= allowed or t.cost > cursor.balance for t in tools):
+        raise ValueError("恢复计划含已用、越权或超预算的工具")
+    return tools
 
 
 def reconcile(policy, cursor, mail):
@@ -62,6 +78,9 @@ def restore(policy, case):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in CATALOGS:
+        tools = refresh(policy, restore(policy, "cursor-empty"), *CATALOGS[case])
+        return tuple(f"{tool.name} cost={tool.cost}" for tool in tools) or ("none",)
     if case == "cursor-demo":
         return ("预算 4 点，bind 调用费用 1 点。", "现场 A 只记录了发起调用 r1。",
                 "现场 B 还收到 r1 的回执，未取得任何新证据。")
