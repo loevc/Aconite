@@ -132,6 +132,7 @@
 | 115 | [定位报告生成的关键路径](lab115_critical.py) | 依赖图、排队等待与并行汇合 |
 | 116 | [在预算内选择优化组合](lab116_optimize.py) | 重新测量与瓶颈转移 |
 | 117 | [找出每张工单的有效队首](lab117_heads.py) | 到达顺序和开始截止时间 |
+| 118 | [分配执行机会](lab118_fair.py) | 按权重比较历史服务时间 |
 
 ## 故障演练
 
@@ -448,8 +449,13 @@
 | queue-start | 117 | 时刻 0 只有 A 可参与调度 |
 | queue-wait | 117 | 时刻 3 的队首是 a1、b1 |
 | queue-expire | 117 | 时刻 4 的 b1 过期，b2 接替 |
+| fair-even | 117–118 | 等权时选 b1 |
+| fair-weight | 117–118 | A 权重为 3 时选 a1 |
+| fair-tie | 117–118 | A 权重为 2 时平局，按队首顺序选 a1 |
 
 ### 多工单调度
+
+单练 `python -m agent_lab 118`。用 `python -m agent_lab practice fair-even` 对照 fair-weight、fair-tie。三次都在时刻 3 选择，历史服务量来自前一批任务，A、B 分别已用 4、2 毫秒。
 
 单练 `python -m agent_lab 117`，比较 `python -m agent_lab practice queue-start`、queue-wait 和 queue-expire。三个场景独立查看同一份 [作业表](scheduler.py)，尚未发起调用。所有时间都是模拟毫秒，截止时间只约束何时能开始执行。
 

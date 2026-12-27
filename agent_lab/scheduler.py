@@ -25,6 +25,8 @@ JOBS = (
 )
 CLOCKS = {"queue-start": 0, "queue-wait": 3, "queue-expire": 4}
 CASES = {case: (117,) for case in CLOCKS}
+SHARES = {"fair-even": {}, "fair-weight": {"A": 3}, "fair-tie": {"A": 2}}
+CASES.update({case: (117, 118) for case in SHARES})
 
 
 def candidates(policy, jobs, now):
@@ -42,7 +44,23 @@ def candidates(policy, jobs, now):
     return selected
 
 
+def fair_pick(policy, ready, used, weights):
+    if policy.fair is None:
+        raise ValueError("需要 LAB-118")
+    key = policy.fair(ready, used.copy(), weights.copy())
+    if not ready and key is None:
+        return None
+    for job in ready:
+        if job.key == key:
+            return job
+    raise ValueError("必须选择一个就绪队首")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SHARES:
+        ready = candidates(policy, JOBS, 3)
+        job = fair_pick(policy, ready, {"A": 4, "B": 2}, SHARES[case])
+        return ("now=3 used=A:4,B:2", f"pick={job.key if job else 'idle'}")
     now = CLOCKS[case]
     ready = candidates(policy, JOBS, now)
     return (f"now={now}", "heads=" + ",".join(job.key for job in ready))

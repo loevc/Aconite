@@ -138,6 +138,7 @@ class Policies:
     critical: Callable | None = None
     optimize: Callable | None = None
     heads: Callable | None = None
+    fair: Callable | None = None
 
 
 class SelectionStopped(Exception):
