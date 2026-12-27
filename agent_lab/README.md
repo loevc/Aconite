@@ -267,6 +267,7 @@
 | 246 | [配对两组纠错回放](lab246_pair_trials.py) | 复合主键、去重与输入一致性 |
 | 247 | [按工单衡量纠错效果](lab247_replay_effect.py) | 等权平均、调用成本和精确分数 |
 | 248 | [检查收益是否依赖个别工单](lab248_repair_sensitivity.py) | 留一分析、成本折算和并列最坏情况 |
+| 249 | [为单次回答分配纠错额度](lab249_repair_allowance.py) | 离线建议、点数预算与响应时限 |
 
 ## 故障演练
 
@@ -1171,6 +1172,17 @@
 | sensitivity-tie | 246–248 | 平均收益刚好抵消请求成本 |
 | sensitivity-cost | 246–248 | 每次额外请求成本升为 1 点 |
 | sensitivity-loop | 242–248 | 用自己的纠错策略各跑五次，对比一次与两次修订预算 |
+| allowance-demo | 无 | 先估算一次请求最多能修订几次 |
+| allowance-wide | 246–249 | 两次修订恰好用完两项预算 |
+| allowance-thin | 246–249 | 额度充足，但收益依赖单张工单 |
+| allowance-short | 246–249 | 少一毫秒，无法完成第二次修订 |
+| allowance-low | 246–249 | 点数不足，只能本地作答 |
+| allowance-stop | 246–249 | 连最终答复都来不及 |
+
+### 把评测建议用于一次回答
+
+运行 `python -m agent_lab practice allowance-demo`。在这组实验中，评测样本只决定
+是否开放第二次修订。运行时独立检查本次剩余时间和点数。所有数值均为教学设定。
 
 ### 额外一次纠错值得吗
 
