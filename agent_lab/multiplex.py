@@ -59,6 +59,42 @@ CASES.update({case: (145, 146, 147, 148) for case in TURNS})
 GAPS = {"gaps-one": "gap", "gaps-full": "ok", "gaps-sparse": "sparse", "gaps-open": "open"}
 CASES.update({case: (149,) for case in GAPS})
 CASES["gaps-replay"] = (147, 149)
+REPAIRS = {"repair-both": (2, "ok"), "repair-tight": (1, "ok"),
+           "repair-empty": (2, "empty"), "repair-foreign": (2, "foreign")}
+CASES.update({case: (147, 149, 150) for case in REPAIRS})
+
+
+def repair(policy, budget, mode):
+    if policy.packet_gaps is None or policy.repair_packets is None or policy.fold_packets is None:
+        raise ValueError("需要 LAB-147、149、150")
+    archive = packets(REQUESTS, "ok")
+    damaged = tuple(p for p in archive if p.key != REQUESTS[0].key or p.kind == "done")
+    requests = []
+
+    def fetch(key, start, end):
+        if not (key == REQUESTS[0].key and 0 <= start < end <= 2 and end - start <= budget):
+            raise ValueError("补包请求越界")
+        requests.append((key, start, end))
+        if len(requests) > 1:
+            raise ValueError("此场景只需读取一次日志档案")
+        if mode == "empty":
+            return ()
+        if mode == "foreign":
+            return (archive[2], archive[4])
+        return tuple(p for p in archive if p.key == key and start <= p.seq < end)
+
+    log = tuple(p for p in damaged if p.key == REQUESTS[0].key)
+    spans = policy.packet_gaps(log)
+    if spans != ((0, 2),):
+        raise ValueError("应定位到两个缺失的日志包")
+    recovered = policy.repair_packets(REQUESTS[0].key, spans, budget, fetch)
+    line = f"archive_reads={len(requests)} tool_retries=0"
+    if recovered is None:
+        return (line, "stopped")
+    if requests != [(REQUESTS[0].key, 0, 2)] or mode != "ok" or recovered != (archive[0], archive[4]):
+        raise ValueError("补包结果与档案不符")
+    items = answers(policy, REQUESTS, damaged + recovered)
+    return (line, *(f"{a.call.key}={a.value}" for a in items))
 
 
 def inspect_gaps(policy, case):
@@ -191,6 +227,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in REPAIRS:
+        return repair(policy, *REPAIRS[case])
     if case in GAPS or case == "gaps-replay":
         return inspect_gaps(policy, case)
     if case in TURNS:

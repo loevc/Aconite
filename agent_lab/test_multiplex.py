@@ -7,6 +7,36 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_two_missing_packets_rejoin_existing_disk_result(self):
+        def scripted(key, spans, budget, fetch):
+            self.assertEqual((key, spans, budget), ("logs-1", ((0, 2),), 2))
+            rows = fetch(key, 0, 2)
+            self.assertEqual([p.seq for p in rows], [0, 1, 0])
+            return rows[:2]
+
+        items = (Answer(REQUESTS[0], "no space", None), Answer(REQUESTS[1], "100%", None))
+        policy = Policies(packet_gaps=Mock(return_value=((0, 2),)), repair_packets=scripted,
+                          fold_packets=Mock(return_value=items))
+        self.assertEqual(play(policy, "repair-both"),
+                         ("archive_reads=1 tool_retries=0", "logs-1=no space", "disk-2=100%"))
+        archive = packets(REQUESTS, "ok")
+        self.assertEqual(policy.fold_packets.call_args.args[1], tuple(archive[i] for i in (1, 2, 3, 0, 4)))
+
+    def test_repair_stops_before_delivery(self):
+        policy = Policies(packet_gaps=Mock(return_value=((0, 2),)), repair_packets=Mock(return_value=None),
+                          fold_packets=Mock())
+        self.assertEqual(play(policy, "repair-tight"), ("archive_reads=0 tool_retries=0", "stopped"))
+        for case, size in (("repair-empty", 0), ("repair-foreign", 2)):
+            def inspect(key, spans, budget, fetch):
+                rows = fetch(key, 0, 2)
+                self.assertEqual(len(rows), size)
+                if rows:
+                    self.assertNotEqual(rows[0].key, key)
+
+            policy.repair_packets = inspect
+            self.assertEqual(play(policy, case), ("archive_reads=1 tool_retries=0", "stopped"))
+        policy.fold_packets.assert_not_called()
+
     def test_missing_packet_is_replayed_from_archive(self):
         items = (Answer(REQUESTS[0], "no space", None), Answer(REQUESTS[1], "100%", None))
         policy = Policies(packet_gaps=Mock(return_value=((1, 2),)), fold_packets=Mock(return_value=items))

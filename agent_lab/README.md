@@ -164,6 +164,7 @@
 | 147 | [折叠乱序工具回包](lab147_fold_packets.py) | 序号去重、完整性与部分失败 |
 | 148 | [驱动一次多工具回合](lab148_multi_turn.py) | 协议错误、工具失败与后续模型调用 |
 | 149 | [定位工具流缺包区间](lab149_packet_gaps.py) | 稀疏序号与按需补包 |
+| 150 | [在预算内从档案补包](lab150_repair_packets.py) | 逐段校验与完整交付 |
 
 ## 故障演练
 
@@ -587,10 +588,16 @@
 | gaps-open | 149 | 尚无末包，继续等待 |
 | gaps-sparse | 149 | 十亿个预期位置中只有第 3 号数据包到达 |
 | gaps-replay | 147、149 | 从内存档案补回一个包，不重新调用工具 |
+| repair-both | 147、149、150 | 两个日志包都丢失，读一次档案，去重后恢复 |
+| repair-tight | 147、149、150 | 只够补一个包，不读档案 |
+| repair-empty | 147、149、150 | 档案为空，停止交付 |
+| repair-foreign | 147、149、150 | 档案混入磁盘包，停止交付 |
 
 ### 只补缺失的工具回包
 
 单练 `python -m agent_lab 149`。先比较 `python -m agent_lab practice gaps-one` 和 gaps-open。确认算法不会按最大序号分配数组后再试 gaps-sparse。完成第 147 题后运行 gaps-replay，观察归档片段如何补齐 multi-gap 中缺失的日志。模拟档案只覆盖这次工单，原有 multi-gap 仍演示无档案时的停止行为。
+
+单练 `python -m agent_lab 150`，再运行 `python -m agent_lab practice repair-both`。对照 repair-tight 和 repair-foreign，记录 archive_reads 与 tool_retries。这里预算按缺失数据包数量计算，档案重复返回的同一包只计一次。
 
 ### 一轮模型提出多条调用
 
