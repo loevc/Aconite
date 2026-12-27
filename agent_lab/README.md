@@ -196,6 +196,7 @@
 | 179 | [找出可能最新的读数](lab179_latest_samples.py) | 乱序收件、并列与候选时间范围 |
 | 180 | [判断最近观测能否引用](lab180_freshness_decision.py) | 时效边界、冲突与补查 |
 | 181 | [计算补查启动窗口](lab181_launch_window.py) | 响应截止时间与读数最大年龄 |
+| 182 | [安排备用工具](lab182_fallback_plan.py) | 成功概率、期望费用与最坏预算 |
 
 ## 故障演练
 
@@ -749,6 +750,10 @@
 | launch-normal | 181 | 允许 10 毫秒，direct 可在 116 到 123 启动 |
 | launch-strict | 181 | 只允许 3 毫秒，只有 direct 在 123 启动可行 |
 | launch-late | 181 | 当前已是 127，只剩 mirror 可选 |
+| fallback-full | 181–182 | 6 点预算，direct@116 → mirror@124 → relay@126 |
+| fallback-save | 181–182 | 3 点预算，mirror@124 → relay@126 |
+| fallback-late | 181–182 | 到 127 时只剩 mirror@127 |
+| fallback-none | 181–182 | 只允许 3 毫秒，2 点买不起 direct |
 
 ### 报告发出前的最后一次补查
 
@@ -756,6 +761,10 @@
 必须等到第 130 毫秒统一发报告。即使工具很快返回，等待期间读数仍会变旧。
 先算 direct 立即启动、耗时 5 毫秒、返回时读数已有 1 毫秒的情况，
 再写 181。所有时间均由模拟器推进，不需要 sleep。
+
+182 运行 `python -m agent_lab practice fallback-save`。单用 direct 和先试 mirror
+再用 relay 的成功率都是 90%。分别列出首轮成功和超时后的实际费用，
+再解释为何 3 点预算下最优方案会主动等待到第 124 毫秒。
 
 ### 磁盘现在还满吗
 
