@@ -190,6 +190,7 @@ class Policies:
     refresh_probes: Callable | None = None
     resume_probes: Callable | None = None
     schema_refs: Callable | None = None
+    menu_score: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -22,6 +22,37 @@ CASES = {case: (169,) for case in SELECTIONS}
 CASES["schema-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Goal:
+    needs: frozenset[str]
+    weight: int
+
+
+@dataclass(frozen=True)
+class Score:
+    normal: int
+    worst: int
+
+
+OFFERS = {"status": frozenset({"state"}), "logs": frozenset({"alert"}),
+          "disk": frozenset({"usage"}), "snapshot": frozenset({"alert", "usage"})}
+GOALS = (Goal(OFFERS["status"], 2), Goal(OFFERS["logs"], 3), Goal(OFFERS["disk"], 4),
+         Goal(OFFERS["snapshot"], 5))
+FAILURES = {"loss-single": ("snapshot",), "loss-pair": ("logs", "disk"),
+            "loss-backup": ("logs", "disk", "snapshot")}
+CASES.update({case: (170,) for case in FAILURES})
+
+
+def score(policy, names):
+    if policy.menu_score is None:
+        raise ValueError("需要 LAB-170")
+    value = policy.menu_score({name: OFFERS[name] for name in names}, GOALS)
+    if (not isinstance(value, Score) or type(value.normal) is not int or type(value.worst) is not int
+            or not 0 <= value.worst <= value.normal <= sum(goal.weight for goal in GOALS)):
+        raise ValueError("请检查正常分数和单工具失效后的最低分")
+    return value
+
+
 def render(names, refs):
     body = {"tools": {name: ROOTS[name] for name in names},
             "defs": {key: [DEFS[key].description, DEFS[key].refs] for key in refs}}
@@ -41,6 +72,9 @@ def menu(policy, names):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in FAILURES:
+        result = score(policy, FAILURES[case])
+        return (f"normal={result.normal} worst={result.worst}",)
     if case == "schema-demo":
         return tuple(f"{name} -> {', '.join(keys)}" for name, keys in ROOTS.items()) + tuple(
             f"{k} -> {', '.join(d.refs) or '-'}" for k, d in DEFS.items())
