@@ -258,6 +258,7 @@
 | 237 | [拆分模型事件块](lab237_event_blocks.py) | 字节分块、空行边界与多行数据 |
 | 238 | [拼装交错的调用参数](lab238_assemble_calls.py) | 多请求状态机与回合结束条件 |
 | 239 | [审核整批模型提案](lab239_admit_proposals.py) | 严格参数、授权交集与总价检查 |
+| 240 | [按批次结算工具回执](lab240_settle_receipts.py) | 跨轮编号复用、超时与冲突 |
 
 ## 故障演练
 
@@ -1108,6 +1109,17 @@
 | proposals-extra | 237–239 | 模型夹带租户字段 |
 | proposals-duplicate | 237–239 | 同一参数出现两次 |
 | proposals-cut | 237–239 | 缺回合结束事件，不能进入参数审核 |
+| receipt-demo | 无 | 查看两轮共用 r2 的时间线 |
+| receipt-order | 240 | r1 先返回，r2 恰好在截止时间返回 |
+| receipt-repeat | 240 | 重复副本与超时后到达的不同正文 |
+| receipt-late | 240 | 同编号的旧日志和迟到日志均不可用 |
+| receipt-conflict | 240 | 两份有效日志内容不一致 |
+| receipt-empty | 240 | 没有收到任何回执 |
+
+### 工具结果怎样进入下一轮对话
+
+运行 `python -m agent_lab practice receipt-demo`，先按批次划掉不属于本轮的记录，
+再判断截止时间内收到了哪些回执。240 可独立完成，沿用 239 的两个调用作为样本。
 
 ### 从模型事件流到工具调用
 
