@@ -210,6 +210,7 @@ class Policies:
     compatible_states: Callable | None = None
     paired_gain: Callable | None = None
     gain_review: Callable | None = None
+    narrow_states: Callable | None = None
 
 
 class SelectionStopped(Exception):
