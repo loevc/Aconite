@@ -209,6 +209,7 @@
 | 192 | [证据足够即停止补查](lab192_inspect_history.py) | 逐页复评、按次扣费与冲突退出 |
 | 193 | [按首次分配统计试运行结果](lab193_trial_counts.py) | 回退归属、晚到与缺失回执 |
 | 194 | [按目标流量比较成功率](lab194_adjusted_lift.py) | 分层差值与样本构成偏差 |
+| 195 | [逐批判断是否扩大灰度](lab195_rollout_gate.py) | 连续达标、分层退步与及时停止 |
 
 ## 故障演练
 
@@ -819,6 +820,11 @@
 | mix-hard | 193–194 | 困难工单占目标流量四分之三，差值为 -7/32 |
 | mix-good | 193–194 | 简单工单改善，困难工单持平，等权差值为 1/8 |
 | mix-thin | 193–194 | 困难工单新组只有一条，样本不足 |
+| rollout-expand | 193–195 | 前两批连续达标，建议 expand，不读第三批 |
+| rollout-harm | 193–195 | 第二批总体提升 3/8，困难组下降 1/4，建议 rollback |
+| rollout-break | 193–195 | 中间批样本不足，连续计数中断，建议 hold |
+| rollout-recover | 193–195 | 中断后重新连续达标，第四批建议 expand |
+| rollout-skew | 193–195 | 第一批出现 mix-demo 中的反转，立即建议 rollback |
 
 ### 换序后的灰度试运行
 
@@ -830,6 +836,11 @@ new 先查 mirror。运行 `python -m agent_lab practice trial-demo`，追踪 b 
 194 先运行 `python -m agent_lab practice mix-demo`。只读两行 all，写下你会推荐的计划，
 再看 easy 和 hard 两组。这是辛普森悖论的一个例子。目标权重由业务场景指定，
 每个难度的每组至少要有两张工单。这里只比较样本表现，不据此推断因果关系。
+
+195 用 `python -m agent_lab practice rollout-harm` 检查输出中有没有第三批。
+对照 rollout-break 和 rollout-recover，标出连续达标次数清零的位置。
+各批次使用新的工单，按难度等权比较。阈值用于练习控制流程，未做统计显著性检验，
+所有动作都是离线建议。
 
 ### 补查旧请求的监测记录
 

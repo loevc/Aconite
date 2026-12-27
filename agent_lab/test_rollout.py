@@ -1,11 +1,36 @@
+from fractions import Fraction
 import unittest
 from unittest.mock import Mock
 
-from .rollout import Count, LOG, ROSTER, play
+from .rollout import Count, Lift, LOG, ROSTER, play
 from .runtime import Policies
 
 
 class RolloutTests(unittest.TestCase):
+    def test_monitor_does_not_materialize_remaining_batches(self):
+        def read_one(batches):
+            self.assertIsNone(next(batches))
+            return "hold"
+
+        policy = Policies(trial_counts=Mock(return_value={}), adjusted_lift=Mock(return_value=None),
+                          rollout_gate=read_one)
+        self.assertEqual(play(policy, "rollout-break"), ("batch=1 insufficient", "recommend=hold"))
+        policy.trial_counts.assert_called_once()
+
+    def test_replayed_tickets_are_disjoint_and_segment_values_visible(self):
+        def read_two(batches):
+            next(batches)
+            next(batches)
+            return "rollback"
+
+        lift = Lift(Fraction(3, 8), (("easy", Fraction(1)), ("hard", Fraction(-1, 4))))
+        policy = Policies(trial_counts=Mock(return_value={}), rollout_gate=read_two,
+                          adjusted_lift=Mock(side_effect=[None, lift]))
+        self.assertEqual(play(policy, "rollout-harm")[-2:],
+                         ("batch=2 adjusted=3/8 easy=1 hard=-1/4", "recommend=rollback"))
+        first, second = policy.trial_counts.call_args_list
+        self.assertTrue({a.ticket for a in first.args[0]}.isdisjoint(a.ticket for a in second.args[0]))
+
     def test_demo_reproduces_reversal(self):
         self.assertEqual(play(Policies(), "mix-demo"), (
             "old/easy=2/2", "old/hard=2/8", "old/all=4/10",

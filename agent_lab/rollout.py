@@ -55,6 +55,36 @@ MIXES = {"mix-even": (SKEW, EQUAL), "mix-hard": (SKEW, {"easy": 1, "hard": 3}),
          "mix-good": (GOOD, EQUAL), "mix-thin": (THIN, EQUAL)}
 CASES.update({case: (193, 194) for case in MIXES})
 CASES["mix-demo"] = ()
+MASKED = {"easy": ((0, 4), (4, 4)), "hard": ((3, 4), (2, 4))}
+SERIES = {
+    "rollout-expand": (GOOD, GOOD, THIN),
+    "rollout-harm": (GOOD, MASKED, GOOD),
+    "rollout-break": (GOOD, THIN, GOOD),
+    "rollout-recover": (GOOD, THIN, GOOD, GOOD),
+    "rollout-skew": (SKEW, GOOD, GOOD),
+}
+CASES.update({case: (193, 194, 195) for case in SERIES})
+
+
+def monitor(policy, batches):
+    if policy.rollout_gate is None:
+        raise ValueError("需要 LAB-195")
+    trace = []
+
+    def stream():
+        for number, spec in enumerate(batches, 1):
+            lift = evaluate(policy, spec, EQUAL, str(number))
+            if lift is None:
+                trace.append(f"batch={number} insufficient")
+            else:
+                detail = " ".join(f"{s}={v}" for s, v in lift.segments)
+                trace.append(f"batch={number} adjusted={lift.overall} {detail}")
+            yield lift
+
+    action = policy.rollout_gate(stream())
+    if action not in ("expand", "rollback", "hold"):
+        raise ValueError("未知灰度建议")
+    return (*trace, f"recommend={action}")
 
 
 def batch(spec, prefix):
@@ -82,6 +112,8 @@ def tally(policy, roster, log, cutoff):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SERIES:
+        return monitor(policy, SERIES[case])
     if case == "mix-demo":
         roster, log = batch(SKEW, case)
         lines = []
