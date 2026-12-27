@@ -201,6 +201,7 @@
 | 184 | [超时后的成功率](lab184_after_timeout.py) | 联合观测与条件概率 |
 | 185 | [评估备用调用链](lab185_chain_forecast.py) | 可达分支、成功概率与期望费用 |
 | 186 | [跨故障分布选择计划](lab186_robust_choice.py) | 成功率下限、最坏期望费用和预算 |
+| 187 | [从短路调用日志恢复可能状态](lab187_compatible_states.py) | 区分未调用、失败与日志截断 |
 
 ## 故障演练
 
@@ -777,6 +778,18 @@
 | robust-cheap | 181、184–186 | 两组均要求 80%，选择 relay |
 | robust-perfect | 181、184–186 | 两组均要求 100%，6 点也无解 |
 | robust-tight | 181、184–186 | 两组均要求 90%，2 点无解 |
+| partial-demo | 无 | 查看十次请求实际留下的三种日志 |
+| partial-hit | 187 | 首选成功，mirror 和 relay 都未知，共四种状态 |
+| partial-rescue | 187 | 备用成功，只有 relay 未知 |
+| partial-miss | 187 | 两次超时，relay 仍可能在线 |
+| partial-cut | 187 | 首选超时却缺少备用记录，日志不完整 |
+
+### 用旧日志评估新计划
+
+运行 `python -m agent_lab practice partial-demo`。这是独立的十次历史请求，
+每次先查 direct，超时才查 mirror。relay 从未接入旧计划。与 184 的完整观测相比，
+这里缺失了未执行工具的状态。先预测八条 direct 成功记录中能有几条 mirror 也在线。
+187 只列举与日志相容的状态，不给它们分配概率。
 
 ### 备用工具也依赖同一网关
 
