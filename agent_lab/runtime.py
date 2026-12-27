@@ -232,6 +232,7 @@ class Policies:
     next_review: Callable | None = None
     due_timers: Callable | None = None
     missed_sample: Callable | None = None
+    patrol_step: Callable | None = None
 
 
 class SelectionStopped(Exception):
