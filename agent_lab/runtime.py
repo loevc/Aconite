@@ -220,6 +220,7 @@ class Policies:
     bind_session: Callable | None = None
     resume_call: Callable | None = None
     verify_disk: Callable | None = None
+    disk_agent: Callable | None = None
 
 
 class SelectionStopped(Exception):

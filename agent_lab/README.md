@@ -214,6 +214,7 @@
 | 197 | [跨轮恢复会话绑定](lab197_bind_session.py) | 稳定分桶与离线期间的回滚 |
 | 198 | [回滚后恢复工具调用](lab198_resume_call.py) | 在途等待、终态与避免重复发起 |
 | 199 | [核验模型的磁盘读数](lab199_verify_disk.py) | 跨轮重号、回执冲突和来源核对 |
+| 200 | [恢复并完成磁盘问答](lab200_disk_agent.py) | 灰度、调度、额度、证据与最终回答 |
 
 ## 故障演练
 
@@ -850,12 +851,24 @@
 | disk-stale | 199 | 模型误用上一轮的 100%，拒绝 |
 | disk-mixed | 199 | 数值正确但来源写成 mirror，拒绝 |
 | disk-ambiguous | 199 | 同轮同号对应不同读数，拒绝 |
+| disk-agent-demo | 无 | 固定回放回滚后用最后一次额度完成问答 |
+| disk-resume | 198–200 | 恢复 mirror 超时记录，direct 返回 42% |
+| disk-wait | 198–200 | mirror 在途，即使零额度也等待 |
+| disk-budget | 198–200 | direct 超时后无额度尝试 mirror |
+| disk-exhaust | 198–200 | 两次都超时，工具耗尽 |
+| disk-last | 198–200 | 第二次调用成功，引用 mirror 的 req-2 |
+| disk-reject | 198–200 | direct 成功但模型照抄旧值，拒绝草稿 |
+| disk-rollback | 193–200 | 回滚后跳过已超时的 mirror，使用 direct |
+| disk-expand | 193–200 | 扩量后新会话先调用 mirror，一次成功 |
 
 ### 第 200 题综合演练
 
 先运行 `python -m agent_lab practice disk-draft-demo`。DB-7 上一轮和本轮都出现
 req-2，模型把旧值带进了新回答。199 只负责从已确认的工具证据里选出可引用的一条。
 答复格式由运行时控制，模型不能自行添加诊断结论。
+
+用 [第 200 题实验单](CAPSTONE.md) 对照两条路径。单练只需实现本题的
+`solve()`。联练从 198 开始，完整运行从 193 开始。模型输出均为本地固定样本。
 
 ### 灰度变化期间的多轮会话
 

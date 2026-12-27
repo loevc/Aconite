@@ -7,12 +7,13 @@
 | 你想做什么 | 第一步 | 观察重点 |
 | --- | --- | --- |
 | 只有五分钟 | `python -m agent_lab practice ticket-demo` | 为什么两张报告相同，余额却差两点 |
+| 看一次恢复后的完整问答 | `python -m agent_lab practice disk-agent-demo` | 对照 [第 200 题实验单](CAPSTONE.md)，看最后一次额度如何变成带来源的回答 |
 | 第一次接触 Agent | `python -m agent_lab`，再读 [01](lab01_decode.py) | 从模型文本到工具调用隔了哪些判断 |
 | 继续上次的练习 | `python -m agent_lab next` | 找到编号最小的未通过题 |
 | 跳到综合工单 | `python -m agent_lab progress ticket-full` | 只检查 98、99、100，其他题可以先空着 |
 | 理解策略差异 | `python -m agent_lab practice diagnosis-demo` | 相同预算下，先检查什么会改变结论 |
 
-两个 demo 的决策与结论使用预录样本。工具来自内存，演示不计入完成进度。进度命令按当前代码重新验收，不依赖完成标记。
+上表中的演示使用预录样本。工具来自内存，演示不计入完成进度。进度命令按当前代码重新验收，不依赖完成标记。
 
 ## 按后端经验选一条路径
 
@@ -57,6 +58,7 @@
 | 历史记录补查 | 190–192 | 哪些监测记录值得买，什么时候证据已经足够？ |
 | 灰度试运行 | 193–195 | 如果新策略总成功率上升，每类工单的表现也都变好了吗？ |
 | 会话与灰度回滚 | 196–198 | 离线会话错过回滚后，已经发出的工具调用如何继续？ |
+| 综合磁盘问答 | 199–200 | 最后一次调用用完额度后，怎样核验回答并保留来源？ |
 
 ## 从一次查询到多工单运行
 
@@ -91,6 +93,7 @@
 | [190](lab190_narrow_states.py) | archive-demo、pages-complete、inspect-early、inspect-short | 先用请求编号关联旁路记录，再比较提前停止与预算耗尽的结果 |
 | [193](lab193_trial_counts.py) | trial-demo、mix-demo、mix-even、rollout-harm | 追踪回退归属，按同一流量构成比较成功率，再判断是否继续试运行 |
 | [196](lab196_apply_advice.py) | release-demo、pin-missed、handover-wait、handover-retry | 分别追踪控制器版本、会话绑定版本和已发工具状态 |
+| [199](lab199_verify_disk.py) | disk-draft-demo、disk-agent-demo、disk-resume、disk-rollback | 从草稿核验练到八题联调，逐步检查决策与工具记录 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

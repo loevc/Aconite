@@ -72,9 +72,7 @@ RESUMES = {
 CASES.update({case: tuple(range(193, 199)) for case in RESUMES})
 
 
-def resume(policy, series, saved, bucket, history):
-    if policy.resume_call is None:
-        raise ValueError("需要 LAB-198")
+def resolve_order(policy, series, saved, bucket):
     if policy.rollout_gate is None:
         raise ValueError("需要 LAB-195")
     batches = (evaluate(policy, spec, EQUAL, f"{series}-{i}")
@@ -83,13 +81,19 @@ def resume(policy, series, saved, bucket, history):
     current = update(policy, (advice,))
     binding = bind(policy, current, bucket, saved)
     order = ORIGINAL if binding.arm == "old" else SWAP
+    return order, f"{advice.action} release={current.revision} {binding.arm}@{binding.revision}"
+
+
+def resume(policy, series, saved, bucket, history):
+    if policy.resume_call is None:
+        raise ValueError("需要 LAB-198")
+    order, summary = resolve_order(policy, series, saved, bucket)
     action = policy.resume_call(order, history)
     if action not in ("wait", "finish", "exhausted", *order):
         raise ValueError("未知恢复动作")
     if action in order and any(d.tool == action for d in history):
         raise ValueError("禁止重复发起工具调用")
-    return (f"{advice.action} release={current.revision} {binding.arm}@{binding.revision}",
-            f"next={action}")
+    return (summary, f"next={action}")
 
 
 def bind(policy, current, bucket, saved):
