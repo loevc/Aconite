@@ -253,6 +253,7 @@ class Policies:
     audit_attempts: Callable | None = None
     grant_epochs: Callable | None = None
     usable_notes: Callable | None = None
+    reply_inputs: Callable | None = None
 
 
 class SelectionStopped(Exception):

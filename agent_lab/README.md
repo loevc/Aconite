@@ -251,6 +251,7 @@
 | 230 | [审计重启后的尝试账本](lab230_audit_attempts.py) | 检查历史与游标能否共存，决定是否续查 |
 | 231 | [追踪连续授权的起点](lab231_grant_epochs.py) | 多轮范围变更、撤销与重新授权 |
 | 232 | [追溯摘要依赖](lab232_usable_notes.py) | 间接引用、时间顺序与循环依赖 |
+| 233 | [为下一次回答选择原始观察](lab233_reply_inputs.py) | 复用、补查、未授权与预算不足 |
 
 ## 故障演练
 
@@ -1062,6 +1063,11 @@
 | lineage-stable | 231–232 | 相同记录，日志权限一直有效 |
 | lineage-cycle | 231–232 | 两份摘要互相引用，独立观察仍可使用 |
 | lineage-orphan | 231–232 | 引用了不存在的父记录 |
+| reply-refreshed | 231–233 | 已有重新授权后的原始日志 |
+| reply-recollect | 231–233 | 旧日志失效，有一次补查额度 |
+| reply-postpone | 231–233 | 预算为零，仍可回答状态 |
+| reply-restricted | 231–233 | 日志权限已撤销，余额不能代替授权 |
+| reply-stopped | 231–233 | 所有请求均未获授权 |
 
 ### 用户重新允许查日志，旧摘要还能用吗
 
@@ -1071,6 +1077,10 @@
 
 对比 `lineage-back` 和 `lineage-stable`。两段对话最终允许的工具相同，记录也相同。
 先画出 raw → summary → answer 和 fresh → update，再标出 health 被哪些摘要共用。
+
+最后模拟用户询问“日志和状态分别怎样？日志请用原始观察”。此处询问不改变已有授权。
+比较 `reply-recollect`、`reply-postpone` 和 `reply-restricted` 输出中的日志行。
+所有补查使用内存样本。工具结果由运行器在整份计划通过检查后填入。
 
 ### 重启之后还剩几次探测
 
