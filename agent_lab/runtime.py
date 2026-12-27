@@ -161,6 +161,7 @@ class Policies:
     shrink_trace: Callable | None = None
     shortest_trace: Callable | None = None
     review_key: Callable | None = None
+    interleave: Callable | None = None
 
 
 class SelectionStopped(Exception):

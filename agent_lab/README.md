@@ -155,6 +155,7 @@
 | 138 | [逐项缩减失败轨迹](lab138_shrink_trace.py) | 保留事件顺序并反复尝试删除 |
 | 139 | [搜索全局最短复现轨迹](lab139_shortest_trace.py) | 按长度枚举与确定性决胜 |
 | 140 | [修复审核缓存键](lab140_review_key.py) | 同时验证错误隔离与正常复用 |
+| 141 | [枚举并发执行顺序](lab141_interleave.py) | 每个角色保留内部步骤顺序 |
 
 ## 故障演练
 
@@ -542,6 +543,15 @@
 | cache-repeat | 140 | 完全相同的草稿命中一次 |
 | cache-version | 140 | 改变证据快照或规则版本均不命中 |
 | cache-verify | 137、139、140 | 先缩减旧故障，再验证最短、完整和延迟写入三条轨迹 |
+| weave-demo | 无 | 比较先回写后失效与先失效后回写 |
+| weave-two | 141 | 两次 R 和一次 U 共三种顺序 |
+| weave-query | 141 | 加入一次 Q，共十二种顺序 |
+
+### 审核缓存的并发失效
+
+先运行 `python -m agent_lab practice weave-demo`。同一张工单只有一个缓存槽，初始为空。R 第一步读取当前审核版本，第二步回写该版本的结果。U 将版本加一并清空缓存，Q 只查询缓存。epoch 是当前版本，cache 是存放的版本，served 是本步实际返回的版本，None 表示没有值。版本 0 有效。
+
+单练 `python -m agent_lab 141`，再用 `python -m agent_lab practice weave-query` 列出所有顺序。每个字符代表一个原子步骤。模拟器按顺序执行，不启动真实线程。
 
 ### 缩减失败轨迹
 
