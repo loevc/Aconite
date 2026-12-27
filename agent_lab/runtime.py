@@ -211,6 +211,7 @@ class Policies:
     paired_gain: Callable | None = None
     gain_review: Callable | None = None
     narrow_states: Callable | None = None
+    archive_pages: Callable | None = None
 
 
 class SelectionStopped(Exception):
