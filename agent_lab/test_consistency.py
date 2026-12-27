@@ -6,6 +6,31 @@ from .runtime import Policies
 
 
 class ConsistencyTests(TestCase):
+    def test_retry_uses_second_round_only(self):
+        def two_rounds(tools, budget, fetch, judge):
+            self.assertEqual((tools, budget), (TOOLS, 6))
+            self.assertEqual(judge(fetch(), tools), "retry")
+            last = fetch()
+            self.assertEqual(judge(last, tools), "accept")
+            return last
+
+        policy = Policies(batch_state=Mock(side_effect=["retry", "accept"]), retry_batch=two_rounds)
+        lines = play(policy, "read-retry")
+        self.assertEqual(lines[0], "rounds=2 remaining=0")
+        self.assertTrue(all("boot2" in line for line in lines[1:]))
+
+    def test_budget_and_stale_result_guard(self):
+        def stale(tools, budget, fetch, judge):
+            first = fetch()
+            fetch()
+            return first
+
+        policy = Policies(batch_state=Mock(), retry_batch=stale)
+        with self.assertRaisesRegex(ValueError, "预算"):
+            play(policy, "read-tight")
+        with self.assertRaisesRegex(ValueError, "最后一轮"):
+            play(policy, "read-retry")
+
     def test_demo_exposes_revision_reuse(self):
         lines = play(Policies(), "read-demo")
         self.assertEqual(len(lines), 8)

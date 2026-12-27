@@ -35,6 +35,11 @@ BATCHES = {"read-steady": sample(OLD, OLD, OLD), "read-change": sample(OLD, EDIT
            "read-reboot": sample(OLD, OLD, NEW)}
 CASES = {case: (125,) for case in BATCHES}
 CASES["read-demo"] = ()
+MIXED = BATCHES["read-reboot"]
+FRESH = sample(NEW, NEW, NEW)
+RETRIES = {"read-retry": (6, (MIXED, FRESH)), "read-tight": (5, (MIXED,)),
+           "read-unstable": (6, (BATCHES["read-change"], sample(EDIT, NEW, NEW)))}
+CASES.update({case: (125, 126) for case in RETRIES})
 
 
 def describe(batch):
@@ -42,7 +47,30 @@ def describe(batch):
                  for r in batch)
 
 
+def retry(policy, budget, batches):
+    if policy.retry_batch is None or policy.batch_state is None:
+        raise ValueError("需要 LAB-125、126")
+    history = []
+
+    def fetch():
+        if (len(history) + 1) * len(TOOLS) > budget or len(history) >= len(batches):
+            raise ValueError("超出读取预算或样本范围")
+        batch = batches[len(history)]
+        history.append(batch)
+        return batch
+
+    selected = policy.retry_batch(TOOLS, budget, fetch, policy.batch_state)
+    if selected and (not history or selected != history[-1]):
+        raise ValueError("只能提交最后一轮的完整读数")
+    if not isinstance(selected, tuple):
+        raise ValueError("需要读数元组")
+    return (f"rounds={len(history)} remaining={budget - len(history) * len(TOOLS)}",
+            *(describe(selected) if selected else ("inconclusive",)))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in RETRIES:
+        return retry(policy, *RETRIES[case])
     if case == "read-demo":
         return ("第一次诊断", *describe(BATCHES["read-reboot"]),
                 "第二次诊断", *describe(sample(NEW, NEW, NEW)))

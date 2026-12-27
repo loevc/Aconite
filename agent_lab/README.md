@@ -140,6 +140,7 @@
 | 123 | [回放异步结果](lab123_replay_writes.py) | 调用顺序与上下文顺序 |
 | 124 | [核对三类耗时](lab124_reconcile_cost.py) | 计划、调用和写入记录的一致性 |
 | 125 | [检查诊断批次](lab125_batch_state.py) | 重启后修订号可能重复 |
+| 126 | [预算内重读整批](lab126_retry_batch.py) | 失败扣费与终止条件 |
 
 ## 故障演练
 
@@ -479,12 +480,17 @@
 | read-steady | 125 | 三次读数来自同一版本，accept |
 | read-change | 125 | 运行期间修订号递增，retry |
 | read-reboot | 125 | 重启后修订号仍为 7，retry |
+| read-retry | 125、126 | 6 点预算够读两批，只提交 boot2 的结果 |
+| read-tight | 125、126 | 5 点预算剩余 2 点，无法重读整批 |
+| read-unstable | 125、126 | 两轮都发生变化，耗尽预算仍无法判断 |
 
 ### 诊断期间现场发生变化
 
 直接运行 `python -m agent_lab practice read-demo`，不需要先做题。第一次诊断读到停服、空间告警和磁盘使用率 35%。先判断能否用这个磁盘读数排除空间不足，再比较第二次诊断。每行末尾依次为主机、启动标识和修订号。
 
 单练 `python -m agent_lab 125`，用 `python -m agent_lab practice read-reboot` 对照 read-change。模拟器假定所有相关更新都会改变版本，每项数据与版本一起读取。实际工具若不提供这种保证，需要另行确认一致性。
+
+单练 `python -m agent_lab 126`。比较 `python -m agent_lab practice read-retry`、read-tight 和 read-unstable，记录轮数、余额和最终提交的版本。每轮的三次读取各消耗一点。
 
 ### 工单撤销
 

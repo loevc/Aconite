@@ -146,6 +146,7 @@ class Policies:
     replay_writes: Callable | None = None
     reconcile_cost: Callable | None = None
     batch_state: Callable | None = None
+    retry_batch: Callable | None = None
 
 
 class SelectionStopped(Exception):
