@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .disk_horizon import Horizon
+from .disk_horizon import HORIZONS, Horizon, fit
 from .runtime import Policies
 
 
@@ -48,6 +48,48 @@ SEQUENCES = {
 CASES.update({case: (207, 208) for case in SEQUENCES})
 
 
+@dataclass(frozen=True)
+class Wake:
+    minute: int
+    action: str
+
+
+CHECKS = {
+    "wake-crossing": ("full-steady", 12, Alarm()),
+    "wake-watch": ("full-steady", 14, Alarm()),
+    "wake-stale": ("full-steady", 18, Alarm()),
+    "wake-confirm": ("full-static", 12, Alarm(True, 0, 11)),
+    "wake-clear": ("full-static", 12, Alarm(True, 1, 11)),
+    "wake-urgent": ("full-now", 12, Alarm()),
+    "wake-spike": ("full-spike", 12, Alarm()),
+}
+CASES.update({case: (202, 204, 205, 206, 207, 208, 209) for case in CHECKS})
+
+
+def schedule(policy, source, now, state):
+    if policy.next_review is None:
+        raise ValueError("需要 LAB-209")
+    samples = HORIZONS[source]
+    last = samples[-1]
+    result = fit(policy, samples)
+    if isinstance(result, str):
+        span = None
+        detail = result
+    else:
+        if policy.full_horizon is None:
+            raise ValueError("需要 LAB-206")
+        span = policy.full_horizon(last.capacity, *result)
+        detail = f"forecast={span}"
+    level = classify(policy, span, last.minute, now)
+    updated, event = transition(policy, state, last.minute, level)
+    wake = policy.next_review(span, last.minute, now, LIMITS, level, updated)
+    if (wake.action not in ("sample", "review") or wake.minute < now
+            or (wake.action == "review" and wake.minute == now)):
+        raise ValueError("复查计划无法推进")
+    return (detail, f"t={now} risk={level} event={event} active={updated.active}",
+            f"next={wake.action} at={wake.minute}")
+
+
 def transition(policy, state, sampled, level):
     if policy.advance_alarm is None:
         raise ValueError("需要 LAB-208")
@@ -78,6 +120,8 @@ def classify(policy, span, sampled, now):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in CHECKS:
+        return schedule(policy, *CHECKS[case])
     if case in SEQUENCES:
         return replay(policy, SEQUENCES[case])
     if case == "risk-demo":

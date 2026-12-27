@@ -61,6 +61,7 @@
 | 综合磁盘问答 | 199–200 | 最后一次调用用完额度后，怎样核验回答并保留来源？ |
 | 追问用量变化 | 201–203 | 扩容后占用率降低，实际使用的空间也减少了吗？ |
 | 磁盘容量预测 | 204–206 | 连续显示相同比例，能否断言空间不会耗尽？ |
+| 容量告警 | 207–209 | 什么时候该复评已有预测，什么时候必须重新采样？ |
 
 ## 从一次查询到多工单运行
 
@@ -98,6 +99,7 @@
 | [199](lab199_verify_disk.py) | disk-draft-demo、disk-agent-demo、disk-resume、disk-rollback | 从草稿核验练到八题联调，逐步检查决策与工具记录 |
 | [201](lab201_prior_disk.py) | prior-demo、meter-current、usage-demo、usage-grow | 核对上次读数的卷标识，用取整范围比较两轮实际用量 |
 | [204](lab204_stable_tail.py) | tail-demo、rate-steady、full-demo、full-level | 复用 202 的取整范围，找出相容的增长速度，再判断能否给出最晚时间 |
+| [207](lab207_disk_risk.py) | risk-demo、alarm-repeat、wake-crossing、wake-watch | 区分采样与评估时间，观察风险升级和恢复确认 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

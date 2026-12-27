@@ -227,6 +227,7 @@
 | 206 | [估算磁盘写满时间](lab206_full_horizon.py) | 末次用量与增速的关联、无界预测 |
 | 207 | [判断磁盘风险等级](lab207_disk_risk.py) | 预测时效、绝对期限与不确定性 |
 | 208 | [推进告警状态](lab208_advance_alarm.py) | 去重、迟到与连续恢复确认 |
+| 209 | [安排下一次复查](lab209_next_review.py) | 风险变化、采样到期与定时器 |
 
 ## 故障演练
 
@@ -921,6 +922,13 @@
 | alarm-gap | 207–208 | 预测缺失打断连续确认，告警保持激活 |
 | alarm-late | 207–208 | 迟到的旧记录不打断确认，最终解除 |
 | alarm-escalate | 207–208 | 同一份预测两分钟后从 watch 升至 urgent |
+| wake-crossing | 202、204–209 | t=12 为 buffer，t=14 用旧预测复评 |
+| wake-watch | 202、204–209 | t=14 为 watch，t=16 重新采样 |
+| wake-stale | 202、204–209 | t=18 预测过期，立即采样 |
+| wake-confirm | 202、204–209 | 首次确认恢复，t=13 重新采样 |
+| wake-clear | 202、204–209 | 第二次确认后解除，t=18 重新采样 |
+| wake-urgent | 202、204–209 | 已满，立即打开告警，t=14 重新采样 |
+| wake-spike | 202、204–209 | 无法拟合，t=12 立即采样 |
 
 ### 从容量预测到告警建议
 
@@ -932,6 +940,11 @@
 208 运行 `python -m agent_lab practice alarm-repeat` 和 alarm-close。
 先隐藏输出中的 sample 列，只看评估时间 t，再补回 sample。解释为何同一条记录
 能升级告警，却不能作为两次恢复证据。每个场景独立回放同一个卷的记录。
+
+209 单练用 `python -m agent_lab 209`。七题联练用
+`python -m agent_lab practice wake-crossing` 和 wake-watch，观察同一份预测
+在两个评估时刻如何改变下一步。review 只重算分级，sample 需要新读数。
+场景仅给出一次调度建议，没有启动后台定时器或发送通知。
 
 ### 按这个速度，磁盘还能撑多久
 

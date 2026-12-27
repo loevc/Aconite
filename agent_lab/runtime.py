@@ -229,6 +229,7 @@ class Policies:
     full_horizon: Callable | None = None
     disk_risk: Callable | None = None
     advance_alarm: Callable | None = None
+    next_review: Callable | None = None
 
 
 class SelectionStopped(Exception):
