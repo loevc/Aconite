@@ -145,6 +145,7 @@
 | 128 | [补齐缺项并复核版本](lab128_fill_reads.py) | 调用顺序与交付前检查 |
 | 129 | [核对前后两次磁盘读数](lab129_disk_pair.py) | 引用行号、版本与百分数格式 |
 | 130 | [计算两种变化量](lab130_measure_change.py) | 相对变化、零基准与舍入 |
+| 131 | [审核结构化草稿](lab131_check_draft.py) | 单位、方向与因果边界 |
 
 ## 故障演练
 
@@ -500,6 +501,10 @@
 | delta-up | 130 | 20% 到 35%，上升 15 个百分点，相对上升 75.0% |
 | delta-down | 130 | 16% 到 15%，相对下降 6.3% |
 | delta-zero | 130 | 0% 到 7%，相对变化未定义 |
+| draft-points | 129–131 | 上升 15 个百分点，审核通过 |
+| draft-relative | 129–131 | 相对上升 15%，返回 amount |
+| draft-cause | 129–131 | 断言是重启导致的变化，返回 cause |
+| draft-reversed | 129–131 | 颠倒引用，返回 refs |
 
 ### 对比报告的数值核验
 
@@ -508,6 +513,8 @@
 单练 `python -m agent_lab 129`。运行 `python -m agent_lab practice pair-valid`，再与 pair-swapped、pair-logs 对照。版本号在重启后从 8 变为 7。
 
 单练 `python -m agent_lab 130`。运行 `python -m agent_lab practice delta-up` 验证两份草稿的区别，再用 delta-down 检查负数舍入。delta-zero 中只有百分点变化可以直接报告。
+
+单练 `python -m agent_lab 131`。比较 `python -m agent_lab practice draft-points` 和 draft-cause。两份提议的引用与数值一致，后者额外断言了因果关系。每次审核只返回一条修改意见。
 
 ### 诊断期间现场发生变化
 

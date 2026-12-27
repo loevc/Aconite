@@ -20,6 +20,33 @@ class Change:
     relative_tenths: int | None
 
 
+@dataclass(frozen=True)
+class Draft:
+    refs: tuple[int, ...]
+    metric: str
+    amount: int
+    cause: str = ""
+
+
+DRAFTS = {"draft-points": Draft((3, 6), "points", 15),
+          "draft-relative": Draft((3, 6), "relative", 150),
+          "draft-cause": Draft((3, 6), "points", 15, "restart"),
+          "draft-reversed": Draft((6, 3), "points", -15)}
+CASES.update({case: (129, 130, 131) for case in DRAFTS})
+VERDICTS = ("refs", "cause", "metric", "undefined", "amount", "ok")
+
+
+def review(policy, draft):
+    if policy.check_draft is None:
+        raise ValueError("需要 LAB-131")
+    pair = resolve(policy, draft.refs)
+    change = None if pair is None else measure(policy, pair)
+    verdict = policy.check_draft(draft, change)
+    if verdict not in VERDICTS:
+        raise ValueError("未知的草稿审核结果")
+    return verdict
+
+
 def measure(policy, pair):
     if policy.measure_change is None:
         raise ValueError("需要 LAB-130")
@@ -41,6 +68,8 @@ def resolve(policy, refs):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in DRAFTS:
+        return ("review=" + review(policy, DRAFTS[case]),)
     if case in MEASURES:
         change = measure(policy, MEASURES[case])
         ticks = change.relative_tenths
