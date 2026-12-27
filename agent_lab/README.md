@@ -119,6 +119,7 @@
 | 102 | [限定工单可读时间范围](lab102_scope.py) | 半开区间与行数上限 |
 | 103 | [读取稳定的日志分页](lab103_scanlogs.py) | SQLite 复合游标与入库上界 |
 | 104 | [核验日志缺失的结论](lab104_absence.py) | 时间覆盖与翻页完整性 |
+| 105 | [合并同一授权范围的查询](lab105_coalesce.py) | 区间连通与快照隔离 |
 
 ## 故障演练
 
@@ -398,6 +399,13 @@
 | find-open | 101–104 | 只读两页且均为满页，ERROR 仍未知 |
 | find-clipped | 101–104 | 已读完但时间被缩短，ERROR 仍未知 |
 | find-absent | 101–104 | 完整区间且读到空页，快照内无 ERROR |
+| group-overlap | 105 | 三个相交时间窗可以共享读取 |
+| group-separate | 105 | 时间窗相同，授权或快照不同，分三组 |
+| group-gap | 105 | 两个请求之间有未覆盖的时间，分两组 |
+
+### 批量日志读取
+
+单练 `python -m agent_lab 105`，对照 `python -m agent_lab practice group-overlap`、group-separate 和 group-gap。请求已分别授权，来自 [批量查询样本](grouped.py)。合并只减少底层读取，每个请求仍保留自己的时间范围和返回条数上限。
 
 ### 带参数的日志工具
 
