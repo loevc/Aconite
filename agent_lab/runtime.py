@@ -274,6 +274,7 @@ class Policies:
     memory_heads: Callable | None = None
     memory_hits: Callable | None = None
     attach_memory: Callable | None = None
+    advance_index: Callable | None = None
 
 
 class SelectionStopped(Exception):
