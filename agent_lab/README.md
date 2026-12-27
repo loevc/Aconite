@@ -266,6 +266,7 @@
 | 245 | [控制引用纠错循环](lab245_repair_action.py) | 进展判断、次数上限和保底答复 |
 | 246 | [配对两组纠错回放](lab246_pair_trials.py) | 复合主键、去重与输入一致性 |
 | 247 | [按工单衡量纠错效果](lab247_replay_effect.py) | 等权平均、调用成本和精确分数 |
+| 248 | [检查收益是否依赖个别工单](lab248_repair_sensitivity.py) | 留一分析、成本折算和并列最坏情况 |
 
 ## 故障演练
 
@@ -1164,6 +1165,12 @@
 | effect-regress | 246–247 | 工单 c 退化，按回放平均仍有改善 |
 | effect-reverse | 246–247 | 交换基线和候选，检查差值符号 |
 | effect-equal | 246–247 | 策略相同，两项变化均为零 |
+| sensitivity-demo | 无 | 手算去掉任意一张工单的影响 |
+| sensitivity-thin | 246–248 | 提升集中在工单 a |
+| sensitivity-wide | 246–248 | 工单 a 和 b 都有改善 |
+| sensitivity-tie | 246–248 | 平均收益刚好抵消请求成本 |
+| sensitivity-cost | 246–248 | 每次额外请求成本升为 1 点 |
+| sensitivity-loop | 242–248 | 用自己的纠错策略各跑五次，对比一次与两次修订预算 |
 
 ### 额外一次纠错值得吗
 
@@ -1173,6 +1180,11 @@
 
 对比 `effect-mixed` 和 `effect-regress`。先写出每张工单的发布变化和请求变化，
 再分别用回放数和工单数做分母。若目标是让每张工单拥有相同权重，应看哪一行？
+
+运行 `python -m agent_lab practice sensitivity-demo` 先手算，再用 `sensitivity-thin`
+对照。前四组评测使用固定记录。`sensitivity-loop` 直接调用 245，记录每次结束时
+是否通过核验以及实际请求次数。两组预算使用相同初稿和修订脚本。模型成本折算仅为
+教学设定，输出不自动调整任何服务。样本很小，无法据此推断线上表现。
 
 ### 引用失败后如何继续
 

@@ -268,6 +268,7 @@ class Policies:
     repair_action: Callable | None = None
     pair_trials: Callable | None = None
     replay_effect: Callable | None = None
+    repair_sensitivity: Callable | None = None
 
 
 class SelectionStopped(Exception):

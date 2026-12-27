@@ -88,7 +88,7 @@ def request_patch(messages, issues, scripted_reply):
     return scripted_reply(payload, feedback)
 
 
-def repair(policy, draft, budget, scripts):
+def repair(policy, draft, budget, scripts, *, observe=None):
     if policy.repair_action is None:
         raise ValueError("需要 LAB-245")
     previous = None
@@ -102,8 +102,12 @@ def repair(policy, draft, budget, scripts):
             accepted = policy.verify_digest(STATUS_ONLY, draft)
             if issues or accepted is None:
                 raise ValueError("最终核验未通过")
+            if observe is not None:
+                observe(True, used)
             return (*lines, *(f"{c.key} {c.quote if c.state == 'ok' else c.state}" for c in accepted))
         if action == "fallback":
+            if observe is not None:
+                observe(False, used)
             return (*lines, *fallback(STATUS_ONLY))
         if action == "strip" and issues == (Issue(None, "foreign"),):
             patch = ()
@@ -115,6 +119,8 @@ def repair(policy, draft, budget, scripts):
             raise ValueError("修订动作非法、预算不足或脚本耗尽")
         candidate = revise(policy, STATUS_ONLY, draft, issues, patch)
         if candidate is None:
+            if observe is not None:
+                observe(False, used)
             return (*lines, f"requests={used} patch-rejected", *fallback(STATUS_ONLY))
         draft, previous = candidate, issues
     raise ValueError("纠错循环未终止")

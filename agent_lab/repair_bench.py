@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
+from .citation_repair import REPAIRS, repair
 from .runtime import Policies
 
 
@@ -54,6 +55,49 @@ COMPARISONS = {
 CASES.update({key: (246, 247) for key in COMPARISONS})
 
 
+@dataclass(frozen=True)
+class Sensitivity:
+    overall: Fraction
+    worst: Fraction
+    omitted: tuple[str, ...]
+    robust: bool
+
+
+WIDE = tuple(replace(row, published=True) for row in NEXT)
+PRICED = {
+    "sensitivity-thin": (BASE, NEXT, Fraction(1, 4)),
+    "sensitivity-wide": (BASE, WIDE, Fraction(1, 4)),
+    "sensitivity-tie": (BASE, NEXT, Fraction(1, 2)),
+    "sensitivity-cost": (BASE, WIDE, Fraction(1)),
+}
+CASES.update({key: (246, 247, 248) for key in PRICED})
+CASES["sensitivity-loop"] = (242, 243, 244, 245, 246, 247, 248)
+CASES["sensitivity-demo"] = ()
+SCRIPTS = (("a", 1, "revise-twice"), ("b", 1, "revise-stuck"), ("c", 1, "revise-clean"),
+           ("c", 2, "revise-local"), ("d", 1, "revise-reject"))
+
+
+def replay(policy, budget):
+    rows = []
+    for ticket, number, name in SCRIPTS:
+        draft, _, scripts = REPAIRS[name]
+        outcomes = []
+        repair(policy, draft, budget, scripts, observe=lambda ok, count: outcomes.append((ok, count)))
+        if len(outcomes) != 1:
+            raise ValueError("每次回放必须恰好有一个终态")
+        rows.append(Trial(ticket, number, name, *outcomes[0]))
+    return tuple(rows)
+
+
+def evaluate(policy, baseline, candidate, price):
+    if policy.repair_sensitivity is None:
+        raise ValueError("需要 LAB-248")
+    effect = compare(policy, baseline, candidate)
+    result = policy.repair_sensitivity(effect.tickets, price)
+    return (f"tickets={len(effect.tickets)} price={price} overall={result.overall}",
+            f"worst={result.worst} omitted={','.join(result.omitted)} robust={result.robust}")
+
+
 def align(policy, baseline, candidate):
     if policy.pair_trials is None:
         raise ValueError("需要 LAB-246")
@@ -67,6 +111,14 @@ def compare(policy, baseline, candidate):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "sensitivity-demo":
+        return ("每次额外请求计 1/4 点，一次新增引用发布计 1 点。",
+                "a 改善一次，多请求一次。b 没有改善，多请求一次。c 无变化。",
+                "分别去掉 a、b、c，哪次剩下的平均净收益最低？")
+    if case == "sensitivity-loop":
+        return evaluate(policy, replay(policy, 1), replay(policy, 2), Fraction(1, 4))
+    if case in PRICED:
+        return evaluate(policy, *PRICED[case])
     if case in COMPARISONS:
         effect = compare(policy, *COMPARISONS[case])
         rows = (("replay", effect.by_replay), ("ticket", effect.by_ticket), *effect.tickets)

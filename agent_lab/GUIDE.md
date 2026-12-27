@@ -74,6 +74,7 @@
 | 模型事件流 | 237–239 | 两次调用交错生成，何时能开始执行第一项？ |
 | 回执与模型引用 | 240–242 | 如果模型猜中了窗口外的原文，引用是否成立？ |
 | 引用纠错 | 243–245 | 哪些错误可以本地修正，何时应停止请求模型？ |
+| 纠错策略评测 | 246–248 | 多给一次修订机会，收益是否只来自同一张工单？ |
 
 ## 从一次查询到多工单运行
 
@@ -124,6 +125,7 @@
 | [237](lab237_event_blocks.py) | block-demo、calls-demo、calls-interleave、proposals-ok、proposals-denied | 独立练习，从字节边界追踪到整批提案审核 |
 | [240](lab240_settle_receipts.py) | receipt-demo、window-demo、digest-demo、digest-small、digest-guess | 前三个演示无需补题，最后两个串联 237–242 |
 | [243](lab243_citation_issues.py) | critique-demo、cite-overwrite、revise-demo、revise-twice、revise-stuck | 联调从 242 开始，记录每次修订前后的问题编号 |
+| [246](lab246_pair_trials.py) | trials-demo、effect-regress、sensitivity-thin、sensitivity-loop | 先用静态记录计算工单等权收益，再用 242–248 回放纠错循环 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
