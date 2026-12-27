@@ -106,6 +106,7 @@
 | 91 | [比较误判与人工复核的代价](lab91_risk.py) | 非对称损失与暂缓判断 |
 | 92 | [决定是否购买下一条观察](lab92_worth.py) | 信息价值与预期净收益 |
 | 93 | [识别同一次采样的多次转发](lab93_origins.py) | 证据来源与重复计数 |
+| 94 | [选择已结案工单的首次预测](lab94_cohort.py) | 标签延迟与样本选择 |
 
 ## 故障演练
 
@@ -346,6 +347,12 @@
 | signal-second | 90、91、93 | 两次独立阳性，后验升至 16/17 |
 | signal-conflict | 90、91、93 | 同一采样出现相反读数，停止更新 |
 | signal-opposite | 90、91、93 | 两次独立采样一正一负，后验回到 1/2 |
+| cohort-early | 94 | 第 5 天只有 a、c 可以评测 |
+| cohort-late | 94 | 第 10 天加入 b、d，仍排除 e、f |
+
+### 概率评测
+
+单练 `python -m agent_lab 94`，对照 `python -m agent_lab practice cohort-early` 和 cohort-late。阅读 [预测和结案表](calibration.py)，判断为什么工单 b 后来更准确的预测不能替代首次预测。e 的预测与结案同刻，f 仍未结案。时间单位为天，样本均为虚构。
 
 ### 不确定性与补查
 
