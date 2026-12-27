@@ -139,6 +139,7 @@
 | 122 | [写入前复查工单状态](lab122_publish_result.py) | 工具完成与上下文写入的时间差 |
 | 123 | [回放异步结果](lab123_replay_writes.py) | 调用顺序与上下文顺序 |
 | 124 | [核对三类耗时](lab124_reconcile_cost.py) | 计划、调用和写入记录的一致性 |
+| 125 | [检查诊断批次](lab125_batch_state.py) | 重启后修订号可能重复 |
 
 ## 故障演练
 
@@ -474,6 +475,16 @@
 | write-stop | 121–123 | 跳过 a2，丢弃 a1 和 b3，只写入 b2 |
 | cost-snapshot | 124 | 独立日志中仅调用 a1、b2，仅写入 a1，三类耗时为 4、2、4 |
 | cost-withdrawn | 121–124 | 回放 write-stop，节省 2 毫秒，丢弃 6 毫秒，写入对应 2 毫秒 |
+| read-demo | 无 | 比较两轮诊断的启动标识和修订号 |
+| read-steady | 125 | 三次读数来自同一版本，accept |
+| read-change | 125 | 运行期间修订号递增，retry |
+| read-reboot | 125 | 重启后修订号仍为 7，retry |
+
+### 诊断期间现场发生变化
+
+直接运行 `python -m agent_lab practice read-demo`，不需要先做题。第一次诊断读到停服、空间告警和磁盘使用率 35%。先判断能否用这个磁盘读数排除空间不足，再比较第二次诊断。每行末尾依次为主机、启动标识和修订号。
+
+单练 `python -m agent_lab 125`，用 `python -m agent_lab practice read-reboot` 对照 read-change。模拟器假定所有相关更新都会改变版本，每项数据与版本一起读取。实际工具若不提供这种保证，需要另行确认一致性。
 
 ### 工单撤销
 
