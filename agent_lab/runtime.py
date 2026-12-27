@@ -130,6 +130,7 @@ class Policies:
     satisfied: Callable | None = None
     discrepancies: Callable | None = None
     expose: Callable | None = None
+    aliases: Callable | None = None
 
 
 class SelectionStopped(Exception):

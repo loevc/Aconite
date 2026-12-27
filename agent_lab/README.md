@@ -124,6 +124,7 @@
 | 107 | [判断何时可以停止共享读取](lab107_satisfied.py) | 倒序游标和提前结束 |
 | 108 | [比较共享与逐单查询结果](lab108_discrepancies.py) | 差异定位与顺序回归 |
 | 109 | [按需展示日志字段](lab109_expose.py) | 最小化投影与默认拒绝 |
+| 110 | [为一张工单生成局部别名](lab110_aliases.py) | 请求作用域与关联性 |
 
 ## 故障演练
 
@@ -417,8 +418,12 @@
 | view-model | 109 | 模型只能看到服务名和事件码 |
 | view-operator | 109 | 运维视图额外需要时间 |
 | view-none | 109 | 全部字段都不允许展示，得到空对象 |
+| alias-first | 109、110 | 同一工单三条日志分别显示 U1、U2、U1 |
+| alias-next | 109、110 | 新工单重新编号，缺失账号不显示别名 |
 
 ### 日志脱敏与报告
+
+单练 `python -m agent_lab 110`，比较 `python -m agent_lab practice alias-first` 和 alias-next。本地适配器单独获准给模型提供工单内别名。两批中账号顺序互换，模型都先看到 U1。别名只在本批有效，仍然能看出重复出现的模式，不提供匿名性保证。
 
 单练 `python -m agent_lab 109`，对比 `python -m agent_lab practice view-model`、view-operator 和 view-none。模型视图即使请求了备注和账号，也拿不到这些值。样本的服务名和事件码来自受控枚举，不能直接把这份字段清单照搬到自由文本日志。
 

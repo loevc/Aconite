@@ -7,6 +7,11 @@ from .runtime import Policies
 PUBLIC = frozenset({"service", "minute", "code"})
 MODEL = frozenset({"service", "code", "note", "account"})
 CASES = {"view-model": (109,), "view-operator": (109,), "view-none": (109,)}
+TICKETS = {
+    "alias-first": ("fixture-A", "fixture-B", "fixture-A"),
+    "alias-next": ("fixture-B", "fixture-A", None),
+}
+CASES.update({name: (109, 110) for name in TICKETS})
 
 
 def record(row, account):
@@ -25,7 +30,30 @@ def view(policy, raw, requested):
     return {key: raw[key] for key in keys}
 
 
+def model_rows(policy, accounts):
+    if policy.aliases is None:
+        raise ValueError("需要 LAB-110")
+    rows = tuple(record(log, account) for log, account in zip((LOGS[2], LOGS[4], LOGS[6]), accounts, strict=True))
+    labels = policy.aliases(accounts)
+    if not isinstance(labels, tuple) or len(labels) != len(rows):
+        raise ValueError("别名数量不符")
+    output = []
+    for i, (row, label) in enumerate(zip(rows, labels, strict=True)):
+        fields = view(policy, row, MODEL)
+        if row["account"] is None:
+            if label is not None:
+                raise ValueError("缺失账号不能生成别名")
+        else:
+            if type(label) is not int or not 0 <= label <= i or accounts[label] != row["account"]:
+                raise ValueError("别名引用无效")
+            fields["actor"] = f"U{label + 1}"
+        output.append(fields)
+    return tuple(output)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in TICKETS:
+        return tuple(f"row={row}" for row in model_rows(policy, TICKETS[case]))
     raw = record(LOGS[2], "fixture-A")
     requested = {"view-model": MODEL, "view-operator": PUBLIC,
                  "view-none": frozenset({"internal", "account"})}[case]
