@@ -230,6 +230,7 @@ class Policies:
     disk_risk: Callable | None = None
     advance_alarm: Callable | None = None
     next_review: Callable | None = None
+    due_timers: Callable | None = None
 
 
 class SelectionStopped(Exception):
