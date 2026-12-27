@@ -271,6 +271,7 @@ class Policies:
     repair_sensitivity: Callable | None = None
     repair_allowance: Callable | None = None
     delivery_plan: Callable | None = None
+    memory_heads: Callable | None = None
 
 
 class SelectionStopped(Exception):
