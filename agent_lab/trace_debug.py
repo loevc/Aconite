@@ -12,6 +12,8 @@ class Step:
     action: str
     draft: Draft | None
     expected: str | None
+    snapshot: str = "snapshot-1"
+    rule: int = 1
 
 
 @dataclass(frozen=True)
@@ -34,9 +36,15 @@ CASES.update({case: (137, 138) for case in GREEDY})
 EXACT = {"shortest-warm": TRACE, "shortest-delayed": TRACE[1:]}
 CASES.update({case: (137, 139) for case in EXACT})
 CASES["shortest-compare"] = (137, 138, 139)
+FIXES = {"cache-direct": (TRACE[0], TRACE[-1]), "cache-delayed": (TRACE[1], TRACE[2], TRACE[-1]),
+         "cache-repeat": (TRACE[0], Step("f", "review", GOOD, "ok")),
+         "cache-version": (TRACE[0], Step("g", "review", GOOD, "ok", "snapshot-2"),
+                           Step("h", "review", GOOD, "ok", rule=2))}
+CASES.update({case: (140,) for case in FIXES})
+CASES["cache-verify"] = (137, 139, 140)
 
 
-def replay(steps):
+def replay(steps, key_fn=None, hits=None):
     cache, pending, checks = {}, {}, []
     for step in steps:
         if step.action == "flush":
@@ -44,16 +52,25 @@ def replay(steps):
             pending.clear()
             continue
         draft = step.draft
-        key = (draft.metric, draft.amount)  # 故障样本，故意忽略引用
+        if key_fn is None:
+            key = (draft.metric, draft.amount)  # 故障样本，故意忽略引用
+        else:
+            key = key_fn(step.snapshot, step.rule, draft)
+            try:
+                hash(key)
+            except TypeError as exc:
+                raise ValueError("审核缓存键必须可哈希") from exc
         if step.action == "queue":
             pending[key] = step.expected
         else:
+            if hits is not None and key in cache:
+                hits.append(step.key)
             actual = cache.setdefault(key, step.expected)
             checks.append(Check(step.key, step.expected, actual))
     return tuple(checks)
 
 
-def reduce_trace(policy, steps, reducer):
+def minimize(policy, steps, reducer):
     if policy.fingerprint is None or reducer is None:
         raise ValueError("请补齐失败判定和轨迹缩减策略")
     keys = tuple(step.key for step in steps)
@@ -69,14 +86,39 @@ def reduce_trace(policy, steps, reducer):
 
     target = test(keys)
     if target is None:
-        return ("pass",)
+        return None, len(trials)
     result = reducer(keys, lambda candidate: test(candidate) == target)
     if test(result) != target:
         raise ValueError("缩减结果未复现原始失败")
-    return ("keep=" + ",".join(result), f"replays={len(trials)}")
+    return result, len(trials)
+
+
+def reduce_trace(policy, steps, reducer):
+    result, count = minimize(policy, steps, reducer)
+    if result is None:
+        return ("pass",)
+    return ("keep=" + ",".join(result), f"replays={count}")
+
+
+def repaired(policy, steps):
+    if policy.review_key is None:
+        raise ValueError("需要 LAB-140")
+    hits = []
+    checks = replay(steps, policy.review_key, hits)
+    failed = [r.key for r in checks if r.actual != r.expected]
+    return f"hits={len(hits)} failed={','.join(failed) or 'none'}"
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in FIXES:
+        return (repaired(policy, FIXES[case]),)
+    if case == "cache-verify":
+        keys, _ = minimize(policy, TRACE, policy.shortest_trace)
+        if keys is None:
+            raise ValueError("原始故障没有复现")
+        subset = tuple(step for step in TRACE if step.key in keys)
+        return ("keep=" + ",".join(keys), "short " + repaired(policy, subset),
+                "full " + repaired(policy, TRACE), "delayed " + repaired(policy, FIXES["cache-delayed"]))
     if case in EXACT:
         return reduce_trace(policy, EXACT[case], policy.shortest_trace)
     if case == "shortest-compare":

@@ -154,6 +154,7 @@
 | 137 | [确定失败复现目标](lab137_fingerprint.py) | 首次失败的事件、期望值与实际值 |
 | 138 | [逐项缩减失败轨迹](lab138_shrink_trace.py) | 保留事件顺序并反复尝试删除 |
 | 139 | [搜索全局最短复现轨迹](lab139_shortest_trace.py) | 按长度枚举与确定性决胜 |
+| 140 | [修复审核缓存键](lab140_review_key.py) | 同时验证错误隔离与正常复用 |
 
 ## 故障演练
 
@@ -536,6 +537,11 @@
 | shortest-warm | 137、139 | 保留 a、e 即可复现 |
 | shortest-delayed | 137、139 | 没有 a 时至少需要 b、c、e |
 | shortest-compare | 137–139 | 相同起点下逐项删除保留三步，全局搜索保留两步 |
+| cache-direct | 140 | 直接写入后，颠倒引用的草稿不能命中 |
+| cache-delayed | 140 | 延迟写入后，颠倒引用的草稿不能命中 |
+| cache-repeat | 140 | 完全相同的草稿命中一次 |
+| cache-version | 140 | 改变证据快照或规则版本均不命中 |
+| cache-verify | 137、139、140 | 先缩减旧故障，再验证最短、完整和延迟写入三条轨迹 |
 
 ### 缩减失败轨迹
 
@@ -546,6 +552,8 @@
 单练 `python -m agent_lab 138`。用 `python -m agent_lab practice shrink-warm` 与 shrink-direct 比较。replays 包含首次回放，同一次练习内相同编号序列只回放一次。每次都重新建立审核缓存，避免上个候选污染下个候选。
 
 单练 `python -m agent_lab 139`，运行 `python -m agent_lab practice shortest-compare`。把两种方法各自的事件数和回放次数记下来。想想一开始删除 a 后，逐项删除还能否找回走直接写入路径的复现方案。
+
+单练 `python -m agent_lab 140`，比较 `python -m agent_lab practice cache-repeat` 和 cache-direct。每次随机造键也能躲开错误复用，但会丢失正常命中。最后运行 `python -m agent_lab practice cache-verify`，检查三条路径能否同时得到 failed=none。原有故障模式保留，便于前后对照。
 
 ### 给报告审核器做回归评测
 

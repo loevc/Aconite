@@ -6,6 +6,31 @@ from .trace_debug import TRACE, Check, play, replay
 
 
 class TraceDebugTests(TestCase):
+    def test_cache_verification_replays_selected_and_full_traces(self):
+        hook = Mock(side_effect=["good", "swap", "good", "good", "other", "swap", "good", "swap"])
+        policy = Policies(fingerprint=Mock(return_value=Check("e", "refs", "ok")),
+                          shortest_trace=Mock(return_value=("a", "e")), review_key=hook)
+        self.assertEqual(play(policy, "cache-verify"),
+                         ("keep=a,e", "short hits=0 failed=none", "full hits=0 failed=none",
+                          "delayed hits=0 failed=none"))
+        self.assertEqual(hook.call_count, 8)
+        self.assertEqual(hook.call_args_list[1].args[-1].refs, (6, 3))
+
+    def test_cache_hit_does_not_imply_success(self):
+        policy = Policies(review_key=Mock(return_value="shared"))
+        self.assertEqual(play(policy, "cache-repeat"), ("hits=1 failed=none",))
+        for case in ("cache-direct", "cache-delayed"):
+            self.assertEqual(play(policy, case), ("hits=1 failed=e",))
+        policy.review_key.return_value = []
+        with self.assertRaises(ValueError):
+            play(policy, "cache-direct")
+
+    def test_version_changes_reach_key_hook(self):
+        hook = Mock(side_effect=["first", "second", "third"])
+        self.assertEqual(play(Policies(review_key=hook), "cache-version"), ("hits=0 failed=none",))
+        self.assertEqual([c.args[:2] for c in hook.call_args_list],
+                         [("snapshot-1", 1), ("snapshot-2", 1), ("snapshot-1", 2)])
+
     def test_algorithms_receive_same_initial_trace_with_separate_counts(self):
         failure = Check("e", "refs", "ok")
         policy = Policies(fingerprint=Mock(return_value=failure),

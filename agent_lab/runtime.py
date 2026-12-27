@@ -160,6 +160,7 @@ class Policies:
     fingerprint: Callable | None = None
     shrink_trace: Callable | None = None
     shortest_trace: Callable | None = None
+    review_key: Callable | None = None
 
 
 class SelectionStopped(Exception):
