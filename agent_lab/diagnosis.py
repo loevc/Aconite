@@ -26,6 +26,8 @@ PRICES = (("status", 1), ("logs", 2), ("disk", 3))
 PLANS = {"probe-six": (6, PRICES), "probe-five": (5, PRICES),
          "probe-discount": (3, (("status", 2), ("logs", 2), ("disk", 1)))}
 CASES.update({case: (86, 87) for case in PLANS})
+PANELS = {"panel-five": 5, "panel-four": 4}
+CASES.update({case: (86, 88) for case in PANELS})
 
 
 def remaining(policy, catalog, events):
@@ -41,6 +43,8 @@ def remaining(policy, catalog, events):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in PANELS:
+        return panel_run(policy, PANELS[case])[0]
     if case in PLANS:
         return investigate(policy, *PLANS[case])
     catalog = CAUSES[1:] if case == "cause-open" else CAUSES
@@ -70,3 +74,25 @@ def investigate(policy, budget, prices):
 
     state = run(Policies(), select=select, limit=len(prices) + 1)
     return tuple(trace) + ("tools=" + ",".join(state.attempts),)
+
+
+def panel_run(policy, budget):
+    if policy.panel is None:
+        raise ValueError("需要 LAB-88")
+    plan = policy.panel(CAUSES, PRICES, budget)
+    if plan is None:
+        return ("panel=unavailable", "tools="), ()
+    costs = dict(PRICES)
+    if not isinstance(plan, tuple) or any(type(name) is not str or name not in costs for name in plan):
+        raise ValueError("非法检查组合")
+    if len(set(plan)) != len(plan) or sum(costs[name] for name in plan) > budget:
+        raise ValueError("重复检查或超过预算")
+    signatures = {frozenset(e for e in item.predictions if e.tool in plan) for item in CAUSES}
+    if len(signatures) != len(CAUSES):
+        raise ValueError("检查组合无法区分所有原因")
+    script = iter(plan)
+    state = run(Policies(), select=lambda _: next(script, None), limit=len(plan) + 1)
+    events = tuple(state.events)
+    options = remaining(policy, CAUSES, events)
+    return ("tools=" + ",".join(state.attempts),
+            "possible=" + ",".join(o.name for o in options)), events

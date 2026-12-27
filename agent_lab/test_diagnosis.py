@@ -1,11 +1,26 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from .diagnosis import CAUSES, play
 from .runtime import Event, Policies
 
 
 class DiagnosisTests(TestCase):
+    def test_fixed_panel_runs_only_selected_tools(self):
+        policy = Policies(panel=Mock(return_value=("logs", "disk")),
+                          possible=Mock(return_value=("storage",)))
+        self.assertEqual(play(policy, "panel-five"), ("tools=logs,disk", "possible=storage"))
+        policy.panel.assert_called_with(CAUSES, (("status", 1), ("logs", 2), ("disk", 3)), 5)
+        policy.possible.assert_called_with(CAUSES, (Event("logs", "no space"), Event("disk", "100%")))
+
+    @patch("agent_lab.diagnosis.run")
+    def test_infeasible_panel_never_runs(self, execute):
+        self.assertEqual(play(Policies(panel=Mock(return_value=None)), "panel-four")[-1], "tools=")
+        for plan in (("status", "disk"), ("logs", "disk"), ("logs", "logs"), ("unknown",)):
+            with self.assertRaises(ValueError):
+                play(Policies(panel=Mock(return_value=plan)), "panel-four")
+        execute.assert_not_called()
+
     def test_same_scene_different_evidence(self):
         check = Mock(side_effect=[("storage", "quota"), ("storage",), ()])
         policy = Policies(possible=check)

@@ -108,6 +108,7 @@ class Policies:
     paginate: Callable | None = None
     possible: Callable | None = None
     distinguish: Callable | None = None
+    panel: Callable | None = None
 
 
 class SelectionStopped(Exception):

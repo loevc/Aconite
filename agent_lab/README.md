@@ -100,6 +100,7 @@
 | 85 | [按需拉取并逐页校验](lab85_paginate.py) | 惰性读取与调用预算 |
 | 86 | [根据观察排除故障假设](lab86_possible.py) | 多个解释和目录外故障 |
 | 87 | [选择最能区分原因的检查](lab87_distinguish.py) | 每点成本可区分的假设对数 |
+| 88 | [找出成本最低的固定检查组合](lab88_panel.py) | 全局规划与可行性 |
 
 ## 故障演练
 
@@ -319,8 +320,12 @@
 | probe-six | 86、87 | 六点依次查状态、日志和磁盘 |
 | probe-five | 86、87 | 五点查完日志后无法再查磁盘 |
 | probe-discount | 86、87 | 磁盘降价后先查磁盘，再查日志 |
+| panel-five | 86、88 | 用五点检查日志和磁盘，四种预测互异 |
+| panel-four | 86、88 | 四点无法覆盖所有情况，不发起调用 |
 
 ### 诊断推理
+
+单练 `python -m agent_lab 88`，在相同的成本和目录下对照 `python -m agent_lab practice panel-five` 与 probe-five。前者必须在取证前就证明方案能区分每一对原因。再看 panel-four，预算不足时整套固定检查无法启动。两种策略是独立练习，不需要先完成 LAB-87。
 
 单练 `python -m agent_lab 87`，再比较 `python -m agent_lab practice probe-six`、probe-five 和 probe-discount。默认状态、日志、磁盘分别花 1、2、3 点，第三组分别花 2、2、1 点。每次检查后都根据真实模拟观察重算候选。试着找出五点预算下另一条能确定原因的路径，解释贪心选择的局限。
 
