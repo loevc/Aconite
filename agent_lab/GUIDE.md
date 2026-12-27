@@ -68,6 +68,7 @@
 | 共享写入额度 | 219–221 | 多个卷一起写入时，哪些写满数量真正可达？ |
 | 限额搜索 | 222–224 | 一次只能查两条，哪些结论可以立即发布？ |
 | 搜索进度恢复 | 225–227 | 同一版本被两个执行器读到，回执丢失后该从哪里继续？ |
+| 重启与预算 | 228–230 | 进度没有保存，已消耗的探测额度怎么办？ |
 
 ## 从一次查询到多工单运行
 
@@ -112,6 +113,7 @@
 | [219](lab219_reserve_write.py) | quota-demo、quota-copy、reach-gap、sparse-one、sparse-any | 推演整批复制，重放路径解释结论 |
 | [222](lab222_plan_at.py) | rank-demo、batch-resume、scan-pause、scan-split | 比较断点续查与正反例齐全时提前停止 |
 | [225](lab225_restore_scan.py) | scan-store-demo、cursor-drift、save-race、restart-further | 比较计划身份与版本，再核对共同范围内的证据 |
+| [228](lab228_debit_scan.py) | debit-demo、attempt-probe、ledger-demo、budget-pause、budget-finish | 把尝试次数和持久化的搜索位置分开记录 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

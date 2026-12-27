@@ -22,6 +22,19 @@ CASES["debit-demo"] = ()
 FAULTS = {"attempt-ok": None, "attempt-debit": "debit", "attempt-probe": "probe", "attempt-save": "save"}
 STEPS = (219, 222, 223, 225, 226, 228, 229)
 CASES.update({case: STEPS for case in FAULTS})
+RESTARTS = {
+    "budget-finish": (4, ("save",)),
+    "budget-pause": (4, ("probe",)),
+    "budget-replay": (6, ("debit", "probe", "save")),
+}
+CASES.update({case: (*STEPS, 230) for case in RESTARTS})
+AUDITS = {
+    "ledger-jump": (5, (("a", 2), ("b", 4))),
+    "ledger-repeat": (3, (("a", 2), ("b", 2))),
+    "ledger-gap": (4, (("a", 2),)),
+}
+CASES.update({case: (230,) for case in AUDITS})
+CASES["ledger-demo"] = ()
 
 
 class Interrupted(RuntimeError):
@@ -103,10 +116,44 @@ def run_once(policy, path, token, limit, fault):
     return result, row, spent
 
 
+def audit(policy, position, records, limit):
+    if policy.audit_attempts is None:
+        raise ValueError("需要 LAB-230")
+    return policy.audit_attempts(BASE.position, position, 6, records, limit)
+
+
+def resume(policy, path, limit, faults):
+    row = BASE
+    lines = []
+    for step in range(limit + 1):
+        with connect(path) as db:
+            records = history(db)
+        cursor = restore(policy, row)
+        if cursor is None:
+            raise ValueError("恢复失败")
+        decision = audit(policy, cursor.offset, records, limit)
+        if decision in ("done", "pause", "conflict"):
+            return (*lines, f"{decision} next={cursor.offset} spent={len(records)}/{limit}")
+        if decision != "retry" or step >= limit or len(records) >= limit or cursor.offset >= 6:
+            raise ValueError("恢复动作越界")
+        fault = faults[step] if step < len(faults) else None
+        result, row, spent = run_once(policy, path, f"try-{step}", limit, fault)
+        lines.append(f"{result} next={row.position} spent={spent}/{limit}")
+        if spent != len(records) + 1 or result in ("denied", "stale"):
+            raise ValueError("单执行器演练的扣费或版本异常")
+    raise ValueError("未按预算停机")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "ledger-demo":
+        return ("limit=4 start=2 total=6", "A: charged=2,3,4,5 next=6", "B: charged=2,2,3,4 next=5")
+    if case in AUDITS:
+        return (audit(policy, *AUDITS[case], 4),)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "meter.db"
         initialize(path)
+        if case in RESTARTS:
+            return resume(policy, path, *RESTARTS[case])
         if case in FAULTS:
             result, row, spent = run_once(policy, path, "a", 1, FAULTS[case])
             return (f"{result} next={row.position} spent={spent}",)
