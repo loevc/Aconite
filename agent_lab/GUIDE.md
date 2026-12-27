@@ -43,6 +43,7 @@
 | 并发失效 | 141–144 | 如何找出旧审核结果覆盖新版的执行顺序？ |
 | 多工具模型回合 | 145–148 | 两条调用的参数交错时，何时可以安全执行？ |
 | 缺包恢复 | 149–155 | 如何在补包重试时避免重复计费，并保留原始证据来源？ |
+| 引用与报告 | 156–158 | 数据恢复成功后，哪些结论可以写进报告？ |
 
 ## 从一次查询到多工单运行
 
@@ -63,6 +64,7 @@
 | [141](lab141_interleave.py) | weave-demo、stale-scan、race-block、race-two | 画出误读顺序，再检查正常缓存命中是否也得到保留 |
 | [145](lab145_collect_slots.py) | slots-demo、multi-partial、multi-gap | 手工拼接调用，再对照超时和缺包时能否继续请求模型 |
 | [149](lab149_packet_gaps.py) | gaps-one、repair-both、repair-foreign、repair-over、repair-late、settle-overlap、retry-tail、origin-replay | 标出缺包区间，核对档案读取次数、费用与交付来源 |
+| [156](lab156_locate_quote.py) | excerpt-demo、source-mixed、report-restored、report-private | 核对字节位置、获准来源与报告条目，综合演练还需 153–155 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

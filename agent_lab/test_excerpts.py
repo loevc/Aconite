@@ -2,10 +2,56 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from .excerpts import ALERT, BOTH, LOG, play
+from .multiplex import Settlement
 from .runtime import Policies
 
 
 class ExcerptTests(TestCase):
+    def report_policy(self, stall=False):
+        def script(wanted, limit, fetch, reconcile):
+            self.assertEqual((wanted, limit), ((0, 1, 2), 2))
+            self.assertEqual(reconcile(*fetch(wanted)).missing, (1,))
+            return reconcile(*fetch((1,)))
+
+        first = Settlement(1, 0, (1,), ())
+        final = first if stall else Settlement(2, 0, (), LOG)
+        return Policies(retry_missing=script, settle_repair=Mock(side_effect=[first, final]),
+                        packet_origins=Mock(return_value=((0, 1, "live"), (1, 3, "archive"))),
+                        locate_quote=Mock(return_value=(0, 1)), quote_source=Mock(return_value="mixed"),
+                        report_claims=Mock(return_value=("disk-full", "unknown")))
+
+    def test_recovered_report_uses_two_sources_and_cumulative_bill(self):
+        policy = self.report_policy()
+        policy.report_claims.return_value = ("disk-full", "space-alert", "suspect")
+        lines = play(policy, "report-restored")
+        self.assertEqual(lines[0], "rounds=2 billed=2 source=mixed")
+        self.assertIn("需要复核", lines[-1])
+        policy.packet_origins.assert_called_once_with(LOG, (LOG[0],), (LOG[2], LOG[1]))
+        policy.report_claims.assert_called_once_with("100%", "no space", "mixed")
+
+    def test_incomplete_and_denied_do_not_disclose_alert(self):
+        for case in ("report-stall", "report-private", "report-edited"):
+            policy = self.report_policy(case == "report-stall")
+            policy.quote_source.return_value = None
+            if case == "report-edited":
+                policy.locate_quote.return_value = None
+            lines = play(policy, case)
+            self.assertEqual(len(lines), 3)
+            self.assertIn("100%", lines[1])
+            self.assertIn("不足以判断", lines[2])
+            self.assertIsNone(policy.report_claims.call_args.args[2])
+            if case == "report-stall":
+                self.assertIn("billed=1", lines[0])
+                policy.locate_quote.assert_not_called()
+            if case == "report-edited":
+                policy.packet_origins.assert_not_called()
+
+    def test_private_report_rejects_unsupported_claim(self):
+        policy = self.report_policy()
+        policy.report_claims.return_value = ("space-alert", "suspect")
+        with self.assertRaisesRegex(ValueError, "日志证据"):
+            play(policy, "report-private")
+
     def test_same_quote_with_different_source_permissions(self):
         spans = ((0, 1, "live"), (1, 2, "archive"), (2, 3, "live"))
         policy = Policies(locate_quote=Mock(return_value=(0, 1)), packet_origins=Mock(return_value=spans),

@@ -178,6 +178,7 @@ class Policies:
     packet_origins: Callable | None = None
     locate_quote: Callable | None = None
     quote_source: Callable | None = None
+    report_claims: Callable | None = None
 
 
 class SelectionStopped(Exception):
