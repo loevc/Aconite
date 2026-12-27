@@ -174,6 +174,7 @@ class Policies:
     repair_plan: Callable | None = None
     revise_gaps: Callable | None = None
     settle_repair: Callable | None = None
+    retry_missing: Callable | None = None
 
 
 class SelectionStopped(Exception):

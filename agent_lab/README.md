@@ -168,6 +168,7 @@
 | 151 | [分配多工具补包预算](lab151_repair_plan.py) | 先核算全批，再按调用分配 |
 | 152 | [扣除迟到的数据包](lab152_revise_gaps.py) | 区间分裂、重复到达和预算重算 |
 | 153 | [结算已发出的补包请求](lab153_settle_repair.py) | 跨来源去重、冲突检测和费用 |
+| 154 | [只重取剩余缺包](lab154_retry_missing.py) | 累计结算、轮数上限和无进展停止 |
 
 ## 故障演练
 
@@ -606,6 +607,10 @@
 | settle-late | 153 | 仅原包到齐，档案未返回数据，费用为零 |
 | settle-missing | 153 | 已计费一包，仍缺序号 1，停止交付 |
 | settle-conflict | 153 | 两来源的序号 0 内容不一致，拒绝结算 |
+| retry-tail | 153、154 | 第二轮只取序号 1，两轮共计费两包 |
+| retry-arrival | 153、154 | 第二轮由原包补齐，两轮共计费一包 |
+| retry-limit | 153、154 | 只有一轮，保留费用和剩余缺口 |
+| retry-stall | 153、154 | 初次请求无进展，提前停止 |
 
 ### 只补缺失的工具回包
 
@@ -618,6 +623,8 @@
 单练 `python -m agent_lab 152`，用 `python -m agent_lab practice late-middle` 检查重复包。再对照 repair-over 与 repair-late。两者预算都是两点，后者在分配预算前收到两个相同的日志包，最终仍需分别读取日志和磁盘档案。
 
 单练 `python -m agent_lab 153`，运行 `python -m agent_lab practice settle-overlap`。与 repair-late 对照，注意此时档案请求已经发出。settle-missing 会保留费用信息并停止交付，settle-conflict 预期以状态码 1 退出。
+
+单练 `python -m agent_lab 154`。运行 `python -m agent_lab practice retry-tail` 和 retry-arrival，对照两次结算的累计费用。再比较 retry-limit 与 retry-stall，解释两者为何都只请求一次。档案和原始通道均使用内存样本。
 
 ### 一轮模型提出多条调用
 

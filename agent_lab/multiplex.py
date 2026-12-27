@@ -70,6 +70,9 @@ CASES.update({case: (152,) for case in LATE})
 CASES["repair-late"] = (147, 149, 150, 151, 152)
 SETTLEMENTS = ("settle-overlap", "settle-late", "settle-missing", "settle-conflict")
 CASES.update({case: (153,) for case in SETTLEMENTS})
+RETRY_CASES = {"retry-tail": (2, "tail"), "retry-stall": (3, "stall"),
+               "retry-limit": (1, "tail"), "retry-arrival": (2, "arrival")}
+CASES.update({case: (153, 154) for case in RETRY_CASES})
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,39 @@ class Settlement:
     redundant: int
     missing: tuple[int, ...]
     merged: tuple[Packet, ...]
+
+
+def retry_replay(policy, limit, mode):
+    if policy.retry_missing is None or policy.settle_repair is None:
+        raise ValueError("需要 LAB-153、154")
+    source = packets(REQUESTS, "ok")
+    first, second = source[0], source[4]
+    requests, arrivals, archive = [], [], []
+
+    def fetch(wanted):
+        if len(requests) >= limit or (requests and mode == "stall") or wanted != ((0, 1) if not requests else (1,)):
+            raise ValueError("只能重取缺失位置，且不得超过轮数限制")
+        requests.append(wanted)
+        if mode == "stall":
+            return (), ()
+        if len(requests) == 1:
+            return (), (first,)
+        return ((second,), ()) if mode == "arrival" else ((), (second,))
+
+    def reconcile(late, fetched):
+        arrivals.extend(late)
+        archive.extend(fetched)
+        return policy.settle_repair(first.key, (0, 1), tuple(arrivals), tuple(archive))
+
+    result = policy.retry_missing((0, 1), limit, fetch, reconcile)
+    if not isinstance(result, Settlement):
+        raise ValueError("应保留最后一次结算")
+    if result.missing and result.merged:
+        raise ValueError("不能交付不完整的日志")
+    if not result.missing and result.merged != (first, second):
+        raise ValueError("完整日志与归档内容不符")
+    return (f"rounds={len(requests)} billed={result.billed} missing={result.missing}",
+            "stopped" if result.missing else "logs=" + "".join(p.text for p in result.merged))
 
 
 def settle_replay(policy, case):
@@ -319,6 +355,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in RETRY_CASES:
+        return retry_replay(policy, *RETRY_CASES[case])
     if case in SETTLEMENTS:
         return settle_replay(policy, case)
     if case in LATE:

@@ -7,6 +7,41 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_stops_preserve_different_outstanding_packets(self):
+        for case, cap, missing, cost in (("retry-stall", 3, (0, 1), 0), ("retry-limit", 1, (1,), 1)):
+            def once(wanted, limit, fetch, reconcile):
+                self.assertEqual(limit, cap)
+                late, fetched = fetch(wanted)
+                self.assertEqual((late, len(fetched)), ((), cost))
+                return reconcile(late, fetched)
+
+            policy = Policies(retry_missing=once, settle_repair=Mock(return_value=Settlement(cost, 0, missing, ())))
+            self.assertEqual(play(policy, case), (f"rounds=1 billed={cost} missing={missing}", "stopped"))
+
+    def test_partial_archive_is_retained_across_rounds(self):
+        source = packets(REQUESTS, "ok")
+        a, b = source[0], source[4]
+
+        def two_rounds(wanted, limit, fetch, reconcile):
+            self.assertEqual((wanted, limit), ((0, 1), 2))
+            self.assertEqual(reconcile(*fetch(wanted)).missing, (1,))
+            return reconcile(*fetch((1,)))
+
+        for case, late, fetched in (("retry-tail", (), (a, b)), ("retry-arrival", (b,), (a,))):
+            hook = Mock(side_effect=[Settlement(1, 0, (1,), ()), Settlement(len(fetched), 0, (), (a, b))])
+            policy = Policies(settle_repair=hook, retry_missing=two_rounds)
+            self.assertEqual(play(policy, case), (f"rounds=2 billed={len(fetched)} missing=()", "logs=no space"))
+            hook.assert_called_with("logs-1", (0, 1), late, fetched)
+
+    def test_retry_cannot_reissue_whole_request(self):
+        def repeat(wanted, limit, fetch, reconcile):
+            reconcile(*fetch(wanted))
+            fetch(wanted)
+
+        policy = Policies(settle_repair=Mock(return_value=Settlement(1, 0, (1,), ())), retry_missing=repeat)
+        with self.assertRaisesRegex(ValueError, "缺失位置"):
+            play(policy, "retry-tail")
+
     def test_overlap_uses_original_log_packets(self):
         source = packets(REQUESTS, "ok")
         a, b = source[0], source[4]

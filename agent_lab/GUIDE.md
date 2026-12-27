@@ -42,7 +42,7 @@
 | 缩减与修复 | 137–140 | 单独运行就消失的错误，要保留哪些前置事件？ |
 | 并发失效 | 141–144 | 如何找出旧审核结果覆盖新版的执行顺序？ |
 | 多工具模型回合 | 145–148 | 两条调用的参数交错时，何时可以安全执行？ |
-| 缺包恢复 | 149–153 | 补包请求发出前后，迟到数据分别怎样影响预算与结算？ |
+| 缺包恢复 | 149–154 | 如何在补包重试时避免重复请求和重复计费？ |
 
 ## 从一次查询到多工单运行
 
@@ -62,7 +62,7 @@
 | [137](lab137_fingerprint.py) | trace-demo、shortest-compare、cache-verify | 先看缓存故障，再对照两种缩减方法，最后验证修复 |
 | [141](lab141_interleave.py) | weave-demo、stale-scan、race-block、race-two | 画出误读顺序，再检查正常缓存命中是否也得到保留 |
 | [145](lab145_collect_slots.py) | slots-demo、multi-partial、multi-gap | 手工拼接调用，再对照超时和缺包时能否继续请求模型 |
-| [149](lab149_packet_gaps.py) | gaps-one、repair-both、repair-foreign、repair-over、repair-late、settle-overlap | 标出缺包区间，核对档案读取次数、费用与最终交付条件 |
+| [149](lab149_packet_gaps.py) | gaps-one、repair-both、repair-foreign、repair-over、repair-late、settle-overlap、retry-tail | 标出缺包区间，核对档案读取次数、费用与最终交付条件 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
