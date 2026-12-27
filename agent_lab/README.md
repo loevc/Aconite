@@ -319,7 +319,7 @@
 | approve | 49–51 | 人工批准并恢复，进入 running 版本 3 |
 | decline | 49–51 | 人工拒绝，进入 cancelled 版本 3 |
 | wrong-reviewer | 49–51 | 身份不符，未进入恢复判断 |
-| review-expired | 49–51 | 在时刻 20 恢复，已到期，返回 renew |
+| approval-expired | 49–51 | 在时刻 20 恢复，已到期，返回 renew |
 | review-stale | 49–51 | 任务版本已改变，返回 stale |
 | review-revoked | 49–51 | 暂停期间撤权，返回 denied |
 | once | 34、49–52 | 连续两次消费同一批准，第二次被拒绝 |
@@ -754,7 +754,7 @@
 | fallback-full | 181–182 | 6 点预算，direct@116 → mirror@124 → relay@126 |
 | fallback-save | 181–182 | 3 点预算，mirror@124 → relay@126 |
 | fallback-late | 181–182 | 到 127 时只剩 mirror@127 |
-| fallback-none | 181–182 | 只允许 3 毫秒，2 点买不起 direct |
+| fallback-unaffordable | 181–182 | 只允许 3 毫秒，2 点买不起 direct |
 | timed-cache | 178–183 | 允许 30 毫秒，缓存足够新，零调用 |
 | timed-first | 178–183 | direct 成功后停止，剩 3 点，读数年龄 8 毫秒 |
 | timed-last | 178–183 | 两次超时，relay 在 130 返回，剩 0 点，年龄 2 毫秒 |
@@ -1133,7 +1133,7 @@
 
 用 `python -m agent_lab 52` 单练，比较 `python -m agent_lab practice once` 和 review-rollback。审批消费和报告入队共用一个 SQLite 事务，报告内容来自已批准的快照。报告版本取快照版本 2，内存里的任务恢复后为版本 3。演练仅在临时库中重放两次消费请求，假设期间权限不变，不模拟跨进程的任务状态持久化。
 
-单练 `python -m agent_lab 51`，再比较 `python -m agent_lab practice approve` 和 review-expired、review-stale、review-revoked。场景用固定身份模拟已认证入口，在时刻 12 作出决定，通常在 15 恢复。运行时再次校验允许执行的转换，renew 只表示需要新申请，不会自动批准。
+单练 `python -m agent_lab 51`，再比较 `python -m agent_lab practice approve` 和 approval-expired、review-stale、review-revoked。场景用固定身份模拟已认证入口，在时刻 12 作出决定，通常在 15 恢复。运行时再次校验允许执行的转换，renew 只表示需要新申请，不会自动批准。
 
 单练 `python -m agent_lab 50`，比较 `python -m agent_lab practice snapshot`、edited、retarget。这里复用仓库 [human.pause](../src/aconite/runtime/human.py) 固化目标、引用和正文，并把任务从运行版本 1 转为等待版本 2。快照一致只是恢复条件之一，不等于批准。
 

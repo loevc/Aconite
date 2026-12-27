@@ -22,14 +22,14 @@ CLAIMS = {
     "cite": (Citation("m4", "logs disk"), Citation("m1", "quota")),
     "mismatch": (Citation("m4", "logs disk"), Citation("m4", "quota")),
 }
-MODULES = {name: module for module in (journal, outbox, dialogue, evaluation, parallel,
-                                        approval, retrieval, timeline, breaker, clarify, routing,
-                                        reservation, diagnosis, uncertainty, calibration, casework, logtool, grouped,
-                                        privacy, latency, scheduler, withdrawal, consistency, comparison, mutations,
-                                        trace_debug, interleaving, multiplex, excerpts, corrections, recheck,
-                                        continuation, tool_menu, menu_drift, snapshot_gate, freshness,
-                                        timed_refresh)
-           for name in module.CASES}
+PRACTICE_MODULES = (
+    journal, outbox, dialogue, evaluation, parallel, approval, retrieval, timeline, breaker,
+    clarify, routing, reservation, diagnosis, uncertainty, calibration, casework, logtool, grouped,
+    privacy, latency, scheduler, withdrawal, consistency, comparison, mutations, trace_debug,
+    interleaving, multiplex, excerpts, corrections, recheck, continuation, tool_menu, menu_drift,
+    snapshot_gate, freshness, timed_refresh,
+)
+MODULES = {name: module for module in PRACTICE_MODULES for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},
     **{name: {} for name in catalog.CASES},

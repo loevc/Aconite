@@ -74,7 +74,7 @@ class ApprovalTest(unittest.TestCase):
         policy.verdict.assert_not_called()
 
     def test_unconditional_resume_still_faces_runtime_checks(self):
-        for case in ("review-stale", "review-expired", "review-revoked"):
+        for case in ("review-stale", "approval-expired", "review-revoked"):
             policy = Policies(route=Mock(return_value="pause"), match=Mock(return_value=True),
                               verdict=Mock(return_value="resume"))
             with self.subTest(case=case), self.assertRaisesRegex(ValueError, "运行时拒绝"):

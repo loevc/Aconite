@@ -25,7 +25,7 @@ WINDOWS = {"launch-normal": (110, 10), "launch-strict": (110, 3), "launch-late":
 CASES = {case: (181,) for case in WINDOWS}
 CASES["launch-demo"] = ()
 PLANS = {"fallback-full": (110, 10, 6), "fallback-save": (110, 10, 3),
-         "fallback-late": (127, 10, 6), "fallback-none": (110, 3, 2)}
+         "fallback-late": (127, 10, 6), "fallback-unaffordable": (110, 3, 2)}
 CASES.update({case: (181, 182) for case in PLANS})
 REPORTS = {
     "timed-cache": (30, 6, None),

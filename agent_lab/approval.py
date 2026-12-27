@@ -37,7 +37,7 @@ CASES = {
     "once": (34, 49, 50, 51, 52),
     "review-rollback": (34, 49, 50, 51, 52),
     **{name: (49, 50, 51) for name in (
-        "approve", "decline", "review-expired", "review-stale", "review-revoked", "wrong-reviewer")},
+        "approve", "decline", "approval-expired", "review-stale", "review-revoked", "wrong-reviewer")},
     "summary-only": (49,), "review-logs": (49,), "outside": (49,),
     "snapshot": (49, 50), "edited": (49, 50), "retarget": (49, 50),
 }
@@ -153,7 +153,7 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     except PermissionError:
         return lines + ("审批身份不符",)
     current = replace(waiting, version=3) if case == "review-stale" else waiting
-    now = 20 if case == "review-expired" else 15
+    now = 20 if case == "approval-expired" else 15
     allowed = case != "review-revoked"
     action = policy.verdict(current, ticket, decision, now, allowed)
     if action in ("stale", "renew", "invalid", "denied"):
