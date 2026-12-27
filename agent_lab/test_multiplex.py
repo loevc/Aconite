@@ -2,11 +2,35 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from .dialogue import CALLS
-from .multiplex import COSTS, FOREIGN, PARTS, REQUESTS, STREAMS, Answer, Proposal, packets, play
+from .multiplex import COSTS, FOREIGN, PARTS, REQUESTS, STREAMS, Answer, Proposal, Settlement, packets, play
 from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_overlap_uses_original_log_packets(self):
+        source = packets(REQUESTS, "ok")
+        a, b = source[0], source[4]
+        hook = Mock(side_effect=[Settlement(2, 1, (), (a, b)), Settlement(0, 0, (), (a, b))])
+        policy = Policies(settle_repair=hook)
+        self.assertEqual(play(policy, "settle-overlap"), ("billed=2 redundant=1 missing=()", "logs=no space"))
+        hook.assert_called_once_with("logs-1", (0, 1), (a,), (b, a, a))
+        self.assertEqual(play(policy, "settle-late")[0], "billed=0 redundant=0 missing=()")
+        hook.assert_called_with("logs-1", (0, 1), (b, a), ())
+
+    def test_gap_and_conflict_do_not_display_partial_evidence(self):
+        hook = Mock(return_value=Settlement(1, 0, (1,), ()))
+        policy = Policies(settle_repair=hook)
+        self.assertEqual(play(policy, "settle-missing")[-1], "stopped")
+        hook.return_value = Settlement(1, 0, (1,), hook.call_args.args[3])
+        with self.assertRaises(ValueError):
+            play(policy, "settle-missing")
+        hook.side_effect = ValueError("conflict")
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            play(policy, "settle-conflict")
+        late, fetched = hook.call_args.args[2:]
+        self.assertEqual(late[0].seq, fetched[-1].seq)
+        self.assertNotEqual(late[0].text, fetched[-1].text)
+
     def test_late_copies_reduce_only_log_quota(self):
         def scripted(key, spans, quota, fetch):
             self.assertEqual(quota, 1)

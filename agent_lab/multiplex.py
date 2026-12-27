@@ -68,6 +68,40 @@ LATE = {"late-middle": (2, 4, 2), "late-complete": (5, 4, 1, 2, 3),
         "late-edges": (0, 1, 5, 6)}
 CASES.update({case: (152,) for case in LATE})
 CASES["repair-late"] = (147, 149, 150, 151, 152)
+SETTLEMENTS = ("settle-overlap", "settle-late", "settle-missing", "settle-conflict")
+CASES.update({case: (153,) for case in SETTLEMENTS})
+
+
+@dataclass(frozen=True)
+class Settlement:
+    billed: int
+    redundant: int
+    missing: tuple[int, ...]
+    merged: tuple[Packet, ...]
+
+
+def settle_replay(policy, case):
+    if policy.settle_repair is None:
+        raise ValueError("需要 LAB-153")
+    source = packets(REQUESTS, "ok")
+    first, second = source[0], source[4]
+    arrivals, archive = {
+        "settle-overlap": ((first,), (second, first, first)),
+        "settle-late": ((second, first), ()),
+        "settle-missing": ((), (first,)),
+        "settle-conflict": ((first,), (second, Packet(first.key, 0, "data", "changed"))),
+    }[case]
+    result = policy.settle_repair(first.key, (0, 1), arrivals, archive)
+    if not isinstance(result, Settlement):
+        raise ValueError("需要 Settlement 结算结果")
+    line = f"billed={result.billed} redundant={result.redundant} missing={result.missing}"
+    if result.missing:
+        if result.merged:
+            raise ValueError("仍缺包时不能交付部分数据")
+        return (line, "stopped")
+    if result.merged != (first, second):
+        raise ValueError("归并结果与原始数据不符")
+    return (line, "logs=" + "".join(p.text for p in result.merged))
 
 
 def revise(policy, spans, arrivals):
@@ -285,6 +319,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SETTLEMENTS:
+        return settle_replay(policy, case)
     if case in LATE:
         remaining = revise(policy, ((1, 6),), LATE[case])
         return ("missing=" + (",".join(f"[{a},{b})" for a, b in remaining) or "none"),)

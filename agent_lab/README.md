@@ -167,6 +167,7 @@
 | 150 | [在预算内从档案补包](lab150_repair_packets.py) | 逐段校验与完整交付 |
 | 151 | [分配多工具补包预算](lab151_repair_plan.py) | 先核算全批，再按调用分配 |
 | 152 | [扣除迟到的数据包](lab152_revise_gaps.py) | 区间分裂、重复到达和预算重算 |
+| 153 | [结算已发出的补包请求](lab153_settle_repair.py) | 跨来源去重、冲突检测和费用 |
 
 ## 故障演练
 
@@ -601,6 +602,10 @@
 | late-complete | 152 | 缺失的五个位置全部补齐 |
 | late-edges | 152 | 收到 0、1、5、6，剩下 [2,5) |
 | repair-late | 147、149–152 | 日志包 0 迟到两次，实际只节省一个配额，两点预算正好够用 |
+| settle-overlap | 153 | 档案计费两包，其中一包与迟到原包重叠 |
+| settle-late | 153 | 仅原包到齐，档案未返回数据，费用为零 |
+| settle-missing | 153 | 已计费一包，仍缺序号 1，停止交付 |
+| settle-conflict | 153 | 两来源的序号 0 内容不一致，拒绝结算 |
 
 ### 只补缺失的工具回包
 
@@ -611,6 +616,8 @@
 单练 `python -m agent_lab 151`。运行 `python -m agent_lab practice repair-all`，再对照 repair-over 和 repair-wait。这里两次调用共享一笔预算。先预测每次需要补多少个数据包，再核对档案读取次数。
 
 单练 `python -m agent_lab 152`，用 `python -m agent_lab practice late-middle` 检查重复包。再对照 repair-over 与 repair-late。两者预算都是两点，后者在分配预算前收到两个相同的日志包，最终仍需分别读取日志和磁盘档案。
+
+单练 `python -m agent_lab 153`，运行 `python -m agent_lab practice settle-overlap`。与 repair-late 对照，注意此时档案请求已经发出。settle-missing 会保留费用信息并停止交付，settle-conflict 预期以状态码 1 退出。
 
 ### 一轮模型提出多条调用
 
