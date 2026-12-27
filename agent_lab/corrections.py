@@ -29,6 +29,50 @@ ALL_FACTS = ORIGINAL | SNAPSHOTS["derive-backup"]
 PROOFS = {"proof-disk": (ALL_FACTS, "disk-full"), "proof-suspect": (ALL_FACTS, "suspect"),
           "proof-missing": (SNAPSHOTS["derive-unbound"], "suspect")}
 CASES.update({case: (159, 160) for case in PROOFS})
+FOLLOWUPS = {"follow-keep": ("derive-full", ALL_FACTS),
+             "follow-recite": ("derive-full", SNAPSHOTS["derive-backup"]),
+             "follow-withdraw": ("derive-full", SNAPSHOTS["derive-unbound"]),
+             "follow-restore": ("derive-unbound", SNAPSHOTS["derive-backup"])}
+CASES.update({case: (159, 160, 161) for case in FOLLOWUPS})
+TEXT = {"disk-full": "磁盘使用率为 100%", "space-alert": "日志出现空间不足告警",
+        "suspect": "空间不足可能与故障有关，需要复核"}
+VERBS = {"keep": "保留", "recite": "更新依据", "withdraw": "撤回", "add": "新增"}
+
+
+@dataclass(frozen=True)
+class Revision:
+    claim: str
+    action: str
+    refs: frozenset[str]
+
+
+def follow_up(policy, previous, facts):
+    if policy.revise_claims is None:
+        raise ValueError("需要 LAB-161")
+    old = {"space-alert": frozenset({"logs-1"})}
+    if previous == "derive-full":
+        old.update({"disk-full": frozenset({"disk-2"}), "suspect": ORIGINAL})
+    choices = {key: proofs(policy, facts, key) for key in ORDER}
+    rows = policy.revise_claims(ORDER, old.copy(), choices.copy())
+    expected = tuple(key for key in ORDER if key in old or choices[key])
+    if (not isinstance(rows, tuple) or any(not isinstance(r, Revision) for r in rows)
+            or tuple(r.claim for r in rows) != expected):
+        raise ValueError("更正记录缺失、重复或顺序错误")
+    lines = []
+    for row in rows:
+        if row.action not in VERBS or not isinstance(row.refs, frozenset):
+            raise ValueError("无效的更正记录")
+        if row.action == "withdraw":
+            if row.refs or choices[row.claim]:
+                raise ValueError("撤回项必须已失去依据且不再附引用")
+            lines.append(f"撤回原判断「{TEXT[row.claim]}」")
+        else:
+            if row.refs not in choices[row.claim]:
+                raise ValueError("不得继续使用失效的依据")
+            lines.append(f"{VERBS[row.action]}「{TEXT[row.claim]}」 [{', '.join(sorted(row.refs))}]")
+    if not choices["suspect"]:
+        lines.append(CLAIMS["unknown"])
+    return tuple(lines)
 
 
 def proofs(policy, facts, claim):
@@ -58,6 +102,8 @@ def derive(policy, facts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in FOLLOWUPS:
+        return follow_up(policy, *FOLLOWUPS[case])
     if case in PROOFS:
         groups = proofs(policy, *PROOFS[case])
         return tuple(" + ".join(sorted(group)) for group in groups) or ("unsupported",)

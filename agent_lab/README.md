@@ -175,6 +175,7 @@
 | 158 | [选择诊断报告条目](lab158_report_claims.py) | 区分可核验事实与待复核假设 |
 | 159 | [证据更正后重算结论](lab159_derive_claims.py) | 多条依据、联合前提与循环依赖 |
 | 160 | [列出所有最小支持集](lab160_minimal_supports.py) | 寻找替代证据并剪枝 |
+| 161 | [生成追问更正记录](lab161_revise_claims.py) | 保留、更新引用、撤回与新增 |
 
 ## 故障演练
 
@@ -642,12 +643,18 @@
 | proof-disk | 159、160 | 磁盘事实有两组依据，一组单条，另一组两条 |
 | proof-suspect | 159、160 | 两组依据都需要 logs-1 |
 | proof-missing | 159、160 | 撤回原始磁盘读数且备用探针未绑定，假设无依据 |
+| follow-keep | 159–161 | 新增备用证据，仍保留有效的旧引用 |
+| follow-recite | 159–161 | 原磁盘证据失效，磁盘事实和假设改用备用证据 |
+| follow-withdraw | 159–161 | 备用主机未确认，撤回两条判断并保留日志事实 |
+| follow-restore | 159–161 | 之后确认备用主机，重新加入磁盘事实和假设 |
 
 ### 证据更正后的追问
 
 运行 `python -m agent_lab practice derive-demo`。首次报告来自第 158 题的成功样本。现在用户追问“磁盘满的判断还成立吗？”先看 [规则表](corrections.py)。备用读数 probe-3 需要 host-match 证明属于目标主机。单练 `python -m agent_lab 159` 后比较 derive-unbound 和 derive-backup。此阶段仅输出条目 ID，避免沿用已失效的原报告引用。
 
 单练 `python -m agent_lab 160`，再运行 `python -m agent_lab practice proof-disk` 与 proof-suspect。每行是一组能独立支持目标的证据。某个组合比另一组长，仍可能在原始磁盘读数撤回后成为仅有的依据。
+
+单练 `python -m agent_lab 161`。用 `python -m agent_lab progress follow-recite` 查看本组进度。运行 `python -m agent_lab practice follow-recite`，检查旧引用 disk-2 是否仍出现在更正记录里。再比较 follow-withdraw 与 follow-restore。各场景从独立的预录快照开始，不会修改历史报告。
 
 ### 恢复日志后的报告核验
 
