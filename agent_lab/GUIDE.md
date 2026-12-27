@@ -54,6 +54,7 @@
 | 定时报告 | 181–183 | 为什么主动等待有时比立即补查更可靠？ |
 | 共享故障 | 184–186 | 首选超时后，备用服务的历史成功率还能直接用吗？ |
 | 不完整调用日志 | 187–189 | 首选成功后没有再调用备用，如何判断交换顺序是否省钱？ |
+| 历史记录补查 | 190–192 | 哪些监测记录值得买，什么时候证据已经足够？ |
 
 ## 从一次查询到多工单运行
 
@@ -85,6 +86,7 @@
 | [181](lab181_launch_window.py) | launch-demo、fallback-save、timed-last、timed-miss | 按报告时间倒推启动窗口，对比备用调用的预计费用与实际扣费 |
 | [184](lab184_after_timeout.py) | outage-demo、chain-shared、robust-split、robust-both | 按请求统计联合故障，再比较同一预算下的备用计划 |
 | [187](lab187_compatible_states.py) | partial-demo、gain-hit、gain-swap、gain-add | 从实际执行的前缀找出未知状态，再判断历史数据能否支持更换计划 |
+| [190](lab190_narrow_states.py) | archive-demo、pages-complete、inspect-early、inspect-short | 先用请求编号关联旁路记录，再比较提前停止与预算耗尽的结果 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

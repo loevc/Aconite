@@ -206,6 +206,7 @@
 | 189 | [评估切换计划的收益](lab189_gain_review.py) | 按请求加权、严格门槛与证据不足 |
 | 190 | [合并旁路监测记录](lab190_narrow_states.py) | 请求隔离、重复事实与整页冲突 |
 | 191 | [预算内选取监测页](lab191_archive_pages.py) | 加权覆盖、去重与稳定决胜 |
+| 192 | [证据足够即停止补查](lab192_inspect_history.py) | 逐页复评、按次扣费与冲突退出 |
 
 ## 故障演练
 
@@ -803,6 +804,10 @@
 | pages-tie | 191 | 2 点买 a，同价同覆盖时按页名决胜 |
 | pages-mixed | 191 | 3 点买 c、d，覆盖 6 条请求 |
 | pages-complete | 191 | 4 点买 b、c，覆盖全部 8 条未知请求 |
+| inspect-early | 187–192 | b 页确认两次在线，建议 switch，余额 2 |
+| inspect-all | 187–192 | b、c 均确认离线，建议 keep，余额 0 |
+| inspect-short | 187–192 | c、d 只覆盖六条，仍需 inspect，余额 0 |
+| inspect-clash | 187–192 | c 页自相矛盾，返回 conflict，余额 0 |
 
 ### 补查旧请求的监测记录
 
@@ -815,6 +820,11 @@
 mirror 可用状态。对交换 direct 和 mirror 的决策，r1 到 r8 的单条增益都是
 [-1,2]，所以每补齐一条就消除 3 点宽度。运行 `python -m agent_lab practice pages-complete`，
 比较先选 a 和避开 a 最多能覆盖多少不同请求。
+
+192 单练用 `python -m agent_lab 192`。完成本组六题后运行
+`python -m agent_lab practice inspect-early`。十条请求各占一份权重，
+每读一页就用最新状态重算全部请求，增益门槛为零。买页的费用从独立的评估预算扣除，
+不改变历史调用净收益。对照 inspect-short，解释为什么花光预算也可能无法得出结论。
 
 ### 用旧日志评估新计划
 

@@ -212,6 +212,7 @@ class Policies:
     gain_review: Callable | None = None
     narrow_states: Callable | None = None
     archive_pages: Callable | None = None
+    inspect_history: Callable | None = None
 
 
 class SelectionStopped(Exception):
