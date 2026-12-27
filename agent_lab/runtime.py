@@ -214,6 +214,7 @@ class Policies:
     archive_pages: Callable | None = None
     inspect_history: Callable | None = None
     trial_counts: Callable | None = None
+    adjusted_lift: Callable | None = None
 
 
 class SelectionStopped(Exception):
