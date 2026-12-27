@@ -1,5 +1,7 @@
 """从两轮只读诊断中复核模型提出的磁盘使用率变化。"""
 
+from dataclasses import dataclass
+
 from .consistency import EDIT, FRESH, NEW, sample
 from .runtime import Policies
 
@@ -8,6 +10,24 @@ HISTORY = sample(EDIT, EDIT, EDIT) + FRESH
 PAIRS = {"pair-valid": (3, 6), "pair-swapped": (6, 3), "pair-logs": (2, 6)}
 CASES = {case: (129,) for case in PAIRS}
 CASES["pair-demo"] = ()
+MEASURES = {"delta-up": (20, 35), "delta-down": (16, 15), "delta-zero": (0, 7)}
+CASES.update({case: (130,) for case in MEASURES})
+
+
+@dataclass(frozen=True)
+class Change:
+    points: int
+    relative_tenths: int | None
+
+
+def measure(policy, pair):
+    if policy.measure_change is None:
+        raise ValueError("需要 LAB-130")
+    result = policy.measure_change(*pair)
+    if (not isinstance(result, Change) or type(result.points) is not int or
+            (result.relative_tenths is not None and type(result.relative_tenths) is not int)):
+        raise ValueError("需要整数单位的 Change")
+    return result
 
 
 def resolve(policy, refs):
@@ -21,6 +41,11 @@ def resolve(policy, refs):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in MEASURES:
+        change = measure(policy, MEASURES[case])
+        ticks = change.relative_tenths
+        relative = "undefined" if ticks is None else f"{ticks / 10:+.1f}%"
+        return (f"points={change.points:+d} relative={relative}",)
     if case == "pair-demo":
         return tuple(f"[{i}] {r.version.boot}/{r.version.revision} {r.event.tool}={r.event.value}"
                      for i, r in enumerate(HISTORY, 1)) + (

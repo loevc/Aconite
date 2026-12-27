@@ -1,12 +1,26 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .comparison import HISTORY, PAIRS, play
+from .comparison import HISTORY, MEASURES, PAIRS, Change, play
 from .consistency import EDIT, NEW
 from .runtime import Policies
 
 
 class ComparisonTests(TestCase):
+    def test_unit_rendering(self):
+        for case, value, expected in (
+            ("delta-up", Change(15, 750), "points=+15 relative=+75.0%"),
+            ("delta-down", Change(-1, -63), "points=-1 relative=-6.3%"),
+            ("delta-zero", Change(7, None), "points=+7 relative=undefined"),
+        ):
+            hook = Mock(return_value=value)
+            self.assertEqual(play(Policies(measure_change=hook), case), (expected,))
+            hook.assert_called_once_with(*MEASURES[case])
+
+    def test_reject_fractional_ticks(self):
+        with self.assertRaises(ValueError):
+            play(Policies(measure_change=Mock(return_value=Change(1, 62.5))), "delta-up")
+
     def test_demo_rows_match_citations(self):
         lines = play(Policies(), "pair-demo")
         self.assertEqual(lines[2], "[3] boot1/8 disk=20%")

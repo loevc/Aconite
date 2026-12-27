@@ -150,6 +150,7 @@ class Policies:
     reuse_reads: Callable | None = None
     fill_reads: Callable | None = None
     disk_pair: Callable | None = None
+    measure_change: Callable | None = None
 
 
 class SelectionStopped(Exception):

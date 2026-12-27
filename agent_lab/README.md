@@ -144,6 +144,7 @@
 | 127 | [复用目标版本读数](lab127_reuse_reads.py) | 去重与同版本冲突 |
 | 128 | [补齐缺项并复核版本](lab128_fill_reads.py) | 调用顺序与交付前检查 |
 | 129 | [核对前后两次磁盘读数](lab129_disk_pair.py) | 引用行号、版本与百分数格式 |
+| 130 | [计算两种变化量](lab130_measure_change.py) | 相对变化、零基准与舍入 |
 
 ## 故障演练
 
@@ -496,12 +497,17 @@
 | pair-valid | 129 | 第 3 和第 6 行分别为 20% 和 35% |
 | pair-swapped | 129 | 两个版本引用顺序颠倒 |
 | pair-logs | 129 | 前一次引用误指日志 |
+| delta-up | 130 | 20% 到 35%，上升 15 个百分点，相对上升 75.0% |
+| delta-down | 130 | 16% 到 15%，相对下降 6.3% |
+| delta-zero | 130 | 0% 到 7%，相对变化未定义 |
 
 ### 对比报告的数值核验
 
 直接运行 `python -m agent_lab practice pair-demo`。先读两份草稿，想想两条引用都正确是否足够。这里复用 [诊断现场](consistency.py) 中的两轮完整读数，每轮内部一致，两轮按采集时间排列。
 
 单练 `python -m agent_lab 129`。运行 `python -m agent_lab practice pair-valid`，再与 pair-swapped、pair-logs 对照。版本号在重启后从 8 变为 7。
+
+单练 `python -m agent_lab 130`。运行 `python -m agent_lab practice delta-up` 验证两份草稿的区别，再用 delta-down 检查负数舍入。delta-zero 中只有百分点变化可以直接报告。
 
 ### 诊断期间现场发生变化
 
