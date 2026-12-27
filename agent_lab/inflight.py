@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from .clarify import Option
 from .runtime import Policies
-from .scope_history import HISTORIES, LOG, STATUS, grants
+from .scope_history import FULL, HISTORIES, LIMITED, LOG, STATUS, grants
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,17 @@ PACKETS = {
     "parts-foreign": (LATE, Part("unknown", 0, True, b"foreign")),
 }
 CASES.update({name: (231, 234, 235) for name in PACKETS})
+STATUS_PART = Part(HEALTH.key, 0, True, b"running")
+RETRY = Request("log-3b", LOG, 3)
+RELEASES = {
+    "publish-both": ((FULL,), (), (HEAD, TAIL)),
+    "publish-narrow": ((LIMITED,), (), (HEAD, TAIL)),
+    "publish-back": ((LIMITED, FULL), (), (HEAD, TAIL)),
+    "publish-retry": ((FULL,), (RETRY,), (HEAD, TAIL)),
+    "publish-newest": ((FULL,), (RETRY,), (HEAD, TAIL, Part(RETRY.key, 0, True, b"retry-ok"))),
+    "publish-stop": ((frozenset(),), (), (HEAD, TAIL)),
+}
+CASES.update({case: (231, 234, 235, 236) for case in RELEASES})
 
 
 def classify(policy, requests, active, cancelled):
@@ -98,7 +109,31 @@ def collect(policy, requests, active, groups, parts):
     return results
 
 
+def publish(policy, changes, extra, packets):
+    if policy.release_keys is None:
+        raise ValueError("需要 LAB-236")
+    turns = HISTORIES["grant-back"]
+    requests = PAIR + (NEW,) + extra
+    initial = grants(policy, turns)
+    groups = classify(policy, requests, initial, (OLD.key,))
+    responses = collect(policy, requests, initial, groups, (LATE, STATUS_PART) + packets)
+    current = grants(policy, turns + changes)
+    eligible = tuple(r for r in requests if r.key in responses)
+    states = {key: response.state for key, response in responses.items()}
+    selected = policy.release_keys(eligible, states.copy(), current.copy())
+    if not isinstance(selected, tuple) or len(set(selected)) != len(selected):
+        raise ValueError("发布编号无效")
+    latest = {r.source: r for r in eligible}
+    safe = {r.key for r in latest.values() if r.source in current and r.sent >= current[r.source]
+            and states[r.key] == "ready" and all(r.source in scope for scope in changes)}
+    if not set(selected) <= safe:
+        raise ValueError("禁止发布已过期或未完成的结果")
+    return tuple(f"{key}: {responses[key].text}" for key in selected) or ("没有可发布的结果",)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in RELEASES:
+        return publish(policy, *RELEASES[case])
     if case in PACKETS:
         active = grants(policy, HISTORIES["grant-back"])
         groups = classify(policy, (OLD, NEW), active, (OLD.key,))
