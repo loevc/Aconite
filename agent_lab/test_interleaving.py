@@ -1,11 +1,25 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 from .interleaving import Frame, play, replay
 from .runtime import Policies
 
 
 class InterleavingTests(TestCase):
+    def test_independent_workers_preserve_newer_cache(self):
+        guard = Mock(side_effect=[True, False])
+        lines = play(Policies(admit_write=guard), "guard-peer")
+        self.assertEqual(guard.call_args_list, [call(1, 1, None), call(0, 1, 1)])
+        self.assertEqual(lines[-2:], ("R skip cache=1 served=None", "Q lookup cache=1 served=1"))
+        self.assertEqual(replay("RUSSRQ")[-1].served, 0)
+
+    def test_zero_epoch_and_guard_type(self):
+        guard = Mock(side_effect=[True, False])
+        self.assertEqual(replay("RSSRQ", guard)[-1].served, 0)
+        self.assertEqual(guard.call_args_list, [call(0, 0, None), call(0, 0, 0)])
+        with self.assertRaises(ValueError):
+            replay("RR", Mock(return_value=1))
+
     def test_observer_receives_full_history(self):
         hook = Mock(side_effect=[(4, None), (3, 4), (None, None)])
         for case, order, expected in (("stale-hidden", "RUQR", "4 stale_read=None"),

@@ -157,6 +157,7 @@
 | 140 | [修复审核缓存键](lab140_review_key.py) | 同时验证错误隔离与正常复用 |
 | 141 | [枚举并发执行顺序](lab141_interleave.py) | 每个角色保留内部步骤顺序 |
 | 142 | [定位两种版本异常](lab142_stale_steps.py) | 区分缓存污染与实际误读 |
+| 143 | [控制原子回写](lab143_admit_write.py) | 版本检查与重复写入 |
 
 ## 故障演练
 
@@ -551,6 +552,10 @@
 | stale-seen | 142 | RURQ 第三步写入旧版，第四步读到旧版 |
 | stale-clean | 142 | RRQU 在失效前命中版本 0，结果正确 |
 | stale-scan | 141、142 | 十二种顺序中四种出现缓存污染，仅一种发生误读 |
+| guard-late | 143 | R 在失效后尝试回写旧结果，被拒绝 |
+| guard-first | 143 | 首次写入版本 0，查询命中 |
+| guard-peer | 143 | S 写入版本 1，R 的旧结果不能覆盖它 |
+| guard-repeat | 143 | 两个线程读取同一版本，只写一次 |
 
 ### 审核缓存的并发失效
 
@@ -559,6 +564,8 @@
 单练 `python -m agent_lab 141`，再用 `python -m agent_lab practice weave-query` 列出所有顺序。每个字符代表一个原子步骤。模拟器按顺序执行，不启动真实线程。
 
 单练 `python -m agent_lab 142`，比较 `python -m agent_lab practice stale-hidden` 与 stale-seen。完成前两题后运行 stale-scan，把 Q 从 RURQ 的末尾挪到其他三个位置，检查污染和误读分别如何变化。
+
+单练 `python -m agent_lab 143`，运行 `python -m agent_lab practice guard-peer`。S 是第二个审核线程，与 R 共享缓存，各自保留读取时看到的版本。再运行 guard-repeat，比较两次 skip 的原因。
 
 ### 缩减失败轨迹
 

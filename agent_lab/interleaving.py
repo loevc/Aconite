@@ -12,6 +12,9 @@ CASES["weave-demo"] = ()
 WATCH = {"stale-hidden": "RUQR", "stale-seen": "RURQ", "stale-clean": "RRQU"}
 CASES.update({case: (142,) for case in WATCH})
 CASES["stale-scan"] = (141, 142)
+GUARDS = {"guard-late": "RURQ", "guard-first": "RRQ", "guard-peer": "RUSSRQ",
+          "guard-repeat": "RSSRQ"}
+CASES.update({case: (143,) for case in GUARDS})
 
 
 @dataclass(frozen=True)
@@ -22,18 +25,22 @@ class Frame:
     served: int | None
 
 
-def replay(order):
-    epoch, pending, cached = 0, None, None
+def replay(order, guard=None):
+    epoch, pending, cached = 0, {}, None
     frames = []
     for actor in order:
         served = None
-        if actor == "R" and pending is None:
-            pending = epoch
+        if actor in ("R", "S") and actor not in pending:
+            pending[actor] = epoch
             action = "read"
-        elif actor == "R":
-            cached = pending
-            pending = None
-            action = "write"
+        elif actor in ("R", "S"):
+            captured = pending.pop(actor)
+            allowed = True if guard is None else guard(captured, epoch, cached)
+            if type(allowed) is not bool:
+                raise ValueError("回写策略必须返回布尔值")
+            if allowed:
+                cached = captured
+            action = "write" if allowed else "skip"
         elif actor == "U":
             epoch += 1
             cached = None
@@ -73,6 +80,13 @@ def observe(policy, frames):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in GUARDS:
+        if policy.admit_write is None:
+            raise ValueError("需要 LAB-143")
+        order = GUARDS[case]
+        frames = replay(order, policy.admit_write)
+        return tuple(f"{actor} {f.action} cache={f.cached} served={f.served}"
+                     for actor, f in zip(order, frames))
     if case in WATCH or case == "stale-scan":
         orders = (WATCH[case],) if case in WATCH else schedules(policy, COUNTS["weave-query"])
         lines = []

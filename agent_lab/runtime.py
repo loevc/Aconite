@@ -163,6 +163,7 @@ class Policies:
     review_key: Callable | None = None
     interleave: Callable | None = None
     stale_steps: Callable | None = None
+    admit_write: Callable | None = None
 
 
 class SelectionStopped(Exception):
