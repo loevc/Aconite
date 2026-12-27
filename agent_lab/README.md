@@ -173,6 +173,7 @@
 | 156 | [定位日志引用覆盖的包](lab156_locate_quote.py) | UTF-8 字节偏移与跨包引用 |
 | 157 | [选择获准的引用来源](lab157_quote_source.py) | 单渠道覆盖与混合引用 |
 | 158 | [选择诊断报告条目](lab158_report_claims.py) | 区分可核验事实与待复核假设 |
+| 159 | [证据更正后重算结论](lab159_derive_claims.py) | 多条依据、联合前提与循环依赖 |
 
 ## 故障演练
 
@@ -632,6 +633,15 @@
 | report-private | 153–158 | 恢复成功但档案不可引用，只保留磁盘事实 |
 | report-stall | 153–158 | 第二轮没有进展，已计费一包，不能引用日志 |
 | report-edited | 153–158 | 恢复成功但引文被改写，不能提出假设 |
+| derive-demo | 无 | 阅读首次报告和随后收到的更正 |
+| derive-full | 159 | 原始磁盘读数和日志共同支持疑似原因 |
+| derive-log | 159 | 撤回日志后只剩磁盘事实 |
+| derive-unbound | 159 | 撤回磁盘读数，备用探针尚未确认主机，仅保留日志事实 |
+| derive-backup | 159 | 备用探针已确认主机，三条结论都有依据 |
+
+### 证据更正后的追问
+
+运行 `python -m agent_lab practice derive-demo`。首次报告来自第 158 题的成功样本。现在用户追问“磁盘满的判断还成立吗？”先看 [规则表](corrections.py)。备用读数 probe-3 需要 host-match 证明属于目标主机。单练 `python -m agent_lab 159` 后比较 derive-unbound 和 derive-backup。此阶段仅输出条目 ID，避免沿用已失效的原报告引用。
 
 ### 恢复日志后的报告核验
 
