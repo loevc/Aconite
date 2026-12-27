@@ -147,6 +147,7 @@
 | 130 | [计算两种变化量](lab130_measure_change.py) | 相对变化、零基准与舍入 |
 | 131 | [审核结构化草稿](lab131_check_draft.py) | 单位、方向与因果边界 |
 | 132 | [驱动模型按意见改稿](lab132_redraft.py) | 反馈传递、循环检测与交付 |
+| 133 | [重排证据并更新引用](lab133_remap_refs.py) | 验证输入顺序变化时语义不变 |
 
 ## 故障演练
 
@@ -510,6 +511,12 @@
 | rewrite-fixed | 129–132 | 先去除因果断言，再纠正相对变化，第三稿通过 |
 | rewrite-cycle | 129–132 | 第三稿与第一稿相同，停止并转人工 |
 | rewrite-limit | 129–132 | 两次提议都未通过，转人工 |
+| permute-reverse | 133 | 倒序后第 4、1 行仍为 20% 和 35% |
+| permute-mix | 133 | 混排后第 1、3 行仍为 20% 和 35% |
+
+### 给报告审核器做回归评测
+
+单练 `python -m agent_lab 133`。先用 `python -m agent_lab practice pair-demo` 看旧行号，再运行 `python -m agent_lab practice permute-mix`。只调整证据的存储顺序，采集时间和草稿的含义保持不变。这种通过改变输入检查输出关系的方法称为蜕变测试。
 
 ### 对比报告的数值核验
 

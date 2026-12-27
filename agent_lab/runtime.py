@@ -153,6 +153,7 @@ class Policies:
     measure_change: Callable | None = None
     check_draft: Callable | None = None
     redraft: Callable | None = None
+    remap_refs: Callable | None = None
 
 
 class SelectionStopped(Exception):
