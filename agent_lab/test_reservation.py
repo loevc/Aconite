@@ -1,11 +1,47 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from .reservation import CHAINS, DONE, FAILED, FOREIGN, PENDING, play
+from .reservation import CHAINS, DONE, FAILED, FOREIGN, PENDING, play, read_pages
 from .runtime import Policies
 
 
 class ReservationTests(TestCase):
+    @patch("agent_lab.reservation.run")
+    def test_fetch_traces(self, execute):
+        for case, cursors, verdicts, final in (
+            ("fetch-full", ("start", "p2"), ("partial", "complete"), "recovered=no space"),
+            ("fetch-limit", ("start",), ("partial",), "status=unknown"),
+            ("fetch-cycle", ("start", "p2"), ("partial", "invalid"), "chain=invalid"),
+            ("fetch-zero", (), (), "status=unknown"),
+        ):
+            with self.subTest(case=case):
+                def fixture(fetch, validate, limit):
+                    pages = ()
+                    for cursor in cursors:
+                        pages += (fetch(cursor),)
+                        validate(pages)
+                    return pages
+
+                result = ("done", "no space") if case == "fetch-full" else ("unknown", None)
+                policy = Policies(acquire=Mock(return_value=False), paginate=fixture,
+                                  pagechain=Mock(side_effect=verdicts), recover=Mock(return_value=result))
+                trace = play(policy, case)
+                self.assertIn("fetched=" + ",".join(cursors), trace)
+                self.assertEqual(trace[-1], final)
+                self.assertEqual(policy.pagechain.call_count, len(cursors))
+                self.assertEqual(policy.recover.call_count, int(case != "fetch-cycle"))
+        execute.assert_not_called()
+
+    def test_reject_overfetch_and_unchecked_prefix(self):
+        def overfetch(fetch, validate, limit):
+            validate((fetch("start"),))
+            fetch("p2")
+
+        for case, callback in (("fetch-limit", overfetch), ("fetch-full", lambda f, v, n: (f("start"),)),
+                               ("fetch-zero", lambda f, v, n: (f("start"),))):
+            with self.assertRaises(ValueError):
+                read_pages(Policies(paginate=callback, pagechain=Mock(return_value="partial")), case)
+
     @patch("agent_lab.reservation.run")
     def test_valid_prefix_preserves_empty_page_and_completeness(self, execute):
         for case, verdict, pages, result in (

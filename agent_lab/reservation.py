@@ -52,6 +52,47 @@ CHAINS = {
     "pages-loop": (HEAD, Page("v1", "p2", "start", ())),
 }
 CASES.update({case: (82, 83, 84) for case in CHAINS})
+READS = {
+    "fetch-full": ("pages-end", 3),
+    "fetch-limit": ("pages-end", 1),
+    "fetch-cycle": ("pages-loop", 3),
+    "fetch-zero": ("pages-end", 0),
+}
+CASES.update({case: (82, 83, 84, 85) for case in READS})
+
+
+def read_pages(policy: Policies, case: str):
+    if policy.paginate is None:
+        raise ValueError("需要 LAB-85")
+    source, limit = READS[case]
+    catalog = {page.cursor: page for page in CHAINS[source]}
+    seen = []
+    verdict = "partial"
+    checked = 0
+
+    def fetch(cursor):
+        if verdict != "partial" or checked != len(seen) or len(seen) >= limit:
+            raise ValueError("取页超限或上一页尚未通过校验")
+        expected = seen[-1].following if seen else "start"
+        if cursor != expected or cursor not in catalog:
+            raise ValueError("未按游标取页")
+        seen.append(catalog[cursor])
+        return seen[-1]
+
+    def validate(prefix):
+        nonlocal verdict, checked
+        if checked == len(seen) or prefix != tuple(seen):
+            raise ValueError("必须逐页校验实际前缀")
+        checked = len(seen)
+        verdict = policy.pagechain(prefix)
+        return verdict
+
+    chain = policy.paginate(fetch, validate, limit)
+    if chain != tuple(seen) or checked != len(seen):
+        raise ValueError("返回页与校验记录不符")
+    if verdict == "partial" and len(seen) < limit:
+        raise ValueError("无故提前停止取页")
+    return chain, verdict
 
 SCHEMA = """
 CREATE TABLE dispatch (
@@ -101,17 +142,21 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         if 83 in CASES[case]:
             if policy.recover is None:
                 raise ValueError("需要 LAB-83")
-            if case in CHAINS:
+            if 84 in CASES[case]:
                 if policy.pagechain is None:
                     raise ValueError("需要 LAB-84")
-                chain = CHAINS[case]
-                verdict = policy.pagechain(chain)
+                if case in READS:
+                    chain, verdict = read_pages(policy, case)
+                    trace += ("fetched=" + ",".join(page.cursor for page in chain),)
+                else:
+                    chain = CHAINS[case]
+                    verdict = policy.pagechain(chain)
                 if verdict == "invalid":
                     return trace + ("chain=invalid",)
                 if verdict not in ("complete", "partial"):
                     raise ValueError("未知分页状态")
                 complete = verdict == "complete"
-                if complete and chain[-1].following is not None:
+                if complete and (not chain or chain[-1].following is not None):
                     raise ValueError("未到末页")
                 if any(page.snapshot != chain[0].snapshot for page in chain):
                     raise ValueError("禁止合并不同快照")

@@ -97,6 +97,7 @@
 | 82 | [并发争取工具调用权](lab82_acquire.py) | SQLite 原子占位和同名重启 |
 | 83 | [从分页回执恢复工具结果](lab83_recover.py) | 快照完整性与矛盾终态 |
 | 84 | [验证分页快照和游标链](lab84_pagechain.py) | 区分合法前缀、末页与循环 |
+| 85 | [按需拉取并逐页校验](lab85_paginate.py) | 惰性读取与调用预算 |
 
 ## 故障演练
 
@@ -306,8 +307,14 @@
 | pages-pause | 82–84 | 只拿到首页，按不完整证据对账 |
 | pages-drift | 82–84 | 第二页切换快照，停止对账 |
 | pages-loop | 82–84 | 下一游标指回首页，拒绝循环 |
+| fetch-full | 82–85 | 三次额度只用两次，末页后停止 |
+| fetch-limit | 82–85 | 只允许读取首页，结果仍未知 |
+| fetch-cycle | 82–85 | 第二页发现循环，不再请求首页 |
+| fetch-zero | 82–85 | 零预算时不调用取页和校验回调 |
 
 ### 并发占位
+
+单练 `python -m agent_lab 85`，再运行 `python -m agent_lab practice fetch-full`，对照 fetch-limit、fetch-cycle 和 fetch-zero 的 fetched 行。取页回调只读取内存样本。LAB-84 每次检查当前前缀，LAB-83 只接收通过校验的完整或部分快照。循环场景应保留出错页的游标用于排查，不进入对账。
 
 单练 `python -m agent_lab 84`，比较 `python -m agent_lab practice pages-end`、pages-pause、pages-drift 和 pages-loop。四组离线样本共用一条成功回执。先看 chain 行，再判断 LAB-83 能否读取正文。快照变化时应丢弃这批数据，不能把不同时间的回执拼成一次对账。
 
