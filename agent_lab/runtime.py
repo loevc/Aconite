@@ -261,6 +261,7 @@ class Policies:
     assemble_calls: Callable | None = None
     admit_proposals: Callable | None = None
     settle_receipts: Callable | None = None
+    pack_receipts: Callable | None = None
 
 
 class SelectionStopped(Exception):

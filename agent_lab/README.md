@@ -259,6 +259,7 @@
 | 238 | [拼装交错的调用参数](lab238_assemble_calls.py) | 多请求状态机与回合结束条件 |
 | 239 | [审核整批模型提案](lab239_admit_proposals.py) | 严格参数、授权交集与总价检查 |
 | 240 | [按批次结算工具回执](lab240_settle_receipts.py) | 跨轮编号复用、超时与冲突 |
+| 241 | [按字节预算组装工具消息](lab241_pack_receipts.py) | 保留全部调用状态，按顺序放入正文 |
 
 ## 故障演练
 
@@ -1115,11 +1116,20 @@
 | receipt-late | 240 | 同编号的旧日志和迟到日志均不可用 |
 | receipt-conflict | 240 | 两份有效日志内容不一致 |
 | receipt-empty | 240 | 没有收到任何回执 |
+| window-demo | 无 | 对比两种工具消息的 JSON 字节数 |
+| window-full | 240–241 | 两份正文均可进入下一轮 |
+| window-small | 240–241 | 跳过较长的日志，保留状态正文 |
+| window-floor | 240–241 | 只能容纳两个占位 |
+| window-short | 240–241 | 比占位版少一字节，预期拒绝 |
+| window-clash | 240–241 | 冲突不能被改写为省略 |
 
 ### 工具结果怎样进入下一轮对话
 
 运行 `python -m agent_lab practice receipt-demo`，先按批次划掉不属于本轮的记录，
 再判断截止时间内收到了哪些回执。240 可独立完成，沿用 239 的两个调用作为样本。
+
+运行 `python -m agent_lab practice window-demo`。窗口只衡量这一组工具消息的 UTF-8
+字节数，不代表模型的实际 token 数。比较 `window-small` 与 `window-clash` 的第一项。
 
 ### 从模型事件流到工具调用
 
