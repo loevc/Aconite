@@ -111,6 +111,7 @@
 | 96 | [按预测概率分组检查偏差](lab96_buckets.py) | 分组边界和实际发生率 |
 | 97 | [核算复核后的实际损失](lab97_selective.py) | 自动覆盖率和条件错误率 |
 | 98 | [判定结论能否被当前证据支持](lab98_evaluate.py) | 未知、矛盾与最新引用 |
+| 99 | [选择可完成的诊断目标](lab99_target.py) | 规则优先级和整条路径的预算 |
 
 ## 故障演练
 
@@ -365,8 +366,14 @@
 | rule-partial | 98 | 尚缺磁盘读数，可以补查 |
 | rule-corrected | 98 | 新读数推翻旧结论，不能引用旧位置 |
 | rule-supported | 98 | 三条证据齐全，引用顺序为 2、3、1 |
+| target-full | 98、99 | 剩余五点，争取完整诊断 |
+| target-limited | 98、99 | 剩余两点，只够补查日志 |
+| target-private | 98、99 | 日志不可读，选择状态和磁盘结论 |
+| target-none | 98、99 | 剩余一点，无可完成的结论 |
 
 ### 综合工单
+
+单练 `python -m agent_lab 99`，运行 `python -m agent_lab practice target-full`，对照 target-limited、target-private 和 target-none。四组都已查到 stopped，余额已经扣除状态检查费用。补查日志花两点，磁盘花三点。target 是计划争取的结论，只有取得相应观察才能写进最终报告。
 
 单练 `python -m agent_lab 98`，再比较 `python -m agent_lab practice rule-partial`、rule-corrected 和 rule-supported。工单仍是「数据库连不上，禁止重启」。[规则表](casework.py) 按结论信息量排序，优先争取能解释故障的证据，证据不足时允许只报告已观察到的现象。
 

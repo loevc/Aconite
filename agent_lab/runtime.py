@@ -119,6 +119,7 @@ class Policies:
     buckets: Callable | None = None
     selective: Callable | None = None
     evaluate: Callable | None = None
+    target: Callable | None = None
 
 
 class SelectionStopped(Exception):
