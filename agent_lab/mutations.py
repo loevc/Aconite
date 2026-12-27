@@ -10,6 +10,22 @@ CASES = {case: (133,) for case in ORDERS}
 SEEDS = {"mutate-points": BASE, "mutate-relative": FIXED}
 LABELS = ("refs", "cause", "metric", "amount")
 CASES.update({case: (134,) for case in SEEDS})
+GOLD = {"original": "ok", "swap": "refs", "reason": "cause", "unit": "metric", "offset": "amount"}
+BASELINE = {**GOLD, "reason": "ok", "offset": "metric"}
+TRIALS = {"trial-clean": GOLD, "trial-trade": {**GOLD, "swap": "ok", "offset": "metric"},
+          "trial-code": {**BASELINE, "offset": "refs"}}
+CASES.update({case: (135,) for case in TRIALS})
+
+
+def compare(policy, candidate):
+    if policy.transitions is None:
+        raise ValueError("需要 LAB-135")
+    changes = policy.transitions(GOLD.copy(), BASELINE.copy(), candidate.copy())
+    if not isinstance(changes, dict) or set(changes) != set(GOLD):
+        raise ValueError("需要每个样本的变化类型")
+    if any(v not in ("pass", "fix", "regression", "miss") for v in changes.values()):
+        raise ValueError("未知的变化类型")
+    return tuple(f"{key}={changes[key]}" for key in GOLD)
 
 
 def variants(policy, seed):
@@ -39,6 +55,8 @@ def permute(policy, order):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in TRIALS:
+        return compare(policy, TRIALS[case])
     if case in SEEDS:
         drafts = variants(policy, SEEDS[case])
         return tuple(f"{key}={getattr(d, key)}" for key, d in zip(LABELS, drafts))

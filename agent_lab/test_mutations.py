@@ -2,11 +2,24 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from .comparison import BAD, CAUSE, DRAFTS, Draft
-from .mutations import BASE, ORDERS, play
+from .mutations import BASE, BASELINE, GOLD, ORDERS, TRIALS, play
 from .runtime import Policies
 
 
 class MutationTests(TestCase):
+    def test_trade_keeps_total_but_changes_identity(self):
+        changes = dict(original="pass", swap="regression", reason="fix", unit="pass", offset="miss")
+        hook = Mock(return_value=changes)
+        lines = play(Policies(transitions=hook), "trial-trade")
+        hook.assert_called_once_with(GOLD, BASELINE, TRIALS["trial-trade"])
+        self.assertEqual(lines[1:3], ("swap=regression", "reason=fix"))
+        for results in (BASELINE, TRIALS["trial-trade"]):
+            self.assertEqual(sum(results[k] == v for k, v in GOLD.items()), 3)
+
+    def test_partial_comparison_is_rejected(self):
+        with self.assertRaises(ValueError):
+            play(Policies(transitions=Mock(return_value={"original": "pass"})), "trial-clean")
+
     def test_only_changed_fields_are_printed(self):
         drafts = (Draft((6, 3), "points", 15), CAUSE, Draft((3, 6), "unknown", 15),
                   Draft((3, 6), "points", 16))

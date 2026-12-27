@@ -149,6 +149,7 @@
 | 132 | [驱动模型按意见改稿](lab132_redraft.py) | 反馈传递、循环检测与交付 |
 | 133 | [重排证据并更新引用](lab133_remap_refs.py) | 验证输入顺序变化时语义不变 |
 | 134 | [生成单字段反例](lab134_mutants.py) | 隔离每个审核规则 |
+| 135 | [定位每个样本的回归](lab135_transitions.py) | 按标注对齐新旧错误码 |
 
 ## 故障演练
 
@@ -516,12 +517,17 @@
 | permute-mix | 133 | 混排后第 1、3 行仍为 20% 和 35% |
 | mutate-points | 134 | 百分点草稿的数值反例为 16 |
 | mutate-relative | 134 | 相对变化草稿的数值反例为 751，即 75.1% |
+| trial-clean | 135 | 新版修好 reason 和 offset |
+| trial-trade | 135 | 两版均答对三例，修好 reason 却漏掉 swap |
+| trial-code | 135 | offset 仍报错理由不对，标为 miss |
 
 ### 给报告审核器做回归评测
 
 单练 `python -m agent_lab 133`。先用 `python -m agent_lab practice pair-demo` 看旧行号，再运行 `python -m agent_lab practice permute-mix`。只调整证据的存储顺序，采集时间和草稿的含义保持不变。这种通过改变输入检查输出关系的方法称为蜕变测试。
 
 单练 `python -m agent_lab 134`。运行 `python -m agent_lab practice mutate-points` 和 mutate-relative。每行展示一份独立草稿中发生改变的字段。预期错误码来自题目的规则，不能让待测审核器给自己出标准答案。
+
+单练 `python -m agent_lab 135`，再运行 `python -m agent_lab practice trial-trade`。样本 original 为原稿，swap、reason、unit、offset 分别改动引用、原因、指标、数值。这里用预录的两组审核码，检查为什么只看正确率会漏掉问题。
 
 ### 对比报告的数值核验
 
