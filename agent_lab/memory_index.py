@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 
-from .memory_forget import AGAIN, FORGET, LANG, LANGUAGE, LIN, MIXED, OTHER, STYLE, TABLE
+from .memory_forget import AGAIN, FORGET, FRESH, LANG, LANGUAGE, LIN, MIXED, OTHER, STYLE, TABLE, Change
 from .runtime import Policies
 
 
@@ -44,6 +44,15 @@ PRUNES = {
     "prune-unchanged": (LANG,),
 }
 CASES.update({name: (254, 255) for name in PRUNES})
+BUILDS = {
+    "install-late": (FORGET, MIXED),
+    "install-fresh": (AGAIN, FRESH),
+    "install-replay": (AGAIN, FRESH, FORGET, FRESH, MIXED),
+    "install-early": (FRESH, AGAIN, FRESH),
+    "install-clash": (replace(LANGUAGE, refs=(STYLE,)),),
+}
+CASES.update({name: (254, 255, 256) for name in BUILDS})
+CASES["install-demo"] = ()
 
 
 def connect(path):
@@ -90,10 +99,36 @@ def advance(policy, db, change, *, prune=False):
         return f"{status} removed={removed}"
 
 
+def install(policy, db, hit):
+    if policy.install_summary is None:
+        raise ValueError("需要 LAB-256")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        return policy.install_summary(db, LIN, hit)
+
+
+def replay(policy, path, events):
+    lines = []
+    for item in events:
+        with connect(path) as db:
+            if isinstance(item, Change):
+                result = advance(policy, db, item, prune=True)
+                lines.append(f"{item.slot}@{item.version} {result}")
+            else:
+                lines.append(f"{item.key} {install(policy, db, item)}")
+    with connect(path) as db:
+        return (*lines, f"remaining={documents(db)}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "install-demo":
+        return ("旧摘要读取 style@1 与 language@1。", "用户遗忘 style@2，又记住 style@3。",
+                "新摘要先完成。随后旧遗忘事件再次投递，旧摘要最后才完成。")
     with TemporaryDirectory() as folder:
         path = Path(folder) / "index.db"
         seed(path)
+        if case in BUILDS:
+            return replay(policy, path, BUILDS[case])
         if case in PRUNES:
             with connect(path) as db:
                 lines = [advance(policy, db, c, prune=True) for c in PRUNES[case]]

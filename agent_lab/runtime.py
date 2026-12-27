@@ -276,6 +276,7 @@ class Policies:
     attach_memory: Callable | None = None
     advance_index: Callable | None = None
     prune_memory: Callable | None = None
+    install_summary: Callable | None = None
 
 
 class SelectionStopped(Exception):

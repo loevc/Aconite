@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
-from .memory_forget import FORGET, OTHER, STYLE
-from .memory_index import advance, connect, documents, play, read_heads, seed
+from .memory_forget import AGAIN, FORGET, FRESH, LIN, MIXED, OTHER, STYLE
+from .memory_index import advance, connect, documents, install, play, read_heads, seed
 from .runtime import Policies
 
 
@@ -65,3 +65,37 @@ class IndexTests(unittest.TestCase):
         policy = Policies(advance_index=Mock(return_value="duplicate"), prune_memory=Mock(return_value=0))
         play(policy, "prune-idempotent")
         self.assertEqual(policy.prune_memory.call_count, 2)
+
+    def test_failed_install_does_not_leave_partial_document(self):
+        def broken(db, owner, hit):
+            self.assertTrue(db.in_transaction)
+            db.execute("INSERT INTO docs VALUES ('ops','lin','partial')")
+            db.execute("INSERT INTO refs VALUES ('ops','lin','partial','language',1,'m2')")
+            raise RuntimeError("fault")
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "test.db"
+            seed(path)
+            with connect(path) as db:
+                with self.assertRaisesRegex(RuntimeError, "fault"):
+                    install(Policies(install_summary=broken), db, FRESH)
+            with connect(path) as db:
+                self.assertNotIn("partial", documents(db))
+                self.assertEqual(db.execute("SELECT count(*) FROM refs WHERE doc='partial'").fetchone(), (0,))
+
+    def test_replay_interleaves_separate_connections(self):
+        events = []
+
+        def record(db, owner, hit):
+            self.assertEqual(owner, LIN)
+            events.append(hit)
+            return "scripted"
+
+        def change(db, item):
+            events.append(item)
+            return "scripted"
+
+        policy = Policies(advance_index=change, prune_memory=Mock(return_value=0), install_summary=Mock(side_effect=record))
+        play(policy, "install-replay")
+        self.assertEqual(events, [AGAIN, FRESH, FORGET, FRESH, MIXED])
+        self.assertEqual(len({id(call.args[0]) for call in policy.install_summary.call_args_list}), 3)
