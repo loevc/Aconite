@@ -26,6 +26,37 @@ class Delivery:
     write: int
 
 
+PLAN = (Delivery(JOBS[0], 0, 9), Delivery(JOBS[3], 4, 6),
+        Delivery(JOBS[1], 6, 8), Delivery(JOBS[5], 8, 10))
+REPLAYS = {"write-open": (), "write-stop": (Stop("A", 5), Stop("B", 10))}
+CASES.update({case: (121, 122, 123) for case in REPLAYS})
+
+
+def replay(policy, plan, stops):
+    if policy.replay_writes is None:
+        raise ValueError("需要 LAB-123")
+    attempts, visible = [], {}
+
+    def cancelled(item):
+        return bool(prune(policy, (item.job,), stops, item.start))
+
+    def invoke(item):
+        if item not in plan or item.job.key in attempts:
+            raise ValueError("只能执行已登记作业一次")
+        if cancelled(item):
+            raise ValueError("不能发起已撤销的调用")
+        attempts.append(item.job.key)
+        event = deliver(policy, item, stops)
+        if event is not None:
+            visible[item.job.key] = event
+        return event
+
+    keys = policy.replay_writes(plan, cancelled, invoke)
+    if not isinstance(keys, tuple) or any(type(k) is not str for k in keys) or set(keys) != set(visible) or len(keys) != len(visible):
+        raise ValueError("上下文必须恰好包含所有允许写入的结果")
+    return tuple(attempts), {key: visible[key] for key in keys}
+
+
 def deliver(policy: Policies, item: Delivery, stops: tuple[Stop, ...]):
     if policy.publish_result is None:
         raise ValueError("需要 LAB-122")
@@ -50,6 +81,10 @@ def prune(policy: Policies, pending: tuple[Job, ...], stops: tuple[Stop, ...], n
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in REPLAYS:
+        attempts, context = replay(policy, PLAN, REPLAYS[case])
+        return ("calls=" + ",".join(attempts),) + tuple(
+            f"{key} {event.tool}={event.value}" for key, event in context.items())
     if case in WRITES:
         item = Delivery(JOBS[0], 0, 6)
         at = WRITES[case]

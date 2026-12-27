@@ -7,6 +7,28 @@ from .withdrawal import STOPS, Delivery, Stop, play
 
 
 class WithdrawalTests(TestCase):
+    def test_replay_separates_call_order_and_context_order(self):
+        def scripted(plan, cancelled, invoke):
+            first, second, third, last = plan
+            self.assertIsNone(invoke(first))
+            self.assertEqual(invoke(second).tool, "disk")
+            self.assertTrue(cancelled(third))
+            self.assertIsNone(invoke(last))
+            return ("b2",)
+
+        policy = Policies(prune_queue=Mock(side_effect=[(), (), ("a2",), ()]),
+                          publish_result=Mock(side_effect=[False, True, False]), replay_writes=scripted)
+        self.assertEqual(play(policy, "write-stop"), ("calls=a1,b2,b3", "b2 disk=100%"))
+        self.assertEqual(policy.publish_result.call_count, 3)
+
+    def test_cannot_publish_fabricated_key_or_invoke_cancelled_item(self):
+        for hook in (lambda p, c, i: ("a2",), lambda p, c, i: i(p[2])):
+            policy = Policies(prune_queue=Mock(return_value=("a2",)), replay_writes=hook,
+                              publish_result=Mock())
+            with self.assertRaises(ValueError):
+                play(policy, "write-stop")
+            policy.publish_result.assert_not_called()
+
     def test_decision_controls_visibility(self):
         hook = Mock(side_effect=[False, False, False, True])
         for case, at in (("write-during", 2), ("write-gap", 5), ("write-tie", 6), ("write-after", 7)):
