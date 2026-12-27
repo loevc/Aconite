@@ -135,6 +135,7 @@ class Policies:
     leaks: Callable | None = None
     exclusive: Callable | None = None
     concurrency: Callable | None = None
+    critical: Callable | None = None
 
 
 class SelectionStopped(Exception):

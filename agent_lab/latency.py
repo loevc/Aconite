@@ -1,6 +1,6 @@
 """固定逻辑毫秒上的诊断轨迹。时间包含等待，不能直接解释为 CPU 开销。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .runtime import Policies
 
@@ -27,7 +27,43 @@ LOADS = {"load-agent": "agent", "load-tools": "tools", "load-leaf": "disk"}
 CASES.update({name: (113, 114) for name in LOADS})
 
 
+@dataclass(frozen=True)
+class Task:
+    key: str
+    ms: int
+    needs: tuple[str, ...] = ()
+
+
+FLOW = (
+    Task("plan", 5),
+    Task("log-wait", 2, ("plan",)),
+    Task("logs", 11, ("log-wait",)),
+    Task("disk-wait", 6, ("plan",)),
+    Task("disk", 10, ("disk-wait",)),
+    Task("report", 6, ("logs", "disk")),
+)
+WAITS = {"path-disk": 6, "path-tie": 3, "path-logs": 1}
+CASES.update({name: (115,) for name in WAITS})
+
+
+def critical_path(policy, tasks):
+    if policy.critical is None:
+        raise ValueError("需要 LAB-115")
+    path = policy.critical(tasks, "report")
+    lookup = {task.key: task for task in tasks}
+    if (not isinstance(path, tuple) or not path or path[-1] != "report"
+            or any(type(k) is not str or k not in lookup for k in path)):
+        raise ValueError("无效的关键路径")
+    if lookup[path[0]].needs or any(a not in lookup[b].needs for a, b in zip(path, path[1:])):
+        raise ValueError("路径依赖不连续")
+    return path, sum(lookup[k].ms for k in path)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in WAITS:
+        tasks = tuple(replace(t, ms=WAITS[case]) if t.key == "disk-wait" else t for t in FLOW)
+        path, duration = critical_path(policy, tasks)
+        return ("path=" + " → ".join(path), f"finish_ms={duration}")
     if policy.exclusive is None:
         raise ValueError("需要 LAB-113")
     key = LOADS[case] if case in LOADS else TARGETS[case]
