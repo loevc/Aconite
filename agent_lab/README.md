@@ -151,6 +151,7 @@
 | 134 | [生成单字段反例](lab134_mutants.py) | 隔离每个审核规则 |
 | 135 | [定位每个样本的回归](lab135_transitions.py) | 按标注对齐新旧错误码 |
 | 136 | [检查审核结果是否依赖排列](lab136_order_probe.py) | 完整遍历测试组合与定位差异 |
+| 137 | [确定失败复现目标](lab137_fingerprint.py) | 首次失败的事件、期望值与实际值 |
 
 ## 故障演练
 
@@ -523,6 +524,16 @@
 | trial-code | 135 | offset 仍报错理由不对，标为 miss |
 | probe-live | 129–131、133–136 | 实际运行两种排列各五例，预期结果一致 |
 | probe-fault | 129–131、133–136 | 仅混排时放过颠倒引用的草稿，报告 unstable=swap |
+| trace-demo | 无 | 观察同一份草稿在三种缓存状态下的审核结果 |
+| trace-warm | 137 | 缓存已有结果，e 错误通过 |
+| trace-cold | 137 | 单独执行 e，正确拒绝 |
+| trace-delayed | 137 | 延迟写入同样使 e 错误通过 |
+
+### 缩减失败轨迹
+
+直接运行 `python -m agent_lab practice trace-demo`。这次用 [故障缓存](trace_debug.py) 模拟上组练习中的漏检。每次回放从空缓存开始。a 审核正确草稿并缓存结果，b 暂存同一份结果，c 将暂存内容写入缓存，d 审核另一份草稿，e 审核引用颠倒的草稿。未命中时用预录的正确审核码模拟审核器。
+
+单练 `python -m agent_lab 137`，再用 `python -m agent_lab practice trace-warm` 对比 trace-cold 和 trace-delayed。保留事件编号，观察 e 在前置事件变化时能否稳定复现。
 
 ### 给报告审核器做回归评测
 

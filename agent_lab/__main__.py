@@ -12,7 +12,7 @@ from .runtime import Checkpoint, Event, Policies, run
 from . import (approval, breaker, calibration, casework, catalog, clarify, diagnosis, dialogue,
                evaluation, grouped, journal, latency, logtool, outbox, parallel, privacy,
                reservation, retrieval, routing, scheduler, streaming, team, timeline, uncertainty,
-               withdrawal, consistency, comparison, mutations)
+               withdrawal, consistency, comparison, mutations, trace_debug)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -23,7 +23,8 @@ CLAIMS = {
 MODULES = {name: module for module in (journal, outbox, dialogue, evaluation, parallel,
                                         approval, retrieval, timeline, breaker, clarify, routing,
                                         reservation, diagnosis, uncertainty, calibration, casework, logtool, grouped,
-                                        privacy, latency, scheduler, withdrawal, consistency, comparison, mutations)
+                                        privacy, latency, scheduler, withdrawal, consistency, comparison, mutations,
+                                        trace_debug)
            for name in module.CASES}
 SCENARIOS = {
     **{name: {} for name in MODULES},

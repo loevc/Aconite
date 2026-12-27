@@ -157,6 +157,7 @@ class Policies:
     mutants: Callable | None = None
     transitions: Callable | None = None
     order_probe: Callable | None = None
+    fingerprint: Callable | None = None
 
 
 class SelectionStopped(Exception):
