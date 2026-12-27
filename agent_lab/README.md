@@ -133,6 +133,7 @@
 | 116 | [在预算内选择优化组合](lab116_optimize.py) | 重新测量与瓶颈转移 |
 | 117 | [找出每张工单的有效队首](lab117_heads.py) | 到达顺序和开始截止时间 |
 | 118 | [分配执行机会](lab118_fair.py) | 按权重比较历史服务时间 |
+| 119 | [推进工作线程时钟](lab119_tick.py) | 空闲跳时与超时计费 |
 
 ## 故障演练
 
@@ -452,8 +453,13 @@
 | fair-even | 117–118 | 等权时选 b1 |
 | fair-weight | 117–118 | A 权重为 3 时选 a1 |
 | fair-tie | 117–118 | A 权重为 2 时平局，按队首顺序选 a1 |
+| worker-even | 117–119 | a1 结束时 b1 过期，最后 a3 在时刻 11 结束 |
+| worker-timeout | 117–119 | b2 超时仍占用 2 毫秒，b3 在时刻 6 开始 |
+| worker-idle | 117–119 | 跳到时刻 5，执行 b3 到时刻 7 |
 
 ### 多工单调度
+
+单练 `python -m agent_lab 119`。运行 `python -m agent_lab practice worker-timeout`，和 worker-even 对照，找出哪一行变化。每次演练从零开始，等权调度，每项只调用一次离线工具。
 
 单练 `python -m agent_lab 118`。用 `python -m agent_lab practice fair-even` 对照 fair-weight、fair-tie。三次都在时刻 3 选择，历史服务量来自前一批任务，A、B 分别已用 4、2 毫秒。
 

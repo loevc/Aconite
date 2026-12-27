@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .runtime import Policies
+from .runtime import Policies, run
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,16 @@ CLOCKS = {"queue-start": 0, "queue-wait": 3, "queue-expire": 4}
 CASES = {case: (117,) for case in CLOCKS}
 SHARES = {"fair-even": {}, "fair-weight": {"A": 3}, "fair-tie": {"A": 2}}
 CASES.update({case: (117, 118) for case in SHARES})
+RUNS = {"worker-even": (JOBS, None), "worker-timeout": (JOBS, "b2"),
+        "worker-idle": (JOBS[-1:], None)}
+CASES.update({case: (117, 118, 119) for case in RUNS})
+
+
+@dataclass(frozen=True)
+class Outcome:
+    job: Job
+    start: int | None
+    ok: bool
 
 
 def candidates(policy, jobs, now):
@@ -56,7 +66,45 @@ def fair_pick(policy, ready, used, weights):
     raise ValueError("必须选择一个就绪队首")
 
 
+def simulate(policy, jobs, timeout):
+    if policy.tick is None:
+        raise ValueError("需要 LAB-119")
+    now, used = 0, {}
+    outcomes, lines = [], []
+    while jobs:
+        for job in jobs:
+            if job.deadline <= now:
+                outcomes.append(Outcome(job, None, False))
+                lines.append(f"{job.key} expired")
+        jobs = tuple(job for job in jobs if job.deadline > now)
+        if not jobs:
+            break
+        chosen = fair_pick(policy, candidates(policy, jobs, now), used, {})
+        if chosen is None:
+            if any(j.arrival <= now for j in jobs):
+                raise ValueError("有就绪作业时不能空转")
+            label = "idle"
+        else:
+            failures = {chosen.tool: "timeout"} if chosen.key == timeout else {}
+            state = run(Policies(), select=lambda _: chosen.tool, limit=1, failures=failures)
+            if state.attempts != [chosen.tool]:
+                raise ValueError("未执行指定工具")
+            outcomes.append(Outcome(chosen, now, not state.failed))
+            label = chosen.key + (" timeout" if state.failed else " ok")
+            jobs = tuple(j for j in jobs if j != chosen)
+        end, used = policy.tick(now, used.copy(), chosen, jobs)
+        if type(end) is not int or end <= now or not isinstance(used, dict):
+            raise ValueError("需要推进时钟并返回服务量字典")
+        if chosen is None and end != min(j.arrival for j in jobs):
+            raise ValueError("空闲时应跳到下一次到达")
+        lines.append(f"{now}->{end} {label}")
+        now = end
+    return tuple(lines), tuple(outcomes)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in RUNS:
+        return simulate(policy, *RUNS[case])[0]
     if case in SHARES:
         ready = candidates(policy, JOBS, 3)
         job = fair_pick(policy, ready, {"A": 4, "B": 2}, SHARES[case])

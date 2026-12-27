@@ -6,6 +6,31 @@ from .scheduler import JOBS, play
 
 
 class SchedulerTests(TestCase):
+    def test_idle_then_execute(self):
+        policy = Policies(heads=Mock(side_effect=[(), ("b3",)]), fair=Mock(side_effect=[None, "b3"]),
+                          tick=Mock(side_effect=[(5, {}), (7, {"B": 2})]))
+        self.assertEqual(play(policy, "worker-idle"), ("0->5 idle", "5->7 b3 ok"))
+        policy.tick.assert_called_with(5, {}, JOBS[-1], ())
+
+    def test_timeout_is_charged_and_expiration_skips_dispatch(self):
+        policy = Policies(heads=Mock(side_effect=[("a1",), ("a2", "b2"), ("a2", "b3"),
+                                                 ("a2",), ("a3",)]),
+                          fair=Mock(side_effect=["a1", "b2", "b3", "a2", "a3"]),
+                          tick=Mock(side_effect=[(4, {"A": 4}), (6, {"A": 4, "B": 2}),
+                                                 (8, {"A": 4, "B": 4}), (10, {"A": 6, "B": 4}),
+                                                 (11, {"A": 7, "B": 4})]))
+        self.assertEqual(play(policy, "worker-timeout"),
+                         ("0->4 a1 ok", "b1 expired", "4->6 b2 timeout", "6->8 b3 ok",
+                          "8->10 a2 ok", "10->11 a3 ok"))
+        self.assertEqual(policy.fair.call_args_list[2].args[1], {"A": 4, "B": 2})
+
+    def test_clock_must_progress(self):
+        for end in (0, 4, 6):
+            policy = Policies(heads=Mock(return_value=()), fair=Mock(return_value=None),
+                              tick=Mock(return_value=(end, {})))
+            with self.assertRaises(ValueError):
+                play(policy, "worker-idle")
+
     def test_weights_change_while_service_stays_fixed(self):
         policy = Policies(heads=Mock(return_value=("a1", "b1")), fair=Mock(side_effect=["b1", "a1", "a1"]))
         for case, weights, key in (("fair-even", {}, "b1"), ("fair-weight", {"A": 3}, "a1"),
