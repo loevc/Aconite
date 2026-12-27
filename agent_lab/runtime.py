@@ -196,6 +196,7 @@ class Policies:
     screen_calls: Callable | None = None
     refresh_turn: Callable | None = None
     guarded_read: Callable | None = None
+    read_snapshot: Callable | None = None
 
 
 class SelectionStopped(Exception):

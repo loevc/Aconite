@@ -23,6 +23,8 @@ INSERT INTO reading VALUES ('beta','logs','healthy');
 SINGLE = {"gate-live": (), "gate-off": (0,), "gate-return": (0, 1)}
 CASES = {name: (175,) for name in SINGLE}
 CASES["gate-demo"] = ()
+PAIRS = {"pair-repair": (), "pair-revoke": (0,), "pair-restore": (0, 1)}
+CASES.update({case: (175, 176) for case in PAIRS})
 
 
 @contextmanager
@@ -43,6 +45,29 @@ def toggle(admin, enabled):
                   (enabled,))
 
 
+def collect(policy, agent, admin, flags):
+    if policy.read_snapshot is None:
+        raise ValueError("需要 LAB-176")
+    tools = ("logs", "disk")
+    seen = []
+
+    def read(tool):
+        if not agent.in_transaction or len(seen) >= len(tools) or tool != tools[len(seen)]:
+            raise ValueError("请在同一事务中依次读取 logs 和 disk")
+        value = policy.guarded_read(agent, "DB-7", 3, tool)
+        seen.append(tool)
+        if len(seen) == 1:
+            admin.execute("UPDATE reading SET value='40%' WHERE host='alpha' AND tool='disk'")
+            for flag in flags:
+                toggle(admin, flag)
+        return value
+
+    result = policy.read_snapshot(agent, tools, read)
+    if agent.in_transaction:
+        raise ValueError("读取事务未结束")
+    return result
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with store() as (agent, admin):
         if case == "gate-demo":
@@ -56,6 +81,9 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             return tuple(trace)
         if policy.guarded_read is None:
             raise ValueError("需要 LAB-175")
+        if case in PAIRS:
+            pair = collect(policy, agent, admin, PAIRS[case])
+            return ("incomplete" if pair is None else "buffered=" + ",".join(pair),)
         for flag in SINGLE[case]:
             toggle(admin, flag)
         value = policy.guarded_read(agent, "DB-7", 3, "logs")
