@@ -48,6 +48,7 @@ TICKETS = {
     "ticket-empty": (2, frozenset(PRICES), None),
 }
 CASES.update({case: (98, 99, 100) for case in TICKETS})
+CASES["ticket-demo"] = ()
 
 
 def assess(policy, rule, events):
@@ -85,6 +86,8 @@ def choose(policy, events, budget, allowed):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "ticket-demo":
+        return demo()
     if case in TICKETS:
         return ticket(policy, *TICKETS[case])
     if case in TARGETS:
@@ -145,3 +148,27 @@ def ticket(policy, budget, allowed, failure):
         raise ValueError("结论尚未获得支持")
     citations = ",".join(map(str, target[1].citations))
     return tuple(trace + [f"{RULES[result].conclusion} [{citations}]"])
+
+
+def demo() -> tuple[str, ...]:
+    """只播放两份固定脚本，模拟工具仍由正式执行器调用。"""
+    lines = ["离线演示 · 调用顺序与报告均为预录样本"]
+    for case, script in (("ticket-timeout", ("status", "logs", "disk")),
+                         ("ticket-private", ("status", "disk"))):
+        budget, allowed, failure = TICKETS[case]
+        actions = iter(script)
+        state = run(Policies(), select=lambda _: next(actions, None),
+                    guard=lambda tool, _: tool in allowed, on_failure=lambda _: (),
+                    failures={failure: "timeout"} if failure else {})
+        lines.append(f"{case} 预算 {budget} 点")
+        observations = iter(enumerate(state.events, 1))
+        for name in state.attempts:
+            if name in state.failed:
+                lines.append(f"  {name} → 超时")
+            else:
+                index, event = next(observations)
+                lines.append(f"  [{index}] {event.tool} → {event.value}")
+        left = budget - sum(PRICES[name] for name in state.attempts)
+        lines.append(f"  调用 {','.join(state.attempts)}，剩余 {left} 点")
+        lines.append(f"  {RULES[1].conclusion} [1,2]")
+    return tuple(lines)

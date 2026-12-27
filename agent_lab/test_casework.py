@@ -6,6 +6,18 @@ from .runtime import Policies
 
 
 class CaseworkTests(TestCase):
+    def test_demo_uses_actual_attempts_and_skips_learner_hooks(self):
+        policy = Policies(orchestrate=Mock(), evaluate=Mock(), target=Mock())
+        lines = play(policy, "ticket-demo")
+        self.assertIn("  调用 status,logs,disk，剩余 0 点", lines)
+        self.assertIn("  调用 status,disk，剩余 2 点", lines)
+        self.assertEqual(lines.count("  [2] disk → 100%"), 2)
+        self.assertEqual(lines.count("  logs → 超时"), 1)
+        self.assertEqual(lines[2:5], ("  [1] status → stopped", "  logs → 超时", "  [2] disk → 100%"))
+        policy.orchestrate.assert_not_called()
+        policy.evaluate.assert_not_called()
+        policy.target.assert_not_called()
+
     def test_timeout_spends_points_but_not_an_observation_index(self):
         pair = Finding("pending", ("logs", "disk"), ())
         disk = Finding("pending", ("disk",), ())

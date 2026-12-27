@@ -6,6 +6,8 @@
 
 ## 每次有 20 分钟时
 
+想按主题挑题或直接挑战第 100 题，先看 [前 100 题学习导航](GUIDE.md)。运行 `python -m agent_lab practice ticket-demo` 可以直接对比两份故障工单，无需补题。
+
 隔一段时间回来，运行 `python -m agent_lab progress` 汇总全部单题，或用 `python -m agent_lab progress audit` 只看审计场景涉及的题目，含可选策略。命令逐题导入模块并执行公开验收，不运行演练或保存进度。统计反映当前代码，出现未通过时返回非零，只有待补全时仍可正常查看。单题与 next 的待补全退出码仍为 1。
 
 1. 在仓库根目录运行 `python -m agent_lab`，看一次完整轨迹。再用 `python -m agent_lab next` 定位首道未通过题。
@@ -376,6 +378,7 @@
 | ticket-private | 98–100 | 日志未授权，查完状态和磁盘还剩两点 |
 | ticket-tight | 98–100 | 三点只能查状态和日志 |
 | ticket-empty | 98–100 | 两点无法完成任何结论，零调用转复核 |
+| ticket-demo | 无 | 对照两条固定调用路径，看到相同报告背后的不同成本 |
 
 ### 综合工单
 
