@@ -165,6 +165,7 @@ class Policies:
     stale_steps: Callable | None = None
     admit_write: Callable | None = None
     race_summary: Callable | None = None
+    collect_slots: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -159,6 +159,7 @@
 | 142 | [定位两种版本异常](lab142_stale_steps.py) | 区分缓存污染与实际误读 |
 | 143 | [控制原子回写](lab143_admit_write.py) | 版本检查与重复写入 |
 | 144 | [对比修复前后所有交错](lab144_race_summary.py) | 消除误读并保留正确命中 |
+| 145 | [拼接交错调用片段](lab145_collect_slots.py) | 多槽状态机与独立字节预算 |
 
 ## 故障演练
 
@@ -560,6 +561,14 @@
 | race-one | 141–144 | 十二种顺序，修复 1 次误读，保留全部正确命中 |
 | race-two | 141–144 | 180 种顺序，修复 22 次误读，保留原有 46 次正确命中 |
 | race-block | 141、142、144 | 禁用所有回写，误读消失但损失 2 次正确命中 |
+| slots-demo | 无 | 看两个调用的八个交错片段 |
+| slots-full | 145 | disk 先关闭，最终按槽号输出 logs、disk |
+| slots-cut | 145 | 缺少最后一个 close，拒绝整轮 |
+| slots-late | 145 | 已关闭槽还有尾帧，拒绝整轮 |
+
+### 一轮模型提出多条调用
+
+先运行 `python -m agent_lab practice slots-demo`，按槽号手写两份参数。单练 `python -m agent_lab 145`，再用 `python -m agent_lab practice slots-full` 对照。slots-cut 和 slots-late 预期报错并以状态码 1 退出。本组使用自定义离线协议，单槽上限 64 字节。
 
 ### 审核缓存的并发失效
 
