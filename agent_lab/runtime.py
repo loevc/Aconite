@@ -255,6 +255,7 @@ class Policies:
     usable_notes: Callable | None = None
     reply_inputs: Callable | None = None
     flight_actions: Callable | None = None
+    join_response: Callable | None = None
 
 
 class SelectionStopped(Exception):
