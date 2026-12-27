@@ -52,6 +52,62 @@ REQUESTS = (Call("logs-1", "logs"), Call("disk-2", "disk"))
 FINISH = {"packets-ok": "ok", "packets-timeout": "timeout", "packets-gap": "gap",
           "packets-conflict": "conflict"}
 CASES.update({case: (147,) for case in FINISH})
+TURNS = {"multi-ok": (PARTS, 3, "ok"), "multi-partial": (PARTS, 3, "timeout"),
+         "multi-cut": (PARTS[:-1], 3, "ok"), "multi-denied": (FOREIGN, 3, "ok"),
+         "multi-gap": (PARTS, 3, "gap"), "multi-conflict": (PARTS, 3, "conflict")}
+CASES.update({case: (145, 146, 147, 148) for case in TURNS})
+
+
+def turn(policy, parts, budget, mode):
+    if any(fn is None for fn in (policy.collect_slots, policy.preflight_calls,
+                                 policy.fold_packets, policy.multi_turn)):
+        raise ValueError("需要 LAB-145 至 148")
+    actions = []
+    state = {}
+
+    def prepare():
+        actions.append("prepare")
+        calls = plan(policy, parts, budget)
+        if calls != REQUESTS or parts != PARTS:
+            raise ValueError("演练脚本未授权这批调用")
+        state["calls"] = calls
+        return calls
+
+    def dispatch(calls):
+        if "calls" not in state or state["calls"] != calls or "stream" in state:
+            raise ValueError("只能执行预检通过的计划一次")
+        actions.append("dispatch")
+        state["stream"] = packets(calls, mode)
+        return state["stream"]
+
+    def settle(calls, stream):
+        if "stream" not in state or calls != state["calls"] or stream != state["stream"]:
+            raise ValueError("回包来源不匹配")
+        actions.append("settle")
+        state["answers"] = answers(policy, calls, stream)
+        return state["answers"]
+
+    def resume(items):
+        if "answers" not in state or items != state["answers"] or "report" in state:
+            raise ValueError("只能交付完整结果一次")
+        actions.append("resume")
+        log, disk = items
+        if disk.error or disk.value != "100%":
+            raise ValueError("磁盘样本不符")
+        if log.error == "timeout":
+            report = "磁盘使用率 100%，日志超时，无法核实空间告警。"
+        elif log.value == "no space":
+            report = "磁盘使用率 100%，日志出现空间不足告警。"
+        else:
+            raise ValueError("日志样本不符")
+        state["report"] = report
+        return report
+
+    result = policy.multi_turn(prepare, dispatch, settle, resume)
+    if result != state.get("report"):
+        raise ValueError("不得自行生成或替换模型报告")
+    return (" -> ".join(actions), f"tools={len(REQUESTS) * actions.count('dispatch')} "
+            f"model={actions.count('resume')}", result if result is not None else "stopped")
 
 
 def packets(calls, mode):
@@ -105,6 +161,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in TURNS:
+        return turn(policy, *TURNS[case])
     if case in FINISH:
         items = answers(policy, REQUESTS, packets(REQUESTS, FINISH[case]))
         return tuple(f"{a.call.key} value={a.value!r} error={a.error!r}" for a in items)

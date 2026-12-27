@@ -7,6 +7,61 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_denied_plan_never_reaches_dispatch(self):
+        def denied(prepare, dispatch, settle, resume):
+            with self.assertRaises(ValueError):
+                prepare()
+
+        policy = Policies(collect_slots=Mock(return_value=tuple(Proposal(c.key, "") for c in REQUESTS)),
+                          preflight_calls=Mock(side_effect=ValueError), fold_packets=Mock(), multi_turn=denied)
+        self.assertEqual(play(policy, "multi-denied"), ("prepare", "tools=0 model=0", "stopped"))
+        policy.fold_packets.assert_not_called()
+
+    def test_followup_model_receives_both_results(self):
+        def scripted(prepare, dispatch, settle, resume):
+            self.assertEqual(prepare(), REQUESTS)
+            self.assertEqual(dispatch(REQUESTS), packets(REQUESTS, "timeout"))
+            return resume(settle(REQUESTS, packets(REQUESTS, "timeout")))
+
+        items = (Answer(REQUESTS[0], None, "timeout"), Answer(REQUESTS[1], "100%", None))
+        policy = Policies(collect_slots=Mock(return_value=tuple(Proposal(c.key, "") for c in REQUESTS)),
+                          preflight_calls=Mock(return_value=REQUESTS), fold_packets=Mock(return_value=items),
+                          multi_turn=scripted)
+        lines = play(policy, "multi-partial")
+        self.assertEqual(lines[:2], ("prepare -> dispatch -> settle -> resume", "tools=2 model=1"))
+        self.assertIn("日志超时", lines[-1])
+        policy.fold_packets.assert_called_once_with(REQUESTS, packets(REQUESTS, "timeout"))
+
+    def test_both_successful_observations_reach_scripted_report(self):
+        def successful(prepare, dispatch, settle, resume):
+            self.assertEqual(prepare(), REQUESTS)
+            self.assertEqual(dispatch(REQUESTS), packets(REQUESTS, "ok"))
+            return resume(settle(REQUESTS, packets(REQUESTS, "ok")))
+
+        items = (Answer(REQUESTS[0], "no space", None), Answer(REQUESTS[1], "100%", None))
+        policy = Policies(collect_slots=Mock(return_value=tuple(Proposal(c.key, "") for c in REQUESTS)),
+                          preflight_calls=Mock(return_value=REQUESTS), fold_packets=Mock(return_value=items),
+                          multi_turn=successful)
+        self.assertEqual(play(policy, "multi-ok")[-1], "磁盘使用率 100%，日志出现空间不足告警。")
+
+    def test_unplanned_invocation_and_invented_report_rejected(self):
+        for hook in (lambda p, d, s, r: d(REQUESTS), lambda p, d, s, r: r(()),
+                     lambda p, d, s, r: "made up"):
+            policy = Policies(collect_slots=Mock(), preflight_calls=Mock(), fold_packets=Mock(), multi_turn=hook)
+            with self.assertRaises(ValueError):
+                play(policy, "multi-ok")
+
+    def test_failure_after_dispatch_keeps_tool_count(self):
+        def broken(prepare, dispatch, settle, resume):
+            self.assertEqual(prepare(), REQUESTS)
+            with self.assertRaises(ValueError):
+                settle(REQUESTS, dispatch(REQUESTS))
+
+        policy = Policies(collect_slots=Mock(return_value=tuple(Proposal(c.key, "") for c in REQUESTS)),
+                          preflight_calls=Mock(return_value=REQUESTS), fold_packets=Mock(side_effect=ValueError),
+                          multi_turn=broken)
+        self.assertEqual(play(policy, "multi-gap"), ("prepare -> dispatch -> settle", "tools=2 model=0", "stopped"))
+
     def test_partial_failure_is_visible_without_partial_text(self):
         log, disk = REQUESTS
         hook = Mock(return_value=(Answer(log, None, "timeout"), Answer(disk, "100%", None)))

@@ -162,6 +162,7 @@
 | 145 | [拼接交错调用片段](lab145_collect_slots.py) | 多槽状态机与独立字节预算 |
 | 146 | [执行前检查整批调用](lab146_preflight_calls.py) | 主机授权、重复键和累计费用 |
 | 147 | [折叠乱序工具回包](lab147_fold_packets.py) | 序号去重、完整性与部分失败 |
+| 148 | [驱动一次多工具回合](lab148_multi_turn.py) | 协议错误、工具失败与后续模型调用 |
 
 ## 故障演练
 
@@ -574,6 +575,12 @@
 | packets-timeout | 147 | 日志超时，丢弃半截内容，保留磁盘结果 |
 | packets-gap | 147 | 日志缺少序号 1，拒绝整轮 |
 | packets-conflict | 147 | 相同序号出现不同内容，拒绝整轮 |
+| multi-ok | 145–148 | 两项成功，模型引用日志和磁盘结果 |
+| multi-partial | 145–148 | 日志超时，模型仍能报告磁盘使用率 |
+| multi-cut | 145–148 | 模型流被截断，工具零调用 |
+| multi-denied | 145–148 | 目标主机越权，工具零调用 |
+| multi-gap | 145–148 | 工具执行两次，缺包后不再请求模型 |
+| multi-conflict | 145–148 | 重投内容冲突，停止交付 |
 
 ### 一轮模型提出多条调用
 
@@ -582,6 +589,8 @@
 单练 `python -m agent_lab 146`。运行 `python -m agent_lab practice slots-ready`，再比较 slots-budget 和 slots-foreign。工单只允许访问 db-a，预检失败的两个场景都会以状态码 1 退出。
 
 单练 `python -m agent_lab 147`。对照 `python -m agent_lab practice packets-timeout` 与 packets-gap。前者有明确失败末包，可以继续交给模型，后者传输不完整，应停止。packets-conflict 也应以状态码 1 退出。
+
+单练 `python -m agent_lab 148`。用 `python -m agent_lab practice multi-partial` 对照 multi-denied 和 multi-gap。tools 统计模拟工具次数，model 只统计收到结果后的模型调用。完整回合会把前三步的协议错误转为 stopped，保留已发生的调用记录。这里使用固定回包和脚本报告，不访问网络。
 
 ### 审核缓存的并发失效
 

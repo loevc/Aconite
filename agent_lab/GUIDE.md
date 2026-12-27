@@ -41,6 +41,7 @@
 | 审核回归评测 | 133–136 | 正确率一样时，如何定位不同的漏检？ |
 | 缩减与修复 | 137–140 | 单独运行就消失的错误，要保留哪些前置事件？ |
 | 并发失效 | 141–144 | 如何找出旧审核结果覆盖新版的执行顺序？ |
+| 多工具模型回合 | 145–148 | 两条调用的参数交错时，何时可以安全执行？ |
 
 ## 从一次查询到多工单运行
 
@@ -59,6 +60,7 @@
 | [133](lab133_remap_refs.py) | trial-trade、probe-live、probe-fault | 先看预录结果，再对自己的审核器测试两种排列，区分稳定性与正确性 |
 | [137](lab137_fingerprint.py) | trace-demo、shortest-compare、cache-verify | 先看缓存故障，再对照两种缩减方法，最后验证修复 |
 | [141](lab141_interleave.py) | weave-demo、stale-scan、race-block、race-two | 画出误读顺序，再检查正常缓存命中是否也得到保留 |
+| [145](lab145_collect_slots.py) | slots-demo、multi-partial、multi-gap | 手工拼接调用，再对照超时和缺包时能否继续请求模型 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

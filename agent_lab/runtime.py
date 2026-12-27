@@ -168,6 +168,7 @@ class Policies:
     collect_slots: Callable | None = None
     preflight_calls: Callable | None = None
     fold_packets: Callable | None = None
+    multi_turn: Callable | None = None
 
 
 class SelectionStopped(Exception):
