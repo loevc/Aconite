@@ -121,6 +121,7 @@ class Policies:
     evaluate: Callable | None = None
     target: Callable | None = None
     orchestrate: Callable | None = None
+    arguments: Callable | None = None
 
 
 class SelectionStopped(Exception):

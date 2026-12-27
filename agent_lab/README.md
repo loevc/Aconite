@@ -115,6 +115,7 @@
 | 98 | [判定结论能否被当前证据支持](lab98_evaluate.py) | 未知、矛盾与最新引用 |
 | 99 | [选择可完成的诊断目标](lab99_target.py) | 规则优先级和整条路径的预算 |
 | 100 | [接管诊断 Agent 主循环](lab100_orchestrate.py) | 规划、调用、失败重算与证据报告 |
+| 101 | [严格解析日志工具参数](lab101_arguments.py) | 必填项、默认值和类型边界 |
 
 ## 故障演练
 
@@ -379,6 +380,13 @@
 | ticket-tight | 98–100 | 三点只能查状态和日志 |
 | ticket-empty | 98–100 | 两点无法完成任何结论，零调用转复核 |
 | ticket-demo | 无 | 对照两条固定调用路径，看到相同报告背后的不同成本 |
+| args-default | 101 | 合法请求默认读取两条日志 |
+| args-bool | 101 | 布尔值不能充当条数 |
+| args-extra | 101 | 拒绝模型自行附带的用户身份 |
+
+### 带参数的日志工具
+
+单练 `python -m agent_lab 101`，对照 `python -m agent_lab practice args-default`、args-bool 和 args-extra。场景从已解析的参数对象开始，固定调用日志工具。参数通过校验后仍要检查工单权限。本章只使用内存中的模拟日志。
 
 ### 综合工单
 
