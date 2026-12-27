@@ -257,6 +257,7 @@ class Policies:
     flight_actions: Callable | None = None
     join_response: Callable | None = None
     release_keys: Callable | None = None
+    event_blocks: Callable | None = None
 
 
 class SelectionStopped(Exception):
