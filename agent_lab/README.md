@@ -153,6 +153,7 @@
 | 136 | [检查审核结果是否依赖排列](lab136_order_probe.py) | 完整遍历测试组合与定位差异 |
 | 137 | [确定失败复现目标](lab137_fingerprint.py) | 首次失败的事件、期望值与实际值 |
 | 138 | [逐项缩减失败轨迹](lab138_shrink_trace.py) | 保留事件顺序并反复尝试删除 |
+| 139 | [搜索全局最短复现轨迹](lab139_shortest_trace.py) | 按长度枚举与确定性决胜 |
 
 ## 故障演练
 
@@ -532,6 +533,9 @@
 | shrink-warm | 137、138 | 从左到右删除，保留 b、c、e |
 | shrink-direct | 137、138 | 没有延迟写入，保留 a、e |
 | shrink-cold | 137、138 | 原轨迹通过，不启动缩减 |
+| shortest-warm | 137、139 | 保留 a、e 即可复现 |
+| shortest-delayed | 137、139 | 没有 a 时至少需要 b、c、e |
+| shortest-compare | 137–139 | 相同起点下逐项删除保留三步，全局搜索保留两步 |
 
 ### 缩减失败轨迹
 
@@ -540,6 +544,8 @@
 单练 `python -m agent_lab 137`，再用 `python -m agent_lab practice trace-warm` 对比 trace-cold 和 trace-delayed。保留事件编号，观察 e 在前置事件变化时能否稳定复现。
 
 单练 `python -m agent_lab 138`。用 `python -m agent_lab practice shrink-warm` 与 shrink-direct 比较。replays 包含首次回放，同一次练习内相同编号序列只回放一次。每次都重新建立审核缓存，避免上个候选污染下个候选。
+
+单练 `python -m agent_lab 139`，运行 `python -m agent_lab practice shortest-compare`。把两种方法各自的事件数和回放次数记下来。想想一开始删除 a 后，逐项删除还能否找回走直接写入路径的复现方案。
 
 ### 给报告审核器做回归评测
 

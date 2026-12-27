@@ -6,6 +6,24 @@ from .trace_debug import TRACE, Check, play, replay
 
 
 class TraceDebugTests(TestCase):
+    def test_algorithms_receive_same_initial_trace_with_separate_counts(self):
+        failure = Check("e", "refs", "ok")
+        policy = Policies(fingerprint=Mock(return_value=failure),
+                          shrink_trace=Mock(return_value=tuple("bce")),
+                          shortest_trace=Mock(return_value=tuple("ae")))
+        self.assertEqual(play(policy, "shortest-compare"),
+                         ("greedy keep=b,c,e replays=2", "exact keep=a,e replays=2"))
+        for hook in (policy.shrink_trace, policy.shortest_trace):
+            self.assertEqual(hook.call_args.args[0], tuple("abcde"))
+        self.assertEqual(policy.fingerprint.call_count, 4)
+        self.assertEqual(replay((TRACE[0], TRACE[-1]))[-1], failure)
+
+    def test_delayed_requires_both_enqueue_and_flush(self):
+        short = (TRACE[1], TRACE[2], TRACE[4])
+        self.assertEqual(replay(short)[-1], Check("e", "refs", "ok"))
+        for i in range(3):
+            self.assertTrue(all(r.actual == r.expected for r in replay(short[:i] + short[i + 1:])))
+
     def test_reducer_replays_only_unique_subsequences(self):
         failure = Check("e", "refs", "ok")
 

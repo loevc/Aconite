@@ -31,6 +31,9 @@ CASES = {case: (137,) for case in SCENES}
 CASES["trace-demo"] = ()
 GREEDY = {"shrink-warm": TRACE, "shrink-cold": TRACE[-1:], "shrink-direct": (TRACE[0], *TRACE[3:])}
 CASES.update({case: (137, 138) for case in GREEDY})
+EXACT = {"shortest-warm": TRACE, "shortest-delayed": TRACE[1:]}
+CASES.update({case: (137, 139) for case in EXACT})
+CASES["shortest-compare"] = (137, 138, 139)
 
 
 def replay(steps):
@@ -74,6 +77,11 @@ def reduce_trace(policy, steps, reducer):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in EXACT:
+        return reduce_trace(policy, EXACT[case], policy.shortest_trace)
+    if case == "shortest-compare":
+        return tuple(name + " " + " ".join(reduce_trace(policy, TRACE, reducer))
+                     for name, reducer in (("greedy", policy.shrink_trace), ("exact", policy.shortest_trace)))
     if case in GREEDY:
         return reduce_trace(policy, GREEDY[case], policy.shrink_trace)
     if case == "trace-demo":
