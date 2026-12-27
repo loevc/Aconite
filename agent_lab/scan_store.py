@@ -5,6 +5,8 @@ from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 from .plan_scan import MIXED, Cursor
@@ -48,6 +50,14 @@ SHORT = Cursor(3, ((0, 0), (2, 2)))
 LONG = Cursor(5, ((0, 0), (1, 4), (2, 2)))
 WRITES = {"save-short": (SHORT,), "save-race": (SHORT, LONG), "save-reverse": (LONG, SHORT)}
 CASES.update({case: (226,) for case in WRITES})
+RECOVERY = {
+    "restart-ack": (SHORT, SHORT),
+    "restart-before": (SHORT, None),
+    "restart-further": (SHORT, LONG),
+    "restart-behind": (LONG, SHORT),
+}
+CASES.update({case: (225, 226, 227) for case in RECOVERY})
+CASES["restart-scan-demo"] = ()
 
 
 def connect(path):
@@ -89,10 +99,39 @@ def race(policy, path, proposals):
         return (*lines, f"revision={current.revision} next={current.position} evidence={current.evidence}")
 
 
+def reopen(path):
+    result = subprocess.run(
+        [sys.executable, "-m", "agent_lab.scan_store", str(path.resolve())],
+        cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True,
+        check=True, timeout=15,
+    )
+    return Row(**json.loads(result.stdout))
+
+
+def recover(policy, path, proposed, committed):
+    if policy.reconcile_scan is None:
+        raise ValueError("需要 LAB-227")
+    with connect(path) as db:
+        old = read(db)
+        if committed is not None:
+            save(policy, db, old, committed)
+    latest = reopen(path)
+    cursor = restore(policy, latest)
+    if cursor is None:
+        return ("rejected",)
+    action = policy.reconcile_scan(old.revision, proposed, latest.revision, cursor)
+    return (f"wanted={proposed.offset} stored={cursor.offset} revision={latest.revision}", action)
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
     with TemporaryDirectory() as folder:
         path = Path(folder) / "scan.db"
         seed(path, READS.get(case, BASE))
+        if case == "restart-scan-demo":
+            row = reopen(path)
+            return (f"fresh process: revision={row.revision} next={row.position}",)
+        if case in RECOVERY:
+            return recover(policy, path, *RECOVERY[case])
         if case in WRITES:
             return race(policy, path, WRITES[case])
         with connect(path) as db:
@@ -101,3 +140,10 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
             return (f"revision={row.revision} next={row.position} evidence={row.evidence}",)
         cursor = restore(policy, row)
         return ("rejected" if cursor is None else str(cursor),)
+
+
+if __name__ == "__main__":
+    # 子进程只有读取固定任务的职责，文件不存在时禁止创建空库。
+    uri = Path(sys.argv[1]).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        print(json.dumps(asdict(read(connection))))

@@ -247,6 +247,7 @@ class Policies:
     scan_decision: Callable | None = None
     restore_scan: Callable | None = None
     save_scan: Callable | None = None
+    reconcile_scan: Callable | None = None
 
 
 class SelectionStopped(Exception):

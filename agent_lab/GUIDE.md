@@ -67,6 +67,7 @@
 | 巡检结果问答 | 216–218 | 少了一条采样，还能证明“至少一个”或“恰好一个”吗？ |
 | 共享写入额度 | 219–221 | 多个卷一起写入时，哪些写满数量真正可达？ |
 | 限额搜索 | 222–224 | 一次只能查两条，哪些结论可以立即发布？ |
+| 搜索进度恢复 | 225–227 | 同一版本被两个执行器读到，回执丢失后该从哪里继续？ |
 
 ## 从一次查询到多工单运行
 
@@ -110,6 +111,7 @@
 | [216](lab216_risk_inventory.py) | inventory-demo、count-one、proof-demo、proof-extra | 从授权清单确定分母，再逐项隐藏引用检查结论 |
 | [219](lab219_reserve_write.py) | quota-demo、quota-copy、reach-gap、sparse-one、sparse-any | 推演整批复制，重放路径解释结论 |
 | [222](lab222_plan_at.py) | rank-demo、batch-resume、scan-pause、scan-split | 比较断点续查与正反例齐全时提前停止 |
+| [225](lab225_restore_scan.py) | scan-store-demo、cursor-drift、save-race、restart-further | 比较计划身份与版本，再核对共同范围内的证据 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
