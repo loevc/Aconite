@@ -242,6 +242,7 @@ class Policies:
     reserve_write: Callable | None = None
     reachable_counts: Callable | None = None
     explain_counts: Callable | None = None
+    plan_at: Callable | None = None
 
 
 class SelectionStopped(Exception):
