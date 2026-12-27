@@ -30,6 +30,53 @@ TOOLS = (Probe("bind", 1, frozenset({"host-match"})),
 PRICES = {"cover-bind": (KNOWN, 3), "cover-snapshot": (frozenset({"probe-3"}), 3),
           "cover-tight": (frozenset({"probe-3"}), 2)}
 CASES.update({case: (162, 163) for case in PRICES})
+RUNS = {"recheck-bound": (KNOWN, 4, {}),
+        "recheck-switch": (KNOWN, 4, {"bind": frozenset()}),
+        "recheck-short": (KNOWN, 3, {"bind": frozenset()}),
+        "recheck-partial": (frozenset({"probe-3"}), 4, {"snapshot": frozenset({"logs-1"})})}
+CASES.update({case: (162, 163, 164) for case in RUNS})
+
+
+def run_recheck(policy, initial, budget, overrides):
+    if policy.recheck_loop is None:
+        raise ValueError("需要 LAB-164")
+    known, remaining, balance = initial, TOOLS, budget
+    trace = []
+    pending = None
+    finished = False
+
+    def propose(facts, tools, available):
+        nonlocal pending, finished
+        if finished or (facts, tools, available) != (known, remaining, balance) or pending is not None:
+            raise ValueError("重新规划前请核对证据、工具和余额")
+        possible = frozenset().union(*(t.offers for t in tools))
+        excluded = frozenset().union(*PATHS) - facts - possible
+        groups = residual(policy, facts, excluded)
+        names = choose(policy, groups, tools, available)
+        pending = names[0] if names else None
+        finished = not names
+        return names
+
+    def invoke(name):
+        nonlocal known, remaining, balance, pending
+        if pending is None or name != pending:
+            raise ValueError("必须按最新计划执行一项检查")
+        tool = next(t for t in remaining if t.name == name)
+        remaining = tuple(t for t in remaining if t.name != name)
+        balance -= tool.cost
+        pending = None
+        obtained = overrides.get(name, tool.offers)
+        known = known | obtained
+        trace.append(f"{name} received={','.join(sorted(obtained)) or '-'} balance={balance}")
+        return obtained
+
+    result = policy.recheck_loop(initial, TOOLS, budget, propose, invoke)
+    if not isinstance(result, frozenset) or result != known or not finished:
+        raise ValueError("最终证据必须与实际调用记录一致")
+    evidence = next((group for group in PATHS if group <= known), None)
+    if evidence is None:
+        return (*trace, "依据不足，仍需复核。")
+    return (*trace, "空间不足可能与故障有关，依据 " + ", ".join(sorted(evidence)))
 
 
 def choose(policy, groups, tools, budget):
@@ -60,6 +107,8 @@ def residual(policy, known, excluded):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in RUNS:
+        return run_recheck(policy, *RUNS[case])
     if case in PRICES:
         known, budget = PRICES[case]
         names = choose(policy, residual(policy, known, frozenset()), TOOLS, budget)

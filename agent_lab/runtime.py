@@ -184,6 +184,7 @@ class Policies:
     revise_claims: Callable | None = None
     residual_needs: Callable | None = None
     cover_path: Callable | None = None
+    recheck_loop: Callable | None = None
 
 
 class SelectionStopped(Exception):

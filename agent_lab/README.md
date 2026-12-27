@@ -178,6 +178,7 @@
 | 161 | [生成追问更正记录](lab161_revise_claims.py) | 保留、更新引用、撤回与新增 |
 | 162 | [重算补查缺项](lab162_residual_needs.py) | 可替代路径与冗余缺项 |
 | 163 | [选择补查工具组合](lab163_cover_path.py) | 联合报价与整条路径的可行性 |
+| 164 | [按实际返回重新规划](lab164_recheck_loop.py) | 部分成功、空结果与替代路径 |
 
 ## 故障演练
 
@@ -657,12 +658,18 @@
 | cover-bind | 162、163 | 保留告警与探针读数，优先花 1 点核实主机 |
 | cover-snapshot | 162、163 | 仅有探针读数，联合快照和分开检查同价，选择一次调用 |
 | cover-tight | 162、163 | 仅有探针读数，2 点不够完成任何路径 |
+| recheck-bound | 162–164 | 核实备用主机成功，剩 3 点 |
+| recheck-switch | 162–164 | 核实失败，剩 3 点改查磁盘，引用 disk-4 |
+| recheck-short | 162–164 | 核实失败，剩 2 点，证据不足 |
+| recheck-partial | 162–164 | 联合快照只返回日志，再花 1 点确认备用主机 |
 
 ### 更正后如何补查
 
 运行 `python -m agent_lab practice needs-demo`。同一工单已撤回 disk-2，新读数使用独立编号 disk-4。两条路径都只支持“空间不足可能与故障有关”这一假设。单练 `python -m agent_lab 162`，对照 needs-none 和 needs-met，区分无路可走和已经满足。
 
 单练 `python -m agent_lab 163`。用 `python -m agent_lab practice cover-snapshot` 对照 cover-tight。查看 [工具报价](recheck.py)，算出分开查询主机和日志的总价。计划只描述可能拿到的证据，不能据此直接修改报告。
+
+单练 `python -m agent_lab 164`。用 `python -m agent_lab practice recheck-switch` 对照 recheck-short，记录第一轮结束时剩下的可用工具和余额。再看 recheck-partial，核对报告里是否错误地引用了计划中有但实际未返回的 disk-4。
 
 ### 证据更正后的追问
 
