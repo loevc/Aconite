@@ -62,6 +62,42 @@ CASES["gaps-replay"] = (147, 149)
 REPAIRS = {"repair-both": (2, "ok"), "repair-tight": (1, "ok"),
            "repair-empty": (2, "empty"), "repair-foreign": (2, "foreign")}
 CASES.update({case: (147, 149, 150) for case in REPAIRS})
+SHARED = {"repair-all": (3, False), "repair-over": (2, False), "repair-wait": (3, True)}
+CASES.update({case: (147, 149, 150, 151) for case in SHARED})
+
+
+def shared_repair(policy, budget, missing_end):
+    if any(fn is None for fn in (policy.packet_gaps, policy.repair_plan,
+                                 policy.repair_packets, policy.fold_packets)):
+        raise ValueError("需要 LAB-147、149、150、151")
+    archive = packets(REQUESTS, "ok")
+    damaged = tuple(p for p in archive if p.kind == "done" and
+                    not (missing_end and p.key == REQUESTS[1].key))
+    keys = tuple(c.key for c in REQUESTS)
+    gaps = {k: policy.packet_gaps(tuple(p for p in damaged if p.key == k)) for k in reversed(keys)}
+    plan_rows = policy.repair_plan(keys, gaps.copy(), budget)
+    if plan_rows is None:
+        return ("archive_reads=0 tool_retries=0", "stopped")
+    if missing_end or budget < 3 or plan_rows != ((keys[0], 2), (keys[1], 1)):
+        raise ValueError("整批补包计划未通过校验")
+    restored, reads = [], []
+    for key, quota in plan_rows:
+        def fetch(request_key, start, end):
+            if request_key != key or (start, end) != (0, quota) or key in reads:
+                raise ValueError("档案请求与本次分配不符")
+            reads.append(key)
+            return tuple(p for p in archive if p.key == key and start <= p.seq < end)
+
+        items = policy.repair_packets(key, gaps[key], quota, fetch)
+        if items is None:
+            return (f"archive_reads={len(reads)} tool_retries=0", "stopped")
+        expected = tuple(sorted({p for p in archive if p.key == key and p.kind == "data"},
+                                key=lambda p: p.seq))
+        if key not in reads or items != expected:
+            raise ValueError("补包与归档内容不一致")
+        restored.extend(items)
+    results = answers(policy, REQUESTS, damaged + tuple(restored))
+    return (f"archive_reads={len(reads)} tool_retries=0", *(f"{a.call.key}={a.value}" for a in results))
 
 
 def repair(policy, budget, mode):
@@ -227,6 +263,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in SHARED:
+        return shared_repair(policy, *SHARED[case])
     if case in REPAIRS:
         return repair(policy, *REPAIRS[case])
     if case in GAPS or case == "gaps-replay":

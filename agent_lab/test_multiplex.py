@@ -7,6 +7,31 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_shared_budget_blocks_all_archive_reads(self):
+        for case, disk in (("repair-over", ((0, 1),)), ("repair-wait", None)):
+            policy = Policies(packet_gaps=Mock(side_effect=[disk, ((0, 2),)]),
+                              repair_plan=Mock(return_value=None), repair_packets=Mock(), fold_packets=Mock())
+            self.assertEqual(play(policy, case), ("archive_reads=0 tool_retries=0", "stopped"))
+            policy.repair_plan.assert_called_once_with(("logs-1", "disk-2"),
+                                                       {"disk-2": disk, "logs-1": ((0, 2),)},
+                                                       2 if case == "repair-over" else 3)
+            policy.repair_packets.assert_not_called()
+            policy.fold_packets.assert_not_called()
+
+    def test_both_archives_receive_separate_quotas(self):
+        def scripted(key, spans, quota, fetch):
+            self.assertEqual(spans, ((0, quota),))
+            return fetch(key, 0, quota)[:quota]
+
+        items = (Answer(REQUESTS[0], "no space", None), Answer(REQUESTS[1], "100%", None))
+        policy = Policies(packet_gaps=Mock(side_effect=[((0, 1),), ((0, 2),)]),
+                          repair_plan=Mock(return_value=(("logs-1", 2), ("disk-2", 1))),
+                          repair_packets=scripted, fold_packets=Mock(return_value=items))
+        self.assertEqual(play(policy, "repair-all"),
+                         ("archive_reads=2 tool_retries=0", "logs-1=no space", "disk-2=100%"))
+        archive = packets(REQUESTS, "ok")
+        self.assertEqual(policy.fold_packets.call_args.args[1], tuple(archive[i] for i in (1, 3, 0, 4, 2)))
+
     def test_two_missing_packets_rejoin_existing_disk_result(self):
         def scripted(key, spans, budget, fetch):
             self.assertEqual((key, spans, budget), ("logs-1", ((0, 2),), 2))
