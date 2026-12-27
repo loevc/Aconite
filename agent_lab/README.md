@@ -116,6 +116,7 @@
 | 99 | [选择可完成的诊断目标](lab99_target.py) | 规则优先级和整条路径的预算 |
 | 100 | [接管诊断 Agent 主循环](lab100_orchestrate.py) | 规划、调用、失败重算与证据报告 |
 | 101 | [严格解析日志工具参数](lab101_arguments.py) | 必填项、默认值和类型边界 |
+| 102 | [限定工单可读时间范围](lab102_scope.py) | 半开区间与行数上限 |
 
 ## 故障演练
 
@@ -383,8 +384,15 @@
 | args-default | 101 | 合法请求默认读取两条日志 |
 | args-bool | 101 | 布尔值不能充当条数 |
 | args-extra | 101 | 拒绝模型自行附带的用户身份 |
+| scope-clipped | 101、102 | 最近五分钟只准读 [7,10) |
+| scope-exact | 101、102 | 最近三分钟全部可读 |
+| scope-service | 101、102 | 请求 worker，授权只覆盖 api |
+| scope-empty | 101、102 | 两个区间相邻，没有交集 |
+| scope-cap | 101、102 | 授权同时缩短结束时间并将行数限制为三 |
 
 ### 带参数的日志工具
+
+单练 `python -m agent_lab 102`，再比较 `python -m agent_lab practice scope-clipped` 与 scope-exact。两次实际范围相同，只有前者丢失了用户想看的部分时间。scope-service 和 scope-empty 都会停止查询，scope-cap 同时收窄时间和单页条数。
 
 单练 `python -m agent_lab 101`，对照 `python -m agent_lab practice args-default`、args-bool 和 args-extra。场景从已解析的参数对象开始，固定调用日志工具。参数通过校验后仍要检查工单权限。本章只使用内存中的模拟日志。
 

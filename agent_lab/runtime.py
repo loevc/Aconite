@@ -122,6 +122,7 @@ class Policies:
     target: Callable | None = None
     orchestrate: Callable | None = None
     arguments: Callable | None = None
+    scope: Callable | None = None
 
 
 class SelectionStopped(Exception):
