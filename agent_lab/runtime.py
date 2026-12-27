@@ -195,6 +195,7 @@ class Policies:
     schema_drift: Callable | None = None
     screen_calls: Callable | None = None
     refresh_turn: Callable | None = None
+    guarded_read: Callable | None = None
 
 
 class SelectionStopped(Exception):
