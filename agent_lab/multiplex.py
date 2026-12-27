@@ -56,6 +56,36 @@ TURNS = {"multi-ok": (PARTS, 3, "ok"), "multi-partial": (PARTS, 3, "timeout"),
          "multi-cut": (PARTS[:-1], 3, "ok"), "multi-denied": (FOREIGN, 3, "ok"),
          "multi-gap": (PARTS, 3, "gap"), "multi-conflict": (PARTS, 3, "conflict")}
 CASES.update({case: (145, 146, 147, 148) for case in TURNS})
+GAPS = {"gaps-one": "gap", "gaps-full": "ok", "gaps-sparse": "sparse", "gaps-open": "open"}
+CASES.update({case: (149,) for case in GAPS})
+CASES["gaps-replay"] = (147, 149)
+
+
+def inspect_gaps(policy, case):
+    if policy.packet_gaps is None:
+        raise ValueError("需要 LAB-149")
+    mode = GAPS.get(case, "gap")
+    key = REQUESTS[0].key
+    stream = tuple(p for p in packets(REQUESTS, mode) if p.key == key)
+    if mode == "sparse":
+        stream = (Packet(key, 10**9, "done"), Packet(key, 3, "data", "x"))
+    elif mode == "open":
+        stream = stream[:1]
+    spans = policy.packet_gaps(stream)
+    if spans is None:
+        return ("waiting for terminal packet",)
+    if (not isinstance(spans, tuple) or any(not isinstance(s, tuple) or len(s) != 2 or
+            any(type(i) is not int for i in s) or not 0 <= s[0] < s[1] for s in spans)):
+        raise ValueError("需要缺包区间元组")
+    line = "missing=" + (",".join(f"[{a},{b})" for a, b in spans) or "none")
+    if case != "gaps-replay":
+        return (line,)
+    if spans != ((1, 2),):
+        raise ValueError("请先准确定位缺包")
+    archive = packets(REQUESTS, "ok")
+    restored = tuple(p for p in archive if p.key == key and p.seq == spans[0][0])
+    items = answers(policy, REQUESTS, packets(REQUESTS, "gap") + restored)
+    return (line, f"restored={len(restored)} tool_retries=0", *(f"{a.call.key}={a.value}" for a in items))
 
 
 def turn(policy, parts, budget, mode):
@@ -161,6 +191,8 @@ def collect(policy, parts):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in GAPS or case == "gaps-replay":
+        return inspect_gaps(policy, case)
     if case in TURNS:
         return turn(policy, *TURNS[case])
     if case in FINISH:

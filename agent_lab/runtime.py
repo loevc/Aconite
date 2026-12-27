@@ -169,6 +169,7 @@ class Policies:
     preflight_calls: Callable | None = None
     fold_packets: Callable | None = None
     multi_turn: Callable | None = None
+    packet_gaps: Callable | None = None
 
 
 class SelectionStopped(Exception):

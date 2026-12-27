@@ -7,6 +7,27 @@ from .runtime import Policies
 
 
 class MultiplexTests(TestCase):
+    def test_missing_packet_is_replayed_from_archive(self):
+        items = (Answer(REQUESTS[0], "no space", None), Answer(REQUESTS[1], "100%", None))
+        policy = Policies(packet_gaps=Mock(return_value=((1, 2),)), fold_packets=Mock(return_value=items))
+        self.assertEqual(play(policy, "gaps-replay"),
+                         ("missing=[1,2)", "restored=1 tool_retries=0", "logs-1=no space", "disk-2=100%"))
+        gap = packets(REQUESTS, "gap")
+        policy.packet_gaps.assert_called_once_with((gap[0], gap[3]))
+        restored = policy.fold_packets.call_args.args[1]
+        self.assertEqual(restored[:-1], gap)
+        self.assertEqual(restored[-1], packets(REQUESTS, "ok")[4])
+
+    def test_open_and_sparse_streams(self):
+        hook = Mock(side_effect=[None, ((0, 3), (4, 10**9)), ()])
+        policy = Policies(packet_gaps=hook, fold_packets=Mock())
+        self.assertEqual(play(policy, "gaps-open"), ("waiting for terminal packet",))
+        self.assertEqual(play(policy, "gaps-sparse"), ("missing=[0,3),[4,1000000000)",))
+        self.assertEqual(len(hook.call_args.args[0]), 2)
+        with self.assertRaises(ValueError):
+            play(policy, "gaps-replay")
+        policy.fold_packets.assert_not_called()
+
     def test_denied_plan_never_reaches_dispatch(self):
         def denied(prepare, dispatch, settle, resume):
             with self.assertRaises(ValueError):
