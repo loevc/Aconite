@@ -31,6 +31,17 @@ PLANS = {
 CASES = {case: (219,) for case in PLANS}
 CASES["quota-demo"] = ()
 
+Waves = tuple[tuple[Choice, ...], ...]
+Paths = dict[int, tuple[str, ...]]
+TOP = Choice("top", (("d", 1),))
+WAVES = {
+    "reach-gap": ((SKIP, COPY),),
+    "reach-required": ((COPY,),),
+    "reach-blocked": ((COPY,), (SPLIT,)),
+    "reach-mixed": ((SKIP, COPY, SPLIT), (SKIP, TOP)),
+}
+CASES.update({case: (219, 220) for case in WAVES})
+
 
 def reserve(policy, space, choice):
     if policy.reserve_write is None:
@@ -38,7 +49,16 @@ def reserve(policy, space, choice):
     return policy.reserve_write(SCOPE, space, choice)
 
 
+def paths(policy: Policies, waves: Waves) -> Paths:
+    if policy.reachable_counts is None:
+        raise ValueError("需要 LAB-220")
+    return policy.reachable_counts(START, waves, lambda state, choice: reserve(policy, state, choice))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in WAVES:
+        results = paths(policy, WAVES[case])
+        return tuple(f"full={k} path={'/'.join(path)}" for k, path in sorted(results.items())) or ("infeasible",)
     if case == "quota-demo":
         return (f"volumes={SCOPE}", f"start={START}", f"choose one: {COPY} or {SKIP}")
     result = reserve(policy, *PLANS[case])
