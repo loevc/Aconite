@@ -222,6 +222,7 @@ class Policies:
     verify_disk: Callable | None = None
     disk_agent: Callable | None = None
     prior_disk: Callable | None = None
+    used_range: Callable | None = None
 
 
 class SelectionStopped(Exception):
