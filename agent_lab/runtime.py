@@ -129,6 +129,7 @@ class Policies:
     distribute: Callable | None = None
     satisfied: Callable | None = None
     discrepancies: Callable | None = None
+    expose: Callable | None = None
 
 
 class SelectionStopped(Exception):

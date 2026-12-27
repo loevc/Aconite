@@ -123,6 +123,7 @@
 | 106 | [把共享日志分回各个请求](lab106_distribute.py) | 独立过滤和条数限制 |
 | 107 | [判断何时可以停止共享读取](lab107_satisfied.py) | 倒序游标和提前结束 |
 | 108 | [比较共享与逐单查询结果](lab108_discrepancies.py) | 差异定位与顺序回归 |
+| 109 | [按需展示日志字段](lab109_expose.py) | 最小化投影与默认拒绝 |
 
 ## 故障演练
 
@@ -413,6 +414,13 @@
 | compare-equal | 105–108 | 一次共享读取与三次逐单读取一致 |
 | compare-drop | 105–108 | 模拟 old 漏掉唯一结果，暂停交付 |
 | compare-order | 105–108 | 模拟 new 两条结果颠倒，暂停交付 |
+| view-model | 109 | 模型只能看到服务名和事件码 |
+| view-operator | 109 | 运维视图额外需要时间 |
+| view-none | 109 | 全部字段都不允许展示，得到空对象 |
+
+### 日志脱敏与报告
+
+单练 `python -m agent_lab 109`，对比 `python -m agent_lab practice view-model`、view-operator 和 view-none。模型视图即使请求了备注和账号，也拿不到这些值。样本的服务名和事件码来自受控枚举，不能直接把这份字段清单照搬到自由文本日志。
 
 ### 批量日志读取
 
