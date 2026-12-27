@@ -32,6 +32,9 @@ CLOSED = {"a": Closure(3, True), "b": Closure(9, False), "c": Closure(5, False),
           "d": Closure(10, False), "e": Closure(7, True)}
 CUTOFFS = {"cohort-early": 5, "cohort-late": 10}
 CASES = {case: (94,) for case in CUTOFFS}
+SCORES = {"score-day2": 2, "score-day5": 5, "score-day10": 10}
+CUTOFFS.update(SCORES)
+CASES.update({case: (94, 95) for case in SCORES})
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
@@ -48,4 +51,18 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         closure = CLOSED.get(row.ticket)
         if closure is None or not row.at < closure.at <= cutoff:
             raise ValueError("预测或标签越过评测时间边界")
-    return (f"cutoff={cutoff}", "tickets=" + ",".join(r.ticket for r in rows))
+    trace = (f"cutoff={cutoff}", "tickets=" + ",".join(r.ticket for r in rows))
+    if case in SCORES:
+        if policy.brier is None:
+            raise ValueError("需要 LAB-95")
+        observations = tuple((r.probability, CLOSED[r.ticket].storage) for r in rows)
+        baseline = tuple((Fraction(1, 2), actual) for _, actual in observations)
+        for label, sample in (("agent", observations), ("baseline", baseline)):
+            score = policy.brier(sample)
+            if not sample and score is None:
+                trace += (f"{label}=unscored",)
+            elif sample and isinstance(score, Fraction) and 0 <= score <= 1:
+                trace += (f"{label}={score}",)
+            else:
+                raise ValueError("无效的 Brier 分数")
+    return trace

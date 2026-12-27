@@ -107,6 +107,7 @@
 | 92 | [决定是否购买下一条观察](lab92_worth.py) | 信息价值与预期净收益 |
 | 93 | [识别同一次采样的多次转发](lab93_origins.py) | 证据来源与重复计数 |
 | 94 | [选择已结案工单的首次预测](lab94_cohort.py) | 标签延迟与样本选择 |
+| 95 | [比较概率预测的平方误差](lab95_brier.py) | 二分类 Brier 分数与固定基线 |
 
 ## 故障演练
 
@@ -349,8 +350,13 @@
 | signal-opposite | 90、91、93 | 两次独立采样一正一负，后验回到 1/2 |
 | cohort-early | 94 | 第 5 天只有 a、c 可以评测 |
 | cohort-late | 94 | 第 10 天加入 b、d，仍排除 e、f |
+| score-day2 | 94、95 | 无标签，双方都无法评分 |
+| score-day5 | 94、95 | 两单的 Brier 分数为 1/25 |
+| score-day10 | 94、95 | 四单的分数变为 19/100，固定基线为 1/4 |
 
 ### 概率评测
+
+单练 `python -m agent_lab 95`，再比较 `python -m agent_lab practice score-day5` 和 score-day10。基线对同一组工单始终预测 1/2。两次运行的差异来自参与评测的工单变化，不能仅凭分数上升断言模型退化。试试 score-day2，观察没有结案标签时的输出。
 
 单练 `python -m agent_lab 94`，对照 `python -m agent_lab practice cohort-early` 和 cohort-late。阅读 [预测和结案表](calibration.py)，判断为什么工单 b 后来更准确的预测不能替代首次预测。e 的预测与结案同刻，f 仍未结案。时间单位为天，样本均为虚构。
 

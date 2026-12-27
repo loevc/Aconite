@@ -115,6 +115,7 @@ class Policies:
     worth: Callable | None = None
     origins: Callable | None = None
     cohort: Callable | None = None
+    brier: Callable | None = None
 
 
 class SelectionStopped(Exception):
