@@ -270,6 +270,7 @@ class Policies:
     replay_effect: Callable | None = None
     repair_sensitivity: Callable | None = None
     repair_allowance: Callable | None = None
+    delivery_plan: Callable | None = None
 
 
 class SelectionStopped(Exception):

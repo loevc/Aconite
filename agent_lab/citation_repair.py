@@ -88,42 +88,52 @@ def request_patch(messages, issues, scripted_reply):
     return scripted_reply(payload, feedback)
 
 
-def repair(policy, draft, budget, scripts, *, observe=None):
+@dataclass(frozen=True)
+class Revision:
+    trace: tuple[str, ...]
+    accepted: tuple[Citation, ...] | None
+    used: int
+
+
+def run_repair(policy, messages, draft, budget, scripts):
     if policy.repair_action is None:
         raise ValueError("需要 LAB-245")
     previous = None
     lines = []
     used = 0
     for _ in range(budget + 2):
-        issues = inspect_draft(policy, STATUS_ONLY, draft)
+        issues = inspect_draft(policy, messages, draft)
         action = policy.repair_action(previous, issues, budget - used)
         lines.append(f"requests={used} issues={len(issues)} action={action}")
         if action == "publish":
-            accepted = policy.verify_digest(STATUS_ONLY, draft)
+            accepted = policy.verify_digest(messages, draft)
             if issues or accepted is None:
                 raise ValueError("最终核验未通过")
-            if observe is not None:
-                observe(True, used)
-            return (*lines, *(f"{c.key} {c.quote if c.state == 'ok' else c.state}" for c in accepted))
+            return Revision(tuple(lines), accepted, used)
         if action == "fallback":
-            if observe is not None:
-                observe(False, used)
-            return (*lines, *fallback(STATUS_ONLY))
+            return Revision(tuple(lines), None, used)
         if action == "strip" and issues == (Issue(None, "foreign"),):
             patch = ()
         elif action == "retry" and used < budget and used < len(scripts):
             response = scripts[used]
-            patch = request_patch(STATUS_ONLY, issues, lambda payload, feedback: response)
+            patch = request_patch(messages, issues, lambda payload, feedback: response)
             used += 1
         else:
             raise ValueError("修订动作非法、预算不足或脚本耗尽")
-        candidate = revise(policy, STATUS_ONLY, draft, issues, patch)
+        candidate = revise(policy, messages, draft, issues, patch)
         if candidate is None:
-            if observe is not None:
-                observe(False, used)
-            return (*lines, f"requests={used} patch-rejected", *fallback(STATUS_ONLY))
+            return Revision((*lines, f"requests={used} patch-rejected"), None, used)
         draft, previous = candidate, issues
     raise ValueError("纠错循环未终止")
+
+
+def repair(policy, draft, budget, scripts, *, observe=None):
+    result = run_repair(policy, STATUS_ONLY, draft, budget, scripts)
+    if observe is not None:
+        observe(result.accepted is not None, result.used)
+    if result.accepted is None:
+        return (*result.trace, *fallback(STATUS_ONLY))
+    return (*result.trace, *(f"{c.key} {c.quote if c.state == 'ok' else c.state}" for c in result.accepted))
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:

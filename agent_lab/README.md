@@ -6,7 +6,13 @@
 
 ## 每次有 20 分钟时
 
-想按主题挑题，先看 [学习导航](GUIDE.md)。第 100 题的 `python -m agent_lab practice ticket-demo` 可以直接对比两份故障工单。第 200 题的 `python -m agent_lab practice disk-agent-demo` 可以体验一次回滚后的问答，详见 [综合实验单](CAPSTONE.md)。两份演示都无需补题。
+想按主题挑题，先看 [学习导航](GUIDE.md)。下面三个演示都无需补题，后两个配有[综合实验单](CAPSTONE.md)。
+
+| 题号 | 运行命令 | 观察重点 |
+| --- | --- | --- |
+| 100 | `python -m agent_lab practice ticket-demo` | 对比两份故障工单 |
+| 200 | `python -m agent_lab practice disk-agent-demo` | 回滚后的磁盘问答 |
+| 250 | `python -m agent_lab practice answer-demo` | 撤销日志权限对最终答复的影响 |
 
 隔一段时间回来，运行 `python -m agent_lab progress` 汇总全部单题，或用 `python -m agent_lab progress audit` 只看审计场景涉及的题目，含可选策略。命令逐题导入模块并执行公开验收，不运行演练或保存进度。统计反映当前代码，出现未通过时返回非零，只有待补全时仍可正常查看。单题与 next 的待补全退出码仍为 1。
 
@@ -268,6 +274,7 @@
 | 247 | [按工单衡量纠错效果](lab247_replay_effect.py) | 等权平均、调用成本和精确分数 |
 | 248 | [检查收益是否依赖个别工单](lab248_repair_sensitivity.py) | 留一分析、成本折算和并列最坏情况 |
 | 249 | [为单次回答分配纠错额度](lab249_repair_allowance.py) | 离线建议、点数预算与响应时限 |
+| 250 | [综合演练 · 交付最后一条回答](lab250_delivery_plan.py) | 权限收缩、覆盖率与引用降级 |
 
 ## 故障演练
 
@@ -1178,11 +1185,23 @@
 | allowance-short | 246–249 | 少一毫秒，无法完成第二次修订 |
 | allowance-low | 246–249 | 点数不足，只能本地作答 |
 | allowance-stop | 246–249 | 连最终答复都来不及 |
+| answer-demo | 无 | 对比两份预录的交付计划 |
+| answer-complete | 237–250 | 两次纠错后交付两条引用 |
+| answer-fallback | 237–250 | 只修订一次，改用可见原文 |
+| answer-revoke | 237–250 | 引用已通过，但交付前撤销日志 |
+| answer-local | 237–250 | 无修订额度，且日志权限被撤销 |
+| answer-small | 237–250 | 窗口不足，保留日志省略状态 |
+| answer-conflict | 237–250 | 冲突记录只显示状态 |
+| answer-none | 237–250 | 交付前撤销所有权限 |
+| answer-deadline | 237–250 | 最终答复时间不足，不再请求修订 |
 
 ### 把评测建议用于一次回答
 
 运行 `python -m agent_lab practice allowance-demo`。在这组实验中，评测样本只决定
 是否开放第二次修订。运行时独立检查本次剩余时间和点数。所有数值均为教学设定。
+
+第 250 题可以直接单练。先运行 `python -m agent_lab practice answer-demo`，
+再看[综合实验单](CAPSTONE.md#第-250-题)。完整联调需要 237–250。
 
 ### 额外一次纠错值得吗
 
