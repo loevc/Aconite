@@ -3,10 +3,39 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .shared_outages import Forecast, PROFILES, ROUTES, play
+from .shared_outages import Forecast, MENUS, PROFILES, ROUTES, play
 
 
 class SharedOutageTests(unittest.TestCase):
+    def test_fixed_schedules_reserve_full_timeout(self):
+        durations = {r.name: r.slowest for r in ROUTES}
+        for menu in MENUS:
+            end = 110
+            for slot in menu:
+                self.assertGreaterEqual(slot.start, end)
+                end = slot.start + durations[slot.name]
+            self.assertLessEqual(end, 130)
+
+    def test_both_forecasts_and_full_bill_reach_choice(self):
+        choose = Mock(return_value=None)
+        left = Forecast(Fraction(1), Fraction(2))
+        right = Forecast(Fraction(4, 5), Fraction(2))
+        policy = Policies(launch_window=Mock(return_value=(110, 130)),
+                          chain_forecast=Mock(side_effect=[left, right] * len(MENUS)),
+                          robust_choice=choose)
+        self.assertEqual(play(policy, "robust-both"), ("no qualifying plan",))
+        options, budget, floor = choose.call_args.args
+        self.assertEqual((budget, floor), (3, Fraction(9, 10)))
+        self.assertEqual(options[-1].forecasts, (left, right))
+        self.assertEqual(options[-1].bill, 6)
+
+    def test_closed_windows_skip_forecasts(self):
+        policy = Policies(launch_window=Mock(return_value=None), chain_forecast=Mock(),
+                          robust_choice=Mock(return_value=None))
+        play(policy, "robust-split")
+        policy.chain_forecast.assert_not_called()
+        policy.robust_choice.assert_called_once_with((), 3, Fraction(9, 10))
+
     def test_chain_uses_the_requested_profile(self):
         def inspect(names, costs, lookup):
             self.assertEqual(names, ("mirror", "relay"))

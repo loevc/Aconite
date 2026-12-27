@@ -206,6 +206,7 @@ class Policies:
     timed_report: Callable | None = None
     after_timeout: Callable | None = None
     chain_forecast: Callable | None = None
+    robust_choice: Callable | None = None
 
 
 class SelectionStopped(Exception):

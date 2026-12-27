@@ -200,6 +200,7 @@
 | 183 | [按时生成观测报告](lab183_timed_report.py) | 初判、超时切换、合并证据与复判 |
 | 184 | [超时后的成功率](lab184_after_timeout.py) | 联合观测与条件概率 |
 | 185 | [评估备用调用链](lab185_chain_forecast.py) | 可达分支、成功概率与期望费用 |
+| 186 | [跨故障分布选择计划](lab186_robust_choice.py) | 成功率下限、最坏期望费用和预算 |
 
 ## 故障演练
 
@@ -771,6 +772,11 @@
 | chain-shared | 184–185 | 同一顺序，成功率 9/10，期望费用 33/10 |
 | chain-cheap | 184–185 | shared 中 mirror → relay，成功率 4/5，期望费用 2 |
 | chain-reverse | 184–185 | shared 中 relay → mirror，成功率 4/5，期望费用 11/5 |
+| robust-split | 181、184–186 | 仅看 split，3 点预算要求 90%，选择 mirror → relay |
+| robust-both | 181、184–186 | 同样要求覆盖两组，选择 direct |
+| robust-cheap | 181、184–186 | 两组均要求 80%，选择 relay |
+| robust-perfect | 181、184–186 | 两组均要求 100%，6 点也无解 |
+| robust-tight | 181、184–186 | 两组均要求 90%，2 点无解 |
 
 ### 备用工具也依赖同一网关
 
@@ -783,6 +789,11 @@ x4 表示同样的情况出现四次。两组的 direct、relay、mirror 单独�
 列出十次请求中每个工具实际启动的次数。split 中第三个工具根本不会启动，
 shared 中第三个工具会启动却帮不上忙。再对照 chain-cheap 和 chain-reverse，
 观察两项工具交换顺序后平均费用如何变化。
+
+186 只比较 [六份预排日程](shared_outages.py) 中满足 181 启动窗口的候选，
+每份都按同一个顺序应对所有故障分布。联练无需完成 182 和 183。
+对照 `python -m agent_lab practice robust-split` 与 robust-both。
+两次预算、时间、目标都相同，试着指出是哪一组的哪几条记录改变了决策。
 
 ### 报告发出前的最后一次补查
 
