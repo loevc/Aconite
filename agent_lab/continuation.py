@@ -30,6 +30,25 @@ LOGS = {"cursor-open": (KNOWN, (BIND,)), "cursor-empty": (KNOWN, (BIND, EMPTY)),
         "cursor-bad": (KNOWN, (BIND, PARTIAL))}
 CASES = {case: (165,) for case in LOGS}
 CASES["cursor-demo"] = ()
+BOUND = Entry("r1", "bind", frozenset({"host-match"}))
+MAIL = {"mail-wait": (PARTIAL,), "mail-bound": (BOUND, PARTIAL, BOUND),
+        "mail-empty": (EMPTY, EMPTY), "mail-conflict": (EMPTY, BOUND)}
+CASES.update({case: (165, 166) for case in MAIL})
+
+
+def reconcile(policy, cursor, mail):
+    if policy.reconcile_probe is None:
+        raise ValueError("需要 LAB-166")
+    receipt = policy.reconcile_probe(cursor.pending, mail)
+    if receipt is None:
+        return cursor
+    if not isinstance(receipt, Entry) or receipt not in mail or cursor.pending is None:
+        raise ValueError("无法确认回执来源")
+    initial, entries = LOGS["cursor-open"]
+    updated = policy.replay_probes(initial, TOOLS, 4, (*entries, receipt))
+    if not isinstance(updated, Cursor) or updated.pending is not None or updated.balance != cursor.balance:
+        raise ValueError("回执必须结束在途请求且不重复扣费")
+    return updated
 
 
 def restore(policy, case):
@@ -46,6 +65,9 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
     if case == "cursor-demo":
         return ("预算 4 点，bind 调用费用 1 点。", "现场 A 只记录了发起调用 r1。",
                 "现场 B 还收到 r1 的回执，未取得任何新证据。")
-    cursor = restore(policy, case)
+    if case in MAIL:
+        cursor = reconcile(policy, restore(policy, "cursor-open"), MAIL[case])
+    else:
+        cursor = restore(policy, case)
     return (f"balance={cursor.balance} pending={cursor.pending.ticket if cursor.pending else '-'}",
             "spent=" + ",".join(sorted(cursor.spent_tools)), "known=" + ",".join(sorted(cursor.known)))

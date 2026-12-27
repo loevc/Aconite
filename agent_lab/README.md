@@ -180,6 +180,7 @@
 | 163 | [选择补查工具组合](lab163_cover_path.py) | 联合报价与整条路径的可行性 |
 | 164 | [按实际返回重新规划](lab164_recheck_loop.py) | 部分成功、空结果与替代路径 |
 | 165 | [重放补查日志](lab165_replay_probes.py) | 发起即扣费、空回执与在途状态 |
+| 166 | [核对在途补查回执](lab166_reconcile_probe.py) | 乱序、重复与矛盾终态 |
 
 ## 故障演练
 
@@ -668,10 +669,16 @@
 | cursor-empty | 165 | 剩余 3 点，r1 已完成但无新证据 |
 | cursor-partial | 165 | 联合快照只返回日志，剩余 1 点 |
 | cursor-bad | 165 | 回执编号与发起记录不符，拒绝恢复 |
+| mail-wait | 165、166 | 只有其他请求的回执，继续等待 r1 |
+| mail-bound | 165、166 | 收到两份相同的主机确认，只追加一次 |
+| mail-empty | 165、166 | 空结果重投两次，结束等待，不再扣款 |
+| mail-conflict | 165、166 | 同一请求既返回空结果又确认主机，拒绝恢复 |
 
 ### 中断后继续补查
 
 先运行 `python -m agent_lab practice cursor-demo`。单练 `python -m agent_lab 165` 后对比 cursor-open 与 cursor-empty。两者余额和证据相同，能否马上补查取决于请求是否已完成。cursor-bad 预期退出码为 1。使用预录内存事件，不连接真实任务队列。
+
+单练 `python -m agent_lab 166`，再运行 `python -m agent_lab practice mail-bound`。对照 mail-wait 与 mail-empty，观察 pending 和 known。mail-conflict 预期报错退出，不能自动挑选一份回执。
 
 ### 更正后如何补查
 

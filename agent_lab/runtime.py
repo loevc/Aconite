@@ -186,6 +186,7 @@ class Policies:
     cover_path: Callable | None = None
     recheck_loop: Callable | None = None
     replay_probes: Callable | None = None
+    reconcile_probe: Callable | None = None
 
 
 class SelectionStopped(Exception):
