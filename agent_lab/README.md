@@ -176,6 +176,7 @@
 | 159 | [证据更正后重算结论](lab159_derive_claims.py) | 多条依据、联合前提与循环依赖 |
 | 160 | [列出所有最小支持集](lab160_minimal_supports.py) | 寻找替代证据并剪枝 |
 | 161 | [生成追问更正记录](lab161_revise_claims.py) | 保留、更新引用、撤回与新增 |
+| 162 | [重算补查缺项](lab162_residual_needs.py) | 可替代路径与冗余缺项 |
 
 ## 故障演练
 
@@ -647,6 +648,15 @@
 | follow-recite | 159–161 | 原磁盘证据失效，磁盘事实和假设改用备用证据 |
 | follow-withdraw | 159–161 | 备用主机未确认，撤回两条判断并保留日志事实 |
 | follow-restore | 159–161 | 之后确认备用主机，重新加入磁盘事实和假设 |
+| needs-demo | 无 | 查看撤回后的两条候选路径 |
+| needs-both | 162 | 取得 disk-4 或 host-match 任一项即可 |
+| needs-only | 162 | 无法确认主机，只能重新读取磁盘 |
+| needs-none | 162 | 两条路径均不可用 |
+| needs-met | 162 | 已有主机绑定，无需补查 |
+
+### 更正后如何补查
+
+运行 `python -m agent_lab practice needs-demo`。同一工单已撤回 disk-2，新读数使用独立编号 disk-4。两条路径都只支持“空间不足可能与故障有关”这一假设。单练 `python -m agent_lab 162`，对照 needs-none 和 needs-met，区分无路可走和已经满足。
 
 ### 证据更正后的追问
 

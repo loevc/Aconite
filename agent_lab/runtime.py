@@ -182,6 +182,7 @@ class Policies:
     derive_claims: Callable | None = None
     minimal_supports: Callable | None = None
     revise_claims: Callable | None = None
+    residual_needs: Callable | None = None
 
 
 class SelectionStopped(Exception):
