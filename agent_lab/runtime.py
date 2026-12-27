@@ -149,6 +149,7 @@ class Policies:
     retry_batch: Callable | None = None
     reuse_reads: Callable | None = None
     fill_reads: Callable | None = None
+    disk_pair: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -143,6 +143,7 @@
 | 126 | [预算内重读整批](lab126_retry_batch.py) | 失败扣费与终止条件 |
 | 127 | [复用目标版本读数](lab127_reuse_reads.py) | 去重与同版本冲突 |
 | 128 | [补齐缺项并复核版本](lab128_fill_reads.py) | 调用顺序与交付前检查 |
+| 129 | [核对前后两次磁盘读数](lab129_disk_pair.py) | 引用行号、版本与百分数格式 |
 
 ## 故障演练
 
@@ -491,6 +492,16 @@
 | fill-tight | 125、127、128 | 剩余两点补读 status、logs，复用 disk |
 | fill-short | 125、127、128 | 剩余一点不够补齐，零次补读 |
 | fill-moved | 125、127、128 | 补读完成后修订号又变，放弃提交 |
+| pair-demo | 无 | 两份草稿引用同一组磁盘读数，判断单位是否正确 |
+| pair-valid | 129 | 第 3 和第 6 行分别为 20% 和 35% |
+| pair-swapped | 129 | 两个版本引用顺序颠倒 |
+| pair-logs | 129 | 前一次引用误指日志 |
+
+### 对比报告的数值核验
+
+直接运行 `python -m agent_lab practice pair-demo`。先读两份草稿，想想两条引用都正确是否足够。这里复用 [诊断现场](consistency.py) 中的两轮完整读数，每轮内部一致，两轮按采集时间排列。
+
+单练 `python -m agent_lab 129`。运行 `python -m agent_lab practice pair-valid`，再与 pair-swapped、pair-logs 对照。版本号在重启后从 8 变为 7。
 
 ### 诊断期间现场发生变化
 
