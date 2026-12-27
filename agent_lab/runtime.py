@@ -158,6 +158,7 @@ class Policies:
     transitions: Callable | None = None
     order_probe: Callable | None = None
     fingerprint: Callable | None = None
+    shrink_trace: Callable | None = None
 
 
 class SelectionStopped(Exception):

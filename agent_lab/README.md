@@ -152,6 +152,7 @@
 | 135 | [定位每个样本的回归](lab135_transitions.py) | 按标注对齐新旧错误码 |
 | 136 | [检查审核结果是否依赖排列](lab136_order_probe.py) | 完整遍历测试组合与定位差异 |
 | 137 | [确定失败复现目标](lab137_fingerprint.py) | 首次失败的事件、期望值与实际值 |
+| 138 | [逐项缩减失败轨迹](lab138_shrink_trace.py) | 保留事件顺序并反复尝试删除 |
 
 ## 故障演练
 
@@ -528,12 +529,17 @@
 | trace-warm | 137 | 缓存已有结果，e 错误通过 |
 | trace-cold | 137 | 单独执行 e，正确拒绝 |
 | trace-delayed | 137 | 延迟写入同样使 e 错误通过 |
+| shrink-warm | 137、138 | 从左到右删除，保留 b、c、e |
+| shrink-direct | 137、138 | 没有延迟写入，保留 a、e |
+| shrink-cold | 137、138 | 原轨迹通过，不启动缩减 |
 
 ### 缩减失败轨迹
 
 直接运行 `python -m agent_lab practice trace-demo`。这次用 [故障缓存](trace_debug.py) 模拟上组练习中的漏检。每次回放从空缓存开始。a 审核正确草稿并缓存结果，b 暂存同一份结果，c 将暂存内容写入缓存，d 审核另一份草稿，e 审核引用颠倒的草稿。未命中时用预录的正确审核码模拟审核器。
 
 单练 `python -m agent_lab 137`，再用 `python -m agent_lab practice trace-warm` 对比 trace-cold 和 trace-delayed。保留事件编号，观察 e 在前置事件变化时能否稳定复现。
+
+单练 `python -m agent_lab 138`。用 `python -m agent_lab practice shrink-warm` 与 shrink-direct 比较。replays 包含首次回放，同一次练习内相同编号序列只回放一次。每次都重新建立审核缓存，避免上个候选污染下个候选。
 
 ### 给报告审核器做回归评测
 

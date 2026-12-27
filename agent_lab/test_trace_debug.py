@@ -6,6 +6,32 @@ from .trace_debug import TRACE, Check, play, replay
 
 
 class TraceDebugTests(TestCase):
+    def test_reducer_replays_only_unique_subsequences(self):
+        failure = Check("e", "refs", "ok")
+
+        def scripted(keys, test):
+            self.assertEqual(keys, tuple("abcde"))
+            self.assertTrue(test(tuple("bce")))
+            self.assertTrue(test(tuple("bce")))
+            self.assertFalse(test(("e",)))
+            return tuple("bce")
+
+        policy = Policies(fingerprint=Mock(side_effect=[failure, failure, None]), shrink_trace=scripted)
+        self.assertEqual(play(policy, "shrink-warm"), ("keep=b,c,e", "replays=3"))
+        policy.fingerprint.assert_any_call((failure,))
+
+    def test_no_failure_needs_no_reduction(self):
+        policy = Policies(fingerprint=Mock(return_value=None), shrink_trace=Mock())
+        self.assertEqual(play(policy, "shrink-cold"), ("pass",))
+        policy.shrink_trace.assert_not_called()
+
+    def test_reordered_or_different_failure_is_rejected(self):
+        for bad in (("e", "a"), ("a", "a"), ("d",)):
+            policy = Policies(fingerprint=Mock(side_effect=[Check("e", "refs", "ok"), Check("d", "amount", "ok")]),
+                              shrink_trace=Mock(return_value=bad))
+            with self.assertRaises(ValueError):
+                play(policy, "shrink-warm")
+
     def test_warm_and_cold_are_isolated(self):
         self.assertEqual(replay(TRACE)[-1], Check("e", "refs", "ok"))
         self.assertEqual(replay(TRACE[-1:]), (Check("e", "refs", "refs"),))

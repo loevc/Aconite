@@ -29,6 +29,8 @@ TRACE = (Step("a", "review", GOOD, "ok"), Step("b", "queue", GOOD, "ok"),
 SCENES = {"trace-warm": TRACE, "trace-cold": TRACE[-1:], "trace-delayed": TRACE[1:]}
 CASES = {case: (137,) for case in SCENES}
 CASES["trace-demo"] = ()
+GREEDY = {"shrink-warm": TRACE, "shrink-cold": TRACE[-1:], "shrink-direct": (TRACE[0], *TRACE[3:])}
+CASES.update({case: (137, 138) for case in GREEDY})
 
 
 def replay(steps):
@@ -48,7 +50,32 @@ def replay(steps):
     return tuple(checks)
 
 
+def reduce_trace(policy, steps, reducer):
+    if policy.fingerprint is None or reducer is None:
+        raise ValueError("请补齐失败判定和轨迹缩减策略")
+    keys = tuple(step.key for step in steps)
+    trials = {}
+
+    def test(candidate):
+        if not isinstance(candidate, tuple) or tuple(k for k in keys if k in candidate) != candidate:
+            raise ValueError("只能保留原轨迹的有序子序列")
+        if candidate not in trials:
+            subset = tuple(step for step in steps if step.key in candidate)
+            trials[candidate] = policy.fingerprint(replay(subset))
+        return trials[candidate]
+
+    target = test(keys)
+    if target is None:
+        return ("pass",)
+    result = reducer(keys, lambda candidate: test(candidate) == target)
+    if test(result) != target:
+        raise ValueError("缩减结果未复现原始失败")
+    return ("keep=" + ",".join(result), f"replays={len(trials)}")
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in GREEDY:
+        return reduce_trace(policy, GREEDY[case], policy.shrink_trace)
     if case == "trace-demo":
         return tuple(f"{mode} {r.key} expected={r.expected} actual={r.actual}"
                      for mode, steps in SCENES.items() for r in replay(steps))
