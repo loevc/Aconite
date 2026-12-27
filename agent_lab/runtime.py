@@ -239,6 +239,7 @@ class Policies:
     risk_inventory: Callable | None = None
     count_claim: Callable | None = None
     audit_proof: Callable | None = None
+    reserve_write: Callable | None = None
 
 
 class SelectionStopped(Exception):
