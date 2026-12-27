@@ -241,6 +241,7 @@ class Policies:
     audit_proof: Callable | None = None
     reserve_write: Callable | None = None
     reachable_counts: Callable | None = None
+    explain_counts: Callable | None = None
 
 
 class SelectionStopped(Exception):

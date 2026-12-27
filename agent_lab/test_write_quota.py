@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .write_quota import COPY, SCOPE, START, WAVES, Space, play
+from .write_quota import COPY, SCOPE, SKIP, START, WAVES, Finding, Space, play
 
 
 class QuotaTests(unittest.TestCase):
@@ -30,3 +30,29 @@ class QuotaTests(unittest.TestCase):
 
     def test_no_complete_path(self):
         self.assertEqual(play(Policies(reachable_counts=Mock(return_value={})), "reach-blocked"), ("infeasible",))
+
+    def test_witnesses_replay_independently(self):
+        reserve = Mock(side_effect=[Space((0, 0, 3, 3), 0), START])
+        policy = Policies(reserve_write=reserve, reachable_counts=Mock(return_value={2: ("copy",), 0: ("skip",)}),
+                          explain_counts=Mock(return_value=Finding("unknown", 2, 0)))
+        self.assertEqual(play(policy, "sparse-any"),
+                         ("至少写满 1 个卷？无法确定", "支持 2 个卷：copy", "反驳 0 个卷：skip"))
+        self.assertEqual([call.args for call in reserve.call_args_list], [(SCOPE, START, COPY), (SCOPE, START, SKIP)])
+
+    def test_reject_invalid_witnesses(self):
+        for results in ({}, {2: ()}, {2: ("fake",)}, {2: ("skip",)}):
+            policy = Policies(reserve_write=Mock(return_value=START), reachable_counts=Mock(return_value=results),
+                              explain_counts=Mock(return_value=Finding("yes", 2, None)))
+            with self.assertRaises(ValueError):
+                play(policy, "sparse-required")
+
+    def test_reject_wrong_total(self):
+        policy = Policies(reserve_write=Mock(return_value=START), reachable_counts=Mock(return_value={2: ("copy",)}),
+                          explain_counts=Mock(return_value=Finding("yes", 2, None)))
+        with self.assertRaisesRegex(ValueError, "数量不符"):
+            play(policy, "sparse-required")
+
+    def test_infeasible_is_distinct_from_no(self):
+        policy = Policies(reachable_counts=Mock(return_value={}),
+                          explain_counts=Mock(return_value=Finding("infeasible", None, None)))
+        self.assertEqual(play(policy, "sparse-blocked"), ("至少写满 0 个卷？无可行计划",))
