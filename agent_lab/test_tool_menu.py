@@ -3,10 +3,32 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .tool_menu import DEFS, GOALS, OFFERS, Score, play
+from .tool_menu import DEFS, GOALS, OFFERS, ROOTS, Score, play
 
 
 class ToolMenuTests(TestCase):
+    def test_selection_measures_combined_json_once(self):
+        def scripted(names, budget, floor, inspect):
+            self.assertEqual((names, budget, floor), (tuple(ROOTS), 203, 4))
+            self.assertEqual(inspect(("disk", "snapshot")), (202, Score(12, 4)))
+            return ("disk", "snapshot")
+
+        policy = Policies(schema_refs=Mock(return_value=tuple(sorted(DEFS))),
+                          menu_score=Mock(return_value=Score(12, 4)), select_menu=scripted)
+        self.assertEqual(play(policy, "menu-steady"), ("tools=disk,snapshot", "bytes=202 normal=12 worst=4"))
+        policy.schema_refs.assert_called_once()
+        policy.menu_score.assert_called_once()
+
+    def test_selection_checks_both_constraints(self):
+        policy = Policies(schema_refs=Mock(return_value=tuple(sorted(DEFS))),
+                          menu_score=Mock(return_value=Score(12, 4)),
+                          select_menu=Mock(return_value=("disk", "snapshot")))
+        for case in ("menu-tight", "menu-redundant"):
+            with self.assertRaisesRegex(ValueError, "最低保障"):
+                play(policy, case)
+        policy.select_menu.return_value = None
+        self.assertEqual(play(policy, "menu-tight"), ("no feasible menu",))
+
     def test_goal_inputs_do_not_change_between_menus(self):
         hook = Mock(side_effect=[Score(12, 0), Score(12, 3), Score(12, 12)])
         policy = Policies(menu_score=hook)

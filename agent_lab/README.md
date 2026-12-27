@@ -185,6 +185,7 @@
 | 168 | [让补查循环断点续跑](lab168_resume_probes.py) | 等待、对账、刷新目录与重新规划 |
 | 169 | [压缩共享参数定义](lab169_schema_refs.py) | 传递引用、去重与可达性 |
 | 170 | [评估单工具故障的影响](lab170_menu_score.py) | 按目标计分与能力重叠 |
+| 171 | [选择满足故障保障的工具目录](lab171_select_menu.py) | 联合测量、双重约束与稳定决胜 |
 
 ## 故障演练
 
@@ -692,12 +693,19 @@
 | loss-single | 170 | 仅用联合快照，正常 12 分，最差 0 分 |
 | loss-pair | 170 | 分开调用日志和磁盘，正常 12 分，最差 3 分 |
 | loss-backup | 170 | 三个入口互为补充，最差仍有 12 分 |
+| menu-compact | 169–171 | 203 字节，无最低要求，选择 snapshot、status |
+| menu-steady | 169–171 | 203 字节，最差至少 4 分，选择 disk、snapshot |
+| menu-tight | 169–171 | 201 字节，最差至少 4 分，无可行目录 |
+| menu-redundant | 169–171 | 220 字节，最差至少 12 分，选择 disk、logs、snapshot |
+| menu-full | 169–171 | 239 字节可放入全部工具，正常 14 分，最差 12 分 |
 
 ### 模型上下文里的工具目录
 
 先运行 `python -m agent_lab practice schema-demo`，沿引用找到 logs 和 disk 共享的定义。单练 `python -m agent_lab 169`，再比较 schema-pair 和 schema-snapshot。这里按实际序列化的 UTF-8 字节数收费，包含 JSON 外层结构。真实模型的 token 数需要另行测量。
 
 单练 `python -m agent_lab 170`，再比较 `python -m agent_lab practice loss-pair` 与 loss-backup。状态、日志告警、磁盘用量分别值 2、3、4 分，能联合检查告警和用量再加 5 分。这里的分值是教学目标权重，不代表诊断准确率。
+
+单练 `python -m agent_lab 171`。运行 `python -m agent_lab practice menu-compact` 与 menu-steady，比较相同预算下丢掉了哪些能力。再试 menu-tight，检查无法满足保障时是否明确返回无解。工具进入目录只表示模型可以提出调用，执行时仍需独立授权。
 
 ### 中断后继续补查
 

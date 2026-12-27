@@ -41,6 +41,32 @@ GOALS = (Goal(OFFERS["status"], 2), Goal(OFFERS["logs"], 3), Goal(OFFERS["disk"]
 FAILURES = {"loss-single": ("snapshot",), "loss-pair": ("logs", "disk"),
             "loss-backup": ("logs", "disk", "snapshot")}
 CASES.update({case: (170,) for case in FAILURES})
+LIMITS = {"menu-compact": (203, 0), "menu-steady": (203, 4), "menu-tight": (201, 4),
+          "menu-redundant": (220, 12), "menu-full": (239, 12)}
+CASES.update({case: (169, 170, 171) for case in LIMITS})
+
+
+def select(policy, budget, floor):
+    if policy.select_menu is None:
+        raise ValueError("需要 LAB-171")
+    measured = {}
+
+    def inspect(names):
+        if (not isinstance(names, tuple) or any(type(k) is not str or k not in ROOTS for k in names)
+                or names != tuple(sorted(set(names)))):
+            raise ValueError("工具名应唯一且按字典序排列")
+        if names not in measured:
+            text = menu(policy, names)
+            measured[names] = (len(text.encode("utf-8")), score(policy, names))
+        return measured[names]
+
+    names = policy.select_menu(tuple(ROOTS), budget, floor, inspect)
+    if names is None:
+        return ("no feasible menu",)
+    size, value = inspect(names)
+    if size > budget or value.worst < floor:
+        raise ValueError("选中的目录超出字节预算或未达到最低保障")
+    return ("tools=" + ",".join(names), f"bytes={size} normal={value.normal} worst={value.worst}")
 
 
 def score(policy, names):
@@ -72,6 +98,8 @@ def menu(policy, names):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in LIMITS:
+        return select(policy, *LIMITS[case])
     if case in FAILURES:
         result = score(policy, FAILURES[case])
         return (f"normal={result.normal} worst={result.worst}",)
