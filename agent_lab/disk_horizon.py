@@ -46,6 +46,54 @@ RATES = {
 CASES.update({case: (202, 204, 205) for case in RATES})
 
 
+@dataclass(frozen=True)
+class Horizon:
+    earliest: int | None
+    latest: int | None
+
+
+HORIZONS = {
+    "full-steady": GROWING,
+    "full-level": RATES["rate-level"],
+    "full-exact": RATES["rate-exact"],
+    "full-static": tuple(replace(s, capacity=100) for s in RATES["rate-level"]),
+    "full-rounded": tuple(replace(s, percent=100) for s in GROWING),
+    "full-now": tuple(replace(s, capacity=100, percent=100) for s in GROWING),
+    "full-spike": RATES["rate-spike"],
+}
+CASES.update({case: (202, 204, 205, 206) for case in HORIZONS})
+CASES["full-demo"] = ()
+
+
+def project(policy, samples):
+    result = fit(policy, samples)
+    if isinstance(result, str):
+        return (result, "无法估算写满时间。")
+    if policy.full_horizon is None:
+        raise ValueError("需要 LAB-206")
+    bands, rates = result
+    last = samples[-1]
+    span = policy.full_horizon(last.capacity, bands, rates)
+    if span.earliest is None and span.latest is None:
+        answer = "按此假设，磁盘不会写满。"
+    elif span.earliest is None or span.earliest < 0:
+        raise ValueError("最早时间无效")
+    elif span.latest is None:
+        first = "末次采样时可能已满" if span.earliest == 0 else f"最早可能在 {span.earliest} 分钟后写满"
+        answer = first + "，无法给出有限的最晚时间。"
+    elif span.latest < span.earliest:
+        raise ValueError("最晚时间早于最早时间")
+    elif span.latest == 0:
+        answer = "最后一次采样时已满。"
+    elif span.earliest == span.latest:
+        answer = f"末次采样后 {span.latest} 分钟写满。"
+    else:
+        answer = f"写满时间在末次采样后第 {span.earliest} 至第 {span.latest} 分钟之间。"
+    return (f"卷 {last.volume}，采样 t={bands[0].minute}–{last.minute}，容量 {last.capacity} MiB。",
+            f"假设容量不变，继续以恒定速度增长（{rates[0]}–{rates[1]} MiB/分钟）。",
+            answer)
+
+
 def fit(policy, samples):
     rows = tail(policy, samples)
     if len(rows) < 3:
@@ -71,6 +119,13 @@ def tail(policy, samples):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "full-demo":
+        return ("同样连续三次显示 42%，还能用多久？",
+                *(f"{name} capacity={HORIZONS[name][0].capacity} MiB "
+                  + " ".join(f"t={s.minute}:{s.percent}%" for s in HORIZONS[name])
+                  for name in ("full-static", "full-level")))
+    if case in HORIZONS:
+        return project(policy, HORIZONS[case])
     if case in RATES:
         result = fit(policy, RATES[case])
         if isinstance(result, str):
