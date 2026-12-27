@@ -180,6 +180,7 @@ class Policies:
     quote_source: Callable | None = None
     report_claims: Callable | None = None
     derive_claims: Callable | None = None
+    minimal_supports: Callable | None = None
 
 
 class SelectionStopped(Exception):
