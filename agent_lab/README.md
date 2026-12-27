@@ -277,6 +277,7 @@
 | 250 | [综合演练 · 交付最后一条回答](lab250_delivery_plan.py) | 权限收缩、覆盖率与引用降级 |
 | 251 | [处理乱序的记忆与遗忘指令](lab251_memory_heads.py) | 用户隔离、版本冲突与遗忘标记 |
 | 252 | [过滤失效的记忆摘要](lab252_memory_hits.py) | 逐项核对来源、整条淘汰与去重 |
+| 253 | [在拼装上下文前核对版本](lab253_attach_memory.py) | 重新检索、有限重试与无记忆降级 |
 
 ## 故障演练
 
@@ -1207,6 +1208,12 @@
 | recall-replaced | 251–252 | 新版本摘要已可用 |
 | recall-overlap | 251–252 | 语言偏好排在混合摘要之前 |
 | recall-empty | 251–252 | 检索名额为零 |
+| attach-demo | 无 | 回放两份预选结果，旧摘要未进入上下文 |
+| attach-stable | 251–253 | 没有变更，一次提交成功 |
+| attach-forget | 251–253 | 检索后用户撤销表格偏好 |
+| attach-again | 251–253 | 用户连续改口两次，允许重试两次 |
+| attach-exhaust | 251–253 | 同样两次变更，只允许重试一次 |
+| attach-once | 251–253 | 首次版本冲突后不再重试 |
 
 ### 忘记一条偏好之后
 
@@ -1216,6 +1223,11 @@
 
 对比 `recall-original`、`recall-forgotten` 和 `recall-replaced`。三个场景的索引候选
 完全相同。假设检索库还没有完成清理，运行时必须根据当前来源决定哪些编号可以使用。
+
+运行 `python -m agent_lab practice attach-demo`。输出里的 revision 是用户整份记忆的
+快照号，与单条偏好的 version 不同。运行器按脚本在提交前插入变更，模拟原子检查和
+正文读取，不启动并发线程。对比 `attach-again` 和 `attach-exhaust`，记录旧版摘要
+在哪一步被拒绝，以及最后进入上下文的正文。
 
 ### 把评测建议用于一次回答
 

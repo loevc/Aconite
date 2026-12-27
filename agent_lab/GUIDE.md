@@ -76,6 +76,7 @@
 | 引用纠错 | 243–245 | 哪些错误可以本地修正，何时应停止请求模型？ |
 | 纠错策略评测 | 246–248 | 多给一次修订机会，收益是否只来自同一张工单？ |
 | 纠错额度与交付 | 249–250 | 已经纠错成功的回答，交付时为什么还可能不完整？ |
+| 用户偏好与遗忘 | 251–253 | 用户要求忘掉偏好后，旧副本和混合摘要还能进入上下文吗？ |
 
 ## 从一次查询到多工单运行
 
@@ -128,6 +129,7 @@
 | [243](lab243_citation_issues.py) | critique-demo、cite-overwrite、revise-demo、revise-twice、revise-stuck | 联调从 242 开始，记录每次修订前后的问题编号 |
 | [246](lab246_pair_trials.py) | trials-demo、effect-regress、sensitivity-thin、sensitivity-loop | 先用静态记录计算工单等权收益，再用 242–248 回放纠错循环 |
 | [250](lab250_delivery_plan.py) | allowance-demo、answer-demo、answer-complete、answer-revoke、answer-local | 按[综合实验单](CAPSTONE.md#第-250-题)分别检查引用和保底路径 |
+| [251](lab251_memory_heads.py) | forget-demo、recall-forgotten、attach-demo、attach-again、attach-exhaust | 独立练习，区分偏好版本、摘要来源和用户快照号 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from .memory_forget import HISTORIES, INDEX, LIN, Head, play
+from .memory_forget import HISTORIES, INDEX, LIN, Head, Selection, Store, play
 from .runtime import Policies
 
 
@@ -28,3 +28,48 @@ class ForgetTests(unittest.TestCase):
             policy = Policies(memory_heads=Mock(return_value={}), memory_hits=Mock(return_value=keys))
             with self.assertRaisesRegex(ValueError, "越界"):
                 play(policy, "recall-original")
+
+    def test_demo_never_exposes_stale_summary(self):
+        self.assertEqual(play(Policies(), "attach-demo"), ("stale 0->1", "attached revision=1", "用中文回答"))
+
+    def test_storage_rejects_stale_keys_even_with_new_revision(self):
+        store = Store(1)
+        self.assertFalse(store.commit(Selection(0, ("summary-v1",))))
+        with self.assertRaisesRegex(ValueError, "失效"):
+            store.commit(Selection(1, ("lang", "summary-v1")))
+        self.assertIsNone(store.context)
+
+    def test_version_changes_twice(self):
+        def script(retries, prepare, commit):
+            self.assertEqual(retries, 2)
+            self.assertFalse(commit(prepare()))
+            self.assertFalse(commit(prepare()))
+            return commit(prepare())
+
+        policy = Policies(memory_heads=Mock(return_value={}), attach_memory=script,
+                          memory_hits=Mock(side_effect=[("summary-v1",), ("lang",), ("summary-v3",)]))
+        self.assertEqual(play(policy, "attach-again"),
+                         ("stale 0->1", "stale 1->2", "attached revision=2", "用中文短段落回答"))
+        self.assertEqual([len(c.args[1]) for c in policy.memory_heads.call_args_list], [3, 4, 5])
+
+    def test_no_extra_read_on_exhaustion(self):
+        def script(retries, prepare, commit):
+            commit(prepare())
+            prepare()
+
+        policy = Policies(memory_heads=Mock(return_value={}), attach_memory=script,
+                          memory_hits=Mock(return_value=("lang",)))
+        with self.assertRaisesRegex(ValueError, "预算"):
+            play(policy, "attach-once")
+        policy.memory_hits.assert_called_once()
+
+    def test_false_requires_actual_attempts(self):
+        with self.assertRaisesRegex(ValueError, "尚未用尽"):
+            play(Policies(attach_memory=Mock(return_value=False)), "attach-exhaust")
+
+    def test_empty_selection_is_a_successful_commit(self):
+        store = Store(0)
+        self.assertTrue(store.commit(Selection(0, ())))
+        self.assertEqual(store.context, ())
+        with self.assertRaisesRegex(ValueError, "重复"):
+            store.commit(Selection(0, ("lang",)))
