@@ -6,6 +6,21 @@ from .runtime import Policies
 
 
 class DriftTests(unittest.TestCase):
+    def test_revocation_is_separate_from_inventory(self):
+        hook = Mock(return_value="reject")
+        policy = Policies(schema_drift=Mock(return_value=("logs",)), screen_calls=hook)
+        self.assertEqual(play(policy, "screen-revoked"), ("reject",))
+        calls, published, current, grants, changed = hook.call_args.args
+        self.assertEqual(tuple(c.tool for c in calls), ("logs", "status"))
+        self.assertEqual(published, current)
+        self.assertEqual(current - grants, {"status"})
+        self.assertEqual(changed, {"logs"})
+
+    def test_invalid_verdict_stops_playback(self):
+        policy = Policies(schema_drift=Mock(return_value=()), screen_calls=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "未知"):
+            play(policy, "screen-removed")
+
     def test_demo_needs_no_hook(self):
         self.assertIn("秒", play(Policies(), "drift-demo")[-1])
         with self.assertRaisesRegex(ValueError, "172"):
