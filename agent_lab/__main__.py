@@ -16,7 +16,7 @@ from . import (approval, breaker, calibration, casework, catalog, clarify, diagn
                corrections, recheck, continuation, tool_menu, menu_drift, snapshot_gate, freshness,
                timed_refresh, shared_outages, partial_logs, archive_review, rollout, session_rollout,
                capstone, disk_followup, disk_horizon, disk_alarm, patrol, fleet, risk_answers,
-               write_quota, plan_scan, scan_store)
+               write_quota, plan_scan, scan_store, scan_budget)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -31,7 +31,7 @@ PRACTICE_MODULES = (
     interleaving, multiplex, excerpts, corrections, recheck, continuation, tool_menu, menu_drift,
     snapshot_gate, freshness, timed_refresh, shared_outages, partial_logs, archive_review, rollout,
     session_rollout, capstone, disk_followup, disk_horizon, disk_alarm, patrol, fleet, risk_answers,
-    write_quota, plan_scan, scan_store,
+    write_quota, plan_scan, scan_store, scan_budget,
 )
 MODULES = {name: module for module in PRACTICE_MODULES for name in module.CASES}
 SCENARIOS = {
