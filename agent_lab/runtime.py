@@ -128,6 +128,7 @@ class Policies:
     coalesce: Callable | None = None
     distribute: Callable | None = None
     satisfied: Callable | None = None
+    discrepancies: Callable | None = None
 
 
 class SelectionStopped(Exception):

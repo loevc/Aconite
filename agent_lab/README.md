@@ -122,6 +122,7 @@
 | 105 | [合并同一授权范围的查询](lab105_coalesce.py) | 区间连通与快照隔离 |
 | 106 | [把共享日志分回各个请求](lab106_distribute.py) | 独立过滤和条数限制 |
 | 107 | [判断何时可以停止共享读取](lab107_satisfied.py) | 倒序游标和提前结束 |
+| 108 | [比较共享与逐单查询结果](lab108_discrepancies.py) | 差异定位与顺序回归 |
 
 ## 故障演练
 
@@ -409,8 +410,13 @@
 | rows-short | 105–107 | 读两条就能满足两个请求 |
 | rows-deep | 105–107 | 增加早期窗口，读到第五条才够 |
 | rows-boundary | 105–107 | 同一分钟不能提前退出，越过下界后可以停止 |
+| compare-equal | 105–108 | 一次共享读取与三次逐单读取一致 |
+| compare-drop | 105–108 | 模拟 old 漏掉唯一结果，暂停交付 |
+| compare-order | 105–108 | 模拟 new 两条结果颠倒，暂停交付 |
 
 ### 批量日志读取
+
+单练 `python -m agent_lab 108`，再比较 `python -m agent_lab practice compare-equal`、compare-drop 和 compare-order。对照组在同一内存数据库上按请求分别执行带 LIMIT 的 SQL。后两组在分发后修改结果副本，检查能否定位差异。release 仅表示本地核验结论，不会发布数据。
 
 单练 `python -m agent_lab 107`，比较 `python -m agent_lab practice rows-short` 和 rows-deep。rows 表示应用从游标取出的行数，不能直接当成数据库扫描行数。为方便观察每个中间状态，模拟器每读一行都对当前前缀调用 LAB-106。想想如何用增量更新减少重复计算。
 

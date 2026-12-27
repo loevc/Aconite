@@ -35,6 +35,42 @@ STREAMS = {
                       Request("tail", "job-a", 7, Scope("api", 9, 11, 5))),
 }
 CASES.update({case: (105, 106, 107) for case in STREAMS})
+AUDITS = ("compare-equal", "compare-drop", "compare-order")
+STREAMS.update({case: STREAMS["rows-deep"] for case in AUDITS})
+CASES.update({case: (105, 106, 107, 108) for case in AUDITS})
+
+
+@dataclass(frozen=True)
+class Difference:
+    key: str
+    position: int | None
+    expected: int | None
+    actual: int | None
+
+
+def audit(policy, db, requests, answers, case):
+    if policy.discrepancies is None:
+        raise ValueError("需要 LAB-108")
+    reference = {}
+    for request in requests:
+        scope = request.scope
+        rows = db.execute(
+            "SELECT seq FROM logs WHERE service=? AND minute>=? AND minute<? AND seq<=? "
+            "ORDER BY minute DESC, seq DESC LIMIT ?",
+            (scope.service, scope.start, scope.end, request.watermark, scope.limit),
+        )
+        reference[request.key] = tuple(row[0] for row in rows)
+    candidate = answers.copy()
+    if case == "compare-drop":
+        candidate["old"] = ()
+    elif case == "compare-order":
+        candidate["new"] = candidate["new"][::-1]
+    changes = policy.discrepancies(reference.copy(), candidate.copy())
+    if not isinstance(changes, tuple) or not all(isinstance(d, Difference) for d in changes):
+        raise ValueError("需要差异记录元组")
+    if bool(changes) != (reference != candidate):
+        raise ValueError("差异判定与逐单查询不符")
+    return changes
 
 
 def read(db, group):
@@ -125,6 +161,10 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
                 else:
                     result = distribute(policy, group, tuple(source))
                 answers.update(result)
+            if case in AUDITS:
+                changes = audit(policy, db, requests, answers, case)
+                return (f"shared_reads={len(groups)} reference_reads={len(requests)}",
+                        f"differences={changes}", "release=hold" if changes else "release=ok")
         trace = (f"reads={len(groups)}",)
         if case in STREAMS:
             trace += (f"rows={consumed}",)

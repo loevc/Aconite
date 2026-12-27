@@ -1,12 +1,39 @@
+from contextlib import closing
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .grouped import GROUPS, STREAMS, play, stream
-from .logtool import LOGS
+from .grouped import Difference, GROUPS, STREAMS, audit, play, stream
+from .logtool import LOGS, database
 from .runtime import Policies
 
 
 class GroupedTests(TestCase):
+    def test_reference_comparison_and_faults(self):
+        expected = {"new": (6, 7), "old": (2,), "last": (7,)}
+        with closing(database(LOGS)) as db:
+            for case, changes, candidate in (
+                ("compare-equal", (), expected),
+                ("compare-order", (Difference("new", 0, 6, 7),), dict(expected, new=(7, 6))),
+                ("compare-drop", (Difference("old", 0, 2, None),), dict(expected, old=())),
+            ):
+                policy = Policies(discrepancies=Mock(return_value=changes))
+                self.assertEqual(audit(policy, db, STREAMS[case], expected, case), changes)
+                policy.discrepancies.assert_called_once_with(expected, candidate)
+            with self.assertRaisesRegex(ValueError, "逐单"):
+                audit(Policies(discrepancies=Mock(return_value=())), db, STREAMS["compare-drop"],
+                      expected, "compare-drop")
+
+    def test_order_regression_blocks_release(self):
+        policy = Policies(coalesce=Mock(return_value=((0, 1, 2),)),
+                          distribute=Mock(side_effect=[{"new": (6,), "old": (), "last": ()}]
+                                          + [{"new": (6, 7), "old": (), "last": (7,)}] * 3
+                                          + [{"new": (6, 7), "old": (2,), "last": (7,)}]),
+                          satisfied=Mock(side_effect=[False] * 4 + [True]),
+                          discrepancies=Mock(return_value=(Difference("new", 0, 6, 7),)))
+        trace = play(policy, "compare-order")
+        self.assertEqual(trace[0], "shared_reads=1 reference_reads=3")
+        self.assertEqual(trace[-1], "release=hold")
+
     def test_short_scan_stops_before_next_row(self):
         def source():
             yield LOGS[5]
