@@ -48,6 +48,7 @@
 | 更正后补查 | 162–164 | 工具只返回部分证据，如何选择下一步？ |
 | 补查恢复 | 165–168 | 请求在途时中断，怎样避免重复调用或重复扣费？ |
 | 工具目录预算 | 169–171 | 共享定义节省多少空间，工具失效时还能完成哪些目标？ |
+| 工具目录变更 | 172–174 | 模型思考期间工具定义或授权变了，旧提案还有效吗？ |
 
 ## 从一次查询到多工单运行
 
@@ -73,6 +74,7 @@
 | [162](lab162_residual_needs.py) | needs-demo、cover-snapshot、recheck-switch、recheck-partial | 列出剩余路径，比较联合报价，按实际取得的证据重算计划 |
 | [165](lab165_replay_probes.py) | cursor-demo、mail-bound、catalog-price、resume-snapshot | 先核对回执，再刷新报价和权限，综合演练还需 162–164 |
 | [169](lab169_schema_refs.py) | schema-demo、loss-pair、menu-compact、menu-steady | 先画参数依赖图，再用相同的字节预算比较两种故障保障要求 |
+| [172](lab172_schema_drift.py) | drift-demo、screen-revoked、refresh-ok、refresh-busy | 沿定义追踪受影响的工具，再比较撤权与连续变更时的停止条件 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

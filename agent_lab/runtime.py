@@ -194,6 +194,7 @@ class Policies:
     select_menu: Callable | None = None
     schema_drift: Callable | None = None
     screen_calls: Callable | None = None
+    refresh_turn: Callable | None = None
 
 
 class SelectionStopped(Exception):
