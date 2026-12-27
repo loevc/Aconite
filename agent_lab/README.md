@@ -121,6 +121,7 @@
 | 104 | [核验日志缺失的结论](lab104_absence.py) | 时间覆盖与翻页完整性 |
 | 105 | [合并同一授权范围的查询](lab105_coalesce.py) | 区间连通与快照隔离 |
 | 106 | [把共享日志分回各个请求](lab106_distribute.py) | 独立过滤和条数限制 |
+| 107 | [判断何时可以停止共享读取](lab107_satisfied.py) | 倒序游标和提前结束 |
 
 ## 故障演练
 
@@ -405,8 +406,13 @@
 | group-gap | 105 | 两个请求之间有未覆盖的时间，分两组 |
 | share-range | 105、106 | 一次读取，new 得到 6、7，old 得到 2，last 得到 7 |
 | share-snapshot | 105、106 | 相同窗口不同快照，分别读到 7 和 5 |
+| rows-short | 105–107 | 读两条就能满足两个请求 |
+| rows-deep | 105–107 | 增加早期窗口，读到第五条才够 |
+| rows-boundary | 105–107 | 同一分钟不能提前退出，越过下界后可以停止 |
 
 ### 批量日志读取
+
+单练 `python -m agent_lab 107`，比较 `python -m agent_lab practice rows-short` 和 rows-deep。rows 表示应用从游标取出的行数，不能直接当成数据库扫描行数。为方便观察每个中间状态，模拟器每读一行都对当前前缀调用 LAB-106。想想如何用增量更新减少重复计算。
 
 单练 `python -m agent_lab 106`，再比较 `python -m agent_lab practice share-range` 与 share-snapshot。每组执行一次内存 SQLite 查询，先按事件时间倒序，同一分钟内按入库序号倒序。观察第 7 条日志如何同时出现在两个请求中，以及为什么不能交给 old。
 

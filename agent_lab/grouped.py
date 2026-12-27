@@ -28,6 +28,13 @@ GROUPS = {
 CASES = {case: (105,) for case in GROUPS}
 SHARED = {"share-range": GROUPS["group-overlap"], "share-snapshot": (LAST, EARLY)}
 CASES.update({case: (105, 106) for case in SHARED})
+STREAMS = {
+    "rows-short": (NEW, LAST),
+    "rows-deep": (NEW, OLD, LAST),
+    "rows-boundary": (Request("wide", "job-a", 7, Scope("api", 7, 11, 1)),
+                      Request("tail", "job-a", 7, Scope("api", 9, 11, 5))),
+}
+CASES.update({case: (105, 106, 107) for case in STREAMS})
 
 
 def read(db, group):
@@ -40,7 +47,7 @@ def read(db, group):
         "ORDER BY minute DESC, seq DESC",
         (first.scope.service, start, end, first.watermark),
     )
-    return tuple(Log(*row) for row in rows)
+    return (Log(*row) for row in rows)
 
 
 def distribute(policy, group, rows):
@@ -63,6 +70,22 @@ def distribute(policy, group, rows):
                     or not scope.start <= row.minute < scope.end):
                 raise ValueError("日志越过子请求范围")
     return result
+
+
+def stream(policy, group, source):
+    if policy.satisfied is None:
+        raise ValueError("需要 LAB-107")
+    seen = []
+    result = {r.key: () for r in group}
+    for row in source:
+        seen.append(row)
+        result = distribute(policy, group, tuple(seen))
+        done = policy.satisfied(group, result.copy(), row)
+        if type(done) is not bool:
+            raise ValueError("停止决策应为布尔值")
+        if done:
+            break
+    return result, len(seen)
 
 
 def batches(policy, requests):
@@ -88,13 +111,23 @@ def batches(policy, requests):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
-    if case in SHARED:
-        requests = SHARED[case]
+    if case in SHARED or case in STREAMS:
+        requests = STREAMS[case] if case in STREAMS else SHARED[case]
         groups = batches(policy, requests)
         answers = {}
+        consumed = 0
         with closing(database(LOGS)) as db:
             for group in groups:
-                answers.update(distribute(policy, group, read(db, group)))
-        return (f"reads={len(groups)}",) + tuple(f"{r.key}={answers[r.key]}" for r in requests)
+                source = read(db, group)
+                if case in STREAMS:
+                    result, count = stream(policy, group, source)
+                    consumed += count
+                else:
+                    result = distribute(policy, group, tuple(source))
+                answers.update(result)
+        trace = (f"reads={len(groups)}",)
+        if case in STREAMS:
+            trace += (f"rows={consumed}",)
+        return trace + tuple(f"{r.key}={answers[r.key]}" for r in requests)
     groups = batches(policy, GROUPS[case])
     return tuple("group=" + ",".join(r.key for r in group) for group in groups)

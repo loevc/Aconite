@@ -1,11 +1,42 @@
 from unittest import TestCase
 from unittest.mock import Mock
 
-from .grouped import GROUPS, play
+from .grouped import GROUPS, STREAMS, play, stream
+from .logtool import LOGS
 from .runtime import Policies
 
 
 class GroupedTests(TestCase):
+    def test_short_scan_stops_before_next_row(self):
+        def source():
+            yield LOGS[5]
+            yield LOGS[6]
+            self.fail("不应请求第三条记录")
+
+        policy = Policies(distribute=Mock(side_effect=[{"new": (6,), "last": ()},
+                                                       {"new": (6, 7), "last": (7,)}]),
+                          satisfied=Mock(side_effect=[False, True]))
+        result, count = stream(policy, STREAMS["rows-short"], source())
+        self.assertEqual(count, 2)
+        self.assertEqual(result["last"], (7,))
+        policy.satisfied.assert_called_with(STREAMS["rows-short"], result, LOGS[6])
+
+    def test_deep_scan_uses_earlier_minutes(self):
+        incomplete = {"new": (6, 7), "old": (), "last": (7,)}
+        policy = Policies(coalesce=Mock(return_value=((0, 1, 2),)),
+                          distribute=Mock(side_effect=[{"new": (6,), "old": (), "last": ()},
+                                                       incomplete, incomplete, incomplete,
+                                                       dict(incomplete, old=(2,))]),
+                          satisfied=Mock(side_effect=[False] * 4 + [True]))
+        trace = play(policy, "rows-deep")
+        self.assertIn("rows=5", trace)
+        self.assertIn("old=(2,)", trace)
+
+    def test_empty_source_has_no_stop_callback(self):
+        policy = Policies(satisfied=Mock())
+        self.assertEqual(stream(policy, STREAMS["rows-short"], iter(())), ({"new": (), "last": ()}, 0))
+        policy.satisfied.assert_not_called()
+
     def test_shared_sql_read_preserves_each_window(self):
         policy = Policies(coalesce=Mock(return_value=((0, 1, 2),)),
                           distribute=Mock(return_value={"new": (6, 7), "old": (2,), "last": (7,)}))
