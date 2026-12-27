@@ -224,6 +224,7 @@ class Policies:
     prior_disk: Callable | None = None
     used_range: Callable | None = None
     usage_change: Callable | None = None
+    stable_tail: Callable | None = None
 
 
 class SelectionStopped(Exception):
