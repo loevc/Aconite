@@ -261,6 +261,7 @@
 | 240 | [按批次结算工具回执](lab240_settle_receipts.py) | 跨轮编号复用、超时与冲突 |
 | 241 | [按字节预算组装工具消息](lab241_pack_receipts.py) | 保留全部调用状态，按顺序放入正文 |
 | 242 | [核验下一轮模型引用](lab242_verify_digest.py) | 可见窗口、逐字定位和整批拒绝 |
+| 243 | [生成引用纠错反馈](lab243_citation_issues.py) | 按可信编号报告错误，隔离未知内容 |
 
 ## 故障演练
 
@@ -1130,6 +1131,17 @@
 | digest-offset | 237–242 | 混用字节偏移与字符位置 |
 | digest-clash | 237–242 | 报告冲突，不引用冲突正文 |
 | digest-missing | 237–242 | 缺少一个编号，整批拒绝 |
+| critique-demo | 无 | 先预测缺失、重复和未知编号如何报告 |
+| critique-good | 242–243 | 无需纠错 |
+| critique-guess | 242–243 | 引用了已省略的日志 |
+| critique-offset | 242–243 | 状态正确但引用位置错误 |
+| critique-mixed | 242–243 | 同时出现缺失、重复和陌生编号 |
+| critique-empty | 242–243 | 一条引用也没有 |
+
+### 引用失败后如何继续
+
+运行 `python -m agent_lab practice critique-demo`。本组固定使用 241 的小窗口，
+无需补全 237–241。单练 243 时用测试替身核验单条引用，联调时才需要 242。
 
 ### 工具结果怎样进入下一轮对话
 

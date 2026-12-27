@@ -263,6 +263,7 @@ class Policies:
     settle_receipts: Callable | None = None
     pack_receipts: Callable | None = None
     verify_digest: Callable | None = None
+    citation_issues: Callable | None = None
 
 
 class SelectionStopped(Exception):
