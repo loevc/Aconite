@@ -202,6 +202,7 @@
 | 185 | [评估备用调用链](lab185_chain_forecast.py) | 可达分支、成功概率与期望费用 |
 | 186 | [跨故障分布选择计划](lab186_robust_choice.py) | 成功率下限、最坏期望费用和预算 |
 | 187 | [从短路调用日志恢复可能状态](lab187_compatible_states.py) | 区分未调用、失败与日志截断 |
+| 188 | [同一请求上的计划对比](lab188_paired_gain.py) | 净收益上下界与对应的在线集合 |
 
 ## 故障演练
 
@@ -783,6 +784,10 @@
 | partial-rescue | 187 | 备用成功，只有 relay 未知 |
 | partial-miss | 187 | 两次超时，relay 仍可能在线 |
 | partial-cut | 187 | 首选超时却缺少备用记录，日志不完整 |
+| gain-hit | 187–188 | direct 成功，交换顺序后的增益为 [-1,2] |
+| gain-rescue | 187–188 | 仅 mirror 救场，换序节省 3 点 |
+| gain-miss | 187–188 | 两次都超时，换序增益为 0 |
+| gain-common | 187–188 | 都先查 relay，再分别查 direct 或 mirror，增益为 [0,2] |
 
 ### 用旧日志评估新计划
 
@@ -790,6 +795,11 @@
 每次先查 direct，超时才查 mirror。relay 从未接入旧计划。与 184 的完整观测相比，
 这里缺失了未执行工具的状态。先预测八条 direct 成功记录中能有几条 mirror 也在线。
 187 只列举与日志相容的状态，不给它们分配概率。
+
+188 成功回答得 5 点。direct、mirror、relay 每次调用分别扣 3、1、2 点。
+运行 `python -m agent_lab practice gain-hit`，用 worst 和 best 两行复算费用。
+再看 gain-common。这里用同一份旧日志比较两份尚未部署的计划，
+只比较可用性与费用，假设时间足够且换序不会改变工具状态。
 
 ### 备用工具也依赖同一网关
 
