@@ -101,6 +101,7 @@
 | 86 | [根据观察排除故障假设](lab86_possible.py) | 多个解释和目录外故障 |
 | 87 | [选择最能区分原因的检查](lab87_distinguish.py) | 每点成本可区分的假设对数 |
 | 88 | [找出成本最低的固定检查组合](lab88_panel.py) | 全局规划与可行性 |
+| 89 | [核验模型提出的诊断结论](lab89_publish.py) | 事实依据、歧义和结论矛盾 |
 
 ## 故障演练
 
@@ -322,8 +323,15 @@
 | probe-discount | 86、87 | 磁盘降价后先查磁盘，再查日志 |
 | panel-five | 86、88 | 用五点检查日志和磁盘，四种预测互异 |
 | panel-four | 86、88 | 四点无法覆盖所有情况，不发起调用 |
+| diagnose-ok | 01、42、65、86、89 | 检查日志和磁盘后允许给出 storage 结论 |
+| diagnose-guess | 01、42、65、86、89 | 猜中磁盘读数也缺少本轮证据 |
+| diagnose-early | 01、42、65、86、89 | 只报告已观察的日志，但原因仍有歧义 |
+| diagnose-wrong | 01、42、65、86、89 | 字段均正确，结论 quota 与证据矛盾 |
+| diagnose-cut | 01、42、65、86、89 | 响应截断，停止执行，不进入报告核验 |
 
 ### 诊断推理
+
+单练 `python -m agent_lab 89`，用 `python -m agent_lab progress diagnose-ok` 查看前置题。联调时先跑 `python -m agent_lab practice diagnose-ok`，再比较 diagnose-guess 和 diagnose-early。两者都只查日志，前者额外声称磁盘占用 100%。报告至少要覆盖日志。模拟模型给出预录动作，运行时只允许日志和磁盘检查，finish 才触发本轮核验。publish 只是本地判定，不发送报告。
 
 单练 `python -m agent_lab 88`，在相同的成本和目录下对照 `python -m agent_lab practice panel-five` 与 probe-five。前者必须在取证前就证明方案能区分每一对原因。再看 panel-four，预算不足时整套固定检查无法启动。两种策略是独立练习，不需要先完成 LAB-87。
 

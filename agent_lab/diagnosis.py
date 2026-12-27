@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from .runtime import Event, Policies, run
+from src.aconite.llm.response import DoneReason, LLMResponse
+
+from .runtime import Event, InvalidTurn, Policies, run
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,8 @@ PLANS = {"probe-six": (6, PRICES), "probe-five": (5, PRICES),
 CASES.update({case: (86, 87) for case in PLANS})
 PANELS = {"panel-five": 5, "panel-four": 4}
 CASES.update({case: (86, 88) for case in PANELS})
+REPORTS = ("diagnose-ok", "diagnose-guess", "diagnose-wrong", "diagnose-early", "diagnose-cut")
+CASES.update({case: (1, 42, 65, 86, 89) for case in REPORTS})
 
 
 def remaining(policy, catalog, events):
@@ -43,6 +47,8 @@ def remaining(policy, catalog, events):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case in REPORTS:
+        return report_run(policy, case)
     if case in PANELS:
         return panel_run(policy, PANELS[case])[0]
     if case in PLANS:
@@ -96,3 +102,42 @@ def panel_run(policy, budget):
     options = remaining(policy, CAUSES, events)
     return ("tools=" + ",".join(state.attempts),
             "possible=" + ",".join(o.name for o in options)), events
+
+
+def report_run(policy, case):
+    if not all((policy.decode, policy.accept, policy.grounding, policy.possible, policy.publish)):
+        raise ValueError("需要 LAB-01、42、65、86 和 89")
+    actions = ['{"tool":"logs"}']
+    report = {"logs": "no space"}
+    if case not in ("diagnose-guess", "diagnose-early"):
+        actions.append('{"tool":"disk"}')
+    if case != "diagnose-early":
+        report["disk"] = "100%"
+    actions.append('{"finish":true}')
+    claim = "quota" if case == "diagnose-wrong" else "storage"
+    trace = []
+
+    def decide(history):
+        index = len(history)
+        reason = DoneReason.LENGTH if case == "diagnose-cut" and index == 1 else DoneReason.STOP
+        reply = LLMResponse("offline", actions[index], done_reason=reason)
+        trace.append(f"model={reply.content} reason={reason.name}")
+        try:
+            return policy.accept(reply, "offline")
+        except ValueError as exc:
+            raise InvalidTurn from exc
+
+    def finish(events):
+        options = tuple(item.name for item in remaining(policy, CAUSES, events))
+        missing = policy.grounding(events, report.copy(), frozenset({"logs"}))
+        verdict = policy.publish(claim, options, missing)
+        if verdict not in ("unsupported", "unexplained", "ambiguous", "contradicted", "publish"):
+            raise ValueError("未知报告决策")
+        if verdict == "publish" and (missing or options != (claim,)):
+            raise ValueError("报告缺少唯一且有证据的解释")
+        trace.extend((f"claim={claim} report={report}", f"possible={options} unsupported={missing}"))
+        return verdict
+
+    runtime = Policies(decode=policy.decode, report=finish)
+    state = run(runtime, decide=decide, guard=lambda tool, _: tool in ("logs", "disk"), limit=len(actions))
+    return tuple(trace) + ("tools=" + ",".join(state.attempts), f"result={state.result}")

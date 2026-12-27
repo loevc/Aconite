@@ -6,6 +6,43 @@ from .runtime import Event, Policies
 
 
 class DiagnosisTests(TestCase):
+    def test_model_finish_evaluates_only_current_observations(self):
+        for case, tools, claim, missing, decision in (
+            ("diagnose-ok", ("logs", "disk"), "storage", (), "publish"),
+            ("diagnose-guess", ("logs",), "storage", ("disk",), "unsupported"),
+            ("diagnose-early", ("logs",), "storage", (), "ambiguous"),
+            ("diagnose-wrong", ("logs", "disk"), "quota", (), "contradicted"),
+        ):
+            with self.subTest(case=case):
+                names = ("storage",) if len(tools) == 2 else ("storage", "quota")
+                policy = Policies(accept=Mock(side_effect=lambda reply, _: reply.content),
+                                  decode=Mock(side_effect=(*tools, None)), possible=Mock(return_value=names),
+                                  grounding=Mock(return_value=missing), publish=Mock(return_value=decision))
+                trace = play(policy, case)
+                events, report, required = policy.grounding.call_args.args
+                self.assertEqual(tuple(e.tool for e in events), tools)
+                self.assertEqual("disk" in report, case != "diagnose-early")
+                self.assertEqual(required, {"logs"})
+                policy.possible.assert_called_once_with(CAUSES, events)
+                policy.publish.assert_called_once_with(claim, names, missing)
+                self.assertEqual(trace[-1], f"result={decision}")
+
+    def test_truncated_turn_never_reaches_report(self):
+        policy = Policies(accept=Mock(side_effect=['{"tool":"logs"}', ValueError]),
+                          decode=Mock(return_value="logs"), possible=Mock(), grounding=Mock(), publish=Mock())
+        trace = play(policy, "diagnose-cut")
+        self.assertIn("reason=LENGTH", trace[1])
+        self.assertEqual(trace[-2:], ("tools=logs", "result=模型回合无效"))
+        policy.decode.assert_called_once()
+        policy.publish.assert_not_called()
+
+    def test_bad_publish_decision_is_rejected(self):
+        policy = Policies(accept=Mock(return_value="sample"), decode=Mock(side_effect=["logs", None]),
+                          possible=Mock(return_value=("storage", "quota")), grounding=Mock(return_value=()),
+                          publish=Mock(return_value="publish"))
+        with self.assertRaisesRegex(ValueError, "唯一"):
+            play(policy, "diagnose-early")
+
     def test_fixed_panel_runs_only_selected_tools(self):
         policy = Policies(panel=Mock(return_value=("logs", "disk")),
                           possible=Mock(return_value=("storage",)))
