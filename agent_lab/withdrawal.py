@@ -30,15 +30,39 @@ PLAN = (Delivery(JOBS[0], 0, 9), Delivery(JOBS[3], 4, 6),
         Delivery(JOBS[1], 6, 8), Delivery(JOBS[5], 8, 10))
 REPLAYS = {"write-open": (), "write-stop": (Stop("A", 5), Stop("B", 10))}
 CASES.update({case: (121, 122, 123) for case in REPLAYS})
+CASES.update({"cost-snapshot": (124,), "cost-withdrawn": (121, 122, 123, 124)})
+
+
+@dataclass(frozen=True)
+class Cost:
+    saved: int
+    discarded: int
+    published: int
+
+
+def cost_line(policy, plan, attempts, keys):
+    if policy.reconcile_cost is None:
+        raise ValueError("需要 LAB-124")
+    cost = policy.reconcile_cost(plan, attempts, keys)
+    if not isinstance(cost, Cost):
+        raise ValueError("需要 Cost 统计")
+    values = (cost.saved, cost.discarded, cost.published)
+    if any(type(v) is not int or v < 0 for v in values) or sum(values) != sum(d.job.cost for d in plan):
+        raise ValueError("三类耗时之和应等于计划总耗时")
+    return f"saved={cost.saved} discarded={cost.discarded} published={cost.published}"
 
 
 def replay(policy, plan, stops):
     if policy.replay_writes is None:
         raise ValueError("需要 LAB-123")
-    attempts, visible = [], {}
+    attempts, visible, decisions = [], {}, {}
 
     def cancelled(item):
-        return bool(prune(policy, (item.job,), stops, item.start))
+        if item not in plan:
+            raise ValueError("作业未登记")
+        if item not in decisions:
+            decisions[item] = bool(prune(policy, (item.job,), stops, item.start))
+        return decisions[item]
 
     def invoke(item):
         if item not in plan or item.job.key in attempts:
@@ -52,7 +76,10 @@ def replay(policy, plan, stops):
         return event
 
     keys = policy.replay_writes(plan, cancelled, invoke)
-    if not isinstance(keys, tuple) or any(type(k) is not str for k in keys) or set(keys) != set(visible) or len(keys) != len(visible):
+    if any(not cancelled(item) and item.job.key not in attempts for item in plan):
+        raise ValueError("遗漏了未撤销的调用")
+    if (not isinstance(keys, tuple) or any(type(k) is not str for k in keys)
+            or set(keys) != set(visible) or len(keys) != len(visible)):
         raise ValueError("上下文必须恰好包含所有允许写入的结果")
     return tuple(attempts), {key: visible[key] for key in keys}
 
@@ -81,6 +108,11 @@ def prune(policy: Policies, pending: tuple[Job, ...], stops: tuple[Stop, ...], n
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "cost-snapshot":
+        return (cost_line(policy, PLAN, ("a1", "b2"), ("a1",)),)
+    if case == "cost-withdrawn":
+        attempts, context = replay(policy, PLAN, REPLAYS["write-stop"])
+        return (cost_line(policy, PLAN, attempts, tuple(context)),)
     if case in REPLAYS:
         attempts, context = replay(policy, PLAN, REPLAYS[case])
         return ("calls=" + ",".join(attempts),) + tuple(

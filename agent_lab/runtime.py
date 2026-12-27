@@ -144,6 +144,7 @@ class Policies:
     prune_queue: Callable | None = None
     publish_result: Callable | None = None
     replay_writes: Callable | None = None
+    reconcile_cost: Callable | None = None
 
 
 class SelectionStopped(Exception):

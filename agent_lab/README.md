@@ -138,6 +138,7 @@
 | 121 | [撤销整张工单](lab121_prune_queue.py) | 排队过期与撤销的先后顺序 |
 | 122 | [写入前复查工单状态](lab122_publish_result.py) | 工具完成与上下文写入的时间差 |
 | 123 | [回放异步结果](lab123_replay_writes.py) | 调用顺序与上下文顺序 |
+| 124 | [核对三类耗时](lab124_reconcile_cost.py) | 计划、调用和写入记录的一致性 |
 
 ## 故障演练
 
@@ -471,6 +472,8 @@
 | write-after | 122 | 写入后才撤销，先前的 status 仍可见 |
 | write-open | 121–123 | 四次调用，写入顺序 b2、a2、a1、b3 |
 | write-stop | 121–123 | 跳过 a2，丢弃 a1 和 b3，只写入 b2 |
+| cost-snapshot | 124 | 独立日志中仅调用 a1、b2，仅写入 a1，三类耗时为 4、2、4 |
+| cost-withdrawn | 121–124 | 回放 write-stop，节省 2 毫秒，丢弃 6 毫秒，写入对应 2 毫秒 |
 
 ### 工单撤销
 
@@ -479,6 +482,8 @@
 单练 `python -m agent_lab 121`，比较 `python -m agent_lab practice stop-before`、stop-arrival 和 stop-deadline。三个快照沿用 [作业表](scheduler.py)，假设工作线程一直忙于其他任务。所有作业已登记，arrival 表示最早可执行时刻。
 
 单练 `python -m agent_lab 123`。对照 `python -m agent_lab practice write-open` 和 write-stop。先根据 [固定排期 PLAN](withdrawal.py) 手画两行时间轴，一行是调用，一行是写入。排期中的空位不会被其他作业补上。
+
+单练 `python -m agent_lab 124`，先用 `python -m agent_lab practice cost-snapshot` 对账。四题完成后运行 `python -m agent_lab practice cost-withdrawn`，检查三类耗时之和是否仍为计划中的 10 毫秒。只计算工具占用时间。
 
 ### 多工单调度
 

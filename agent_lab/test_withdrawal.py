@@ -1,12 +1,35 @@
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from .runtime import Policies
 from .scheduler import JOBS
-from .withdrawal import STOPS, Delivery, Stop, play
+from .withdrawal import PLAN, REPLAYS, STOPS, Cost, Delivery, Stop, play
 
 
 class WithdrawalTests(TestCase):
+    def test_snapshot_cost_conservation(self):
+        hook = Mock(side_effect=[Cost(4, 2, 4), Cost(0, 1, 1), Cost(-1, 5, 6)])
+        policy = Policies(reconcile_cost=hook)
+        self.assertEqual(play(policy, "cost-snapshot"), ("saved=4 discarded=2 published=4",))
+        hook.assert_called_once_with(PLAN, ("a1", "b2"), ("a1",))
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                play(policy, "cost-snapshot")
+
+    def test_cost_uses_replayed_keys(self):
+        policy = Policies(reconcile_cost=Mock(return_value=Cost(6, 4, 0)))
+        with patch("agent_lab.withdrawal.replay", return_value=(("a1",), {})) as replay:
+            play(policy, "cost-withdrawn")
+            replay.assert_called_once_with(policy, PLAN, REPLAYS["write-stop"])
+            policy.reconcile_cost.assert_called_once_with(PLAN, ("a1",), ())
+
+    def test_omitted_attempt_cannot_look_like_savings(self):
+        policy = Policies(prune_queue=Mock(return_value=()), replay_writes=Mock(return_value=()),
+                          reconcile_cost=Mock())
+        with self.assertRaisesRegex(ValueError, "遗漏"):
+            play(policy, "cost-withdrawn")
+        policy.reconcile_cost.assert_not_called()
+
     def test_replay_separates_call_order_and_context_order(self):
         def scripted(plan, cancelled, invoke):
             first, second, third, last = plan
@@ -23,7 +46,7 @@ class WithdrawalTests(TestCase):
 
     def test_cannot_publish_fabricated_key_or_invoke_cancelled_item(self):
         for hook in (lambda p, c, i: ("a2",), lambda p, c, i: i(p[2])):
-            policy = Policies(prune_queue=Mock(return_value=("a2",)), replay_writes=hook,
+            policy = Policies(prune_queue=lambda jobs, stops, now: (jobs[0].key,), replay_writes=hook,
                               publish_result=Mock())
             with self.assertRaises(ValueError):
                 play(policy, "write-stop")
