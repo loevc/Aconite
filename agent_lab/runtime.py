@@ -198,6 +198,7 @@ class Policies:
     guarded_read: Callable | None = None
     read_snapshot: Callable | None = None
     deliver_snapshot: Callable | None = None
+    sample_window: Callable | None = None
 
 
 class SelectionStopped(Exception):
