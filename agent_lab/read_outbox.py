@@ -3,7 +3,7 @@
 import sqlite3
 from contextlib import closing
 
-from .page_inbox import DISK, PICK_TWO, append_once, inbox, seed_menu_log
+from .page_inbox import Bookmark, DISK, PICK_TWO, append_once, inbox, read_turn, seed_menu_log
 
 
 CASES = {"outbox-demo": (), "outbox-restart": (292, 294), "outbox-abort": (292, 294),
@@ -27,7 +27,147 @@ def snapshot(path):
         return tuple(db.execute("SELECT * FROM menu_log ORDER BY menu_id, seq")), pending(db)
 
 
+CASES.update({"outbox-send-demo": (), "outbox-send-ok": (285, 295), "outbox-send-lost": (285, 295),
+              "outbox-send-missing": (285, 295), "outbox-send-conflict": (285, 295),
+              "outbox-send-flow": (285, 292, 294, 295)})
+
+
+class Receiver:
+    """模拟独立接收端，其记录在发送方重启后仍然存在。"""
+
+    def __init__(self, lose_ack=False):
+        self.records = {}
+        self.lose_ack = lose_ack
+
+    def receive(self, key, mark, body):
+        if key in self.records:
+            return "duplicate" if self.records[key] == (mark, body) else "conflict"
+        self.records[key] = (mark, body)
+        if self.lose_ack:
+            self.lose_ack = False
+            raise TimeoutError("已收录，确认丢失")
+        return "accepted"
+
+
+def finish_read(path, key, mark):
+    with closing(sqlite3.connect(path)) as db, db:
+        result = db.execute("""DELETE FROM read_outbox WHERE menu_id=? AND message_id=?
+            AND delivery=? AND revision=? AND total=? AND next_page=?""",
+                            (*key, mark.delivery, mark.revision, mark.total, mark.next_page))
+        return result.rowcount == 1
+
+
+def deliver_once(path, policy, receiver, trace):
+    jobs = snapshot(path)[1]
+    if len(jobs) != 1:
+        raise ValueError("场景要求恰好一条续读待办")
+    menu, message, *fields = jobs[0]
+    key, mark = (menu, message), Bookmark(*fields)
+    events = []
+
+    def read(bookmark):
+        if events or bookmark != mark:
+            raise ValueError("必须按原书签读取一次")
+        page = read_turn(path, policy.read_report, mark, mark.delivery)
+        events.append(page)
+        return page
+
+    def send(identity, bookmark, body):
+        if (len(events) != 1 or events[0] is None
+                or (identity, bookmark, body) != (key, mark, events[0].body)):
+            raise ValueError("发送内容必须来自本次读取，且只能发送一次")
+        try:
+            result = receiver.receive(identity, bookmark, body)
+        except TimeoutError:
+            events.append("timeout")
+            trace.append("接收端已保存，发送端等待确认超时。")
+            raise
+        events.append(result)
+        trace.append(f"回执 {result}")
+        return result
+
+    def finish(identity, bookmark):
+        if (len(events) != 2 or events[1] not in ("accepted", "duplicate")
+                or (identity, bookmark) != (key, mark)):
+            raise ValueError("尚未确认对应的待办")
+        removed = finish_read(path, identity, bookmark)
+        events.append(removed)
+        return removed
+
+    result = policy.deliver_read(key, mark, read, send, finish)
+    trace.append(f"本轮 {result}，剩余待办 {len(snapshot(path)[1])} 条")
+    return result, events
+
+
+def send_scene(policy, case):
+    key = ("m4", "b")
+    mark = DISK.bookmark
+    body = "磁盘结论"
+    receiver = Receiver(lose_ack=case in ("outbox-send-demo", "outbox-send-lost", "outbox-send-flow"))
+    if case == "outbox-send-demo":
+        try:
+            receiver.receive(key, mark, body)
+        except TimeoutError as exc:
+            first = str(exc)
+        second = receiver.receive(key, mark, body)
+        return (f"第一次发送，{first}。", f"同键重投得到 {second}，接收端共 {len(receiver.records)} 条。")
+    if policy.deliver_read is None or policy.read_report is None:
+        raise ValueError("需要 LAB-285 和 LAB-295")
+    flow = case == "outbox-send-flow"
+    with inbox() as path:
+        seed_menu_log(path, "inbox-restore-open" if flow else "inbox-restore-done")
+        with closing(sqlite3.connect(path)) as db, db:
+            create_outbox(db)
+            db.execute("INSERT INTO published VALUES ('d7',5,1)")
+            db.execute("INSERT INTO pages VALUES ('d7',5,1,'新版结论')")
+            if case != "outbox-send-missing":
+                db.execute("INSERT INTO pages VALUES ('d7',4,2,?)", (body,))
+            if not flow:
+                db.execute("INSERT INTO read_outbox VALUES ('m4','b','d7',4,2,2)")
+        if flow:
+            if policy.enqueue_read is None or policy.append_menu is None:
+                raise ValueError("需要 LAB-292 和 LAB-294")
+
+            def submit(db, reply, version, status):
+                return policy.enqueue_read(db, reply, version, mark, policy.append_menu)
+
+            if append_once(path, submit, PICK_TWO, "selected") != "appended":
+                raise ValueError("未提交选择")
+        before = snapshot(path)
+        if before[1] != (("m4", "b", "d7", 4, 2, 2),):
+            raise ValueError("待办未固定原书签")
+        trace = ["当前已发布 v5，待办指向 v4 第 2 页。"]
+        if case == "outbox-send-conflict":
+            receiver.receive(key, mark, "已有其他正文")
+        result, events = deliver_once(path, policy, receiver, trace)
+        if case == "outbox-send-ok":
+            if (result != "done" or events[1:] != ["accepted", True]
+                    or snapshot(path) != (before[0], ()) or receiver.records != {key: (mark, body)}):
+                raise ValueError("首次收录后应清理对应待办并保留菜单日志")
+            return tuple(trace)
+        if snapshot(path) != before:
+            raise ValueError("未获得成功回执时必须保留待办")
+        if case == "outbox-send-missing":
+            if result != "missing" or events != [None] or receiver.records:
+                raise ValueError("原页缺失时不能替换正文")
+        elif case == "outbox-send-conflict":
+            if result != "conflict" or events[1:] != ["conflict"] or receiver.records[key][1] != "已有其他正文":
+                raise ValueError("同键不同正文不能确认")
+        else:
+            if result != "retry" or events[1:] != ["timeout"]:
+                raise ValueError("确认超时应交给下一轮处理")
+            trace.append("模拟发送方重启，从数据库重新加载待办。")
+            result, events = deliver_once(path, policy, receiver, trace)
+            if (result != "done" or events[1:] != ["duplicate", True]
+                    or snapshot(path) != (before[0], ()) or receiver.records != {key: (mark, body)}):
+                raise ValueError("重投后应仅保留一份原页并清除待办")
+            trace.append("接收端仅保存一份磁盘结论。")
+        return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("outbox-send-"):
+        return send_scene(policy, case)
     if case == "outbox-demo":
         return ("用户选了第二项。Agent 提交 selected 后，尚未读取磁盘报告就退出了。",
                 "重启后，同一消息只会得到 replay。要继续读原来的那一页，提交时还得保存什么？")

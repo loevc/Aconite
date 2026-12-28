@@ -315,6 +315,7 @@ class Policies:
     append_menu: Callable | None = None
     retry_menu: Callable | None = None
     enqueue_read: Callable | None = None
+    deliver_read: Callable | None = None
 
 
 class SelectionStopped(Exception):
