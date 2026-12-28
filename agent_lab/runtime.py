@@ -308,6 +308,7 @@ class Policies:
     read_report: Callable | None = None
     choose_bookmark: Callable | None = None
     menu_fields: Callable | None = None
+    resolve_menu_pick: Callable | None = None
 
 
 class SelectionStopped(Exception):

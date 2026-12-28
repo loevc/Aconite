@@ -10,6 +10,28 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_menu_pick_keeps_original_display_order(self):
+        pick = Mock(return_value=DISK.bookmark)
+        read = Mock(return_value=Reading(4, 2, "磁盘结论", None))
+        policy = Policies(menu_fields=Mock(return_value=("service",)), resolve_menu_pick=pick, read_report=read)
+        lines = play(policy, "inbox-pick-flow")
+        self.assertIn("订单", lines[2])
+        self.assertIn("磁盘结论", lines[-1])
+        menu, reply_id, index, current = pick.call_args.args
+        self.assertEqual(menu.shown, (NETWORK.bookmark, DISK.bookmark))
+        self.assertEqual((reply_id, index, current), (menu.menu_id, 2, tuple(reversed(menu.shown))))
+        self.assertEqual(read.call_args.args[1:], ("d7", DISK.bookmark))
+
+    def test_menu_pick_rejects_wrong_or_expired_target_before_reading(self):
+        policy = Policies(menu_fields=Mock(return_value=("service",)), read_report=Mock())
+        for case in ("flow", "revoked", "changed", "stale", "range"):
+            policy.resolve_menu_pick = Mock(return_value=NETWORK.bookmark if case == "flow" else DISK.bookmark)
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                play(policy, "inbox-pick-" + case)
+        policy.resolve_menu_pick = Mock(return_value="refresh")
+        self.assertIn("刷新", play(policy, "inbox-pick-flow")[-1])
+        policy.read_report.assert_not_called()
+
     def test_report_menu_receives_only_available_metadata(self):
         for case, turn in (("expired", 3), ("finished", 4)):
             fields = Mock(return_value=())

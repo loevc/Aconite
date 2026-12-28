@@ -312,6 +312,7 @@
 | 285 | [跨轮续读同版报告](lab285_read_report.py) | 版本书签、重复读取与失效处理 |
 | 286 | [判断“继续”指哪份报告](lab286_choose_bookmark.py) | 对话焦点、显式指代与已读完状态 |
 | 287 | [区分同名续读选项](lab287_menu_fields.py) | 字段组合、展示成本与最少披露 |
+| 288 | [解析重排前的菜单选择](lab288_resolve_menu_pick.py) | 选项快照、权限复核与阅读位置变化 |
 
 ## 故障演练
 
@@ -1450,6 +1451,13 @@
 | inbox-menu-expired | 287 | 最新书签失效，不能退回旧记录 |
 | inbox-menu-finished | 287 | 已读完的报告退出候选 |
 | inbox-menu-flow | 286–287 | 隔轮追问时生成可区分的选项 |
+| inbox-pick-demo | 无 | 用户回复前候选顺序发生变化 |
+| inbox-pick-reorder | 288 | 顺序颠倒，原选项仍可读 |
+| inbox-pick-revoked | 288 | 原选项已不在可读清单 |
+| inbox-pick-changed | 288 | 同一报告的书签已更新 |
+| inbox-pick-stale | 288 | 收到其他菜单的回复 |
+| inbox-pick-range | 288 | 新增候选不能扩展旧菜单的有效编号 |
+| inbox-pick-flow | 285、287、288 | 从生成选项到按原编号读取正文 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1537,6 +1545,11 @@
 比较 `inbox-menu-same` 和 `inbox-menu-grid`，找出能区分全部候选且披露成本最低的字段。
 本题用模拟的可读书签清单过滤候选。成本是教学设定，阅读轮次比服务和日期更敏感。
 联调 `inbox-menu-flow` 只展示选项，等待用户选择，不读取报告正文。
+
+运行 `python -m agent_lab practice inbox-pick-demo`，再用 `python -m agent_lab 288` 独立验收。
+把原菜单和当前可读清单并排写下，比较 `inbox-pick-reorder` 与 `inbox-pick-changed`。
+联调 `inbox-pick-flow` 时，订单服务的磁盘报告从第二项变成第一项，用户仍在回答原菜单。
+本题用结构化序号和模拟权限清单，假设本次读取期间权限不再变化。
 
 ### 用户说“只改这一次”
 

@@ -246,6 +246,10 @@ def focus_scene(policy, case):
         raise ValueError("不可使用无关或虚构的书签")
     if case != "inbox-focus-flow":
         return (f"续读 {choice.delivery} v{choice.revision} 第 {choice.next_page} 页",)
+    return read_choice(policy, choice)
+
+
+def read_choice(policy, choice):
     if policy.read_report is None:
         raise ValueError("需要 LAB-285")
     with inbox() as path:
@@ -304,8 +308,9 @@ def menu_scene(policy, case):
     if case == "inbox-menu-distinct":
         available[DISK.bookmark] = MenuItem("磁盘诊断", "订单", "周一", DISK.turn)
     latest = {item.delivery: item for item in sorted(history, key=lambda item: item.turn)}
-    items = tuple(available[item.bookmark] for item in sorted(latest.values(), key=lambda item: -item.turn)
+    shown = tuple(item.bookmark for item in sorted(latest.values(), key=lambda item: -item.turn)
                   if item.bookmark in available)
+    items = tuple(available[bookmark] for bookmark in shown)
     if not items:
         return ("没有可继续阅读的报告。",)
     fields = policy.menu_fields(items)
@@ -315,10 +320,57 @@ def menu_scene(policy, case):
                    for item in items)
     if len(set(labels)) != len(labels):
         raise ValueError("选项仍有重名")
-    return ("请选择要续读的报告。", *(f"{n}. {label}" for n, label in enumerate(labels, 1)))
+    lines = ("请选择要续读的报告。", *(f"{n}. {label}" for n, label in enumerate(labels, 1)))
+    if case == "inbox-pick-flow":
+        return (*lines, *pick_scene(policy, case, shown))
+    return lines
+
+
+@dataclass(frozen=True)
+class ReadingMenu:
+    menu_id: str
+    shown: tuple[Bookmark, ...]
+
+
+MENU_CASES["inbox-pick-flow"] = (DISK, NETWORK)
+PICKS = {
+    "inbox-pick-reorder": ("m4", 2, (DISK.bookmark, NETWORK.bookmark)),
+    "inbox-pick-revoked": ("m4", 2, (NETWORK.bookmark,)),
+    "inbox-pick-changed": ("m4", 2, (NETWORK.bookmark, Bookmark("d7", 5, 2, 2))),
+    "inbox-pick-stale": ("m3", 2, (NETWORK.bookmark, DISK.bookmark)),
+    "inbox-pick-range": ("m4", 3, (NETWORK.bookmark, DISK.bookmark, MENU_HISTORY[2].bookmark)),
+    "inbox-pick-flow": ("m4", 2, (DISK.bookmark, NETWORK.bookmark)),
+}
+CASES.update({name: (288,) for name in PICKS})
+CASES.update({"inbox-pick-demo": (), "inbox-pick-flow": (285, 287, 288)})
+
+
+def pick_scene(policy, case, shown=(NETWORK.bookmark, DISK.bookmark)):
+    if case == "inbox-pick-demo":
+        return ("刚才的选项是 1. 库存服务，2. 订单服务。现在候选排序反了，用户回复“第 2 个”。",
+                "应当读哪份报告？如果订单报告的访问权限已撤销呢？")
+    if policy.resolve_menu_pick is None:
+        raise ValueError("需要 LAB-288")
+    reply_id, index, current = PICKS[case]
+    menu = ReadingMenu("m4", shown)
+    choice = policy.resolve_menu_pick(menu, reply_id, index, current)
+    notices = {"ignore": "回复对应其他菜单，未读取报告。", "invalid": "请按原菜单编号重新选择。",
+               "refresh": "该选项已失效，请刷新菜单。"}
+    if isinstance(choice, str) and choice in notices:
+        return (notices[choice],)
+    if (not isinstance(choice, Bookmark) or reply_id != menu.menu_id or not 1 <= index <= len(shown)
+            or choice != shown[index - 1] or choice not in current):
+        raise ValueError("选择与原菜单或当前可读书签不一致")
+    if case == "inbox-pick-flow":
+        return read_choice(policy, choice)
+    return (f"已选原菜单第 {index} 项，续读第 {choice.next_page} 页。",)
 
 
 def play(policy, case):
+    if case == "inbox-pick-flow":
+        return menu_scene(policy, case)
+    if case.startswith("inbox-pick-"):
+        return pick_scene(policy, case)
     if case.startswith("inbox-menu-"):
         return menu_scene(policy, case)
     if case.startswith("inbox-focus-"):
