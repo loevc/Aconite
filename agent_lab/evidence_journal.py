@@ -301,7 +301,95 @@ def settle_scene(policy, case):
         return tuple(trace)
 
 
+@dataclass(frozen=True)
+class PollResult:
+    reason: str
+    times: tuple[int, ...]
+    resume_at: int | None = None
+
+
+POLLS = {
+    # 次数上限、截止时刻、期望核对轨迹
+    "trace-poll-later": (3, 40, PollResult("settled", (27, 32, 34))),
+    "trace-poll-limit": (2, 40, PollResult("limit", (27, 32), 34)),
+    "trace-poll-deadline": (3, 32, PollResult("deadline", (27,), 32)),
+    "trace-poll-peer": (3, 40, PollResult("reload", (27,))),
+    "trace-poll-race": (3, 40, PollResult("reload", (27, 32))),
+    "trace-poll-wrong": (3, 40, PollResult("review", (27,))),
+}
+CASES["trace-poll-demo"] = ()
+CASES.update({name: (309, 310) for name in POLLS})
+
+
+def poll_scene(policy, case):
+    if case == "trace-poll-demo":
+        return ("第 27 刻核对原调用，服务端建议第 32 刻再查。第 30 刻，另一位恢复者提交了结算。",
+                "唤醒时应先查哪张本地表？如果对方在你查询远程结果期间才提交呢？")
+    if policy.poll_evidence is None or policy.settle_evidence is None:
+        raise ValueError("需要 LAB-309 和 LAB-310")
+    limit, deadline, expected = POLLS[case]
+    ticket = PROBE_INTENT
+    times, checks, trace = [], [], []
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            create_intents(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(ticket))
+
+        def peer():
+            status = settle_once(path, policy.settle_evidence, ticket, lambda *_: PROBE_RESULT)
+            if status != "settled":
+                raise ValueError("另一位恢复者未能结算")
+            trace.append("另一位恢复者已提交结算。")
+
+        def current():
+            if len(checks) != len(times):
+                raise ValueError("每轮只读取一次本地登记")
+            checks.append(len(times))
+            if case == "trace-poll-peer" and len(times) == 1:
+                peer()
+            with closing(sqlite3.connect(path)) as db:
+                row = db.execute("SELECT * FROM intents WHERE run_id=?", (ticket.run_id,)).fetchone()
+            return Intent(*row) if row else None
+
+        def poll(original, at):
+            if (original != ticket or len(checks) != len(times) + 1 or len(times) >= len(expected.times)
+                    or type(at) is not int or at != expected.times[len(times)]):
+                raise ValueError("核对前须确认登记、调用身份与下次查询时刻")
+            times.append(at)
+
+            def lookup(run_id, token):
+                if (run_id, token) != (ticket.run_id, ticket.token):
+                    raise ValueError("不得更换原调用编号")
+                if case == "trace-poll-wrong":
+                    return replace(PROBE_RESULT, token="wrong")
+                if case == "trace-poll-race" and at == 32:
+                    peer()
+                    return PROBE_RESULT
+                return PROBE_RESULT if at >= 34 else None
+
+            status = settle_once(path, policy.settle_evidence, original, lookup)
+            trace.append(f"第 {at} 刻核对 {status}")
+            return status, 32 if status == "unknown" and at == 27 else None
+
+        result = policy.poll_evidence(ticket, 27, deadline, limit, current, poll)
+        if (result != expected or tuple(times) != expected.times
+                or len(checks) != len(times) + int(case == "trace-poll-peer")):
+            raise ValueError("核对次数、恢复时刻或停止原因不一致")
+        with closing(sqlite3.connect(path)) as db:
+            active, rows = ledger(db)
+        completed = expected.reason in ("settled", "reload")
+        probe_rows = tuple(row for row in rows if row[:2] == (ticket.run_id, ticket.seq))
+        saved = (ticket.run_id, ticket.seq, ticket.tool, 1, 26, "ok", "pass")
+        if (active, probe_rows) != (((), (saved,)) if completed else ((astuple(ticket),), ())):
+            raise ValueError("核对不能重复结算或提前释放登记")
+        suffix = f"，最早第 {result.resume_at} 刻继续" if result.resume_at is not None else ""
+        return (*trace, f"停止原因 {result.reason}{suffix}，未重发工具请求。")
+
+
 def play(policy, case):
+    if case.startswith("trace-poll-"):
+        return poll_scene(policy, case)
     if case.startswith("trace-settle-"):
         return settle_scene(policy, case)
     if case.startswith("trace-claim-"):

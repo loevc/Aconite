@@ -12,6 +12,65 @@ from .runtime import Policies
 
 
 class EvidenceJournalTests(unittest.TestCase):
+    def test_poll_distinguishes_peer_before_and_during_lookup(self):
+        from .evidence_journal import PollResult
+
+        for case in ("peer", "race"):
+            steps = iter(("unknown", "settled", "stale"))
+
+            def settle(db, ticket, reply):
+                action = next(steps)
+                if action == "settled":
+                    return self.probe_fixture(db, ticket, reply)
+                if action == "stale":
+                    self.assertFalse(intents(db))
+                return action
+
+            def replay(ticket, start, deadline, limit, current, poll):
+                self.assertEqual(current(), ticket)
+                self.assertEqual(poll(ticket, 27), ("unknown", 32))
+                if case == "peer":
+                    self.assertIsNone(current())
+                    return PollResult("reload", (27,))
+                self.assertEqual(current(), ticket)
+                self.assertEqual(poll(ticket, 32), ("stale", None))
+                return PollResult("reload", (27, 32))
+
+            lines = play(Policies(poll_evidence=replay, settle_evidence=settle), "trace-poll-" + case)
+            self.assertIn("reload", lines[-1])
+            self.assertEqual(sum("刻核对" in line for line in lines), 1 if case == "peer" else 2)
+
+    def test_delayed_receipt_is_settled_once(self):
+        from .evidence_journal import PollResult, PROBE_RESULT
+
+        def settle(db, ticket, reply):
+            if reply is None:
+                return "unknown"
+            self.assertEqual(reply, PROBE_RESULT)
+            return self.probe_fixture(db, ticket, reply)
+
+        def script(ticket, start, deadline, limit, current, poll):
+            for at, expected in ((27, ("unknown", 32)), (32, ("unknown", None)), (34, ("settled", None))):
+                self.assertEqual(current(), ticket)
+                self.assertEqual(poll(ticket, at), expected)
+            return PollResult("settled", (27, 32, 34))
+
+        lines = play(Policies(poll_evidence=script, settle_evidence=settle), "trace-poll-later")
+        self.assertIn("settled", lines[-1])
+
+    def test_poll_pause_keeps_intent_and_resume_time(self):
+        from .evidence_journal import PollResult
+
+        for case, times, next_at in (("limit", (27, 32), 34), ("deadline", (27,), 32)):
+            def pause(ticket, start, deadline, limit, current, poll):
+                for at in times:
+                    self.assertEqual(current(), ticket)
+                    self.assertEqual(poll(ticket, at)[0], "unknown")
+                return PollResult(case, times, next_at)
+
+            policy = Policies(poll_evidence=pause, settle_evidence=Mock(return_value="unknown"))
+            self.assertIn(f"第 {next_at} 刻继续", play(policy, "trace-poll-" + case)[-1])
+
     @staticmethod
     def probe_fixture(db, ticket, reply):
         db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
