@@ -82,7 +82,7 @@
 | 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
 | 诊断报告本地化 | 270–282 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
 | 分页收件箱 | 283–293 | 并发补发时怎样避免覆盖，跨轮阅读与重启后怎样保持状态一致？ |
-| 续读发件箱 | 294–295 | 进程退出后怎样恢复原书签，确认丢失时如何安全补发？ |
+| 续读发件箱 | 294–296 | 进程退出后怎样恢复原书签，补发前如何复核权限？ |
 
 ## 从一次查询到多工单运行
 
@@ -171,6 +171,7 @@
 | [293](lab293_retry_menu.py) | inbox-retry-demo、inbox-retry-limit、inbox-retry-cancel、inbox-retry-flow | 区分作答机会和重试额度，跟踪哪次提议可以执行 |
 | [294](lab294_enqueue_read.py) | outbox-demo、outbox-abort、outbox-restart、outbox-replay | 画出事务边界，对比待办写入失败和提交后重启 |
 | [295](lab295_deliver_read.py) | outbox-send-demo、outbox-send-lost、outbox-send-conflict、outbox-send-flow | 记录两端各自的状态，判断什么时候可以删除待办 |
+| [296](lab296_guard_read.py) | outbox-guard-demo、outbox-guard-owner、outbox-guard-renew、outbox-guard-regrant | 对比连续续期和撤销后再授权，判断原正文能否发出 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

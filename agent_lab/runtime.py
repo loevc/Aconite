@@ -316,6 +316,7 @@ class Policies:
     retry_menu: Callable | None = None
     enqueue_read: Callable | None = None
     deliver_read: Callable | None = None
+    guard_read: Callable | None = None
 
 
 class SelectionStopped(Exception):

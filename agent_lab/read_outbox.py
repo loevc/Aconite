@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass, replace
 
 from .page_inbox import Bookmark, DISK, PICK_TWO, append_once, inbox, read_turn, seed_menu_log
 
@@ -57,7 +58,7 @@ def finish_read(path, key, mark):
         return result.rowcount == 1
 
 
-def deliver_once(path, policy, receiver, trace):
+def deliver_once(path, policy, receiver, trace, guard=None):
     jobs = snapshot(path)[1]
     if len(jobs) != 1:
         raise ValueError("场景要求恰好一条续读待办")
@@ -68,6 +69,8 @@ def deliver_once(path, policy, receiver, trace):
     def read(bookmark):
         if events or bookmark != mark:
             raise ValueError("必须按原书签读取一次")
+        if guard is not None:
+            guard("read", key, mark)
         page = read_turn(path, policy.read_report, mark, mark.delivery)
         events.append(page)
         return page
@@ -76,6 +79,8 @@ def deliver_once(path, policy, receiver, trace):
         if (len(events) != 1 or events[0] is None
                 or (identity, bookmark, body) != (key, mark, events[0].body)):
             raise ValueError("发送内容必须来自本次读取，且只能发送一次")
+        if guard is not None:
+            guard("send", key, mark)
         try:
             result = receiver.receive(identity, bookmark, body)
         except TimeoutError:
@@ -165,7 +170,87 @@ def send_scene(policy, case):
         return tuple(trace)
 
 
+@dataclass(frozen=True)
+class ReadGrant:
+    recipient: str
+    key: tuple[str, str]
+    mark: Bookmark
+    epoch: int
+    expires: int
+
+
+class DeliveryDenied(Exception):
+    """本次尝试失去授权。"""
+
+
+GRANT = ReadGrant("reader-7", ("m4", "b"), DISK.bookmark, 3, 11)
+GUARD_CASES = {
+    # 读前授权、发送前授权、应放行的检查次数
+    "outbox-guard-owner": (replace(GRANT, recipient="reader-8"), None, 0),
+    "outbox-guard-revoke": (GRANT, None, 1),
+    "outbox-guard-expire": (GRANT, GRANT, 1),
+    "outbox-guard-regrant": (GRANT, replace(GRANT, epoch=4, expires=20), 1),
+    "outbox-guard-renew": (GRANT, replace(GRANT, expires=20), 2),
+}
+CASES["outbox-guard-demo"] = ()
+CASES.update({name: (285, 295, 296) for name in GUARD_CASES})
+
+
+def guard_scene(policy, case):
+    if case == "outbox-guard-demo":
+        return ("第 10 刻获准读页，授权代次为 3。发送前权限被撤销，又重新授予，代次变为 4。",
+                "两次检查都能看到有效授权。第 10 刻读出的正文还能直接发送吗？")
+    if policy.guard_read is None or policy.read_report is None or policy.deliver_read is None:
+        raise ValueError("需要 LAB-285、LAB-295 和 LAB-296")
+    first, second, allowed = GUARD_CASES[case]
+    receiver = Receiver()
+    trace = []
+    checks = []
+
+    def guard(stage, key, mark):
+        index = len(checks)
+        if index > 1 or stage != ("read", "send")[index]:
+            raise ValueError("授权检查顺序不正确")
+        current = (first, second)[index]
+        prior = checks[0] if index else None
+        tick = 10 + index
+        decision = policy.guard_read(stage, GRANT.recipient, key, mark, tick, current, prior)
+        checks.append(decision)
+        label = "读页" if stage == "read" else "发送"
+        if index < allowed:
+            if not isinstance(decision, ReadGrant) or decision != current:
+                raise ValueError("有效授权应返回当前快照")
+            trace.append(f"第 {tick} 刻允许{label}，授权代次 {decision.epoch}")
+        else:
+            if decision is not None:
+                raise ValueError("未通过复核，不应放行")
+            trace.append(f"第 {tick} 刻阻止{label}")
+            raise DeliveryDenied
+
+    with inbox() as path:
+        seed_menu_log(path, "inbox-restore-done")
+        with closing(sqlite3.connect(path)) as db, db:
+            create_outbox(db)
+            db.execute("INSERT INTO read_outbox VALUES ('m4','b','d7',4,2,2)")
+            db.execute("INSERT INTO pages VALUES ('d7',4,2,'磁盘结论')")
+        before = snapshot(path)
+        try:
+            result, events = deliver_once(path, policy, receiver, trace, guard)
+        except DeliveryDenied:
+            if (allowed == 2 or len(checks) != allowed + 1 or checks[-1] is not None
+                    or snapshot(path) != before or receiver.records):
+                raise ValueError("拒绝后不可发送或清理待办")
+            trace.append("本轮结束，未投递，保留原待办。")
+        else:
+            if (allowed != 2 or len(checks) != 2 or result != "done" or events[1:] != ["accepted", True]
+                    or snapshot(path) != (before[0], ()) or receiver.records != {GRANT.key: (GRANT.mark, "磁盘结论")}):
+                raise ValueError("授权复核与投递结果不一致")
+        return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("outbox-guard-"):
+        return guard_scene(policy, case)
     if case.startswith("outbox-send-"):
         return send_scene(policy, case)
     if case == "outbox-demo":

@@ -9,6 +9,41 @@ from .runtime import Policies
 
 
 class ReadOutboxTests(unittest.TestCase):
+    def test_guard_checks_each_boundary_and_retains_denied_jobs(self):
+        from .read_outbox import GRANT, GUARD_CASES
+
+        def attempt(key, mark, read, send, finish):
+            page = read(mark)
+            self.assertEqual(send(key, mark, page.body), "accepted")
+            self.assertTrue(finish(key, mark))
+            return "done"
+
+        for case, (first, second, allowed) in GUARD_CASES.items():
+            with self.subTest(case=case):
+                decisions = ([None], [first, None], [first, second])[allowed]
+                guard = Mock(side_effect=decisions)
+                reader = Mock(return_value=Reading(4, 2, "磁盘结论", None))
+                policy = Policies(guard_read=guard, read_report=reader, deliver_read=attempt)
+                lines = play(policy, case)
+                self.assertEqual(guard.call_count, len(decisions))
+                self.assertEqual(reader.call_count, int(allowed > 0))
+                task = GRANT.recipient, GRANT.key, GRANT.mark
+                self.assertEqual(guard.call_args_list[0].args, ("read", *task, 10, first, None))
+                if allowed:
+                    self.assertEqual(guard.call_args_list[1].args, ("send", *task, 11, second, first))
+                self.assertIn("剩余待办 0 条" if allowed == 2 else "保留原待办", lines[-1])
+                self.assertNotIn("磁盘结论", "".join(lines))
+
+    def test_wrong_owner_is_blocked_even_if_policy_returns_a_grant(self):
+        from .read_outbox import GRANT
+
+        reader = Mock()
+        policy = Policies(guard_read=Mock(return_value=GRANT), read_report=reader,
+                          deliver_read=lambda key, mark, read, send, finish: read(mark))
+        with self.assertRaisesRegex(ValueError, "不应放行"):
+            play(policy, "outbox-guard-owner")
+        reader.assert_not_called()
+
     def test_receiver_distinguishes_identity_and_payload(self):
         receiver = Receiver(lose_ack=True)
         key = ("m4", "b")
