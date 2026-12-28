@@ -307,6 +307,7 @@
 | 280 | [发送途中检查报告版本](lab280_deliver_pages.py) | 条件发送、已确认进度与未知结果 |
 | 281 | [查询丢失的分页回执](lab281_locate_page.py) | 交付归属、查询预算与确定未发送 |
 | 282 | [从原始页码续发报告](lab282_resume_pages.py) | 回调适配、相对页码与累计确认进度 |
+| 283 | [并发接收续发页面](lab283_receive_page.py) | SQLite 写事务、页序与幂等接收 |
 
 ## 故障演练
 
@@ -1414,6 +1415,11 @@
 | local-resume-lost | 280–282 | 续发第三页再次丢失回执 |
 | local-resume-wait | 281–282 | 查不到回执时保留原进度 |
 | local-resume-other | 281–282 | 查到其他交付的回执，停止续发 |
+| inbox-demo | 无 | 两个执行者都认为同一页可以补发 |
+| inbox-race | 283 | 两条连接同时投递同一页相同正文 |
+| inbox-conflict | 283 | 同页正文不同，核对最终保留的记录 |
+| inbox-gap | 283 | 第三页先到，第二页到达后重投第三页 |
+| inbox-repeat | 283 | 第三页已接收后又收到第二页 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1476,6 +1482,12 @@
 运行 `python -m agent_lab practice local-resume-demo`，再用 `python -m agent_lab 282` 独立验收。
 对比 `local-resume-found` 和 `local-resume-unsent` 的首个续发页码。用 `local-resume-race`
 检查途中停止时的累计进度。练习假设单个执行者使用固定报告快照，原发送已确定未生效时才可补发该页。
+
+运行 `python -m agent_lab practice inbox-demo`，再用 `python -m agent_lab 283` 单练。
+接收端沿用 281 的 PageKey。每个场景新建临时 SQLite 文件，预置第 1 页。
+在 `inbox-race` 和 `inbox-conflict` 中，两个线程从屏障同时出发，各自开启写事务。
+先拿到写锁的执行者可能不同，验收只要求恰好新增一页且保留胜者正文。
+这里模拟接收端入库，不能据此推断外部通知只展示一次。
 
 ### 用户说“只改这一次”
 

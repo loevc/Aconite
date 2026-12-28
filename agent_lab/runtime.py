@@ -303,6 +303,7 @@ class Policies:
     deliver_pages: Callable | None = None
     locate_page: Callable | None = None
     resume_pages: Callable | None = None
+    receive_page: Callable | None = None
 
 
 class SelectionStopped(Exception):

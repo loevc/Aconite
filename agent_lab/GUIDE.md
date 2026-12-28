@@ -81,6 +81,7 @@
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
 | 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
 | 诊断报告本地化 | 270–282 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
+| 分页收件箱 | 283 | 两个执行者同时补发，接收端怎样避免覆盖和跳号？ |
 
 ## 从一次查询到多工单运行
 
@@ -156,6 +157,7 @@
 | [280](lab280_deliver_pages.py) | local-send-demo、local-send-lost、local-send-flow、local-send-race | 从回复补取追踪到分页发送，区分未发送与结果未知 |
 | [281](lab281_locate_page.py) | local-locate-demo、local-locate-missing、local-locate-unsent、local-locate-flow | 核对原交付编号，比较查询无记录与确定未发送 |
 | [282](lab282_resume_pages.py) | local-resume-demo、local-resume-found、local-resume-unsent、local-resume-race | 对照原始页码与局部页码，检查累计确认数 |
+| [283](lab283_receive_page.py) | inbox-demo、inbox-race、inbox-conflict、inbox-gap、inbox-repeat | 比较同页重放与内容冲突，观察事务提交后的连续页码 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
