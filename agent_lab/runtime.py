@@ -317,6 +317,7 @@ class Policies:
     enqueue_read: Callable | None = None
     deliver_read: Callable | None = None
     guard_read: Callable | None = None
+    accept_read: Callable | None = None
 
 
 class SelectionStopped(Exception):
