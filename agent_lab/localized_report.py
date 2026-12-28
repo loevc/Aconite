@@ -187,7 +187,7 @@ def route_scene(policy, case):
     return plan_messages(policy, DELIVERIES[case])
 
 
-def plan_messages(policy, limits):
+def plan_messages(policy, limits, publish=None):
     if policy.plan_delivery is None:
         raise ValueError("需要 LAB-273")
     direct = payload(EXTENDED, FULL, "列表")
@@ -226,10 +226,11 @@ def plan_messages(policy, limits):
     if decision == "ask":
         return ("完整报告无法按当前限制发送，是否允许删减可选细节？",)
     if decision == "direct" and len(direct) <= limits.budget:
-        return (direct.decode(),)
+        messages = (direct.decode(),)
+        return publish(messages) if publish else messages
     if not isinstance(decision, str) or decision not in plans or len(plans[decision]) > limits.max_messages:
         raise ValueError("方案未经验证或超过消息条数上限")
-    return plans[decision]
+    return publish(plans[decision]) if publish else plans[decision]
 
 
 @dataclass(frozen=True)
@@ -261,7 +262,7 @@ def reply_scene(policy, case):
     return resume(policy, REPLIES[case])
 
 
-def resume(policy, reply):
+def resume(policy, reply, publish=None):
     if policy.resume_delivery is None:
         raise ValueError("需要 LAB-274")
     limits = DELIVERIES["local-route-ask"]
@@ -281,7 +282,7 @@ def resume(policy, reply):
     if (reply.choice, result.max_messages, result.allow_summary) not in (
             ("summary", 2, True), ("full", 3, False)):
         raise ValueError("恢复计划超出本次授权")
-    return plan_messages(policy, result)
+    return plan_messages(policy, result, publish)
 
 
 @dataclass(frozen=True)
@@ -315,7 +316,7 @@ def batch_scene(policy, case):
     return reconcile_batch(policy, count, events, case in linked)
 
 
-def reconcile_batch(policy, count, events, continue_delivery):
+def reconcile_batch(policy, count, events, continue_delivery, publish=None):
     if policy.reconcile_replies is None:
         raise ValueError("需要 LAB-275")
     event = policy.reconcile_replies(QUESTION, REVISION, count, events)
@@ -333,7 +334,7 @@ def reconcile_batch(policy, count, events, continue_delivery):
     if any(e.reply.choice == "cancel" and e.seq < event.seq for e in scoped):
         raise ValueError("取消后不可恢复同一问题")
     if continue_delivery:
-        return resume(policy, event.reply)
+        return resume(policy, event.reply, publish)
     return (f"采用第 {event.seq} 条回复，选择 {event.reply.choice}",)
 
 
@@ -515,7 +516,9 @@ def collect_scene(policy, case):
     plan = refill_plan(policy, tuple(e.seq for e in CACHED), 1, 2)
     if plan is None:
         return ("补取预算不足，本轮未读取回复。",)
-    fault = COLLECTIONS[case]
+    linked = case in LINKED_SENDS
+    fault = None if linked else COLLECTIONS[case]
+    archive = (FIRST, CHANGE, *ARCHIVE[2:]) if linked else ARCHIVE
     trace = []
     checked = []
     pending = None
@@ -526,7 +529,7 @@ def collect_scene(policy, case):
         if stopped or pending or len(checked) >= len(plan) or span != plan[len(checked)]:
             raise ValueError("禁止越序、重复或提前读取")
         n = span[0]
-        events = (ARCHIVE[n - 1],)
+        events = (archive[n - 1],)
         if fault == (n, "conflict"):
             events += (ReplyEvent(n, FIRST.reply),)
         elif fault == (n, "reject"):
@@ -555,14 +558,76 @@ def collect_scene(policy, case):
         return (*trace, f"停止补取 {stopped}，本批未交付")
     if stopped or pending or len(checked) != len(plan) or result != tuple(e for p in checked for e in p.events):
         raise ValueError("禁止交付未核验、缺失或改写的记录")
-    if case == "local-collect-review":
+    if linked:
+        def publish(messages):
+            return send_scene(policy, case, messages)
+
+        trace.extend(reconcile_batch(policy, len(archive), CACHED + result, True, publish))
+    elif case == "local-collect-review":
         trace.extend(reconcile_batch(policy, len(ARCHIVE), CACHED + result, False))
     else:
         trace.append(f"整批交付 {len(result)} 条补取记录")
     return tuple(trace)
 
 
+@dataclass(frozen=True)
+class SendResult:
+    confirmed: int
+    status: str
+
+
+SEND_SCRIPTS = {
+    "local-send-ok": ("sent", "sent", "sent"),
+    "local-send-before": ("stale",),
+    "local-send-change": ("sent", "stale"),
+    "local-send-lost": ("sent", "unknown"),
+    "local-send-cancel": ("sent", "sent", "cancelled"),
+}
+LINKED_SENDS = {"local-send-flow": "local-send-ok", "local-send-race": "local-send-change"}
+CASES.update({name: (280,) for name in SEND_SCRIPTS})
+CASES.update({name: tuple(range(272, 281)) for name in LINKED_SENDS})
+CASES["local-send-demo"] = ()
+
+
+def send_scene(policy, case, messages):
+    if policy.deliver_pages is None:
+        raise ValueError("需要 LAB-280")
+    script = SEND_SCRIPTS[LINKED_SENDS.get(case, case)]
+    trace = []
+    confirmed = []
+    stopped = None
+
+    def send_if_current(revision, number, body):
+        nonlocal stopped
+        if stopped or len(trace) >= min(len(script), len(messages)):
+            raise ValueError("终止后不可继续发送或重试")
+        if revision != REVISION or number != len(trace) + 1 or body != messages[len(trace)]:
+            raise ValueError("报告版本、页序或正文不匹配")
+        status = script[len(trace)]
+        trace.append(f"第 {number} 页 {status}")
+        if status == "sent":
+            confirmed.append(body)
+        else:
+            stopped = status
+        return status
+
+    result = policy.deliver_pages(REVISION, messages, send_if_current)
+    if not stopped and len(confirmed) != len(messages):
+        raise ValueError("仍有未尝试的页面")
+    if (not isinstance(result, SendResult) or type(result.confirmed) is not int
+            or result != SendResult(len(confirmed), stopped or "done")):
+        raise ValueError("结果与通道回执不一致")
+    return (*trace, f"已确认 {result.confirmed}/{len(messages)} 页，状态 {result.status}", *confirmed)
+
+
 def play(policy, case):
+    if case == "local-send-demo":
+        return ("第 1 页已确认。第 2 页可能已发出，但回执丢失。此时报告更新为第 5 版。",
+                "能确认几页？能否直接重发第 2 页或把第 3 页换成新版内容？")
+    if case in LINKED_SENDS:
+        return collect_scene(policy, case)
+    if case in SEND_SCRIPTS:
+        return send_scene(policy, case, ("样例正文甲", "样例正文乙", "样例正文丙"))
     if case.startswith("local-collect-"):
         return collect_scene(policy, case)
     if case.startswith("local-check-"):

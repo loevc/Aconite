@@ -2,12 +2,68 @@ import unittest
 from unittest.mock import Mock
 
 from .localized_report import (CANCEL, CHANGE, DELIVERIES, FIRST, INCOMPLETE, LATER, REPORT,
-                               Delivery, Selection, play, render)
+                               Delivery, Selection, SendResult, play, render)
 from .preferences import Choice
 from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_unknown_delivery_shows_only_confirmed_pages(self):
+        def script(revision, messages, send):
+            self.assertEqual(send(revision, 1, messages[0]), "sent")
+            self.assertEqual(send(revision, 2, messages[1]), "unknown")
+            return SendResult(1, "unknown")
+
+        lines = play(Policies(deliver_pages=script), "local-send-lost")
+        self.assertEqual(lines[-1], "样例正文甲")
+        self.assertIn("1/3", lines[-2])
+        self.assertNotIn("样例正文乙", lines)
+
+    def test_send_guard_rejects_retries_and_unconfirmed_success(self):
+        def retry(revision, messages, send):
+            send(revision, 1, messages[0])
+            send(revision, 1, messages[0])
+
+        for script in (retry, lambda r, m, send: send(r + 1, 1, m[0]),
+                       lambda r, m, send: send(r, 2, m[1]), Mock(return_value=SendResult(3, "done"))):
+            with self.assertRaises(ValueError):
+                play(Policies(deliver_pages=script), "local-send-before")
+
+    def test_refill_to_delivery_stops_at_revision_change(self):
+        def collect(plan, fetch, inspect):
+            a, b = plan
+            first = fetch(a)
+            inspect(a, first)
+            second = fetch(b)
+            inspect(b, second)
+            return first.events + second.events
+
+        def send(revision, messages, attempt):
+            self.assertEqual(attempt(revision, 1, messages[0]), "sent")
+            self.assertEqual(attempt(revision, 2, messages[1]), "stale")
+            return SendResult(1, "stale")
+
+        pages = tuple(Selection("中文", ("finding", key, "limit")) for key in ("detail", "volume", "probe"))
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                          plan_refill=Mock(return_value=((2, 2), (4, 4))), collect_refills=collect,
+                          inspect_refill=Mock(return_value="accept"), reconcile_replies=lambda *args: args[-1][2],
+                          resume_delivery=Mock(return_value=Delivery(101, 3, False)),
+                          plan_delivery=lambda *args: "pages" if args[-1]("pages") == 3 else "stop",
+                          paginate_report=Mock(return_value=pages), deliver_pages=send)
+        trace = play(policy, "local-send-race")
+        self.assertIn("第 2 页 stale", trace)
+        self.assertIn("[1/3]", trace[-1])
+        self.assertNotIn("[2/3]", "".join(trace))
+
+        def complete(revision, messages, attempt):
+            self.assertEqual([attempt(revision, n, body) for n, body in enumerate(messages, 1)], ["sent"] * 3)
+            return SendResult(3, "done")
+
+        policy.deliver_pages = complete
+        trace = play(policy, "local-send-flow")
+        self.assertIn("已确认 3/3 页，状态 done", trace)
+        self.assertIn("[3/3]", trace[-1])
+
     def test_collection_review_receives_both_verified_records(self):
         def script(plan, fetch, inspect):
             first = fetch(plan[0])

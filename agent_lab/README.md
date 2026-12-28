@@ -304,6 +304,7 @@
 | 277 | [规划回复补取请求](lab277_plan_refill.py) | 区间拆分与合并、调用预算和重读成本 |
 | 278 | [核验补取回包](lab278_inspect_refill.py) | 区间完整性、缓存冲突与结束标记 |
 | 279 | [整批交付补取结果](lab279_collect_refills.py) | 逐段核验、失败即停与完整交付 |
+| 280 | [发送途中检查报告版本](lab280_deliver_pages.py) | 条件发送、已确认进度与未知结果 |
 
 ## 故障演练
 
@@ -1390,6 +1391,14 @@
 | local-collect-late | 276–279 | 末段冲突，检查暂存数据是否泄漏 |
 | local-collect-hole | 276–279 | 末段声称完整却缺失记录 |
 | local-collect-review | 275–279 | 从定位缺口到整批核对取消 |
+| local-send-demo | 无 | 第二页回执丢失后报告更新 |
+| local-send-ok | 280 | 三页全部确认 |
+| local-send-before | 280 | 第一页发送前报告已更新 |
+| local-send-change | 280 | 第一页确认后报告更新 |
+| local-send-lost | 280 | 第二页是否送达尚不确定 |
+| local-send-cancel | 280 | 第三页尝试时授权已撤销 |
+| local-send-flow | 272–280 | 补齐回复后按用户选择发送三页全文 |
+| local-send-race | 272–280 | 同一流程在第二页遇到版本变化 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1439,6 +1448,11 @@
 联调时每次只能读取一条，最多两次。对比 `local-collect-early` 与 `local-collect-late`
 的读取次数。两种情况都暂停交付，已发生的读取仍然计费。最后运行 `local-collect-review`，
 观察补回的取消回复如何影响最终判断。全部数据来自内存脚本。
+
+运行 `python -m agent_lab practice local-send-demo`，再用 `python -m agent_lab 280` 单练。
+单练使用三条样例正文。联调 `local-send-flow` 与 `local-send-race` 时，第 2 条补回的回复
+改为同意全文，随后按第 4 版报告分页。比较确认页数与尝试次数。终端仅展示已确认的正文。
+这里假设模拟通道能在发送时原子核对版本和授权，不连接外部服务，也无法撤回已送达页面。
 
 ### 用户说“只改这一次”
 
