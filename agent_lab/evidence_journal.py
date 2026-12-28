@@ -387,7 +387,122 @@ def poll_scene(policy, case):
         return (*trace, f"停止原因 {result.reason}{suffix}，未重发工具请求。")
 
 
+def create_wakeups(db):
+    db.execute("""CREATE TABLE wakeups(
+        run_id TEXT NOT NULL, token TEXT NOT NULL, resume_at INTEGER NOT NULL,
+        PRIMARY KEY(run_id, token))""")
+    db.execute("""CREATE TRIGGER clear_wakeup AFTER DELETE ON intents
+        BEGIN DELETE FROM wakeups WHERE run_id=OLD.run_id AND token=OLD.token; END""")
+
+
+def wakeups(db):
+    return tuple(db.execute("SELECT * FROM wakeups ORDER BY run_id, token"))
+
+
+def due(path, now):
+    with closing(sqlite3.connect(path)) as db:
+        rows = db.execute("""SELECT i.* FROM intents i JOIN wakeups w USING(run_id, token)
+            WHERE w.resume_at <= ? ORDER BY w.resume_at, i.run_id""", (now,))
+        return tuple(Intent(*row) for row in rows)
+
+
+def defer_once(path, defer, ticket, result, barrier=None):
+    if barrier is not None:
+        barrier.wait(timeout=5)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        before = ledger(db)
+        original = wakeups(db)
+        status = defer(db, ticket, result)
+        if not db.in_transaction or ledger(db) != before:
+            raise ValueError("续查安排不得更改登记、结算或结束事务")
+        if status == "saved":
+            key = ticket.run_id, ticket.token
+            others = [row for row in original if row[:2] != key]
+            original = tuple(sorted([*others, (*key, result.resume_at)]))
+        elif status not in ("kept", "stale"):
+            raise ValueError("未知续查结果")
+        if wakeups(db) != original:
+            raise ValueError("续查安排与返回结果不符")
+        return status
+
+
+CASES.update({"trace-wake-demo": (), "trace-wake-restart": (311,), "trace-wake-race": (311,),
+              "trace-wake-stale": (311,), "trace-wake-flow": (309, 310, 311)})
+
+
+def wake_scene(policy, case):
+    if case == "trace-wake-demo":
+        return ("两位恢复者分别收到最早第 32 刻和第 39 刻续查的建议。较早的建议最后才提交。",
+                "第 35 刻重启后，应当查询原调用还是继续等待？")
+    defer = policy.defer_evidence
+    if defer is None:
+        raise ValueError("需要 LAB-311")
+    ticket = PROBE_INTENT
+    early = PollResult("limit", (27,), 32)
+    late = PollResult("deadline", (29,), 39)
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            create_intents(db)
+            create_wakeups(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(ticket))
+        if case == "trace-wake-stale":
+            if defer_once(path, defer, replace(ticket, token="old"), late) != "stale":
+                raise ValueError("旧调用不能安排当前登记的续查")
+            return ("过期调用未创建续查安排。",)
+        if case == "trace-wake-flow":
+            if policy.poll_evidence is None or policy.settle_evidence is None:
+                raise ValueError("需要 LAB-309 和 LAB-310")
+            queries = []
+
+            def current():
+                with closing(sqlite3.connect(path)) as db:
+                    row = db.execute("SELECT * FROM intents WHERE run_id=?", (ticket.run_id,)).fetchone()
+                return Intent(*row) if row else None
+
+            def poll(original, at):
+                if original != ticket or at not in (27, 32):
+                    raise ValueError("核对身份或时刻错误")
+                queries.append(at)
+                reply = PROBE_RESULT if at == 32 else None
+                status = settle_once(path, policy.settle_evidence, original, lambda *_: reply)
+                return status, 32 if at == 27 else None
+
+            paused = policy.poll_evidence(ticket, 27, 40, 1, current, poll)
+            if paused != early or defer_once(path, defer, ticket, paused) != "saved":
+                raise ValueError("未保存首轮续查安排")
+            ready = due(path, 32)
+            if due(path, 31) or ready != (ticket,):
+                raise ValueError("重启后没有遵守最早续查时刻")
+            final = policy.poll_evidence(ready[0], 32, 40, 1, current, poll)
+            if final != PollResult("settled", (32,)) or queries != [27, 32]:
+                raise ValueError("应在第 32 刻核对并结算")
+            if defer_once(path, defer, ticket, late) != "stale":
+                raise ValueError("已结算的登记不得被迟到写入重新唤醒")
+            with closing(sqlite3.connect(path)) as db:
+                if wakeups(db) or intents(db):
+                    raise ValueError("结算后不应残留登记或续查安排")
+            return ("第 31 刻仍等待，第 32 刻核对成功。", "结算已清除续查安排，迟到写入得到 stale。")
+        if case == "trace-wake-race":
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(defer_once, path, defer, ticket, result, barrier) for result in (early, late)]
+                statuses = tuple(job.result() for job in jobs)
+            if statuses not in (("saved", "saved"), ("kept", "saved")):
+                raise ValueError("并发提交必须保留较晚的时刻")
+        else:
+            statuses = tuple(defer_once(path, defer, ticket, r) for r in (late, early, late))
+            if statuses != ("saved", "kept", "kept"):
+                raise ValueError("迟到或重复写入不得提前续查")
+        if due(path, 38) or due(path, 39) != (ticket,):
+            raise ValueError("续查边界应为第 39 刻")
+        return (f"提交结果 {statuses}", "重开数据库，第 38 刻等待，第 39 刻可查。")
+
+
 def play(policy, case):
+    if case.startswith("trace-wake-"):
+        return wake_scene(policy, case)
     if case.startswith("trace-poll-"):
         return poll_scene(policy, case)
     if case.startswith("trace-settle-"):

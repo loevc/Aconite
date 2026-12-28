@@ -335,6 +335,7 @@
 | 308 | [调用前登记](lab308_claim_evidence.py) | 区分首次登记、同号重投、参数冲突与并发占用 |
 | 309 | [失联调用的原子结算](lab309_settle_evidence.py) | 查询原调用结果，事务内复核登记、追加结算并释放预留 |
 | 310 | [限次核对失联调用](lab310_poll_evidence.py) | 遵循服务端建议时刻，识别其他恢复者的提交 |
+| 311 | [持久化最早续查时刻](lab311_defer_evidence.py) | 重启后遵守等待期限，防止旧写入提前唤醒 |
 
 ## 故障演练
 
@@ -1615,6 +1616,11 @@
 | trace-poll-peer | 309–310 | 另一位恢复者提前提交，省去第二次查询 |
 | trace-poll-race | 309–310 | 查询中另一位恢复者先结算 |
 | trace-poll-wrong | 309–310 | 回执错配时停止并保留登记 |
+| trace-wake-demo | 无 | 两条续查建议乱序提交 |
+| trace-wake-restart | 311 | 重开数据库，验证相同或更早的建议不会提前唤醒 |
+| trace-wake-race | 311 | 两个连接竞争写入最早续查时刻 |
+| trace-wake-stale | 311 | 迟到的旧调用不能安排新登记 |
+| trace-wake-flow | 309–311 | 暂停后重开数据库，到期查询并随结算清除安排 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1921,6 +1927,17 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 再比较 `trace-poll-limit` 与 `trace-poll-deadline`。保留原登记和最早可继续的时刻，
 不能为了赶在截止前完成而提前查询。这里用逻辑时钟与本地回执模拟服务端，查询本身
 不计入工具执行次数。resume_at 只作为返回值提供，尚未持久化或接入后台调度。
+
+### 重启后遵守原来的等待期限
+
+运行 `python -m agent_lab practice trace-wake-demo`。把两条建议写成对下一次查询时间的
+不等式，再用 `python -m agent_lab 311` 单练。对比 `trace-wake-restart` 和
+`trace-wake-race`，两位恢复者的提交顺序可能不同，最终允许查询的时刻应当一致。
+
+运行 `python -m agent_lab practice trace-wake-flow`。LAB-310 暂停后保存绝对时刻，
+新连接在第 31 刻查不到到期任务，第 32 刻可以查询。LAB-309 删除登记时，SQLite 触发器
+在同一事务中清理续查安排。模拟假设各进程共享逻辑时钟，读取到期任务不加独占锁，
+尚未实现后台执行者之间的领取协调。
 
 ### 用户说“只改这一次”
 

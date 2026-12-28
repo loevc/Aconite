@@ -12,6 +12,71 @@ from .runtime import Policies
 
 
 class EvidenceJournalTests(unittest.TestCase):
+    def test_wakeup_cleanup_follows_intent_transaction(self):
+        from .evidence_journal import create_wakeups, due, wakeups
+
+        with inbox() as path, closing(sqlite3.connect(path)) as db:
+            with db:
+                create_intents(db)
+                create_wakeups(db)
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
+                db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+                db.execute("INSERT INTO wakeups VALUES ('other','p-1',31)")
+            self.assertEqual(due(path, 31), ())
+            self.assertEqual(due(path, 32), (PROBE_INTENT,))
+            db.execute("DELETE FROM intents")
+            self.assertEqual(wakeups(db), (("other", "p-1", 31),))
+            db.rollback()
+            self.assertEqual(due(path, 32), (PROBE_INTENT,))
+            with db:
+                db.execute("DELETE FROM intents")
+            self.assertEqual(due(path, 100), ())
+            self.assertEqual(wakeups(db), (("other", "p-1", 31),))
+
+    def test_concurrent_wakeup_fixture_keeps_later_time(self):
+        workers = set()
+
+        def fixture(db, ticket, result):
+            self.assertTrue(db.in_transaction)
+            workers.add(get_ident())
+            if len(workers) == 1:
+                db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',?)", (result.resume_at,))
+                return "saved"
+            if result.resume_at == 32:
+                return "kept"
+            db.execute("UPDATE wakeups SET resume_at=39")
+            return "saved"
+
+        lines = play(Policies(defer_evidence=fixture), "trace-wake-race")
+        self.assertEqual(len(workers), 2)
+        self.assertIn("第 39 刻可查", lines[-1])
+
+    def test_reopened_wakeup_flow_cannot_resurrect_completed_job(self):
+        from .evidence_journal import PollResult
+
+        def once(ticket, start, deadline, limit, current, poll):
+            self.assertEqual(current(), ticket)
+            status, hint = poll(ticket, start)
+            if start == 27:
+                self.assertEqual((status, hint), ("unknown", 32))
+                return PollResult("limit", (27,), 32)
+            return PollResult(status, (start,))
+
+        def defer(db, ticket, result):
+            if result.resume_at == 32:
+                db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+                return "saved"
+            self.assertEqual(intents(db), ())
+            return "stale"
+
+        def settle(db, ticket, reply):
+            if reply is None:
+                return "unknown"
+            return self.probe_fixture(db, ticket, reply)
+
+        policy = Policies(defer_evidence=defer, poll_evidence=once, settle_evidence=settle)
+        self.assertIn("迟到写入得到 stale", play(policy, "trace-wake-flow")[-1])
+
     def test_poll_distinguishes_peer_before_and_during_lookup(self):
         from .evidence_journal import PollResult
 
