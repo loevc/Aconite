@@ -306,6 +306,7 @@ class Policies:
     receive_page: Callable | None = None
     publish_report: Callable | None = None
     read_report: Callable | None = None
+    choose_bookmark: Callable | None = None
 
 
 class SelectionStopped(Exception):

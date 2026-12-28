@@ -146,18 +146,22 @@ CASES.update({"inbox-read-demo": (), "inbox-read-next": (285,), "inbox-read-rest
               "inbox-read-expired": (285,), "inbox-read-replay": (285,), "inbox-read-flow": (284, 285)})
 
 
-def read_turn(path, read, bookmark):
+def read_turn(path, read, bookmark, delivery="d7"):
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
-        head = db.execute("SELECT revision, total FROM published WHERE delivery='d7'").fetchone()
-        result = read(db, "d7", bookmark)
+        head = db.execute("SELECT revision, total FROM published WHERE delivery=?", (delivery,)).fetchone()
+        result = read(db, delivery, bookmark)
         if not db.in_transaction:
             raise ValueError("读取不得结束调用方事务")
+        if bookmark is None and head is None:
+            if result is not None:
+                raise ValueError("不可读取未发布的报告")
+            return None
         revision, total, number = (*head, 1) if bookmark is None else (
             bookmark.revision, bookmark.total, bookmark.next_page)
-        row = db.execute("SELECT body FROM pages WHERE delivery='d7' AND revision=? AND number=?",
-                         (revision, number)).fetchone()
+        row = db.execute("SELECT body FROM pages WHERE delivery=? AND revision=? AND number=?",
+                         (delivery, revision, number)).fetchone()
         if row is None:
             if result is not None:
                 raise ValueError("旧页缺失，不得拼接新版本")
@@ -167,7 +171,7 @@ def read_turn(path, read, bookmark):
         if number == total:
             if result.bookmark is not None:
                 raise ValueError("末页不可继续")
-        elif result.bookmark != Bookmark("d7", revision, total, number + 1):
+        elif result.bookmark != Bookmark(delivery, revision, total, number + 1):
             raise ValueError("书签未指向同版下一页")
         return result
 
@@ -202,7 +206,62 @@ def read_scene(policy, case):
                      for r in readings)
 
 
+@dataclass(frozen=True)
+class ReadingFocus:
+    delivery: str
+    turn: int
+    bookmark: Bookmark | None
+
+
+DISK = ReadingFocus("d7", 3, Bookmark("d7", 4, 2, 2))
+NETWORK = ReadingFocus("d8", 4, Bookmark("d8", 2, 2, 2))
+FOCUS_CASES = {
+    "inbox-focus-next": (5, None, (NETWORK, DISK)),
+    "inbox-focus-named": (5, "d7", (NETWORK, DISK)),
+    "inbox-focus-break": (6, None, (NETWORK, DISK)),
+    "inbox-focus-done": (5, None, (DISK, ReadingFocus("d8", 4, None))),
+    "inbox-focus-unknown": (5, "d9", (NETWORK, DISK)),
+    "inbox-focus-flow": (5, None, (NETWORK, DISK)),
+}
+CASES.update({name: (286,) for name in FOCUS_CASES})
+CASES.update({"inbox-focus-demo": (), "inbox-focus-flow": (285, 286)})
+
+
+def focus_scene(policy, case):
+    if case == "inbox-focus-demo":
+        return ("第 3 轮读了磁盘报告，第 4 轮读完网络报告。第 5 轮用户说“继续”。",
+                "能自动接着读磁盘报告吗？如果用户点名磁盘报告呢？")
+    if policy.choose_bookmark is None:
+        raise ValueError("需要 LAB-286")
+    turn, named, history = FOCUS_CASES[case]
+    choice = policy.choose_bookmark(turn, named, history)
+    notices = {"ask": "请指定要继续阅读的报告。", "end": "这份报告已读完。",
+               "missing": "没有找到对应的阅读记录。"}
+    if isinstance(choice, str) and choice in notices:
+        return (notices[choice],)
+    if not isinstance(choice, Bookmark) or not any(
+        item.bookmark == choice and (item.delivery == named if named is not None else item.turn == turn - 1)
+        for item in history
+    ):
+        raise ValueError("不可使用无关或虚构的书签")
+    if case != "inbox-focus-flow":
+        return (f"续读 {choice.delivery} v{choice.revision} 第 {choice.next_page} 页",)
+    if policy.read_report is None:
+        raise ValueError("需要 LAB-285")
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("INSERT INTO pages VALUES ('d7', 4, 2, '磁盘结论')")
+            db.execute("INSERT INTO pages VALUES ('d8', 2, 1, '网络观察'), ('d8', 2, 2, '网络结论')")
+            db.execute("INSERT INTO published VALUES ('d7', 4, 2), ('d8', 2, 2)")
+        page = read_turn(path, policy.read_report, choice, choice.delivery)
+        if page is None:
+            return ("书签已失效，请从最新版重新阅读。",)
+        return (f"{choice.delivery} v{page.revision}/{page.number} {page.body}",)
+
+
 def play(policy, case):
+    if case.startswith("inbox-focus-"):
+        return focus_scene(policy, case)
     if case.startswith("inbox-read-"):
         return read_scene(policy, case)
     if case.startswith("inbox-publish-"):

@@ -310,6 +310,7 @@
 | 283 | [并发接收续发页面](lab283_receive_page.py) | SQLite 写事务、页序与幂等接收 |
 | 284 | [整份发布分页报告](lab284_publish_report.py) | 发布指针、完整性检查与旧版回退保护 |
 | 285 | [跨轮续读同版报告](lab285_read_report.py) | 版本书签、重复读取与失效处理 |
+| 286 | [判断“继续”指哪份报告](lab286_choose_bookmark.py) | 对话焦点、显式指代与已读完状态 |
 
 ## 故障演练
 
@@ -1434,6 +1435,13 @@
 | inbox-read-expired | 285 | 两轮之间旧页已经清理 |
 | inbox-read-replay | 285 | 重复使用同一书签 |
 | inbox-read-flow | 284–285 | 两次独立读取之间执行发布 |
+| inbox-focus-demo | 无 | 上一份已读完，能否自动跳到另一份？ |
+| inbox-focus-next | 286 | 未点名，紧接上轮阅读 |
+| inbox-focus-named | 286 | 明确要求回到磁盘报告 |
+| inbox-focus-break | 286 | 中间隔了一轮其他话题 |
+| inbox-focus-done | 286 | 上轮报告已读完 |
+| inbox-focus-unknown | 286 | 指定的报告没有阅读记录 |
+| inbox-focus-flow | 285–286 | 选择书签并读取对应报告的正文 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1511,6 +1519,11 @@
 运行 `python -m agent_lab practice inbox-read-demo`，再用 `python -m agent_lab 285` 单练。
 每轮读取都使用新连接，运行时保留可信书签。对比 `inbox-read-next` 与 `inbox-read-restart`，
 记录每次返回的版本和页码。只有 `inbox-read-expired` 会模拟清理旧页，观察为何需要提示重新阅读。
+
+运行 `python -m agent_lab practice inbox-focus-demo`，再用 `python -m agent_lab 286` 独立验收。
+练习用结构化编号表达点名，假设历史已按用户和会话过滤。比较 `inbox-focus-next`、
+`inbox-focus-break` 和 `inbox-focus-done`。本题只让紧邻的阅读轮次延续对话焦点，
+不依据存储顺序猜测。联调 `inbox-focus-flow` 时检查 285 收到的交付编号和版本。
 
 ### 用户说“只改这一次”
 

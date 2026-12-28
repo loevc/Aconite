@@ -5,11 +5,29 @@ from threading import get_ident
 from unittest.mock import Mock
 
 from .localized_report import LOST_KEY
-from .page_inbox import Bookmark, Reading, attempt, inbox, play, publish_once, race, rows, visible_pages
+from .page_inbox import DISK, NETWORK, Bookmark, Reading, attempt, inbox, play, publish_once, race, rows, visible_pages
 from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_focus_hands_the_correct_delivery_to_reader(self):
+        read = Mock(return_value=Reading(2, 2, "网络结论", None))
+        choose = Mock(return_value=NETWORK.bookmark)
+        lines = play(Policies(choose_bookmark=choose, read_report=read), "inbox-focus-flow")
+        choose.assert_called_once_with(5, None, (NETWORK, DISK))
+        self.assertEqual(read.call_args.args[1:], ("d8", NETWORK.bookmark))
+        self.assertEqual(lines, ("d8 v2/2 网络结论",))
+
+    def test_focus_does_not_read_when_ambiguous_or_unrelated(self):
+        policy = Policies(choose_bookmark=Mock(return_value="ask"), read_report=Mock())
+        self.assertIn("请指定", play(policy, "inbox-focus-flow")[0])
+        for case, wrong in (("flow", DISK.bookmark), ("named", NETWORK.bookmark),
+                            ("unknown", NETWORK.bookmark), ("break", NETWORK.bookmark), ("done", DISK.bookmark)):
+            policy.choose_bookmark.return_value = wrong
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                play(policy, "inbox-focus-" + case)
+        policy.read_report.assert_not_called()
+
     def test_replay_reuses_bookmark_across_read_transactions(self):
         saved = Bookmark("d7", 3, 2, 2)
         first = Reading(3, 1, "旧版观察", saved)
