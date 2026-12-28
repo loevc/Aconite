@@ -332,6 +332,7 @@ class Policies:
     settle_evidence: Callable | None = None
     poll_evidence: Callable | None = None
     defer_evidence: Callable | None = None
+    lease_wakeup: Callable | None = None
 
 
 class SelectionStopped(Exception):

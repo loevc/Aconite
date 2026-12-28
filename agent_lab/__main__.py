@@ -19,7 +19,7 @@ from . import (approval, breaker, calibration, casework, catalog, clarify, diagn
                write_quota, plan_scan, scan_store, scan_budget, scope_history, inflight, model_events,
                tool_receipts, citation_repair, repair_bench, answer_run, memory_forget, memory_index,
                memory_lookup, preferences, localized_report, page_inbox, read_outbox, read_receiver,
-               report_verdict, evidence_journal)
+               report_verdict, evidence_journal, wake_workers)
 
 
 INTERRUPTED = Checkpoint((Event("status", "stopped"),), ("status", "logs"), 2, 5)
@@ -44,6 +44,7 @@ PRACTICE_MODULES = (
     read_receiver,
     report_verdict,
     evidence_journal,
+    wake_workers,
 )
 MODULES = {name: module for module in PRACTICE_MODULES for name in module.CASES}
 SCENARIOS = {
