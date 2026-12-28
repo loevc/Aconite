@@ -6,7 +6,7 @@ from dataclasses import astuple
 from threading import get_ident
 from unittest.mock import Mock
 
-from .evidence_journal import PROBE_INTENT, create_intents, create_journal, create_wakeups, wakeups
+from .evidence_journal import PROBE_INTENT, PROBE_RESULT, create_intents, create_journal, create_wakeups, wakeups
 from .page_inbox import inbox
 from .runtime import Policies
 from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_leases, guarded_commit,
@@ -14,6 +14,36 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_restart_demo_observes_three_durable_states(self):
+        self.assertEqual(play(Policies(), "trace-restart-demo"), (
+            "before-stage  登记 1，暂存 0，凭据 0",
+            "during-commit  登记 1，暂存 1，凭据 0",
+            "after-commit  登记 0，暂存 0，凭据 1"))
+
+    def test_restart_staged_reuses_read_transaction(self):
+        connections = []
+
+        def recover(db, ticket, reconcile):
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            self.assertEqual(db.execute("SELECT * FROM staged_replies").fetchone(),
+                             (*astuple(ticket), 26, "pass"))
+            connections.append(db)
+            return reconcile(db, ticket, PROBE_RESULT), PROBE_RESULT
+
+        verify = Mock(return_value="retry")
+        policy = Policies(recover_reply=recover, reconcile_commit=verify)
+        self.assertEqual(play(policy, "trace-restart-staged")[-1], "重启决策 retry")
+        verify.assert_called_once_with(connections[0], PROBE_INTENT, PROBE_RESULT)
+
+    def test_restart_rejects_unverified_confirmation(self):
+        policy = Policies(recover_reply=Mock(return_value=("confirmed", None)), reconcile_commit=Mock())
+        with self.assertRaisesRegex(ValueError, "恢复状态"):
+            play(policy, "trace-restart-saved")
+
+    def test_restart_missing_needs_no_reconciliation(self):
+        policy = Policies(recover_reply=Mock(return_value=("lookup", None)))
+        self.assertEqual(play(policy, "trace-restart-missing")[-1], "重启决策 lookup")
+
     def test_finish_retries_original_receipt_after_transaction_rollback(self):
         ticks, replies = [], []
 

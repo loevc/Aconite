@@ -1,17 +1,21 @@
 """模拟多个后台执行者领取已经到期的续查任务。"""
 
 import sqlite3
+import subprocess
+import sys
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import astuple, dataclass, replace
+from pathlib import Path
 from queue import SimpleQueue
 from threading import Barrier, BoundedSemaphore, Lock
 
 from .evidence_journal import (PROBE_INTENT, PROBE_RESULT, CallResult, Intent, PollResult, create_intents, create_wakeups,
                                defer_once, ledger, seed, wakeups)
 from .page_inbox import inbox
+from .restart_fixture import CRASH, create_staged
 
 
 @dataclass(frozen=True)
@@ -829,7 +833,65 @@ def finish_scene(policy, case):
         return ("事务回滚后复用原回执" if rollback else "三条通知按序交接", "成功结算一次，释放三份订阅")
 
 
+RESTARTS = {
+    "trace-restart-missing": ("before-stage", "lookup", (1, 0, 0)),
+    "trace-restart-staged": ("during-commit", "retry", (1, 1, 0)),
+    "trace-restart-saved": ("after-commit", "confirmed", (0, 0, 1)),
+}
+CASES.update({"trace-restart-demo": (), "trace-restart-missing": (322,),
+              "trace-restart-staged": (321, 322), "trace-restart-saved": (321, 322)})
+
+
+def restart_scene(policy, case):
+    demo = case == "trace-restart-demo"
+    if not demo and policy.recover_reply is None:
+        raise ValueError("需要 LAB-322")
+    lines = []
+    for point, expected, counts in (RESTARTS.values() if demo else [RESTARTS[case]]):
+        with inbox() as path:
+            seed(path, case)
+            with closing(sqlite3.connect(path)) as db, db:
+                create_intents(db)
+                create_receipts(db)
+                create_staged(db)
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
+            proc = subprocess.run([sys.executable, "-m", "agent_lab.restart_fixture", str(path), point],
+                                  cwd=Path(__file__).resolve().parents[1], timeout=15, check=False)
+            if proc.returncode != CRASH:
+                raise RuntimeError(f"练习子进程未到达断点 {point}，退出码 {proc.returncode}")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                actual = tuple(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                               for table in ("intents", "staged_replies", "receipts"))
+                rows = db.execute("SELECT COUNT(*) FROM settlements WHERE run_id='run-7' AND seq=2").fetchone()
+                if actual != counts or rows != (counts[2],):
+                    raise ValueError("重启后的磁盘状态不符")
+                lines.append(f"{point}  登记 {actual[0]}，暂存 {actual[1]}，凭据 {actual[2]}")
+                if demo:
+                    continue
+                calls = []
+
+                def reconcile(conn, ticket, reply):
+                    if conn is not db or ticket != PROBE_INTENT or reply != PROBE_RESULT or calls:
+                        raise ValueError("必须在同一快照中核对一次重建的回执")
+                    if policy.reconcile_commit is None:
+                        raise ValueError("需要 LAB-321")
+                    calls.append(reply)
+                    return policy.reconcile_commit(conn, ticket, reply)
+
+                outcome = policy.recover_reply(db, PROBE_INTENT, reconcile)
+                saved = PROBE_RESULT if expected == "retry" else None
+                if (outcome != (expected, saved) or len(calls) != int(expected != "lookup")
+                        or not db.in_transaction or db.total_changes):
+                    raise ValueError("检查恢复状态、返回的回执和事务边界")
+                lines.append(f"重启决策 {expected}")
+    return tuple(lines)
+
+
 def play(policy, case):
+    if case.startswith("trace-restart-"):
+        return restart_scene(policy, case)
     if case.startswith(("trace-finish-", "trace-ack-")):
         return finish_scene(policy, case)
     if case.startswith("trace-collect-"):

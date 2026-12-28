@@ -346,6 +346,7 @@
 | 319 | [完成通知交接](lab319_collect_queries.py) | 按通知顺序接管已完成的查询，防止迟到通知误删新句柄 |
 | 320 | [混合批次结算](lab320_finish_queries.py) | 区分查询失败与写入失败，回滚后用原回执继续结算 |
 | 321 | [提交确认丢失](lab321_reconcile_commit.py) | 重连后核对调用凭据、结算与登记，决定是否重试 |
+| 322 | [进程退出后的回执重建](lab322_recover_reply.py) | 从暂存或最终凭据重建回执，区分补查、重试和复核 |
 
 ## 故障演练
 
@@ -1678,6 +1679,10 @@
 | trace-ack-legacy | 321 | 旧日志缺少调用凭据，判断证据是否充分 |
 | trace-ack-lost | 309、313、319–321 | 事务已提交但确认丢失，重连后避免再次写入 |
 | trace-ack-retry | 309、313、319–321 | 事务未提交，重连后复用回执并重新验证租约 |
+| trace-restart-demo | 无 | 三个独立写入进程在不同提交点退出，比较磁盘状态 |
+| trace-restart-missing | 322 | 暂存尚未提交，检查是否仍有可补查的原登记 |
+| trace-restart-staged | 321–322 | 结算事务被中断，从已提交的暂存重建回执 |
+| trace-restart-saved | 321–322 | 结算已提交，核对最终凭据后停止重试 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2060,7 +2065,13 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 运行 `python -m agent_lab practice trace-ack-demo`，再用 `python -m agent_lab 321` 单练。
 先尝试 `trace-ack-legacy`，再对比 `trace-ack-lost` 和 `trace-ack-retry` 的写入次数。
 两条联练路径在 SQLite 提交前后分别抛出同一种异常，使用新连接读取快照。新增的
-receipts 表仅用于本练习，不会替旧记录补造凭据。这里假定进程仍保留原回执。
+receipts 表从本题开始使用，不会替旧记录补造凭据。这里假定进程仍保留原回执。
+
+运行 `python -m agent_lab practice trace-restart-demo`。每次演示使用临时 SQLite 库，
+让独立 Python 写入进程在指定时刻直接退出。父进程重新打开库，读取登记、暂存和凭据。
+试着画出两次提交之间的时间线，再用 `python -m agent_lab 322` 单练。
+联练时由框架提供原任务的 ticket，恢复函数只能从数据库重建回执。实验覆盖进程退出，
+没有模拟机器断电、磁盘损坏或工具服务丢失原始结果。
 
 ### 用户说“只改这一次”
 
