@@ -284,6 +284,7 @@ class Policies:
     resolve_preferences: Callable | None = None
     edit_session_rules: Callable | None = None
     preference_impact: Callable | None = None
+    preference_undo: Callable | None = None
 
 
 class SelectionStopped(Exception):

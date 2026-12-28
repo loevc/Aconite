@@ -288,6 +288,7 @@
 | 261 | [区分本轮、会话和长期偏好](lab261_resolve_preferences.py) | 逐字段覆盖、显式重置与来源追踪 |
 | 262 | [修改当前会话偏好](lab262_edit_session_rules.py) | 显式默认值、恢复继承与批量校验 |
 | 263 | [预览偏好修改的影响](lab263_preference_impact.py) | 同轮对照、来源变化与临时指令失效 |
+| 264 | [撤销会话偏好编辑](lab264_preference_undo.py) | 比较三份快照、保护后续修改与整批撤销 |
 
 ## 故障演练
 
@@ -1277,6 +1278,10 @@
 | pref-impact-origin | 261–263 | 语言仍为英文，但从长期偏好改为会话指定 |
 | pref-impact-same | 261–263 | 会话再次设置为列表 |
 | pref-impact-batch | 261–263 | 同时修改两项，按用户指令顺序报告 |
+| pref-undo-demo | 无 | 预测后续修改对整批撤销的影响 |
+| pref-undo-clean | 264 | 两个字段仍处于编辑后的状态 |
+| pref-undo-conflict | 264 | 用户后来单独改了格式 |
+| pref-undo-repeat | 264 | 同一次撤销再次到达 |
 
 ### 用户说“只改这一次”
 
@@ -1291,6 +1296,10 @@
 运行 `python -m agent_lab practice pref-impact-demo`，画两行分别代表本轮与下轮，
 两列分别代表保留原配置与应用编辑。单练 263 可直接使用题卡里的四份视图。
 联调时比较 `pref-impact-now` 和 `pref-impact-later`，假设下一轮没有新指令。
+
+运行 `python -m agent_lab practice pref-undo-demo`，再用 `python -m agent_lab 264` 独立验收。
+把编辑前、编辑后和现在的会话设置按字段列成三列，区分缺键和显式默认。
+本题只预览撤销计划，不写入设置。快照没有版本号，无法识别期间改过又改回的情况。
 
 ### 从候选编号到可用记忆
 

@@ -83,6 +83,47 @@ CASES.update({name: (261, 262, 263) for name in IMPACTS})
 CASES["pref-impact-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Undo:
+    edits: tuple[Edit, ...]
+    conflicts: tuple[str, ...]
+
+
+UNDO_CURRENT = {
+    "pref-undo-clean": {"style": None, "language": "中文"},
+    "pref-undo-conflict": {"style": "表格", "language": "中文"},
+    "pref-undo-repeat": {"style": "列表"},
+}
+CASES.update({name: (264,) for name in UNDO_CURRENT})
+CASES["pref-undo-demo"] = ()
+
+
+def preview_undo(policy, case):
+    if policy.preference_undo is None:
+        raise ValueError("需要 LAB-264")
+    slots = ("language", "style")
+    plan = policy.preference_undo(slots, {"style": "列表"}, UNDO_CURRENT["pref-undo-clean"].copy(),
+                                  UNDO_CURRENT[case].copy())
+    if not isinstance(plan, Undo) or not isinstance(plan.edits, tuple) or not isinstance(plan.conflicts, tuple):
+        raise ValueError("撤销计划格式错误")
+    if plan.conflicts and plan.edits:
+        raise ValueError("存在冲突时不可部分撤销")
+    for edit in plan.edits:
+        if not isinstance(edit, Edit) or edit.slot not in slots:
+            raise ValueError("撤销字段越界")
+        if edit.action == "set":
+            if edit.value not in FORMATS[edit.slot]:
+                raise ValueError("撤销值无效")
+        elif edit.action not in ("reset", "inherit") or edit.value is not None:
+            raise ValueError("撤销操作无效")
+    targets = plan.conflicts or tuple(e.slot for e in plan.edits)
+    if targets != tuple(s for s in slots if s in targets):
+        raise ValueError("撤销字段越界、重复或乱序")
+    if plan.conflicts:
+        return ("整批暂停，冲突字段：" + "、".join(plan.conflicts),)
+    return tuple(f"拟撤销 {e.slot} {e.action} {e.value or ''}".rstrip() for e in plan.edits) or ("无需撤销",)
+
+
 def update(policy, context, edits):
     if policy.edit_session_rules is None:
         raise ValueError("需要 LAB-262")
@@ -142,6 +183,11 @@ def preview(policy, name, edits):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "pref-undo-demo":
+        return ("原会话继承语言，格式为列表。一次编辑指定中文，并将格式重置为默认。",
+                "后来用户把格式改为表格。现在要求撤销第一次编辑，语言能否单独恢复？")
+    if case in UNDO_CURRENT:
+        return preview_undo(policy, case)
     if case == "pref-impact-demo":
         return ("第 3 轮临时使用短段落，本会话原来使用列表，长期偏好为表格。",
                 "现在取消会话格式。分别预测保留和取消设置时，第 3 轮与第 4 轮各用什么格式。")

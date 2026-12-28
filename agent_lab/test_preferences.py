@@ -1,11 +1,36 @@
 import unittest
 from unittest.mock import Mock
 
-from .preferences import CONTEXTS, DEFAULTS, EDITS, FORMATS, RULES, Choice, Impact, play
+from .preferences import CONTEXTS, DEFAULTS, EDITS, FORMATS, RULES, UNDO_CURRENT, Choice, Edit, Impact, Undo, play
 from .runtime import Policies
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_undo_uses_independent_session_snapshots(self):
+        hook = Mock(return_value=Undo((Edit("language", "inherit"), Edit("style", "set", "列表")), ()))
+        self.assertEqual(play(Policies(preference_undo=hook), "pref-undo-clean"),
+                         ("拟撤销 language inherit", "拟撤销 style set 列表"))
+        slots, before, applied, current = hook.call_args.args
+        self.assertEqual(slots, ("language", "style"))
+        self.assertEqual(before, {"style": "列表"})
+        self.assertIsNot(applied, current)
+        self.assertIsNot(current, UNDO_CURRENT["pref-undo-clean"])
+        self.assertIsNot(applied, UNDO_CURRENT["pref-undo-clean"])
+
+    def test_undo_preview_outcomes(self):
+        self.assertIn("表格", play(Policies(), "pref-undo-demo")[-1])
+        hook = Mock(side_effect=[Undo((), ("style",)), Undo((), ())])
+        policy = Policies(preference_undo=hook)
+        self.assertEqual(play(policy, "pref-undo-conflict"), ("整批暂停，冲突字段：style",))
+        self.assertEqual(play(policy, "pref-undo-repeat"), ("无需撤销",))
+
+    def test_undo_rejects_invalid_plans(self):
+        edit = Edit("language", "inherit")
+        for plan in (None, Undo((edit,), ("style",)), Undo((edit, edit), ()), Undo((), ("owner",)),
+                     Undo((Edit("style", "set", "英文"),), ()), Undo((Edit("style", "reset", "列表"),), ())):
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                play(Policies(preference_undo=Mock(return_value=plan)), "pref-undo-conflict")
+
     def test_turn_and_origin_are_visible(self):
         hook = Mock(return_value={"style": Choice("短段落", "turn"), "language": Choice("中文", "turn")})
         self.assertEqual(play(Policies(resolve_preferences=hook), "pref-once"),
