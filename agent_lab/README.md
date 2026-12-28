@@ -291,6 +291,7 @@
 | 264 | [撤销会话偏好编辑](lab264_preference_undo.py) | 比较三份快照、保护后续修改与整批撤销 |
 | 265 | [追踪字段最后变更版本](lab265_preference_versions.py) | 快照回放、删除记录与改过又改回的 ABA 问题 |
 | 266 | [检查撤销计划的版本](lab266_stale_undo_slots.py) | 待写字段、版本倒退与整批冲突 |
+| 267 | [原子提交偏好撤销](lab267_commit_undo.py) | SQLite 条件更新、整批回滚与异常传播 |
 
 ## 故障演练
 
@@ -1293,6 +1294,11 @@
 | pref-guard-aba | 264–266 | 格式改过又改回，比较两种撤销预览 |
 | pref-guard-restored | 264–266 | 语言已恢复，仍需撤销格式 |
 | pref-guard-conflict | 264–266 | 当前值已冲突，跳过版本检查 |
+| pref-commit-demo | 无 | 观察预览后发生的第二项变更 |
+| pref-commit-clean | 267 | 两个字段一同提交 |
+| pref-commit-race | 267 | 第二项版本过期，检查第一项是否回滚 |
+| pref-commit-aba | 267 | 提交前格式改过又改回 |
+| pref-commit-retry | 267 | 使用相同预览重复提交两次 |
 
 ### 用户说“只改这一次”
 
@@ -1320,6 +1326,11 @@
 再运行 `python -m agent_lab practice pref-guard-aba`。两次预览的三份值快照完全相同，
 第二次多了完整历史。解释为什么一个字段就能影响整批计划，再试试 `pref-guard-restored`。
 这里没有实际写入，生产系统还需要在提交时原子校验版本。
+
+运行 `python -m agent_lab practice pref-commit-demo`，再用 `python -m agent_lab 267` 单练。
+267 使用固定的已确认计划，每次练习新建单会话内存 SQLite，脚本在调用前模拟其他写入。
+对比 `pref-commit-clean` 与 `pref-commit-race` 的语言行，检查第二项冲突后有没有残留写入。
+再跑 `pref-commit-retry`，思考如何区分第一次已成功和其他请求抢先修改。
 
 ### 从候选编号到可用记忆
 

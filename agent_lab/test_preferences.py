@@ -6,6 +6,40 @@ from .runtime import Policies
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_commit_demo_and_late_aba(self):
+        self.assertIn("表格", play(Policies(), "pref-commit-demo")[-1])
+        hook = Mock(return_value=False)
+        trace = play(Policies(commit_undo=hook), "pref-commit-aba")
+        self.assertEqual(trace[0], "版本冲突，整批未写入")
+        self.assertTrue(trace[-1].endswith("v3"))
+        self.assertEqual(hook.call_args.args[2:], ({"language": 1, "style": 1}, 4))
+
+    def test_repeated_preview_keeps_original_versions(self):
+        def script(db, edits, expected, revision):
+            if revision == 3:
+                self.assertEqual(expected, {"language": 1, "style": 1})
+                return False
+            db.execute("UPDATE preference SET action='inherit', value=NULL, version=2 WHERE slot='language'")
+            db.execute("UPDATE preference SET action='set', value='列表', version=2 WHERE slot='style'")
+            db.commit()
+            return True
+
+        trace = play(Policies(commit_undo=script), "pref-commit-retry")
+        self.assertEqual(trace[:2], ("已提交", "版本冲突，整批未写入"))
+
+    def test_commit_detects_partial_write_and_false_success(self):
+        with self.assertRaisesRegex(ValueError, "误报"):
+            play(Policies(commit_undo=Mock(return_value=False)), "pref-commit-clean")
+
+        def partial(db, *args):
+            db.execute("UPDATE preference SET version=3 WHERE slot='language'")
+            db.commit()
+            return False
+
+        for hook in (partial, Mock(return_value=True), Mock(return_value=None)):
+            with self.assertRaises(ValueError):
+                play(Policies(commit_undo=hook), "pref-commit-race")
+
     def test_version_guard_blocks_entire_batch(self):
         edits = (Edit("language", "inherit"), Edit("style", "set", "列表"))
         applied = {"style": 1, "language": 1}

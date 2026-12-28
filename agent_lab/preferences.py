@@ -1,5 +1,7 @@
 """从已确认的偏好生成本轮格式配置，不修改长期记忆。"""
 
+import sqlite3
+from contextlib import closing
 from dataclasses import dataclass, replace
 
 from .memory_forget import LIN, Owner
@@ -116,6 +118,60 @@ GUARDED = {
 CASES.update({name: (264, 265, 266) for name in GUARDED})
 CASES["pref-guard-demo"] = ()
 
+CASES["pref-commit-demo"] = ()
+COMMIT_CASES = ("pref-commit-clean", "pref-commit-race", "pref-commit-aba", "pref-commit-retry")
+CASES.update({name: (267,) for name in COMMIT_CASES})
+
+
+def session_store():
+    db = sqlite3.connect(":memory:")
+    db.execute("""CREATE TABLE preference(
+        slot TEXT PRIMARY KEY, action TEXT NOT NULL, value TEXT, version INTEGER NOT NULL,
+        CHECK ((action = 'set' AND value IS NOT NULL) OR
+               (action IN ('reset', 'inherit') AND value IS NULL)))""")
+    db.executemany("INSERT INTO preference VALUES (?, ?, ?, ?)",
+                   (("language", "set", "中文", 1), ("style", "reset", None, 1)))
+    db.commit()
+    return db
+
+
+def stored(db):
+    return tuple(db.execute("SELECT slot, action, value, version FROM preference ORDER BY slot"))
+
+
+def commit_preview(policy, case):
+    with closing(session_store()) as db:
+        edits = (Edit("language", "inherit"), Edit("style", "set", "列表"))
+        version = 2
+        if case in ("pref-commit-race", "pref-commit-aba", "pref-commit-demo"):
+            db.execute("UPDATE preference SET action='set', value='表格', version=2 WHERE slot='style'")
+            version = 3
+            if case == "pref-commit-aba":
+                db.execute("UPDATE preference SET action='reset', value=NULL, version=3 WHERE slot='style'")
+                version = 4
+            db.commit()
+        if case == "pref-commit-demo":
+            return ("预览时语言与格式均为第 1 版，计划依次恢复继承语言和列表格式。",
+                    f"提交前数据库已有 {stored(db)[1]}。如果第二项写入失败，第一项应该怎样处理？")
+        if policy.commit_undo is None:
+            raise ValueError("需要 LAB-267")
+        trace = []
+        for attempt in range(2 if case == "pref-commit-retry" else 1):
+            before = stored(db)
+            ok = policy.commit_undo(db, edits, {"language": 1, "style": 1}, version + attempt)
+            if type(ok) is not bool or db.in_transaction:
+                raise ValueError("需要返回布尔值并结束事务")
+            after = stored(db)
+            if not ok and before != after:
+                raise ValueError("冲突后仍有部分写入")
+            if not ok and all(row[3] == 1 for row in before):
+                raise ValueError("版本仍然匹配，误报冲突")
+            if ok and (any(row[3] != 1 for row in before) or after != tuple(
+                    (e.slot, e.action, e.value, version + attempt) for e in edits)):
+                raise ValueError("覆盖了后续修改或未完整提交")
+            trace.append("已提交" if ok else "版本冲突，整批未写入")
+        return (*trace, *(f"{s}={a} {v or 'NULL'} v{n}" for s, a, v, n in stored(db)))
+
 
 def versions(policy, history):
     if policy.preference_versions is None:
@@ -220,6 +276,8 @@ def preview(policy, name, edits):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "pref-commit-demo" or case in COMMIT_CASES:
+        return commit_preview(policy, case)
     if case == "pref-guard-demo":
         return ("甲把格式改成表格再重置，乙只把语言恢复为继承。两人各自撤销第 1 版编辑。",
                 "先列出还需要写入的字段，再圈出其中版本已变化的字段。")
