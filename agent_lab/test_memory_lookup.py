@@ -7,6 +7,40 @@ from .runtime import Policies
 
 
 class LookupTests(unittest.TestCase):
+    def test_restart_uses_new_history_and_reduced_allowance(self):
+        def scripted(budget, prepare, commit):
+            first, pages = prepare(4)
+            self.assertEqual(pages, 1)
+            self.assertFalse(commit(first))
+            second, pages = prepare(3)
+            self.assertEqual(pages, 3)
+            return commit(second)
+
+        def pages(ranked, limit, budget, fetch, choose):
+            first = fetch(ranked[0])
+            if budget == 4:
+                return choose(first), 1
+            return choose(first + fetch(ranked[2])), 3
+
+        policy = Policies(lookup_budget=scripted, snapshot_lookup=lambda db, scan: scan(),
+                          refill_hits=pages, load_hits=Mock(side_effect=[(MIXED,), (MIXED,), (TABLE, LANGUAGE)]),
+                          memory_heads=Mock(return_value={}), memory_hits=Mock(side_effect=[("summary-v1",), ("lang",)]))
+        self.assertEqual(play(policy, "lookup-retry"), ("revision=0 pages=1 left=3", "stale 0->1",
+                         "revision=1 pages=3 left=0", "attached revision=1", "用中文回答"))
+        self.assertEqual([len(c.args[1]) for c in policy.memory_heads.call_args_list], [3, 4])
+
+    def test_no_query_when_budget_is_zero(self):
+        policy = Policies(lookup_budget=Mock(return_value=False), snapshot_lookup=Mock())
+        self.assertEqual(play(policy, "lookup-skip"), ("不附加偏好",))
+        policy.snapshot_lookup.assert_not_called()
+
+    def test_guard_blocks_budget_reset(self):
+        policy = Policies(lookup_budget=lambda budget, prepare, commit: prepare(budget + 1),
+                          snapshot_lookup=Mock())
+        with self.assertRaisesRegex(ValueError, "剩余页数"):
+            play(policy, "lookup-retry")
+        policy.snapshot_lookup.assert_not_called()
+
     def test_unpinned_reader_observes_committed_eviction(self):
         before, during, after = play(Policies(), "lookup-wal-demo")
         self.assertIn("'lang'", before)

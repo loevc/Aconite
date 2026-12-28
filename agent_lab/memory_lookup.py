@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .memory_forget import HISTORIES, LIN, select
+from .memory_forget import HISTORIES, LIN, SNAPSHOTS, Selection, Store, select
 from .memory_index import connect, documents, seed
 from .runtime import Policies
 
@@ -32,6 +32,15 @@ CASES.update({
     "lookup-outer": (259,),
     "lookup-refill": (251, 252, 257, 258, 259),
 })
+RETRIES = {
+    "lookup-retry": (1, 4),
+    "lookup-tight": (1, 3),
+    "lookup-churn": (2, 7),
+    "lookup-steady": (0, 4),
+    "lookup-skip": (1, 0),
+}
+CASES.update({name: (251, 252, 257, 258, 259, 260) for name in RETRIES})
+CASES["lookup-budget-demo"] = ()
 
 
 def evict(path):
@@ -105,11 +114,61 @@ def refill(policy, db, changes, pages, limit, budget):
     return keys, scanned
 
 
+def lookup_and_attach(policy, db, changes, budget):
+    if policy.lookup_budget is None or policy.snapshot_lookup is None:
+        raise ValueError("需要 LAB-259 和 LAB-260")
+    store = Store(changes)
+    pending = None
+    remaining = budget
+
+    def prepare(available):
+        nonlocal pending, remaining
+        if pending is not None or store.context is not None or remaining <= 0 or available != remaining:
+            raise ValueError("检索次序或剩余页数错误")
+        revision = store.revision
+        history = SNAPSHOTS[revision].changes
+        spent = []
+
+        def scan():
+            if spent:
+                raise ValueError("同一快照不能重复扫描")
+            keys, pages = refill(policy, db, history, RANK_PAGES, 1, available)
+            spent.append(pages)
+            return keys
+
+        keys = policy.snapshot_lookup(db, scan)
+        if db.in_transaction or not spent or not 1 <= spent[0] <= available:
+            raise ValueError("快照未释放或计费异常")
+        remaining -= spent[0]
+        pending = Selection(revision, keys)
+        store.trace.append(f"revision={revision} pages={spent[0]} left={remaining}")
+        return pending, spent[0]
+
+    def commit(choice):
+        nonlocal pending
+        if pending is None or choice != pending:
+            raise ValueError("只能提交本次检索的选择")
+        pending = None
+        return store.commit(choice)
+
+    result = policy.lookup_budget(budget, prepare, commit)
+    if pending is not None or result is not (store.context is not None) or (not result and remaining):
+        raise ValueError("提交记录与策略结果不一致")
+    return (*store.trace, *(store.context or ("不附加偏好",)))
+
+
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "lookup-budget-demo":
+        return ("首次读取 1 页后用户撤销了表格偏好。", "重新检索要读到第 3 页才能找到中文偏好。",
+                "分别给 3 页和 4 页总预算，预测最终上下文。")
     with TemporaryDirectory() as folder:
         path = Path(folder) / "memory.db"
         seed(path)
         with connect(path) as db:
+            if case in RETRIES:
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("PRAGMA query_only=ON")
+                return lookup_and_attach(policy, db, *RETRIES[case])
             if case in ("lookup-wal-demo", "lookup-pinned", "lookup-outer", "lookup-refill"):
                 db.execute("PRAGMA journal_mode=WAL")
                 db.execute("PRAGMA query_only=ON")
