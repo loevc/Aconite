@@ -341,6 +341,7 @@
 | 314 | [长查询的限时续租](lab314_renew_wakeup.py) | 复核心跳快照，处理并发续租、到期接管与持有上限 |
 | 315 | [长查询等待与心跳](lab315_watch_wakeup.py) | 只发一次查询，处理回执、心跳和到期同时发生的情况 |
 | 316 | [查询取消与订阅释放](lab316_scope_query.py) | 区分等待退出与任务完成，取消失败或断线时仍释放订阅 |
+| 317 | [后台查询并发上限](lab317_admit_query.py) | 非阻塞申请名额，在查询真正结束时归还 |
 
 ## 故障演练
 
@@ -1653,6 +1654,10 @@
 | trace-scope-expired | 315–316 | 到期时已收到回执，只释放订阅 |
 | trace-scope-error | 315–316 | 断线后释放资源，保留原始异常 |
 | trace-scope-flow | 315–316 | 正常结算后释放订阅 |
+| trace-admit-demo | 无 | 订阅退出后，后台查询仍运行了多久？ |
+| trace-admit-race | 317 | 两个线程争抢一个名额，获准的查询异常结束 |
+| trace-admit-queued | 316–317 | 排队中的查询取消成功，名额立即可用 |
+| trace-admit-running | 316–317 | 取消失败时拒绝新请求，迟到回执到达后恢复容量 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2010,6 +2015,12 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 单练 `python -m agent_lab 316` 时，把订阅看作由当前函数持有的资源。
 再比较 `trace-scope-queued` 和 `trace-scope-running`。两者都失去了租约，
 但只有一个查询能被取消。这里手动推进标准库 Future 的状态，未启动线程或网络请求。
+
+先运行 `python -m agent_lab practice trace-admit-demo`，画两条时间线，分别表示
+本地订阅和后台查询。补完 [LAB-317](lab317_admit_query.py) 后执行
+`python -m agent_lab 317`，再运行 `python -m agent_lab practice trace-admit-race`。
+竞争场景使用两个真实线程和一个进程内信号量，查询结果由测试控制，不访问外部服务。
+联练时想一想，多个 Agent 进程各自持有一个信号量，能否限制整个集群的并发量？
 
 ### 用户说“只改这一次”
 

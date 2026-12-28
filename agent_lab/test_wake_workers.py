@@ -12,6 +12,53 @@ from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_admit_demo_orders_detach_before_completion(self):
+        lines = play(Policies(), "trace-admit-demo")
+        self.assertIn("取消成功 False", lines[0])
+        self.assertIn("36", lines[1])
+        self.assertIn("40", lines[2])
+
+    def test_admit_race_exposes_missing_return_on_failure(self):
+        workers = set()
+
+        def leak(reserve, release, launch):
+            workers.add(get_ident())
+            if reserve():
+                return launch()
+
+        with self.assertRaisesRegex(ValueError, "归还一次"):
+            play(Policies(admit_query=leak), "trace-admit-race")
+        self.assertEqual(len(workers), 2)
+
+    def test_admit_scope_distinguishes_cancelled_from_running(self):
+        def scope(start, watch):
+            handle = start()
+            handle.future.cancel()
+            handle.detach()
+            return "fenced"
+
+        def premature(reserve, release, launch):
+            self.assertTrue(reserve())
+            handle = launch()
+            release()
+            return handle
+
+        policy = Policies(admit_query=premature, scope_query=scope)
+        with self.assertRaisesRegex(ValueError, "提前归还"):
+            play(policy, "trace-admit-running")
+        with self.assertRaisesRegex(ValueError, "归还一次"):
+            play(policy, "trace-admit-queued")
+
+        def queued(reserve, release, launch):
+            self.assertTrue(reserve())
+            handle = launch()
+            self.assertFalse(handle.future.running())
+            handle.future.add_done_callback(lambda job: release() if job.cancelled() else None)
+            return handle
+
+        policy = Policies(admit_query=queued, scope_query=scope)
+        self.assertIn("已可复用", play(policy, "trace-admit-queued")[-1])
+
     def test_scope_demo_compares_real_future_states(self):
         lines = play(Policies(), "trace-scope-demo")
         self.assertIn("True", lines[0])

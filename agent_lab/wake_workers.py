@@ -5,7 +5,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import astuple, dataclass, replace
-from threading import Barrier
+from threading import Barrier, BoundedSemaphore, Lock
 
 from .evidence_journal import (PROBE_INTENT, PROBE_RESULT, CallResult, Intent, PollResult, create_intents, create_wakeups,
                                defer_once, ledger, seed, wakeups)
@@ -415,7 +415,98 @@ def scope_scene(policy, case):
     return (" → ".join(trace), f"退出 {outcome}")
 
 
+CASES.update({"trace-admit-demo": (), "trace-admit-race": (317,),
+              "trace-admit-queued": (316, 317), "trace-admit-running": (316, 317)})
+
+
+def admission_scene(policy, case):
+    if case == "trace-admit-demo":
+        job = Future()
+        job.set_running_or_notify_cancel()
+        lines = [f"第 35 刻订阅退出，取消成功 {job.cancel()}，查询仍在运行 {job.running()}"]
+        job.add_done_callback(lambda _: lines.append("第 40 刻收到完成通知"))
+        lines.append("第 36 刻另一条补查申请唯一的名额")
+        job.set_result(PROBE_RESULT)
+        return (*lines, "假如第 36 刻就放行，最多有几个查询同时在跑？")
+    if policy.admit_query is None:
+        raise ValueError("需要 LAB-317")
+    limit = BoundedSemaphore(1)
+    lock = Lock()
+    attempts, launches, returns, detached = [], [], [], []
+
+    def reserve():
+        granted = limit.acquire(blocking=False)
+        with lock:
+            attempts.append(granted)
+        return granted
+
+    def release():
+        with lock:
+            returns.append(len(launches) == 1 and launches[0].future.done())
+        limit.release()
+
+    def launch():
+        job = Future()
+        if case != "trace-admit-queued":
+            job.set_running_or_notify_cancel()
+        handle = QueryHandle(job, lambda tick: None, lambda: detached.append(job))
+        with lock:
+            launches.append(handle)
+        return handle
+
+    def admit():
+        return policy.admit_query(reserve, release, launch)
+
+    if case == "trace-admit-race":
+        barrier = Barrier(2)
+
+        def compete():
+            barrier.wait(timeout=5)
+            return admit()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            tasks = [pool.submit(compete) for _ in range(2)]
+            results = [task.result() for task in tasks]
+        if (len(launches) != 1 or sum(r is None for r in results) != 1
+                or not any(r is launches[0] for r in results) or sorted(attempts) != [False, True]
+                or returns or detached or not launches[0].future.running()):
+            raise ValueError("两个执行者竞争时只能启动一次")
+        launches[0].future.set_exception(OSError("结果源关闭"))
+        lines = ["两个执行者竞争一个名额，只有一个启动，随后查询异常结束"]
+    else:
+        if policy.scope_query is None:
+            raise ValueError("需要 LAB-316")
+
+        def start():
+            handle = admit()
+            if handle is None:
+                raise ValueError("首次申请应取得空闲名额")
+            return handle
+
+        outcome = policy.scope_query(start, lambda wait: "fenced")
+        if (outcome != "fenced" or len(launches) != 1 or attempts != [True]
+                or detached != [launches[0].future]):
+            raise ValueError("退出等待时应释放一次订阅")
+        job = launches[0].future
+        if case == "trace-admit-running":
+            if not job.running() or returns or admit() is not None or attempts != [True, False] or len(launches) != 1:
+                raise ValueError("取消失败时不得提前归还名额")
+            job.set_result(PROBE_RESULT)
+            lines = ["订阅已释放，第二次申请被拒，迟到回执抵达"]
+        else:
+            if not job.cancelled():
+                raise ValueError("排队中的查询应被取消")
+            lines = ["排队中的查询已取消，订阅已释放"]
+
+    if returns != [True] or not limit.acquire(blocking=False):
+        raise ValueError("查询终止时必须归还一次名额")
+    limit.release()
+    return (*lines, "唯一的名额已可复用")
+
+
 def play(policy, case):
+    if case.startswith("trace-admit-"):
+        return admission_scene(policy, case)
     if case.startswith("trace-scope-"):
         return scope_scene(policy, case)
     if case.startswith("trace-watch-"):
