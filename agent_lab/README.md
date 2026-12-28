@@ -308,6 +308,7 @@
 | 281 | [查询丢失的分页回执](lab281_locate_page.py) | 交付归属、查询预算与确定未发送 |
 | 282 | [从原始页码续发报告](lab282_resume_pages.py) | 回调适配、相对页码与累计确认进度 |
 | 283 | [并发接收续发页面](lab283_receive_page.py) | SQLite 写事务、页序与幂等接收 |
+| 284 | [整份发布分页报告](lab284_publish_report.py) | 发布指针、完整性检查与旧版回退保护 |
 
 ## 故障演练
 
@@ -1420,6 +1421,12 @@
 | inbox-conflict | 283 | 同页正文不同，核对最终保留的记录 |
 | inbox-gap | 283 | 第三页先到，第二页到达后重投第三页 |
 | inbox-repeat | 283 | 第三页已接收后又收到第二页 |
+| inbox-publish-demo | 无 | 新版缺页时，读者应看到什么？ |
+| inbox-publish-partial | 284 | 新版只收到前两页 |
+| inbox-publish-ready | 284 | 三页齐备，切换可见版本 |
+| inbox-publish-old | 284 | 旧版发布请求迟到 |
+| inbox-publish-hole | 284 | 页数正确但第 3 页被第 4 页替代 |
+| inbox-publish-flow | 283–284 | 最后一页入库前后分别读取报告 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1488,6 +1495,11 @@
 在 `inbox-race` 和 `inbox-conflict` 中，两个线程从屏障同时出发，各自开启写事务。
 先拿到写锁的执行者可能不同，验收只要求恰好新增一页且保留胜者正文。
 这里模拟接收端入库，不能据此推断外部通知只展示一次。
+
+运行 `python -m agent_lab practice inbox-publish-demo`，再用 `python -m agent_lab 284` 单练。
+对比 `inbox-publish-ready` 和 `inbox-publish-hole`，两者都有三行新版数据。
+联调 `inbox-publish-flow` 时，独立读连接通过一条 JOIN 读取已发布页面。
+练习假设发布请求给出的总页数可信，已发布页不可变，旧版数据暂不清理。
 
 ### 用户说“只改这一次”
 

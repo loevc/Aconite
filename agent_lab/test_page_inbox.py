@@ -5,11 +5,57 @@ from threading import get_ident
 from unittest.mock import Mock
 
 from .localized_report import LOST_KEY
-from .page_inbox import attempt, inbox, play, race, rows
+from .page_inbox import attempt, inbox, play, publish_once, race, rows, visible_pages
 from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_uncommitted_pointer_is_invisible_to_other_connection(self):
+        with inbox() as path, closing(sqlite3.connect(path)) as reader:
+            with reader:
+                reader.execute("INSERT INTO pages VALUES ('d7', 3, 1, '旧版')")
+                reader.execute("INSERT INTO published VALUES ('d7', 3, 1)")
+
+            def switch(db, *args):
+                db.execute("UPDATE published SET revision=4 WHERE delivery='d7'")
+                self.assertEqual(visible_pages(reader, "d7"), ((3, 1, "旧版"),))
+                return "published"
+
+            publish_once(path, switch, 4, 1)
+            self.assertEqual(visible_pages(reader, "d7")[0][0], 4)
+
+    def test_reader_sees_only_committed_complete_version(self):
+        def receive(db, key, body):
+            db.execute("INSERT INTO pages VALUES ('d7', 4, 3, ?)", (body,))
+            return "accepted"
+
+        def publish(db, delivery, revision, total):
+            if len(rows(db)) == 3:
+                return "pending"
+            db.execute("UPDATE published SET revision=4, total=3 WHERE delivery='d7'")
+            return "published"
+
+        lines = play(Policies(receive_page=receive, publish_report=publish), "inbox-publish-flow")
+        self.assertIn("v3/1", lines[0])
+        self.assertNotIn("v4/", lines[0])
+        self.assertEqual(lines[1].count("v4/"), 3)
+        self.assertNotIn("v3/", lines[1])
+
+    def test_wrong_page_numbers_rejected_even_with_matching_count(self):
+        policy = Policies(publish_report=Mock(return_value="published"))
+        with self.assertRaisesRegex(ValueError, "不完整"):
+            play(policy, "inbox-publish-hole")
+
+    def test_nonpublication_cannot_change_pointer(self):
+        def invalid(db, *args):
+            db.execute("INSERT INTO published VALUES ('d7', 4, 1)")
+            return "pending"
+
+        with inbox() as path, closing(sqlite3.connect(path)) as reader:
+            with self.assertRaisesRegex(ValueError, "指针"):
+                publish_once(path, invalid, 4, 2)
+            self.assertEqual(visible_pages(reader, "d7"), ())
+
     def test_two_workers_see_committed_prefix(self):
         workers = []
 
