@@ -281,6 +281,7 @@ class Policies:
     refill_hits: Callable | None = None
     snapshot_lookup: Callable | None = None
     lookup_budget: Callable | None = None
+    resolve_preferences: Callable | None = None
 
 
 class SelectionStopped(Exception):
