@@ -311,6 +311,7 @@
 | 284 | [整份发布分页报告](lab284_publish_report.py) | 发布指针、完整性检查与旧版回退保护 |
 | 285 | [跨轮续读同版报告](lab285_read_report.py) | 版本书签、重复读取与失效处理 |
 | 286 | [判断“继续”指哪份报告](lab286_choose_bookmark.py) | 对话焦点、显式指代与已读完状态 |
+| 287 | [区分同名续读选项](lab287_menu_fields.py) | 字段组合、展示成本与最少披露 |
 
 ## 故障演练
 
@@ -1442,6 +1443,13 @@
 | inbox-focus-done | 286 | 上轮报告已读完 |
 | inbox-focus-unknown | 286 | 指定的报告没有阅读记录 |
 | inbox-focus-flow | 285–286 | 选择书签并读取对应报告的正文 |
+| inbox-menu-demo | 无 | 两份同名报告需要展示哪些信息？ |
+| inbox-menu-distinct | 287 | 标题已经不同 |
+| inbox-menu-same | 287 | 同名同日，服务不同 |
+| inbox-menu-grid | 287 | 两个服务分别有两天的报告 |
+| inbox-menu-expired | 287 | 最新书签失效，不能退回旧记录 |
+| inbox-menu-finished | 287 | 已读完的报告退出候选 |
+| inbox-menu-flow | 286–287 | 隔轮追问时生成可区分的选项 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1524,6 +1532,11 @@
 练习用结构化编号表达点名，假设历史已按用户和会话过滤。比较 `inbox-focus-next`、
 `inbox-focus-break` 和 `inbox-focus-done`。本题只让紧邻的阅读轮次延续对话焦点，
 不依据存储顺序猜测。联调 `inbox-focus-flow` 时检查 285 收到的交付编号和版本。
+
+运行 `python -m agent_lab practice inbox-menu-demo`，再用 `python -m agent_lab 287` 单练。
+比较 `inbox-menu-same` 和 `inbox-menu-grid`，找出能区分全部候选且披露成本最低的字段。
+本题用模拟的可读书签清单过滤候选。成本是教学设定，阅读轮次比服务和日期更敏感。
+联调 `inbox-menu-flow` 只展示选项，等待用户选择，不读取报告正文。
 
 ### 用户说“只改这一次”
 

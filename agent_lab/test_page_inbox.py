@@ -10,6 +10,33 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_report_menu_receives_only_available_metadata(self):
+        for case, turn in (("expired", 3), ("finished", 4)):
+            fields = Mock(return_value=())
+            lines = play(Policies(menu_fields=fields), "inbox-menu-" + case)
+            items, = fields.call_args.args
+            self.assertEqual([item.turn for item in items], [turn])
+            self.assertFalse(hasattr(items[0], "delivery"))
+            self.assertEqual(lines[1:], ("1. 连接诊断",))
+
+    def test_report_menu_clarifies_before_reading(self):
+        policy = Policies(choose_bookmark=Mock(return_value="ask"), menu_fields=Mock(return_value=("service", "day")),
+                          read_report=Mock())
+        lines = play(policy, "inbox-menu-flow")
+        self.assertEqual(len(lines), 5)
+        self.assertIn("库存 · 日期 周二", lines[1])
+        self.assertNotIn("阅读轮次", "".join(lines))
+        policy.read_report.assert_not_called()
+        policy.choose_bookmark.return_value = DISK.bookmark
+        with self.assertRaises(ValueError):
+            play(policy, "inbox-menu-flow")
+        policy.menu_fields.assert_called_once()
+
+    def test_report_menu_rejects_ambiguous_or_private_fields(self):
+        for fields in ((), ("day",), ("delivery",), ("service", "service"), ("turn", "day")):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                play(Policies(menu_fields=Mock(return_value=fields)), "inbox-menu-same")
+
     def test_focus_hands_the_correct_delivery_to_reader(self):
         read = Mock(return_value=Reading(2, 2, "网络结论", None))
         choose = Mock(return_value=NETWORK.bookmark)

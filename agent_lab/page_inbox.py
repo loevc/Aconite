@@ -259,7 +259,68 @@ def focus_scene(policy, case):
         return (f"{choice.delivery} v{page.revision}/{page.number} {page.body}",)
 
 
+@dataclass(frozen=True)
+class MenuItem:
+    title: str
+    service: str
+    day: str
+    turn: int
+
+
+MENU_FIELDS = ("service", "day", "turn")
+MENU_LABELS = {"service": "服务", "day": "日期", "turn": "阅读轮次"}
+MENU_HISTORY = (DISK, NETWORK, ReadingFocus("d9", 5, Bookmark("d9", 1, 2, 2)),
+                ReadingFocus("d10", 6, Bookmark("d10", 1, 2, 2)))
+MENU_CASES = {
+    "inbox-menu-distinct": (DISK, NETWORK),
+    "inbox-menu-same": (DISK, NETWORK),
+    "inbox-menu-grid": MENU_HISTORY,
+    "inbox-menu-expired": (DISK, NETWORK, ReadingFocus("d8", 5, Bookmark("d8", 3, 2, 2))),
+    "inbox-menu-finished": (DISK, NETWORK, ReadingFocus("d7", 5, None)),
+    "inbox-menu-flow": MENU_HISTORY,
+}
+CASES.update({name: (287,) for name in MENU_CASES})
+CASES.update({"inbox-menu-demo": (), "inbox-menu-flow": (286, 287)})
+
+
+def menu_scene(policy, case):
+    if case == "inbox-menu-demo":
+        return ("两份报告都叫“连接诊断”，分别来自订单和库存服务，阅读轮次也不同。",
+                "如果服务名已足够区分两份报告，选项里还需要展示阅读轮次或内部编号吗？")
+    history = MENU_CASES[case]
+    if case == "inbox-menu-flow":
+        if policy.choose_bookmark is None:
+            raise ValueError("需要 LAB-286")
+        if policy.choose_bookmark(8, None, history) != "ask":
+            raise ValueError("隔轮且没有点名，需要先澄清")
+    if policy.menu_fields is None:
+        raise ValueError("需要 LAB-287")
+    # 仅用当前可读书签生成展示元数据。旧记录不能替代已读完或失效的新记录。
+    available = {
+        focus.bookmark: MenuItem("连接诊断", service, day, focus.turn)
+        for focus, service, day in zip(MENU_HISTORY, ("订单", "库存", "订单", "库存"),
+                                       ("周一", "周一", "周二", "周二"), strict=True)
+    }
+    if case == "inbox-menu-distinct":
+        available[DISK.bookmark] = MenuItem("磁盘诊断", "订单", "周一", DISK.turn)
+    latest = {item.delivery: item for item in sorted(history, key=lambda item: item.turn)}
+    items = tuple(available[item.bookmark] for item in sorted(latest.values(), key=lambda item: -item.turn)
+                  if item.bookmark in available)
+    if not items:
+        return ("没有可继续阅读的报告。",)
+    fields = policy.menu_fields(items)
+    if not isinstance(fields, tuple) or fields != tuple(name for name in MENU_FIELDS if name in fields):
+        raise ValueError("展示字段未知、重复或顺序错误")
+    labels = tuple(item.title + "".join(f" · {MENU_LABELS[name]} {getattr(item, name)}" for name in fields)
+                   for item in items)
+    if len(set(labels)) != len(labels):
+        raise ValueError("选项仍有重名")
+    return ("请选择要续读的报告。", *(f"{n}. {label}" for n, label in enumerate(labels, 1)))
+
+
 def play(policy, case):
+    if case.startswith("inbox-menu-"):
+        return menu_scene(policy, case)
     if case.startswith("inbox-focus-"):
         return focus_scene(policy, case)
     if case.startswith("inbox-read-"):
