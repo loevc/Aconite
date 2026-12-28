@@ -292,6 +292,7 @@
 | 265 | [追踪字段最后变更版本](lab265_preference_versions.py) | 快照回放、删除记录与改过又改回的 ABA 问题 |
 | 266 | [检查撤销计划的版本](lab266_stale_undo_slots.py) | 待写字段、版本倒退与整批冲突 |
 | 267 | [原子提交偏好撤销](lab267_commit_undo.py) | SQLite 条件更新、整批回滚与异常传播 |
+| 268 | [响应丢失后核对撤销回执](lab268_undo_outcome.py) | 请求归属、重复尝试与结果不确定性 |
 
 ## 故障演练
 
@@ -1299,6 +1300,13 @@
 | pref-commit-race | 267 | 第二项版本过期，检查第一项是否回滚 |
 | pref-commit-aba | 267 | 提交前格式改过又改回 |
 | pref-commit-retry | 267 | 使用相同预览重复提交两次 |
+| pref-receipt-demo | 无 | 区分当前状态和成功证据 |
+| pref-receipt-lost | 268 | 没有回执 |
+| pref-receipt-found | 268 | 找到原请求成功记录 |
+| pref-receipt-other | 268 | 同计划由其他请求提交 |
+| pref-receipt-reused | 268 | 同号关联另一份计划 |
+| pref-receipt-stale | 268 | 只查到版本冲突 |
+| pref-receipt-late | 268 | 成功之后又收到冲突回执 |
 
 ### 用户说“只改这一次”
 
@@ -1331,6 +1339,10 @@
 267 使用固定的已确认计划，每次练习新建单会话内存 SQLite，脚本在调用前模拟其他写入。
 对比 `pref-commit-clean` 与 `pref-commit-race` 的语言行，检查第二项冲突后有没有残留写入。
 再跑 `pref-commit-retry`，思考如何区分第一次已成功和其他请求抢先修改。
+
+运行 `python -m agent_lab practice pref-receipt-demo`，先写下你会怎样回答用户。
+268 独立使用模拟回执，不读取 267 的临时库。对比 `pref-receipt-stale` 和 `pref-receipt-late`，
+两者最后一次尝试都发生了冲突。用 `python -m agent_lab 268` 检查你的判断是否依赖到达顺序。
 
 ### 从候选编号到可用记忆
 

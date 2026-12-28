@@ -288,6 +288,7 @@ class Policies:
     preference_versions: Callable | None = None
     stale_undo_slots: Callable | None = None
     commit_undo: Callable | None = None
+    undo_outcome: Callable | None = None
 
 
 class SelectionStopped(Exception):

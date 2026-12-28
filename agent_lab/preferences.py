@@ -123,6 +123,40 @@ COMMIT_CASES = ("pref-commit-clean", "pref-commit-race", "pref-commit-aba", "pre
 CASES.update({name: (267,) for name in COMMIT_CASES})
 
 
+@dataclass(frozen=True)
+class UndoReceipt:
+    request: str
+    plan: str
+    status: str
+
+
+RECEIPTS = {
+    "pref-receipt-lost": (),
+    "pref-receipt-stale": (UndoReceipt("u1", "p1", "stale"),),
+    "pref-receipt-found": (UndoReceipt("u1", "p1", "committed"),),
+    "pref-receipt-other": (UndoReceipt("u2", "p1", "committed"),),
+    "pref-receipt-reused": (UndoReceipt("u1", "p2", "committed"),),
+    "pref-receipt-late": (UndoReceipt("u1", "p1", "committed"), UndoReceipt("u1", "p1", "stale")),
+}
+CASES.update({name: (268,) for name in RECEIPTS})
+CASES["pref-receipt-demo"] = ()
+
+
+def report_undo(policy, case):
+    if policy.undo_outcome is None:
+        raise ValueError("需要 LAB-268")
+    outcome = policy.undo_outcome("u1", "p1", RECEIPTS[case])
+    messages = {
+        "confirmed": "已确认该请求曾成功撤销，当前设置可能已有后续变化。",
+        "stale": "已记录的尝试因版本冲突未写入，请重新预览。",
+        "unknown": "尚未确认撤销结果，先查询原请求。",
+        "mismatch": "同一请求号关联了其他计划，暂停并核对。",
+    }
+    if not isinstance(outcome, str) or outcome not in messages:
+        raise ValueError("未知撤销结果")
+    return (messages[outcome],)
+
+
 def session_store():
     db = sqlite3.connect(":memory:")
     db.execute("""CREATE TABLE preference(
@@ -276,6 +310,11 @@ def preview(policy, name, edits):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "pref-receipt-demo":
+        return ("撤销请求 u1 的响应丢失。重试时版本已变化，当前设置恰好符合目标。",
+                "如果只有另一个请求 u2 的成功回执，能否说 u1 成功了？")
+    if case in RECEIPTS:
+        return report_undo(policy, case)
     if case == "pref-commit-demo" or case in COMMIT_CASES:
         return commit_preview(policy, case)
     if case == "pref-guard-demo":

@@ -6,6 +6,20 @@ from .runtime import Policies
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_receipts_only_report_history(self):
+        self.assertIn("u2", play(Policies(), "pref-receipt-demo")[-1])
+        hook = Mock(side_effect=["unknown", "confirmed", "stale", "mismatch", "invalid"])
+        policy = Policies(undo_outcome=hook, commit_undo=Mock())
+        self.assertIn("尚未确认", play(policy, "pref-receipt-other")[0])
+        self.assertEqual(hook.call_args.args[2][0].request, "u2")
+        self.assertIn("后续变化", play(policy, "pref-receipt-late")[0])
+        self.assertEqual([r.status for r in hook.call_args.args[2]], ["committed", "stale"])
+        self.assertIn("重新预览", play(policy, "pref-receipt-stale")[0])
+        self.assertIn("暂停", play(policy, "pref-receipt-reused")[0])
+        with self.assertRaises(ValueError):
+            play(policy, "pref-receipt-lost")
+        policy.commit_undo.assert_not_called()
+
     def test_commit_demo_and_late_aba(self):
         self.assertIn("表格", play(Policies(), "pref-commit-demo")[-1])
         hook = Mock(return_value=False)
