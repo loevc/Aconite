@@ -7,6 +7,32 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_delivery_budget_counts_encoded_lines(self):
+        hook = Mock(return_value=Selection("中文", ("finding", "limit")))
+        lines = play(Policies(fit_report=hook), "local-fit-exact")
+        actual = len("\n".join(lines[1:]).encode("utf-8"))
+        self.assertEqual(actual, hook.call_args.args[-1])
+        self.assertIn("[3,4,2]", lines[1])
+        self.assertIn("尚未确认", lines[-1])
+        self.assertIn("表格", play(Policies(), "local-fit-demo")[0])
+
+    def test_delivery_stops_before_partial_output(self):
+        for case in ("local-fit-small", "local-fit-table"):
+            lines = play(Policies(fit_report=Mock(return_value=None)), case)
+            self.assertEqual(len(lines), 1)
+            self.assertIn("暂停发送", lines[0])
+        for result in (None, Selection("英文", ("finding", "limit")), Selection("中文", ("finding",)),
+                       Selection("中文", ("finding", "detail", "limit"))):
+            with self.subTest(result=result), self.assertRaises(ValueError):
+                play(Policies(fit_report=Mock(return_value=result)), "local-fit-exact")
+
+    def test_delivery_cannot_restore_filtered_parts(self):
+        available = Selection("英文", ("finding", "volume", "probe", "limit"))
+        fit = Mock(return_value=Selection("英文", ("finding", "detail", "limit")))
+        with self.assertRaisesRegex(ValueError, "未选内容"):
+            play(Policies(localize_report=Mock(return_value=available), fit_report=fit), "local-fit-en")
+        self.assertEqual(fit.call_args.args[1], available)
+
     def test_web_preferences_reach_templates(self):
         hook = Mock(return_value=Selection("英文", ("finding", "detail", "limit")))
         resolve = Mock(return_value={"language": Choice("英文", "memory"), "style": Choice("表格", "memory")})

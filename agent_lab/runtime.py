@@ -291,6 +291,7 @@ class Policies:
     undo_outcome: Callable | None = None
     record_undo: Callable | None = None
     localize_report: Callable | None = None
+    fit_report: Callable | None = None
 
 
 class SelectionStopped(Exception):

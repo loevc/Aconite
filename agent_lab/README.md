@@ -295,6 +295,7 @@
 | 268 | [响应丢失后核对撤销回执](lab268_undo_outcome.py) | 请求归属、重复尝试与结果不确定性 |
 | 269 | [在事务内记录撤销回执](lab269_record_undo.py) | 保存点、局部回滚与事务所有权 |
 | 270 | [生成单语诊断报告](lab270_localize_report.py) | 整篇语言回退、必要说明与原始引用 |
+| 271 | [按消息上限选择诊断内容](lab271_fit_report.py) | UTF-8 字节计费、证据覆盖与稳定取舍 |
 
 ## 故障演练
 
@@ -1321,6 +1322,12 @@
 | local-turn | 261、270 | 本轮临时指定中文短段落 |
 | local-next | 261、270 | 下一轮恢复英文列表 |
 | local-web | 261、270 | 另一会话使用长期偏好的英文表格 |
+| local-fit-demo | 无 | 对比列表和表格的最低发送成本 |
+| local-fit-exact | 271 | 刚好容纳中文列表的必要内容 |
+| local-fit-small | 271 | 必要内容差一个字节 |
+| local-fit-table | 271 | 预算不变，改为带表头的表格 |
+| local-fit-cover | 271 | 完整报告超出一个字节，选择证据覆盖最多的组合 |
+| local-fit-en | 270、271 | 先选择英文译文，再按实际消息长度裁减 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1328,6 +1335,11 @@
 无需接入翻译服务。用 `python -m agent_lab 270` 独立验收，再对比 `local-list` 与 `local-short`。
 补全 261 后，依次运行 `local-turn`、`local-next`、`local-web`，检查格式变化时
 “疑似”和原始证据编号是否仍在。整篇切换语言是本练习的教学选择。
+
+运行 `python -m agent_lab practice local-fit-demo`，再用 `python -m agent_lab 271` 单练。
+对比 `local-fit-exact` 和 `local-fit-table`，预算仅计算正文，终端的字节统计行不计入。
+在 `local-fit-cover` 里，先圈出结论已经引用的编号，再判断哪些细节能增加证据覆盖。
+这里模拟消息通道的字节上限，模型的 token 预算需要单独计算。
 
 ### 用户说“只改这一次”
 

@@ -32,6 +32,17 @@ CASES = {
 }
 CONTEXT = {"local-turn": "pref-once", "local-next": "pref-next", "local-web": "pref-elsewhere"}
 
+EXTENDED = (
+    *REPORT[:2],
+    Part("volume", False, "数据卷只读", "The data volume is read-only", (5,)),
+    Part("probe", False, "探测超时", "Probe timed out", (6,)),
+    REPORT[-1],
+)
+FULL = Selection("中文", tuple(p.key for p in EXTENDED))
+MINIMUM = Selection("中文", ("finding", "limit"))
+CASES.update({"local-fit-demo": (), "local-fit-exact": (271,), "local-fit-small": (271,),
+              "local-fit-cover": (271,), "local-fit-table": (271,), "local-fit-en": (270, 271)})
+
 
 def render(parts, selection, style):
     if not isinstance(selection, Selection) or selection.language not in FORMATS["language"]:
@@ -61,7 +72,47 @@ def render(parts, selection, style):
     return ((stop.join(lines) + stop).rstrip(),)
 
 
+def payload(parts, selection, style):
+    return "\n".join(render(parts, selection, style)).encode("utf-8")
+
+
+def fit_scene(policy, case):
+    style = "表格" if case == "local-fit-table" else "列表"
+    minimum = len(payload(EXTENDED, MINIMUM, "列表"))
+    if case == "local-fit-demo":
+        return (f"必要内容用中文列表发送需要 {minimum} 字节，表格需要 {len(payload(EXTENDED, MINIMUM, '表格'))} 字节。",
+                "磁盘使用率重复引用 [2]，数据卷和探测结果各增加一条证据。预算只够两项时如何取舍？")
+    available = FULL
+    budget = minimum
+    if case == "local-fit-small":
+        budget -= 1
+    elif case == "local-fit-cover":
+        budget = len(payload(EXTENDED, FULL, style)) - 1
+    elif case == "local-fit-en":
+        if policy.localize_report is None:
+            raise ValueError("需要 LAB-270")
+        available = policy.localize_report(EXTENDED, "英文", style)
+        budget = len(payload(EXTENDED, available, style)) - 1
+    if policy.fit_report is None:
+        raise ValueError("需要 LAB-271")
+    result = policy.fit_report(EXTENDED, available, style, budget)
+    if result is None:
+        required = Selection(available.language, tuple(p.key for p in EXTENDED if p.required))
+        if len(payload(EXTENDED, required, style)) <= budget:
+            raise ValueError("必要内容仍可发送")
+        return (f"暂停发送，必要内容超过 {budget} 字节",)
+    if (not isinstance(result, Selection) or result.language != available.language
+            or not isinstance(result.keys, tuple) or any(k not in available.keys for k in result.keys)):
+        raise ValueError("不得改变语言或添加未选内容")
+    size = len(payload(EXTENDED, result, style))
+    if size > budget:
+        raise ValueError("报告超过字节上限")
+    return (f"正文 {size}/{budget} 字节", *render(EXTENDED, result, style))
+
+
 def play(policy, case):
+    if case.startswith("local-fit-"):
+        return fit_scene(policy, case)
     if case == "local-demo":
         return ("用户要求英文短段落。结论有英文译文，必要的限制说明只有中文。",
                 "怎样保持全文语言一致，同时保留疑似判断、原始引用和限制说明？")
