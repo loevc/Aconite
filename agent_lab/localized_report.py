@@ -310,10 +310,14 @@ def batch_scene(policy, case):
     if case == "local-batch-demo":
         return ("本批共三条回复。第 1 条同意摘要，第 3 条要求全文，第 2 条暂时缺失。",
                 "如果第 2 条是取消，按最后收到的消息直接恢复发送会有什么后果？")
-    if policy.reconcile_replies is None:
-        raise ValueError("需要 LAB-275")
     linked = {"local-batch-resume": "local-batch-change", "local-batch-stop": "local-batch-cancel"}
     count, events = REPLY_BATCHES[linked.get(case, case)]
+    return reconcile_batch(policy, count, events, case in linked)
+
+
+def reconcile_batch(policy, count, events, continue_delivery):
+    if policy.reconcile_replies is None:
+        raise ValueError("需要 LAB-275")
     event = policy.reconcile_replies(QUESTION, REVISION, count, events)
     if event is None:
         return ("等待补齐本批回复，暂不发送。",)
@@ -321,18 +325,69 @@ def batch_scene(policy, case):
             or event.reply.revision != REVISION):
         raise ValueError("不得使用其他问题、其他版本或虚构的回复")
     scoped = [e for e in events if e.reply.question == QUESTION and e.reply.revision == REVISION]
-    if {e.seq for e in scoped} != set(range(1, count + 1)):
+    positions = {e.seq for e in scoped}
+    if len(positions) != count or any(type(n) is not int or not 1 <= n <= count for n in positions):
         raise ValueError("回复序列不完整")
     if event.reply.choice != "cancel" and any(e.reply.choice == "cancel" or e.seq > event.seq for e in scoped):
         raise ValueError("不可沿用已经失效的回复")
     if any(e.reply.choice == "cancel" and e.seq < event.seq for e in scoped):
         raise ValueError("取消后不可恢复同一问题")
-    if case in linked:
+    if continue_delivery:
         return resume(policy, event.reply)
     return (f"采用第 {event.seq} 条回复，选择 {event.reply.choice}",)
 
 
+SEAL_CASES = {
+    "local-seal-open": (None, (FIRST, CHANGE)),
+    "local-seal-empty": (0, ()),
+    "local-seal-tail": (5, (FIRST, CHANGE)),
+    "local-seal-sparse": (9, (LATER, FIRST, LATER, ReplyEvent(7, CHANGE.reply))),
+    "local-seal-ready": (2, (CHANGE, FIRST, FIRST)),
+    "local-seal-review": (3, (LATER, CANCEL, FIRST)),
+}
+CASES.update({name: (276,) for name in SEAL_CASES})
+CASES.update({"local-seal-demo": (), "local-seal-review": (275, 276)})
+
+
+def seal_scene(policy, case):
+    if case == "local-seal-demo":
+        return ("已收到第 1、2 条回复。甲尚未收到结束标记，乙收到总数为 5 的结束标记。",
+                "两边收到的消息完全相同。哪一边能列出全部缺失序号？")
+    if policy.reply_gaps is None:
+        raise ValueError("需要 LAB-276")
+    count, events = SEAL_CASES[case]
+    seen = tuple(e.seq for e in events)
+    gaps = policy.reply_gaps(count, seen)
+    if count is None:
+        if gaps is not None:
+            raise ValueError("没有结束标记，不可断言缺口范围")
+        return ("等待消息源封存回复。",)
+    if not isinstance(gaps, tuple):
+        raise ValueError("封存后须返回区间元组")
+    previous = -1
+    missing = 0
+    for interval in gaps:
+        if not isinstance(interval, tuple) or len(interval) != 2 or any(type(n) is not int for n in interval):
+            raise ValueError("缺口区间格式错误")
+        left, right = interval
+        if not (1 <= left <= right <= count) or left <= previous + 1 or any(left <= n <= right for n in seen):
+            raise ValueError("缺口越界、未合并或包含已收序号")
+        previous = right
+        missing += right - left + 1
+    if missing + len(set(seen)) != count:
+        raise ValueError("缺口未覆盖全部未收回复")
+    if gaps:
+        return tuple(f"请求补取闭区间 [{left},{right}]" for left, right in gaps)
+    if count == 0:
+        return ("本批没有回复，不恢复发送。",)
+    if case == "local-seal-review":
+        return reconcile_batch(policy, count, events, False)
+    return ("序号齐全，下一步核对回复内容。",)
+
+
 def play(policy, case):
+    if case.startswith("local-seal-"):
+        return seal_scene(policy, case)
     if case.startswith("local-batch-"):
         return batch_scene(policy, case)
     if case.startswith("local-reply-"):

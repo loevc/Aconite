@@ -300,6 +300,7 @@
 | 273 | [选择报告交付方式](lab273_plan_delivery.py) | 按需试算、删减许可与澄清时机 |
 | 274 | [追问后恢复报告发送](lab274_resume_delivery.py) | 问题关联、报告版本与单次授权 |
 | 275 | [整理改口与取消回复](lab275_reconcile_replies.py) | 乱序去重、缺号等待与取消终态 |
+| 276 | [定位回复序列缺口](lab276_reply_gaps.py) | 结束标记、空批次与稀疏区间 |
 
 ## 故障演练
 
@@ -1360,6 +1361,13 @@
 | local-batch-scoped | 275 | 旧版回复碰巧使用相同序号 |
 | local-batch-resume | 272–275 | 整理回复后恢复全文分页 |
 | local-batch-stop | 274–275 | 取消后不进入交付规划 |
+| local-seal-demo | 无 | 收到相同的连续前缀，结束标记不同 |
+| local-seal-open | 276 | 总数尚未确定 |
+| local-seal-empty | 276 | 已封存但没有回复 |
+| local-seal-tail | 276 | 只缺尾部一段 |
+| local-seal-sparse | 276 | 乱序与重复投递下定位多段缺口 |
+| local-seal-ready | 276 | 序号齐全，仍须核对内容 |
+| local-seal-review | 275–276 | 封存后把完整事件交给 275 判断取消 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1390,6 +1398,10 @@
 把用户提交顺序和消息到达顺序分成两列，比较 `local-batch-gap` 与 `local-batch-cancel`。
 练习假设发送前已知本批回复总数，取消后需要重新发起问题。联调时用 `local-batch-resume`
 和 `local-batch-stop` 对比哪些回复能进入报告规划。这里不处理发送后的撤回。
+
+运行 `python -m agent_lab practice local-seal-demo`，再用 `python -m agent_lab 276` 单练。
+比较 `local-seal-open`、`local-seal-empty` 和 `local-seal-ready`，说明为什么三者都没有
+待补取区间，却只有最后一种能进入内容核对。结束标记由模拟消息源提供，运行时只打印补取计划。
 
 ### 用户说“只改这一次”
 

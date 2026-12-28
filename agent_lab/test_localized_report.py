@@ -8,6 +8,30 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_open_empty_and_missing_batches_do_not_resume(self):
+        gaps = Mock(side_effect=[None, (), ((3, 5),)])
+        policy = Policies(reply_gaps=gaps, reconcile_replies=Mock())
+        self.assertIn("等待", play(policy, "local-seal-open")[0])
+        gaps.assert_called_with(None, (1, 2))
+        self.assertIn("没有回复", play(policy, "local-seal-empty")[0])
+        self.assertEqual(play(policy, "local-seal-tail"), ("请求补取闭区间 [3,5]",))
+        policy.reconcile_replies.assert_not_called()
+
+    def test_gap_validation_rejects_incomplete_and_split_intervals(self):
+        sparse = Mock(return_value=((2, 2), (4, 6), (8, 9)))
+        self.assertEqual(play(Policies(reply_gaps=sparse), "local-seal-sparse"),
+                         ("请求补取闭区间 [2,2]", "请求补取闭区间 [4,6]", "请求补取闭区间 [8,9]"))
+        sparse.assert_called_once_with(9, (3, 1, 3, 7))
+        for gaps in (None, (), ((3, 3), (4, 5)), ((2, 5),), ((3, 6),), ((3, 4),), ((True, 5),)):
+            with self.subTest(gaps=gaps), self.assertRaises(ValueError):
+                play(Policies(reply_gaps=Mock(return_value=gaps)), "local-seal-tail")
+
+    def test_sealed_batch_preserves_event_order_for_review(self):
+        policy = Policies(reply_gaps=Mock(return_value=()), reconcile_replies=Mock(return_value=CANCEL))
+        self.assertIn("cancel", play(policy, "local-seal-review")[0])
+        policy.reply_gaps.assert_called_once_with(3, (3, 2, 1))
+        policy.reconcile_replies.assert_called_once_with("q7", 4, 3, (LATER, CANCEL, FIRST))
+
     def test_cancelled_batch_stops_before_planning(self):
         reconcile = Mock(return_value=CANCEL)
         policy = Policies(reconcile_replies=reconcile, resume_delivery=Mock(return_value="cancel"),

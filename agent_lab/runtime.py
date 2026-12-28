@@ -296,6 +296,7 @@ class Policies:
     plan_delivery: Callable | None = None
     resume_delivery: Callable | None = None
     reconcile_replies: Callable | None = None
+    reply_gaps: Callable | None = None
 
 
 class SelectionStopped(Exception):
