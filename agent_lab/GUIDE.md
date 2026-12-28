@@ -81,7 +81,7 @@
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
 | 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
 | 诊断报告本地化 | 270–282 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
-| 分页收件箱 | 283–289 | 并发补发时怎样避免覆盖，跨轮阅读时怎样保持报告和版本一致？ |
+| 分页收件箱 | 283–290 | 并发补发时怎样避免覆盖，跨轮阅读时怎样保持报告和版本一致？ |
 
 ## 从一次查询到多工单运行
 
@@ -164,6 +164,7 @@
 | [287](lab287_menu_fields.py) | inbox-menu-demo、inbox-menu-same、inbox-menu-grid、inbox-menu-expired、inbox-menu-flow | 排除失效书签，比较同名选项的展示成本 |
 | [288](lab288_resolve_menu_pick.py) | inbox-pick-demo、inbox-pick-reorder、inbox-pick-revoked、inbox-pick-flow | 从已展示的序号还原书签，再核对当前可读清单 |
 | [289](lab289_parse_menu_reply.py) | inbox-text-demo、inbox-text-negate、inbox-text-range、inbox-text-flow | 判断回复是否明确，再核对菜单编号和对应书签 |
+| [290](lab290_advance_menu.py) | inbox-chat-demo、inbox-chat-repeat、inbox-chat-limit、inbox-chat-flow | 对照消息编号与作答次数，验证菜单关闭后不会重复读页 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -10,6 +10,39 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_chat_refuses_second_parse_of_replayed_reply(self):
+        from .page_inbox import MenuState
+
+        def script(menu, state, reply, parse):
+            parse(reply.text)
+            return MenuState(1, (reply,)), "ask"
+
+        policy = Policies(advance_menu=script, parse_menu_reply=Mock(return_value="clarify"))
+        with self.assertRaisesRegex(ValueError, "重放"):
+            play(policy, "inbox-chat-repeat")
+        policy.parse_menu_reply.assert_called_once()
+
+    def test_chat_reads_once_after_clarification(self):
+        from .page_inbox import MenuState
+
+        steps = iter(("ask", "ignore", 2, "ignore"))
+
+        def script(menu, state, reply, parse):
+            action = next(steps)
+            if action == "ignore":
+                return state, action
+            parse(reply.text)
+            return MenuState(state.remaining - 1, state.seen + (reply,), "open" if action == "ask" else "selected"), action
+
+        policy = Policies(advance_menu=script, parse_menu_reply=Mock(side_effect=["clarify", 2]),
+                          menu_fields=Mock(return_value=("service",)), resolve_menu_pick=Mock(return_value=DISK.bookmark),
+                          read_report=Mock(return_value=Reading(4, 2, "磁盘结论", None)))
+        lines = play(policy, "inbox-chat-flow")
+        self.assertEqual(lines.count("忽略回复"), 2)
+        self.assertEqual(policy.parse_menu_reply.call_count, 2)
+        policy.resolve_menu_pick.assert_called_once()
+        policy.read_report.assert_called_once()
+
     def test_text_correction_passes_only_selected_index_to_snapshot(self):
         parse = Mock(return_value=2)
         pick = Mock(return_value=DISK.bookmark)

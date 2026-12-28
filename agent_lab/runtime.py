@@ -310,6 +310,7 @@ class Policies:
     menu_fields: Callable | None = None
     resolve_menu_pick: Callable | None = None
     parse_menu_reply: Callable | None = None
+    advance_menu: Callable | None = None
 
 
 class SelectionStopped(Exception):

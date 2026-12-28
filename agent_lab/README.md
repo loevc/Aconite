@@ -314,6 +314,7 @@
 | 287 | [区分同名续读选项](lab287_menu_fields.py) | 字段组合、展示成本与最少披露 |
 | 288 | [解析重排前的菜单选择](lab288_resolve_menu_pick.py) | 选项快照、权限复核与阅读位置变化 |
 | 289 | [解析中文续读回复](lab289_parse_menu_reply.py) | 整句匹配、明确改口与歧义澄清 |
+| 290 | [控制多轮菜单追问](lab290_advance_menu.py) | 消息去重、作答预算与终态 |
 
 ## 故障演练
 
@@ -1467,6 +1468,12 @@
 | inbox-text-cancel | 289 | 用户取消本次续读 |
 | inbox-text-range | 288–289 | 语法有效但原菜单没有第三项 |
 | inbox-text-flow | 285、288、289 | 中文改口后按原菜单读取第二项 |
+| inbox-chat-demo | 无 | 含糊回复重复到达会消耗几次机会？ |
+| inbox-chat-repeat | 289–290 | 含糊回复和明确回复各重放一次 |
+| inbox-chat-limit | 289–290 | 机会用尽后收到有效选择 |
+| inbox-chat-old | 289–290 | 旧菜单的取消消息先到 |
+| inbox-chat-cancel | 289–290 | 取消后又选第二项 |
+| inbox-chat-flow | 285、287–290 | 展示菜单、追问、去重并读取一次正文 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1563,6 +1570,11 @@
 运行 `python -m agent_lab practice inbox-text-demo`，再用 `python -m agent_lab 289` 单练。
 本题只接受题卡列出的表达，其他说法需要追问。联调 `inbox-text-range` 和 `inbox-text-flow`
 时，运行时提供原菜单编号，解析器只处理回复文本。比较识别出编号、选项仍然有效和实际读取这三个步骤。
+
+运行 `python -m agent_lab practice inbox-chat-demo`，再用 `python -m agent_lab 290` 独立验收。
+本组假设按顺序处理消息，每份菜单允许两次作答。对比 `inbox-chat-repeat` 和 `inbox-chat-limit`，
+逐条记录消息编号、剩余机会和状态。联调 `inbox-chat-flow` 时检查重复选择是否导致再次读取正文。
+去重记录仅保留在本次内存会话中。
 
 ### 用户说“只改这一次”
 

@@ -323,6 +323,8 @@ def menu_scene(policy, case):
     lines = ("请选择要续读的报告。", *(f"{n}. {label}" for n, label in enumerate(labels, 1)))
     if case == "inbox-pick-flow":
         return (*lines, *pick_scene(policy, case, shown))
+    if case == "inbox-chat-flow":
+        return (*lines, *chat_scene(policy, case, shown))
     return lines
 
 
@@ -404,7 +406,87 @@ def text_scene(policy, case):
     return (f"识别到编号 {result}，等待原菜单核验。",)
 
 
+@dataclass(frozen=True)
+class MenuReply:
+    menu_id: str
+    message_id: str
+    text: str
+
+
+@dataclass(frozen=True)
+class MenuState:
+    remaining: int
+    seen: tuple[MenuReply, ...] = ()
+    status: str = "open"
+
+
+VAGUE = MenuReply("m4", "a", "第一项或第二项")
+PICK_TWO = MenuReply("m4", "b", "选第二项")
+CHATS = {
+    "inbox-chat-repeat": (VAGUE, VAGUE, PICK_TWO, PICK_TWO),
+    "inbox-chat-limit": (VAGUE, MenuReply("m4", "c", "选第三项"), PICK_TWO),
+    "inbox-chat-old": (MenuReply("m3", "a", "取消"), VAGUE, PICK_TWO),
+    "inbox-chat-cancel": (MenuReply("m4", "d", "不看了"), PICK_TWO),
+    "inbox-chat-flow": (VAGUE, VAGUE, PICK_TWO, PICK_TWO),
+}
+MENU_CASES["inbox-chat-flow"] = (DISK, NETWORK)
+CASES.update({name: (289, 290) for name in CHATS})
+CASES.update({"inbox-chat-demo": (), "inbox-chat-flow": (285, 287, 288, 289, 290)})
+
+
+def chat_scene(policy, case, shown=(NETWORK.bookmark, DISK.bookmark)):
+    if case == "inbox-chat-demo":
+        return ("本次菜单允许两次作答。第一条含糊回复因网络重试到达两次，随后用户明确选了第二项。",
+                "应该扣几次作答机会？如果明确选择也重复到达，正文应该读取几次？")
+    if policy.advance_menu is None or policy.parse_menu_reply is None:
+        raise ValueError("需要 LAB-289 和 LAB-290")
+    menu = ReadingMenu("m4", shown)
+    state = MenuState(2)
+    trace = []
+    for reply in CHATS[case]:
+        parsed = []
+
+        def parse(text):
+            if parsed or text != reply.text or state.status != "open" or reply.menu_id != menu.menu_id:
+                raise ValueError("不可重复解析或处理其他菜单的回复")
+            if any(old.message_id == reply.message_id for old in state.seen):
+                raise ValueError("消息重放不得再次解析")
+            parsed.append(policy.parse_menu_reply(text))
+            return parsed[0]
+
+        updated, action = policy.advance_menu(menu, state, reply, parse)
+        if not isinstance(updated, MenuState) or type(updated.remaining) is not int or updated.remaining < 0:
+            raise ValueError("缺少有效的菜单状态")
+        if action == "ignore":
+            if updated != state or parsed:
+                raise ValueError("忽略回复不得修改状态或执行解析")
+            trace.append("忽略回复")
+            continue
+        if not parsed or updated.seen != state.seen + (reply,) or updated.remaining != state.remaining - 1:
+            raise ValueError("消息记录或作答次数不一致")
+        state = updated
+        if state.status == "open" and not state.remaining:
+            raise ValueError("作答次数已用完，不得继续追问")
+        if type(action) is int:
+            if state.status != "selected" or type(parsed[0]) is not int or parsed[0] != action or not 1 <= action <= len(shown):
+                raise ValueError("不可读取未经确认的选项")
+            trace.append(f"确认第 {action} 项")
+            if case == "inbox-chat-flow":
+                trace.extend(resolve_pick(policy, shown, reply.menu_id, action, (DISK.bookmark, NETWORK.bookmark), True))
+        else:
+            labels = {"open": ("ask", "请重新选择"), "exhausted": ("stop", "作答次数已用完"),
+                      "cancelled": ("cancel", "已取消续读")}
+            if state.status not in labels or action != labels[state.status][0]:
+                raise ValueError("菜单状态与动作不一致")
+            trace.append(labels[state.status][1])
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case == "inbox-chat-flow":
+        return menu_scene(policy, case)
+    if case.startswith("inbox-chat-"):
+        return chat_scene(policy, case)
     if case.startswith("inbox-text-"):
         return text_scene(policy, case)
     if case == "inbox-pick-flow":
