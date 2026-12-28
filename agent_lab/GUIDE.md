@@ -80,6 +80,7 @@
 | 异步记忆索引 | 254–256 | 旧清理任务和新摘要交错执行，如何避免误删和旧值复活？ |
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
 | 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
+| 诊断报告本地化 | 270 | 英文短答缺少必要译文时，怎样保留结论边界和引用？ |
 
 ## 从一次查询到多工单运行
 
@@ -142,6 +143,7 @@
 | [267](lab267_commit_undo.py) | pref-commit-demo、pref-commit-clean、pref-commit-race、pref-commit-aba、pref-commit-retry | 观察第二次条件更新失败时第一行能否回滚 |
 | [268](lab268_undo_outcome.py) | pref-receipt-demo、pref-receipt-other、pref-receipt-stale、pref-receipt-late | 从尝试回执判断原请求是否曾经成功 |
 | [269](lab269_record_undo.py) | pref-savepoint-demo、pref-savepoint-race、pref-savepoint-lost、pref-savepoint-stale | 比较部分回滚与外层事务整体回滚 |
+| [270](lab270_localize_report.py) | local-demo、local-list、local-short、local-fallback、local-next | 将已确认的偏好用于报告，检查缩写前后的证据 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -294,6 +294,7 @@
 | 267 | [原子提交偏好撤销](lab267_commit_undo.py) | SQLite 条件更新、整批回滚与异常传播 |
 | 268 | [响应丢失后核对撤销回执](lab268_undo_outcome.py) | 请求归属、重复尝试与结果不确定性 |
 | 269 | [在事务内记录撤销回执](lab269_record_undo.py) | 保存点、局部回滚与事务所有权 |
+| 270 | [生成单语诊断报告](lab270_localize_report.py) | 整篇语言回退、必要说明与原始引用 |
 
 ## 故障演练
 
@@ -1313,6 +1314,20 @@
 | pref-savepoint-race | 269 | 撤回部分写入并保留冲突回执 |
 | pref-savepoint-lost | 268–269 | 丢弃直接响应，根据提交后的回执回答用户 |
 | pref-savepoint-stale | 268–269 | 检查冲突回执能否支持重新预览的建议 |
+| local-demo | 无 | 英文短答遇到必要说明缺译 |
+| local-list | 270 | 英文列表保留可选细节 |
+| local-short | 270 | 缩短回答时保留不确定性 |
+| local-fallback | 270 | 英文限制说明缺失 |
+| local-turn | 261、270 | 本轮临时指定中文短段落 |
+| local-next | 261、270 | 下一轮恢复英文列表 |
+| local-web | 261、270 | 另一会话使用长期偏好的英文表格 |
+
+### 让诊断报告遵循回答偏好
+
+运行 `python -m agent_lab practice local-demo`。270 使用固定的双语模板和 LAB-04 的示例引用，
+无需接入翻译服务。用 `python -m agent_lab 270` 独立验收，再对比 `local-list` 与 `local-short`。
+补全 261 后，依次运行 `local-turn`、`local-next`、`local-web`，检查格式变化时
+“疑似”和原始证据编号是否仍在。整篇切换语言是本练习的教学选择。
 
 ### 用户说“只改这一次”
 
