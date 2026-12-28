@@ -313,6 +313,7 @@ class Policies:
     advance_menu: Callable | None = None
     restore_menu: Callable | None = None
     append_menu: Callable | None = None
+    retry_menu: Callable | None = None
 
 
 class SelectionStopped(Exception):

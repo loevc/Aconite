@@ -620,7 +620,79 @@ def append_scene(policy, case):
         return (*trace, f"本菜单已提交 {count} 条")
 
 
+RETRY_CASES = {
+    # 本次回复、抢先提交的消息及状态、重试额度、预期写入结果、允许对外返回的动作
+    "inbox-retry-limit": (MenuReply("m4", "d", "不确定"), (VAGUE, "open"), 1, ("stale", "appended"), "stop"),
+    "inbox-retry-cancel": (PICK_TWO, (MenuReply("m4", "c", "取消"), "cancelled"), 1, ("stale",), "ignore"),
+    "inbox-retry-busy": (PICK_TWO, (VAGUE, "open"), 0, ("stale",), "busy"),
+    "inbox-retry-replay": (PICK_TWO, (PICK_TWO, "selected"), 1, ("replay",), "ignore"),
+    "inbox-retry-flow": (PICK_TWO, (VAGUE, "open"), 1, ("stale", "appended"), 2),
+}
+CASES["inbox-retry-demo"] = ()
+for _case in RETRY_CASES:
+    CASES[_case] = ((285, 288) if _case == "inbox-retry-flow" else ()) + (289, 290, 291, 292, 293)
+
+
+def retry_scene(policy, case):
+    if case == "inbox-retry-demo":
+        return ("还可作答两次。A 收到“不确定”，准备追问。B 先提交了另一条含糊回复。",
+                "A 写入时发现版本已变。重新读取后，A 的回复会用掉最后一次机会。")
+    if policy.retry_menu is None:
+        raise ValueError("需要 LAB-293")
+    reply, rival, budget, outcomes, expected = RETRY_CASES[case]
+    menu = ReadingMenu("m4", (NETWORK.bookmark, DISK.bookmark))
+    trace, reads, proposals, writes = [], [], [], []
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            create_menu_log(db)
+
+        def load():
+            if len(reads) != len(writes) or len(reads) > budget:
+                raise ValueError("读取次数超出本轮额度")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                state = policy.restore_menu(db, menu.menu_id, 2)
+            reads.append(state)
+            trace.append(f"读取版本 {len(state.seen)}，剩余 {state.remaining} 次")
+            return state
+
+        def decide(state):
+            if len(reads) != len(proposals) + 1 or state != reads[-1]:
+                raise ValueError("每次决策须使用刚读取的状态")
+            updated, action = policy.advance_menu(menu, state, reply, policy.parse_menu_reply)
+            proposals.append((updated.status, action))
+            trace.append(f"提议 {action}")
+            return updated, action
+
+        def append(version, status):
+            if (len(proposals) != len(writes) + 1 or proposals[-1][1] == "ignore"
+                    or (version, status) != (len(reads[-1].seen), proposals[-1][0])):
+                raise ValueError("写入必须对应本轮有效提议")
+            if not writes:
+                if append_once(path, policy.append_menu, *rival, expected=0) != "appended":
+                    raise ValueError("竞争消息应先提交")
+                trace.append(f"另一连接先提交 {rival[1]}")
+            result = append_once(path, policy.append_menu, reply, status, version)
+            writes.append(result)
+            trace.append(f"追加 {status} → {result}")
+            return result
+
+        action = policy.retry_menu(budget, load, decide, append)
+        rounds = 2 if budget and outcomes[0] == "stale" else 1
+        if (tuple(writes) != outcomes or len(reads) != rounds or len(proposals) != rounds
+                or action != expected or type(action) is not type(expected)
+                or (outcomes[-1] == "appended" and proposals[-1][1] != action)):
+            raise ValueError("重试轨迹或最终动作与提交结果不一致")
+        trace.append(f"最终动作 {action}")
+        if case == "inbox-retry-flow":
+            trace.extend(resolve_pick(policy, menu.shown, menu.menu_id, action, tuple(reversed(menu.shown)), True))
+        return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("inbox-retry-"):
+        return retry_scene(policy, case)
     if case.startswith("inbox-append-"):
         return append_scene(policy, case)
     if case.startswith("inbox-restore-"):

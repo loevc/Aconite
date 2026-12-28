@@ -10,6 +10,46 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_retry_reloads_after_competing_commit(self):
+        from .page_inbox import MenuState, RETRY_CASES, VAGUE
+
+        reply = RETRY_CASES["inbox-retry-limit"][0]
+        counts = []
+
+        def restore(db, menu_id, budget):
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            counts.append(db.execute("SELECT count(*) FROM menu_log").fetchone()[0])
+            return MenuState(2) if len(counts) == 1 else MenuState(1, (VAGUE,))
+
+        def write(db, message, version, status):
+            if message == reply and version == 0:
+                return "stale"
+            db.execute("INSERT INTO menu_log VALUES ('m4', ?, ?, ?, ?)",
+                       (version + 1, message.message_id, message.text, status))
+            return "appended"
+
+        def script(budget, load, decide, append):
+            self.assertEqual(budget, 1)
+            self.assertEqual(decide(load())[1], "ask")
+            self.assertEqual(append(0, "open"), "stale")
+            self.assertEqual(decide(load())[1], "stop")
+            self.assertEqual(append(1, "exhausted"), "appended")
+            return "stop"
+
+        decisions = [(MenuState(1, (reply,)), "ask"), (MenuState(0, (VAGUE, reply), "exhausted"), "stop")]
+        policy = Policies(retry_menu=script, restore_menu=restore, append_menu=write,
+                          advance_menu=Mock(side_effect=decisions))
+        self.assertEqual(play(policy, "inbox-retry-limit")[-1], "最终动作 stop")
+        self.assertEqual(counts, [0, 1])
+
+    def test_retry_never_reads_without_confirmed_selection(self):
+        read = Mock()
+        policy = Policies(retry_menu=Mock(return_value=2), resolve_menu_pick=Mock(), read_report=read)
+        for name in ("cancel", "busy", "replay", "flow"):
+            with self.assertRaisesRegex(ValueError, "提交结果"):
+                play(policy, "inbox-retry-" + name)
+        read.assert_not_called()
+
     def test_menu_writers_use_distinct_transactions_and_restore_winner(self):
         from .page_inbox import MenuReply, MenuState, VAGUE
 

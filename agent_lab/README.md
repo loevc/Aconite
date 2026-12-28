@@ -317,6 +317,7 @@
 | 290 | [控制多轮菜单追问](lab290_advance_menu.py) | 消息去重、作答预算与终态 |
 | 291 | [从已提交日志恢复菜单](lab291_restore_menu.py) | 事件回放、事务可见性与状态校验 |
 | 292 | [并发追加菜单回复](lab292_append_menu.py) | 预期版本、幂等重放与终态保护 |
+| 293 | [冲突后重新决策](lab293_retry_menu.py) | 有限重试、丢弃旧提议与提交后再续读 |
 
 ## 故障演练
 
@@ -1487,6 +1488,12 @@
 | inbox-append-conflict | 292 | 同一消息编号改成取消 |
 | inbox-append-stale | 292 | 根据过时的日志长度尝试追加 |
 | inbox-append-flow | 291–292 | 竞争结束后重新打开数据库，核对胜出的终态 |
+| inbox-retry-demo | 无 | 预测另一条回复先提交时是否还该追问 |
+| inbox-retry-limit | 289–293 | 两条含糊回复相遇，追问变成停止 |
+| inbox-retry-cancel | 289–293 | 取消先提交，丢弃选页提议 |
+| inbox-retry-busy | 289–293 | 重试额度为零，返回忙碌 |
+| inbox-retry-replay | 289–293 | 另一连接已写入同一选择，不重复读页 |
+| inbox-retry-flow | 285、288–293 | 重新决策成功提交后，按原菜单续读 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1598,6 +1605,12 @@
 比较 `inbox-append-repeat` 与 `inbox-append-stale`，区分已提交消息重放和基于旧状态的新决策。
 联调 `inbox-append-flow` 时，两个线程各自打开 SQLite 写事务，先提交者胜出。
 练习假设状态已由上游校验，提交顺序不代表用户发言顺序，也不赋予取消请求更高优先级。
+
+运行 `python -m agent_lab practice inbox-retry-demo`，先预测两条回复最终会消耗几次机会。
+用 `python -m agent_lab 293` 独立验收，再运行 `python -m agent_lab practice inbox-retry-limit`。
+观察第一次提议、抢先提交和第二次提议。这里固定让另一个连接在首次写入前提交，便于反复调试。
+最后跑 `inbox-retry-flow`，确认当前列表顺序反转后仍读到原第二项。提交与读页分开执行，
+本题没有实现提交成功后进程崩溃时的补发。
 
 ### 用户说“只改这一次”
 
