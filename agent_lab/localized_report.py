@@ -408,12 +408,27 @@ def refill_scene(policy, case):
     if policy.reply_gaps is None or policy.plan_refill is None:
         raise ValueError("需要 LAB-276 和 LAB-277")
     seen, width, calls = REFILLS[case]
+    plan = refill_plan(policy, seen, width, calls)
+    if plan is None:
+        return ("补取预算不足，本轮未读取回复。",)
+    events = tuple(ARCHIVE[i - 1] for i in seen)
+    trace = []
+    for left, right in plan:
+        events += ARCHIVE[left - 1:right]
+        trace.append(f"读取 [{left},{right}]")
+    trace.append(f"重读 {len(events) - len(ARCHIVE)} 条")
+    if case == "local-refill-review":
+        trace.extend(reconcile_batch(policy, len(ARCHIVE), events, False))
+    return tuple(trace)
+
+
+def refill_plan(policy, seen, width, calls):
     count = len(ARCHIVE)
     gaps = policy.reply_gaps(count, seen)
     validate_gaps(count, seen, gaps)
     plan = policy.plan_refill(gaps, width, calls)
     if plan is None:
-        return ("补取预算不足，本轮未读取回复。",)
+        return None
     if not isinstance(plan, tuple) or len(plan) > calls:
         raise ValueError("补取计划格式错误或请求次数超限")
     previous = 0
@@ -430,15 +445,7 @@ def refill_scene(policy, case):
         previous = right
     if len(covered) != count:
         raise ValueError("补取计划未覆盖所有缺口")
-    events = tuple(ARCHIVE[i - 1] for i in seen)
-    trace = []
-    for left, right in plan:
-        events += ARCHIVE[left - 1:right]
-        trace.append(f"读取 [{left},{right}]")
-    trace.append(f"重读 {len(events) - count} 条")
-    if case == "local-refill-review":
-        trace.extend(reconcile_batch(policy, count, events, False))
-    return tuple(trace)
+    return plan
 
 
 @dataclass(frozen=True)
@@ -487,7 +494,77 @@ def check_scene(policy, case):
     return ("回包通过，保留原始记录供后续核对。",)
 
 
+COLLECTIONS = {
+    "local-collect-ok": None,
+    "local-collect-early": (2, "partial"),
+    "local-collect-late": (4, "conflict"),
+    "local-collect-hole": (4, "reject"),
+    "local-collect-review": None,
+}
+CASES.update({name: (276, 277, 278, 279) for name in COLLECTIONS})
+CASES.update({"local-collect-demo": (), "local-collect-review": (275, 276, 277, 278, 279)})
+
+
+def collect_scene(policy, case):
+    if case == "local-collect-demo":
+        return ("补取第 2 条时读到了取消。第 4 条回包却包含两种不同的选择。",
+                "能否声称整批核对完成？如果第一次回包就未封存，还应读取第 4 条吗？")
+    if any(hook is None for hook in (policy.reply_gaps, policy.plan_refill, policy.inspect_refill,
+                                     policy.collect_refills)):
+        raise ValueError("需要 LAB-276 至 LAB-279")
+    plan = refill_plan(policy, tuple(e.seq for e in CACHED), 1, 2)
+    if plan is None:
+        return ("补取预算不足，本轮未读取回复。",)
+    fault = COLLECTIONS[case]
+    trace = []
+    checked = []
+    pending = None
+    stopped = None
+
+    def fetch(span):
+        nonlocal pending
+        if stopped or pending or len(checked) >= len(plan) or span != plan[len(checked)]:
+            raise ValueError("禁止越序、重复或提前读取")
+        n = span[0]
+        events = (ARCHIVE[n - 1],)
+        if fault == (n, "conflict"):
+            events += (ReplyEvent(n, FIRST.reply),)
+        elif fault == (n, "reject"):
+            events = ()
+        pending = RefillPage(span, events, fault != (n, "partial"))
+        trace.append(f"读取第 {n} 条")
+        return pending
+
+    def inspect(span, page):
+        nonlocal pending, stopped
+        if pending is None or page is not pending or span != pending.span:
+            raise ValueError("核验必须使用刚读取的原始回包")
+        status = policy.inspect_refill(QUESTION, REVISION, span, CACHED, page)
+        expected = fault[1] if fault and fault[0] == span[0] else "accept"
+        if status != expected:
+            raise ValueError("核验结果与模拟回包不符")
+        pending = None
+        if status == "accept":
+            checked.append(page)
+        else:
+            stopped = status
+        return status
+
+    result = policy.collect_refills(plan, fetch, inspect)
+    if stopped and result == stopped:
+        return (*trace, f"停止补取 {stopped}，本批未交付")
+    if stopped or pending or len(checked) != len(plan) or result != tuple(e for p in checked for e in p.events):
+        raise ValueError("禁止交付未核验、缺失或改写的记录")
+    if case == "local-collect-review":
+        trace.extend(reconcile_batch(policy, len(ARCHIVE), CACHED + result, False))
+    else:
+        trace.append(f"整批交付 {len(result)} 条补取记录")
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("local-collect-"):
+        return collect_scene(policy, case)
     if case.startswith("local-check-"):
         return check_scene(policy, case)
     if case.startswith("local-refill-"):

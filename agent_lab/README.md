@@ -303,6 +303,7 @@
 | 276 | [定位回复序列缺口](lab276_reply_gaps.py) | 结束标记、空批次与稀疏区间 |
 | 277 | [规划回复补取请求](lab277_plan_refill.py) | 区间拆分与合并、调用预算和重读成本 |
 | 278 | [核验补取回包](lab278_inspect_refill.py) | 区间完整性、缓存冲突与结束标记 |
+| 279 | [整批交付补取结果](lab279_collect_refills.py) | 逐段核验、失败即停与完整交付 |
 
 ## 故障演练
 
@@ -1383,6 +1384,12 @@
 | local-check-drift | 278 | 重读内容与缓存冲突 |
 | local-check-stale | 278 | 收到旧报告版本的回复 |
 | local-check-review | 275、278 | 通过核验后保留原始记录，检查取消 |
+| local-collect-demo | 无 | 第一段已读到取消，第二段却有冲突 |
+| local-collect-ok | 276–279 | 两段都通过才交付 |
+| local-collect-early | 276–279 | 首段未封存，观察是否继续读取 |
+| local-collect-late | 276–279 | 末段冲突，检查暂存数据是否泄漏 |
+| local-collect-hole | 276–279 | 末段声称完整却缺失记录 |
+| local-collect-review | 275–279 | 从定位缺口到整批核对取消 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1427,6 +1434,11 @@
 本题固定使用 277 中的补取区间 [2,4]。分别画出缓存与回包的序号，比较 `local-check-hole`
 和 `local-check-drift`。前者需要判断消息源是否履行完整性承诺，后者需要检查重读内容。
 联调 `local-check-review` 时，275 只接收通过核验的回包与原缓存。
+
+运行 `python -m agent_lab practice local-collect-demo`，再用 `python -m agent_lab 279` 单练。
+联调时每次只能读取一条，最多两次。对比 `local-collect-early` 与 `local-collect-late`
+的读取次数。两种情况都暂停交付，已发生的读取仍然计费。最后运行 `local-collect-review`，
+观察补回的取消回复如何影响最终判断。全部数据来自内存脚本。
 
 ### 用户说“只改这一次”
 

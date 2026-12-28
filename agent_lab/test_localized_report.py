@@ -8,6 +8,58 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_collection_review_receives_both_verified_records(self):
+        def script(plan, fetch, inspect):
+            first = fetch(plan[0])
+            inspect(plan[0], first)
+            last = fetch(plan[1])
+            inspect(plan[1], last)
+            return first.events + last.events
+
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                          plan_refill=Mock(return_value=((2, 2), (4, 4))),
+                          inspect_refill=Mock(return_value="accept"), collect_refills=script,
+                          reconcile_replies=Mock(return_value=CANCEL))
+        trace = play(policy, "local-collect-review")
+        self.assertIn("cancel", trace[-1])
+        self.assertEqual([e.seq for e in policy.reconcile_replies.call_args.args[-1]], [1, 3, 5, 2, 4])
+
+    def test_unsealed_first_page_blocks_second_read(self):
+        def overread(plan, fetch, inspect):
+            inspect(plan[0], fetch(plan[0]))
+            fetch(plan[1])
+
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                          plan_refill=Mock(return_value=((2, 2), (4, 4))),
+                          inspect_refill=Mock(return_value="partial"), collect_refills=overread)
+        with self.assertRaisesRegex(ValueError, "提前读取"):
+            play(policy, "local-collect-early")
+        policy.inspect_refill.assert_called_once()
+
+    def test_collection_never_exposes_partial_batch(self):
+        def script(plan, fetch, inspect):
+            inspect(plan[0], fetch(plan[0]))
+            return inspect(plan[1], fetch(plan[1]))
+
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                          plan_refill=Mock(return_value=((2, 2), (4, 4))),
+                          inspect_refill=Mock(side_effect=["accept", "conflict"]),
+                          collect_refills=script, reconcile_replies=Mock())
+        trace = play(policy, "local-collect-late")
+        self.assertIn("本批未交付", trace[-1])
+        policy.reconcile_replies.assert_not_called()
+
+    def test_collection_enforces_order_and_complete_handoff(self):
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                          plan_refill=Mock(return_value=((2, 2), (4, 4))),
+                          inspect_refill=Mock(return_value="accept"), reconcile_replies=Mock())
+        for script in (lambda plan, fetch, inspect: (fetch(plan[0]), fetch(plan[1])),
+                       lambda plan, fetch, inspect: (CANCEL,)):
+            policy.collect_refills = script
+            with self.assertRaises(ValueError):
+                play(policy, "local-collect-review")
+        policy.reconcile_replies.assert_not_called()
+
     def test_checked_page_keeps_duplicates_for_reconciliation(self):
         policy = Policies(inspect_refill=Mock(return_value="accept"), reconcile_replies=Mock(return_value=CANCEL))
         self.assertIn("cancel", play(policy, "local-check-review")[0])
