@@ -178,7 +178,132 @@ def claim_scene(policy, case):
         return (*trace, f"未结算登记 {len(expected)} 条。")
 
 
+@dataclass(frozen=True)
+class CallResult:
+    run_id: str
+    token: str
+    tool: str
+    ended: int
+    kind: str
+
+
+PROBE_RESULT = CallResult("run-7", "p-1", PROBE.name, 26, "pass")
+CASES.update({"trace-settle-demo": (), "trace-settle-missing": (309,), "trace-settle-wrong": (309,),
+              "trace-settle-repeat": (309,), "trace-settle-fault": (309,), "trace-settle-race": (309,),
+              "trace-settle-flow": (307, 308, 309)})
+
+
+def ledger(db):
+    return intents(db), tuple(db.execute("SELECT * FROM settlements ORDER BY run_id, seq"))
+
+
+def settle_once(path, settle, ticket, lookup, barrier=None):
+    # 查询外部结果时不持有 SQLite 写锁。之后仍须在事务内重新核对登记。
+    reply = lookup(ticket.run_id, ticket.token)
+    if barrier is not None:
+        barrier.wait(timeout=5)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        active, rows = ledger(db)
+        result = settle(db, ticket, reply)
+        if not db.in_transaction:
+            raise ValueError("结算事务由调用方结束")
+        if result == "settled":
+            if astuple(ticket) not in active or reply is None:
+                raise ValueError("结算缺少匹配登记或回执")
+            active = tuple(row for row in active if row != astuple(ticket))
+            row = (ticket.run_id, ticket.seq, ticket.tool, 1, reply.ended, "ok", reply.kind)
+            rows = tuple(sorted((*rows, row)))
+        elif result not in ("stale", "unknown", "mismatch"):
+            raise ValueError("未知结算结果")
+        if ledger(db) != (active, rows):
+            raise ValueError("结算与在途登记必须一起变更")
+        return result
+
+
+def settle_scene(policy, case):
+    if case == "trace-settle-demo":
+        return ("探针登记已提交，发送端重启。第一次查询查不到结果，第二次找到原调用的通过记录。",
+                "如果两个恢复者都查到了这份记录，能否各自结算一次？")
+    settle = policy.settle_evidence
+    if settle is None:
+        raise ValueError("需要 LAB-309")
+    ticket = PROBE_INTENT
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            create_intents(db)
+            if case != "trace-settle-flow":
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(ticket))
+            if case == "trace-settle-fault":
+                db.execute("""CREATE TRIGGER refuse_release BEFORE DELETE ON intents
+                    BEGIN SELECT RAISE(ABORT, 'release failed'); END""")
+        if case == "trace-settle-flow":
+            if policy.claim_evidence is None or policy.replay_evidence is None:
+                raise ValueError("需要 LAB-307 和 LAB-308")
+            if claim_once(path, policy.claim_evidence, ticket) != "claimed":
+                raise ValueError("缺少已提交的调用登记")
+        with closing(sqlite3.connect(path)) as db:
+            before = ledger(db)
+        remote = {(ticket.run_id, ticket.token): PROBE_RESULT}
+
+        def lookup(run_id, token):
+            return remote.get((run_id, token))
+
+        if case == "trace-settle-race":
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(settle_once, path, settle, ticket, lookup, barrier) for _ in range(2)]
+                outcomes = sorted(job.result() for job in jobs)
+            if outcomes != ["settled", "stale"]:
+                raise ValueError("两个恢复者只能有一个结算成功")
+            trace = ["两个恢复者都拿到原回执，只有一方成功结算。"]
+        elif case == "trace-settle-fault":
+            try:
+                settle_once(path, settle, ticket, lookup)
+            except sqlite3.IntegrityError as exc:
+                if str(exc) != "release failed":
+                    raise
+            else:
+                raise ValueError("删除登记失败时必须传播异常")
+            with closing(sqlite3.connect(path)) as db:
+                if ledger(db) != before:
+                    raise ValueError("故障后仍有部分结算")
+            return ("模拟清除登记失败，事务已回滚，原登记仍在。",)
+        else:
+            trace = []
+            if case in ("trace-settle-missing", "trace-settle-flow"):
+                remote.clear()
+                if settle_once(path, settle, ticket, lookup) != "unknown":
+                    raise ValueError("未查到回执时保留登记")
+                trace.append("暂未查到原回执，不重发。")
+                if case == "trace-settle-missing":
+                    return tuple(trace)
+                remote[ticket.run_id, ticket.token] = PROBE_RESULT
+            if case == "trace-settle-wrong":
+                remote[ticket.run_id, ticket.token] = replace(PROBE_RESULT, token="other")
+                if settle_once(path, settle, ticket, lookup) != "mismatch":
+                    raise ValueError("错配回执不能结算")
+                return ("调用编号不匹配，保留登记等待复核。",)
+            if (settle_once(path, settle, ticket, lookup) != "settled"
+                    or settle_once(path, settle, ticket, lookup) != "stale"):
+                raise ValueError("重复核对不得重复结算")
+            trace.append("原调用已结算，重投得到 stale。")
+        if case == "trace-settle-flow":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                state = policy.replay_evidence(db, ticket.run_id, "t7", (TIMEOUT.finding,), OPTIONS, 4, 10)
+                facts = (TIMEOUT.finding, MIRROR.target, replace(PROBE.target, kind="pass"))
+                if (state.findings, state.remaining, state.now) != (facts, 0, 26):
+                    raise ValueError("回放必须保留实际结果且只扣一次费用")
+            trace.append("回放得到 pass，结算余额 0。")
+        return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("trace-settle-"):
+        return settle_scene(policy, case)
     if case.startswith("trace-claim-"):
         return claim_scene(policy, case)
     with inbox() as path:

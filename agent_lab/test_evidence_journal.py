@@ -12,6 +12,75 @@ from .runtime import Policies
 
 
 class EvidenceJournalTests(unittest.TestCase):
+    @staticmethod
+    def probe_fixture(db, ticket, reply):
+        db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+        db.execute("DELETE FROM intents WHERE run_id='run-7'")
+        return "settled"
+
+    def test_settlement_race_and_transaction_failure(self):
+        workers = set()
+
+        def race(db, ticket, reply):
+            self.assertTrue(db.in_transaction)
+            workers.add(get_ident())
+            if len(workers) == 1:
+                return self.probe_fixture(db, ticket, reply)
+            self.assertEqual(intents(db), ())
+            self.assertEqual(db.execute("SELECT count(*) FROM settlements WHERE run_id='run-7'").fetchone(), (2,))
+            return "stale"
+
+        lines = play(Policies(settle_evidence=race), "trace-settle-race")
+        self.assertEqual(len(workers), 2)
+        self.assertIn("只有一方", lines[0])
+        lines = play(Policies(settle_evidence=self.probe_fixture), "trace-settle-fault")
+        self.assertIn("回滚", lines[0])
+
+    def test_unknown_then_confirmed_then_duplicate_before_replay(self):
+        from dataclasses import replace
+        from .evidence_journal import PROBE_RESULT
+
+        def claim(db, ticket):
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(ticket))
+            return "claimed"
+
+        seen = []
+
+        def script(db, ticket, reply):
+            seen.append(reply)
+            if len(seen) == 1:
+                return "unknown"
+            if len(seen) == 2:
+                return self.probe_fixture(db, ticket, reply)
+            return "stale"
+
+        def replay(db, run, trace, facts, options, budget, start):
+            self.assertEqual(intents(db), ())
+            self.assertEqual(db.execute("SELECT tries, kind FROM settlements WHERE run_id=? AND seq=2",
+                                        (run,)).fetchone(), (1, "pass"))
+            return ResumeState((*facts, MIRROR.target, replace(PROBE.target, kind="pass")),
+                               (), (MIRROR.name, PROBE.name), 0, 26)
+
+        policy = Policies(claim_evidence=claim, settle_evidence=script, replay_evidence=replay)
+        self.assertIn("余额 0", play(policy, "trace-settle-flow")[-1])
+        self.assertEqual(seen, [None, PROBE_RESULT, PROBE_RESULT])
+
+    def test_incomplete_settlement_is_rolled_back(self):
+        from .evidence_journal import PROBE_RESULT, settle_once
+
+        def partial(db, ticket, reply):
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        with inbox() as path, closing(sqlite3.connect(path)) as db:
+            seed(path, "trace-settle-repeat")
+            with db:
+                create_intents(db)
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
+            with self.assertRaisesRegex(ValueError, "一起变更"):
+                settle_once(path, partial, PROBE_INTENT, lambda *_: PROBE_RESULT)
+            self.assertEqual(intents(db), (astuple(PROBE_INTENT),))
+
     def test_claim_race_observes_committed_winner(self):
         workers = set()
 
