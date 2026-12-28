@@ -11,6 +11,65 @@ from .runtime import Policies
 
 
 class ReceiverTransactionTests(unittest.TestCase):
+    def test_quote_demo_exposes_negation_error(self):
+        lines = play(Policies(), "receive-quote-demo")
+        self.assertIn("未发现磁盘故障", lines[0])
+        self.assertIn("True", lines[1])
+
+    def test_quote_flow_reuses_pages_and_renders_original_lines(self):
+        from .read_receiver import REPORTS
+
+        def inspect(db, recipient, key, now):
+            self.assertEqual((recipient, now), (SENT.recipient, 13))
+            db.execute("SELECT 1")
+            return REPORTS[key]
+
+        def script(claims, sources, load):
+            load(sources["A"])
+            load(sources["B"])
+            return 2, 2, 4
+
+        reader = Mock(side_effect=inspect)
+        lines = play(Policies(verify_lines=script, open_read=reader), "receive-quote-flow")
+        self.assertEqual(reader.call_count, 2)
+        self.assertEqual(lines, ("[A 第 2 行] 未发现磁盘故障", "[B 第 2 行] 连接超时", "[C 第 4 行] 剩余空间 42%"))
+
+    def test_quote_failures_reveal_no_partial_evidence(self):
+        from .read_receiver import REPORTS
+
+        for case, aliases in (("unknown", ""), ("negation", "A"), ("revoke", "AB")):
+            def inspect(db, recipient, key, now):
+                db.execute("SELECT 1")
+                return REPORTS[key] if key == SENT.key else None
+
+            def reject(claims, sources, load):
+                for alias in aliases:
+                    load(sources[alias])
+                return None
+
+            reader = Mock(side_effect=inspect)
+            lines = play(Policies(verify_lines=reject, open_read=reader), "receive-quote-" + case)
+            self.assertEqual(lines, ("当前证据不足，无法核实这组引用。",))
+            self.assertEqual(reader.call_count, len(aliases))
+
+    def test_quote_renderer_rejects_untrusted_indices_and_repeated_reads(self):
+        from .read_receiver import DISK_LINE, REPORTS, SOURCES, render_lines
+
+        for result in ((True,), (0,), (-1,), (1,), (5,), [2], (2, 2)):
+            def invalid(claims, sources, load):
+                load(SENT.key)
+                return result
+
+            with self.assertRaises(ValueError):
+                render_lines(Policies(verify_lines=invalid), (DISK_LINE,), SOURCES, REPORTS.get)
+
+        def twice(claims, sources, load):
+            load(sources["A"])
+            load(sources["C"])
+
+        with self.assertRaisesRegex(ValueError, "读取一次"):
+            render_lines(Policies(verify_lines=twice), (DISK_LINE,), SOURCES, REPORTS.get)
+
     def test_open_demo_uses_distinct_snapshots(self):
         lines = play(Policies(), "receive-open-demo")
         self.assertIn("原事务看到 1，新事务看到 0", lines[0])

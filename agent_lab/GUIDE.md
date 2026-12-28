@@ -83,6 +83,7 @@
 | 诊断报告本地化 | 270–282 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
 | 分页收件箱 | 283–293 | 并发补发时怎样避免覆盖，跨轮阅读与重启后怎样保持状态一致？ |
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
+| 回答前核验引用 | 299 | 摘录遗漏否定词或来源失效时，Agent 还能引用哪些内容？ |
 
 ## 从一次查询到多工单运行
 
@@ -174,6 +175,7 @@
 | [296](lab296_guard_read.py) | outbox-guard-demo、outbox-guard-owner、outbox-guard-renew、outbox-guard-regrant | 对比连续续期和撤销后再授权，判断原正文能否发出 |
 | [297](lab297_accept_read.py) | receive-demo、receive-repeat、receive-race、receive-flow | 在接收事务中先复核授权，再判断重复和冲突 |
 | [298](lab298_open_read.py) | receive-open-demo、receive-open-owner、receive-open-snapshot、receive-open-flow | 观察撤销前后的两份快照，区分已收录和当前可读 |
+| [299](lab299_verify_lines.py) | receive-quote-demo、receive-quote-negation、receive-quote-revoke、receive-quote-flow | 对比子串与完整行，跟踪别名、真实页和查询次数 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -323,6 +323,7 @@
 | 296 | [读页与发送前复核授权](lab296_guard_read.py) | 核对收件人、书签、授权代次与到期边界 |
 | 297 | [接收端授权与去重](lab297_accept_read.py) | 在接收事务内核对授权，再判断消息是否已收录 |
 | 298 | [打开历史报告](lab298_open_read.py) | 按当前收件人与完整书签过滤，观察撤销前后的读取快照 |
+| 299 | [核验模型引用的完整原文行](lab299_verify_lines.py) | 防止截断否定词，按实际来源复用本轮已授权正文 |
 
 ## 故障演练
 
@@ -1527,6 +1528,11 @@
 | receive-open-retarget | 298 | 授权改指新版，旧版仍保存在库中 |
 | receive-open-snapshot | 298 | 对比旧事务与新事务看到的正文 |
 | receive-open-flow | 297、298 | 收录、打开、撤销、重新授予同一页 |
+| receive-quote-demo | 无 | 观察一个通过子串检查却颠倒原意的摘录 |
+| receive-quote-negation | 298、299 | 漏掉行首的否定词，停止后续读取 |
+| receive-quote-unknown | 298、299 | 预检发现未知别名，不读取任何报告 |
+| receive-quote-revoke | 298、299 | 第二份报告已撤权，整组引用不展示 |
+| receive-quote-flow | 298、299 | 三条摘录来自两页，按提议顺序展示原文和行号 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1697,6 +1703,17 @@
 对比 `receive-open-retarget` 与 `receive-open-flow`。本题允许同一收件人重新获准后阅读
 原页，但改授权到新版不会自动开放旧版。不可用时统一返回 None，空正文仍是一次成功读取。
 验收检查查询次数和返回结果，还会在撤销后监测 SQLite 返回的文本，捕捉先取回原正文再过滤的错误。
+
+### Agent 在回答前核对引用
+
+先跑 `python -m agent_lab practice receive-quote-demo`，看一字之差如何改变诊断结论。
+用 `python -m agent_lab 299` 独立验收，再跑 `python -m agent_lab practice receive-quote-flow`。
+本轮 A、C 是同一页的两个别名，B 是另一页。三条引用只查两次，行号从 1 开始，空行占位。
+模型只能提议别名和摘录。运行时以当前用户身份重新读取报告，核对行号后从原文组装输出。
+
+对比 `receive-quote-unknown` 和 `receive-quote-revoke`。前者在预检时停止，后者读到第二页才
+发现权限变化。两种情况返回相同提示，已读的第一条也不展示。这是本练习选择的整组拒绝规则。
+全文逐行核对只能验证摘录出处，不能保证跨行上下文完整，也不能证明模型的归因正确。
 
 ### 用户说“只改这一次”
 

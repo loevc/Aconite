@@ -5,7 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
 from threading import Barrier
+from types import MappingProxyType
 
+from .memory import Citation
 from .page_inbox import inbox
 from .read_outbox import GRANT
 
@@ -166,7 +168,96 @@ def open_scene(policy, case):
         return tuple(trace)
 
 
+NETWORK_GRANT = replace(SENT, key=("m5", "b"), mark=replace(SENT.mark, delivery="d8"))
+REPORTS = {SENT.key: "磁盘检查\n未发现磁盘故障\n\n剩余空间 42%",
+           NETWORK_GRANT.key: "网络检查\n连接超时"}
+SOURCES = MappingProxyType({"A": SENT.key, "B": NETWORK_GRANT.key, "C": SENT.key})
+DISK_LINE = Citation("A", "未发现磁盘故障")
+NET_LINE = Citation("B", "连接超时")
+LINE_CASES = {
+    # 提议、预期行号、允许读取的页面顺序
+    "receive-quote-negation": ((Citation("A", "发现磁盘故障"), NET_LINE), None, (SENT.key,)),
+    "receive-quote-unknown": ((DISK_LINE, Citation("X", "其他记录")), None, ()),
+    "receive-quote-revoke": ((DISK_LINE, NET_LINE), None, (SENT.key, NETWORK_GRANT.key)),
+    "receive-quote-flow": ((DISK_LINE, NET_LINE, Citation("C", "剩余空间 42%")),
+                           (2, 2, 4), (SENT.key, NETWORK_GRANT.key)),
+}
+CASES["receive-quote-demo"] = ()
+CASES.update({name: (298, 299) for name in LINE_CASES})
+
+
+def render_lines(policy, claims, sources, open_page):
+    """模型提议摘录。最终展示的字符取自本轮已授权的正文。"""
+    pages = {}
+
+    def load(key):
+        if key not in sources.values() or key in pages:
+            raise ValueError("只允许按实际来源读取一次")
+        body = open_page(key)
+        pages[key] = None if body is None else body.split("\n")
+        return body
+
+    positions = policy.verify_lines(claims, sources, load)
+    if positions is None:
+        return ("当前证据不足，无法核实这组引用。",), None
+    if type(positions) is not tuple or len(positions) != len(claims) or not 1 <= len(claims) <= 5:
+        raise ValueError("引用数量或行号格式无效")
+    rendered = []
+    seen = set()
+    for claim, number in zip(claims, positions):
+        key = sources.get(claim.key)
+        lines = pages.get(key)
+        if not lines or type(number) is not int or not 1 <= number <= len(lines):
+            raise ValueError("引用没有对应的可读原文")
+        text = lines[number - 1]
+        if text != claim.quote or not text.strip() or "\r" in text or (key, text) in seen:
+            raise ValueError("引用与原文不一致或重复")
+        seen.add((key, text))
+        rendered.append(f"[{claim.key} 第 {number} 行] {text}")
+    return tuple(rendered), positions
+
+
+def quote_scene(policy, case):
+    if case == "receive-quote-demo":
+        candidate = LINE_CASES["receive-quote-negation"][0][0].quote
+        return (f"报告原文「{DISK_LINE.quote}」，模型摘录「{candidate}」。",
+                f"子串检查结果为 {candidate in DISK_LINE.quote}。直接展示会改变哪一处结论？")
+    if policy.verify_lines is None or policy.open_read is None:
+        raise ValueError("需要 LAB-298 和 LAB-299")
+    claims, expected, order = LINE_CASES[case]
+    revoked = case == "receive-quote-revoke"
+    with inbox() as path, closing(sqlite3.connect(path)) as db:
+        with db:
+            create_receiver(db)
+            for grant in (SENT, NETWORK_GRANT):
+                store_grant(db, grant)
+                db.execute("INSERT INTO received VALUES (?,?,?,?,?,?,?,?)", (*target(grant), REPORTS[grant.key]))
+        if revoked:
+            with db:
+                db.execute("DELETE FROM grants WHERE menu_id=?", (NETWORK_GRANT.key[0],))
+        reads = []
+
+        def open_page(key):
+            if len(reads) >= len(order) or key != order[len(reads)]:
+                raise ValueError("预检或读取顺序不符合要求")
+            reads.append(key)
+            body = query_open(db, policy.open_read, SENT.recipient, key, 13)
+            if body != (None if revoked and key == NETWORK_GRANT.key else REPORTS[key]):
+                raise ValueError("页面内容与当前授权不一致")
+            return body
+
+        with db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            rendered, positions = render_lines(policy, claims, SOURCES, open_page)
+        if tuple(reads) != order or positions != expected:
+            raise ValueError("引用核验结果或读取次数不符合场景")
+        return rendered
+
+
 def play(policy, case):
+    if case.startswith("receive-quote-"):
+        return quote_scene(policy, case)
     if case.startswith("receive-open-"):
         return open_scene(policy, case)
     if case == "receive-demo":
