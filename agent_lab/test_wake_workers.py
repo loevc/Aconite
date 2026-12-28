@@ -14,6 +14,52 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_finish_retries_original_receipt_after_transaction_rollback(self):
+        ticks, replies = [], []
+
+        def collect(active, mailbox, budget):
+            self.assertEqual(len(active), 3)
+            active.clear()
+            return tuple(mailbox.get_nowait() for _ in range(3))
+
+        def fence(db, lease, now, apply):
+            ticks.append(now)
+            return apply(db, lease.ticket)
+
+        def settle(db, ticket, reply):
+            replies.append(reply)
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        def script(pending, reports, commit):
+            if len(pending) == 3:
+                cancelled, failed = pending.popleft(), pending.popleft()
+                self.assertTrue(cancelled.handle.future.cancelled())
+                self.assertIsInstance(failed.handle.future.exception(), OSError)
+                reports.extend([(cancelled.lease, "cancelled"), (failed.lease, "failed")])
+                cancelled.handle.detach()
+                failed.handle.detach()
+            last, = pending
+            status = commit(last.lease, last.handle.future.result())
+            reports.append((last.lease, status))
+            pending.popleft().handle.detach()
+
+        policy = Policies(collect_queries=collect, fence_wakeup=fence, settle_evidence=settle, finish_queries=script)
+        self.assertIn("回滚", play(policy, "trace-finish-rollback")[0])
+        self.assertEqual(ticks, [36, 37])
+        self.assertIs(replies[0], replies[1])
+        self.assertIn("成功结算一次", play(policy, "trace-finish-flow")[-1])
+        self.assertEqual(ticks, [36, 37, 36])
+        self.assertIn("失去写权限", play(policy, "trace-finish-mixed")[0])
+
+    def test_finish_rejects_submission_of_cancelled_query(self):
+        def wrong(pending, reports, commit):
+            commit(pending[0].lease, None)
+
+        with self.assertRaisesRegex(ValueError, "仅可提交"):
+            play(Policies(finish_queries=wrong), "trace-finish-mixed")
+
     def test_collect_demo_shows_completion_order(self):
         self.assertIn("B、A", play(Policies(), "trace-collect-demo")[-1])
 

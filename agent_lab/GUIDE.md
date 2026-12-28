@@ -85,7 +85,7 @@
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
-| 补查恢复 | 307–319 | 怎样恢复进度、协调续租、限制后台并发并接管乱序完成的查询？ |
+| 补查恢复 | 307–320 | 怎样协调续租、限制并发、接管乱序回执并在事务回滚后继续结算？ |
 
 ## 从一次查询到多工单运行
 
@@ -198,6 +198,7 @@
 | [317](lab317_admit_query.py) | trace-admit-demo、trace-admit-race、trace-admit-queued、trace-admit-running | 区分订阅和后台查询的生命周期，控制实际并发量 |
 | [318](lab318_dispatch_queries.py) | trace-dispatch-demo、trace-dispatch-budget、trace-dispatch-resume、trace-dispatch-expire | 保留受阻队首，恢复时检查过期快照和每轮预算 |
 | [319](lab319_collect_queries.py) | trace-collect-demo、trace-collect-stale、trace-collect-budget、trace-collect-flow | 消费完成通知，识别已替换的句柄与重复事件 |
+| [320](lab320_finish_queries.py) | trace-finish-demo、trace-finish-mixed、trace-finish-flow、trace-finish-rollback | 区分查询异常与事务异常，保留可重试的队首 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

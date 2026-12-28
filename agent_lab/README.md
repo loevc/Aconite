@@ -344,6 +344,7 @@
 | 317 | [后台查询并发上限](lab317_admit_query.py) | 非阻塞申请名额，在查询真正结束时归还 |
 | 318 | [补查队列与背压](lab318_dispatch_queries.py) | 名额不足时保留队首，恢复调度时重新检查租约 |
 | 319 | [完成通知交接](lab319_collect_queries.py) | 按通知顺序接管已完成的查询，防止迟到通知误删新句柄 |
+| 320 | [混合批次结算](lab320_finish_queries.py) | 区分查询失败与写入失败，回滚后用原回执继续结算 |
 
 ## 故障演练
 
@@ -1668,6 +1669,10 @@
 | trace-collect-stale | 319 | 同一租约替换句柄后收到旧通知 |
 | trace-collect-budget | 319 | 重复通知占用一次预算，下一轮再接管剩余查询 |
 | trace-collect-flow | 318–319 | 先启动 A，再启动 B，后台线程按相反顺序完成 |
+| trace-finish-demo | 无 | 三项都已结束，哪项能复用原回执？ |
+| trace-finish-mixed | 320 | 区分取消、查询失败与失去写权限 |
+| trace-finish-flow | 309、313、319–320 | 交接三个句柄，只有成功回执进入事务 |
+| trace-finish-rollback | 309、313、319–320 | 写入后注入异常，重新打开 SQLite 验证回滚，再复用原回执 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2041,6 +2046,11 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 谁仍持有查询句柄。单练 `python -m agent_lab 319` 时，分别画出通知队列和 active 表。
 再运行 `python -m agent_lab practice trace-collect-flow`，观察后台线程投递、调度线程
 接管的顺序。接管只移交句柄，结果写入仍需检查租约。
+
+运行 `python -m agent_lab practice trace-finish-demo`，给三条通知标注失败发生在哪一步。
+用 `python -m agent_lab 320` 单练。联练 `trace-finish-rollback` 时，在第一次写入和
+第二次写入之间，分别检查队首、报告、订阅和数据库。这里模拟的是已确认回滚且进程仍在运行
+的情况。提交结果未知时，恢复前还要核对持久化结算记录。
 
 ### 用户说“只改这一次”
 

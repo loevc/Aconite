@@ -658,7 +658,114 @@ def collection_scene(policy, case):
     return lines
 
 
+CASES.update({"trace-finish-demo": (), "trace-finish-mixed": (320,),
+              "trace-finish-flow": (309, 313, 319, 320), "trace-finish-rollback": (309, 313, 319, 320)})
+
+
+def finish_scene(policy, case):
+    if case == "trace-finish-demo":
+        cancelled, failed = Future(), Future()
+        cancelled.cancel()
+        failed.set_exception(OSError("读取失败"))
+        return (f"甲已完成 {cancelled.done()}，已取消 {cancelled.cancelled()}",
+                f"乙已完成 {failed.done()}，已取消 {failed.cancelled()}，读取失败",
+                "丙成功拿到回执，但数据库写入失败。哪一项可以直接用原回执重试结算？")
+    finish = policy.finish_queries
+    if finish is None:
+        raise ValueError("需要 LAB-320")
+    lease = WakeLease(PROBE_INTENT, "甲", 1, 40)
+    leases_in_order = [replace(lease, ticket=replace(PROBE_INTENT, token=t)) for t in ("x", "y")] + [lease]
+    mailbox, active, detached, reports = CompletionInbox(), {}, [], []
+
+    def forbidden(*args):
+        raise ValueError("已完成的查询不能再次等待")
+
+    for key in leases_in_order:
+        job = Future()
+        active[key] = QueryHandle(job, forbidden, lambda k=key: detached.append(k))
+        notify_on_done(mailbox, key, active[key])
+    x, y, z = leases_in_order
+    active[x].future.cancel()
+    active[y].future.set_exception(OSError("读取失败"))
+    active[z].future.set_result(PROBE_RESULT)
+    expected = [(x, "cancelled"), (y, "failed")]
+    writes = []
+
+    def verify_write(key, reply):
+        if (key != lease or reply is not PROBE_RESULT or reports != expected or detached != [x, y]):
+            raise ValueError("仅可提交成功回执，须先处理前两项")
+        writes.append(key)
+
+    if case == "trace-finish-mixed":
+        pending = deque(mailbox.get_nowait() for _ in range(3))
+
+        def reject(key, reply):
+            verify_write(key, reply)
+            return "fenced"
+
+        finish(pending, reports, reject)
+        if pending or reports != expected + [(z, "fenced")] or detached != leases_in_order or writes != [z]:
+            raise ValueError("检查混合批次的状态和资源释放顺序")
+        return ("取消、读取失败、失去写权限，各释放一次订阅",)
+
+    if any(h is None for h in (policy.collect_queries, policy.fence_wakeup, policy.settle_evidence)):
+        raise ValueError("需要 LAB-309、313、319、320")
+    pending = deque(policy.collect_queries(active, mailbox, 3))
+    if active or not mailbox.empty() or [item.lease for item in pending] != leases_in_order:
+        raise ValueError("交接顺序不符")
+    rollback = case == "trace-finish-rollback"
+    failure = sqlite3.OperationalError("模拟提交前中断")
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            create_intents(db)
+            create_wakeups(db)
+            create_leases(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
+            db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+            db.execute("INSERT INTO wake_leases VALUES ('run-7','p-1','甲',1,40)")
+            before = ledger(db), wakeups(db), leases(db)
+
+        def commit(key, reply):
+            verify_write(key, reply)
+
+            def write(db, ticket):
+                result = policy.settle_evidence(db, ticket, reply)
+                if rollback and len(writes) == 1:
+                    raise failure
+                return result
+
+            return guarded_commit(path, policy.fence_wakeup, key, 35 + len(writes), write, "settled")
+
+        if rollback:
+            last = pending[-1]
+            try:
+                finish(pending, reports, commit)
+            except sqlite3.OperationalError as exc:
+                if exc is not failure:
+                    raise
+            else:
+                raise ValueError("不能吞掉事务异常")
+            with closing(sqlite3.connect(path)) as db:
+                if (ledger(db), wakeups(db), leases(db)) != before:
+                    raise ValueError("事务中断后登记或结算已改变")
+            if list(pending) != [last] or reports != expected or detached != [x, y]:
+                raise ValueError("应保留未提交的队首和订阅")
+        finish(pending, reports, commit)
+        with closing(sqlite3.connect(path)) as db:
+            remaining, rows = ledger(db)
+            saved = tuple(r for r in rows if r[:2] == ("run-7", 2))
+            if remaining or wakeups(db) or leases(db) or saved != (("run-7", 2, lease.ticket.tool, 1, 26, "ok", "pass"),):
+                raise ValueError("应持久化一次结算并清理登记")
+        if (pending or reports != expected + [(z, "settled")] or detached != leases_in_order
+                or writes != [z] * (2 if rollback else 1)):
+            raise ValueError("批次报告或释放次数不符")
+        return ("事务回滚后复用原回执" if rollback else "三条通知按序交接", "成功结算一次，释放三份订阅")
+
+
 def play(policy, case):
+    if case.startswith("trace-finish-"):
+        return finish_scene(policy, case)
     if case.startswith("trace-collect-"):
         return collection_scene(policy, case)
     if case.startswith("trace-dispatch-"):
