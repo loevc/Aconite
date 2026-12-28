@@ -76,6 +76,47 @@ def payload(parts, selection, style):
     return "\n".join(render(parts, selection, style)).encode("utf-8")
 
 
+PAGE_LIMITS = {"local-pages-one": 132, "local-pages-two": 102, "local-pages-three": 101,
+               "local-pages-stop": 90, "local-pages-table": 132}
+CASES.update({name: (272,) for name in PAGE_LIMITS})
+CASES["local-pages-demo"] = ()
+
+
+def page_bytes(parts, selection, style, number, total):
+    return f"[{number}/{total}]\n".encode() + payload(parts, selection, style)
+
+
+def page_scene(policy, case):
+    if case == "local-pages-demo":
+        return ("完整列表正文 126 字节，每条消息上限 102 字节。每页重复结论、原始引用和限制说明。",
+                "三个细节依次增加 30、22、19 字节。页码 [1/2] 加换行占 6 字节，能分几页发完？")
+    if policy.paginate_report is None:
+        raise ValueError("需要 LAB-272")
+    style = "表格" if case == "local-pages-table" else "列表"
+    cap = PAGE_LIMITS[case]
+    pages = policy.paginate_report(EXTENDED, FULL, style, cap)
+    if pages is None:
+        return ("暂停发送，无法完整分页",)
+    if not isinstance(pages, tuple) or not pages:
+        raise ValueError("分页计划必须为非空元组")
+    messages = []
+    details = []
+    for number, page in enumerate(pages, 1):
+        if not isinstance(page, Selection) or page.language != FULL.language:
+            raise ValueError("分页不得改变报告语言")
+        data = page_bytes(EXTENDED, page, style, number, len(pages))
+        if len(data) > cap:
+            raise ValueError("分页超过消息上限")
+        keys = [k for k in page.keys if k not in MINIMUM.keys]
+        if not keys:
+            raise ValueError("存在空白细节页")
+        details.extend(keys)
+        messages.append(data.decode())
+    if details != [p.key for p in EXTENDED if not p.required]:
+        raise ValueError("细节缺失、重复或跨页乱序")
+    return tuple(messages)
+
+
 def fit_scene(policy, case):
     style = "表格" if case == "local-fit-table" else "列表"
     minimum = len(payload(EXTENDED, MINIMUM, "列表"))
@@ -111,6 +152,8 @@ def fit_scene(policy, case):
 
 
 def play(policy, case):
+    if case.startswith("local-pages-"):
+        return page_scene(policy, case)
     if case.startswith("local-fit-"):
         return fit_scene(policy, case)
     if case == "local-demo":

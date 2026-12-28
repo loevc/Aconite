@@ -296,6 +296,7 @@
 | 269 | [在事务内记录撤销回执](lab269_record_undo.py) | 保存点、局部回滚与事务所有权 |
 | 270 | [生成单语诊断报告](lab270_localize_report.py) | 整篇语言回退、必要说明与原始引用 |
 | 271 | [按消息上限选择诊断内容](lab271_fit_report.py) | UTF-8 字节计费、证据覆盖与稳定取舍 |
+| 272 | [完整分页发送诊断报告](lab272_paginate_report.py) | 页码开销、连续分组与逐页保留结论边界 |
 
 ## 故障演练
 
@@ -1328,6 +1329,12 @@
 | local-fit-table | 271 | 预算不变，改为带表头的表格 |
 | local-fit-cover | 271 | 完整报告超出一个字节，选择证据覆盖最多的组合 |
 | local-fit-en | 270、271 | 先选择英文译文，再按实际消息长度裁减 |
+| local-pages-demo | 无 | 手算一条消息能容纳哪些细节 |
+| local-pages-one | 272 | 完整列表加页码刚好装下 |
+| local-pages-two | 272 | 后两项能放在同一页 |
+| local-pages-three | 272 | 每页预算少一个字节 |
+| local-pages-stop | 272 | 有一项无法完整发送 |
+| local-pages-table | 272 | 每页都要重复表头 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1340,6 +1347,10 @@
 对比 `local-fit-exact` 和 `local-fit-table`，预算仅计算正文，终端的字节统计行不计入。
 在 `local-fit-cover` 里，先圈出结论已经引用的编号，再判断哪些细节能增加证据覆盖。
 这里模拟消息通道的字节上限，模型的 token 预算需要单独计算。
+
+运行 `python -m agent_lab practice local-pages-demo`，再用 `python -m agent_lab 272` 独立验收。
+这次用户要求保留全部已选内容，允许分条发送。对比 `local-pages-two` 和 `local-pages-three`，
+检查每页能否独立说明结论与限制。运行时先校验整批消息，再在终端展示，不连接外部通道。
 
 ### 用户说“只改这一次”
 

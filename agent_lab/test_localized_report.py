@@ -7,6 +7,29 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_pages_repeat_limits_and_count_headers(self):
+        first = Selection("中文", ("finding", "detail", "limit"))
+        last = Selection("中文", ("finding", "volume", "probe", "limit"))
+        policy = Policies(paginate_report=Mock(return_value=(first, last)))
+        messages = play(policy, "local-pages-two")
+        self.assertEqual([len(m.encode()) for m in messages], [91, 102])
+        for index, message in enumerate(messages, 1):
+            self.assertTrue(message.startswith(f"[{index}/2]\n"))
+            self.assertIn("[3,4,2]", message)
+            self.assertIn("尚未确认", message)
+        with self.assertRaisesRegex(ValueError, "超过"):
+            play(policy, "local-pages-three")
+
+    def test_invalid_page_plans_emit_no_partial_report(self):
+        first = Selection("中文", ("finding", "detail", "limit"))
+        last = Selection("中文", ("finding", "volume", "probe", "limit"))
+        for plan in ((), (first,), (last, first), (first, first, last),
+                     (Selection("中文", ("finding", "detail")), last)):
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                play(Policies(paginate_report=Mock(return_value=plan)), "local-pages-two")
+        self.assertEqual(play(Policies(paginate_report=Mock(return_value=None)), "local-pages-stop"),
+                         ("暂停发送，无法完整分页",))
+
     def test_delivery_budget_counts_encoded_lines(self):
         hook = Mock(return_value=Selection("中文", ("finding", "limit")))
         lines = play(Policies(fit_report=hook), "local-fit-exact")
