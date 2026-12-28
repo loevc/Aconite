@@ -6,6 +6,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import astuple, dataclass, replace
+from queue import SimpleQueue
 from threading import Barrier, BoundedSemaphore, Lock
 
 from .evidence_journal import (PROBE_INTENT, PROBE_RESULT, CallResult, Intent, PollResult, create_intents, create_wakeups,
@@ -570,7 +571,96 @@ def dispatch_scene(policy, case):
     return tuple(lines)
 
 
+@dataclass(frozen=True)
+class Completion:
+    lease: WakeLease
+    handle: QueryHandle
+
+
+class CompletionInbox(SimpleQueue[Completion]):
+    def get(self, block=True, timeout=None):
+        if block:
+            raise ValueError("不能阻塞调度线程")
+        return super().get(False)
+
+
+def notify_on_done(mailbox: SimpleQueue[Completion], lease: WakeLease, handle: QueryHandle):
+    """后台回调只投递通知，active 由调度线程独占。"""
+    handle.future.add_done_callback(lambda _: mailbox.put(Completion(lease, handle)))
+
+
+CASES.update({"trace-collect-demo": (), "trace-collect-stale": (319,),
+              "trace-collect-budget": (319,), "trace-collect-flow": (318, 319)})
+
+
+def collection_scene(policy, case):
+    mailbox = CompletionInbox()
+    a, b = (WakeLease(replace(PROBE_INTENT, token=t), "甲", 1, 40) for t in "AB")
+
+    def forbidden(*args):
+        raise ValueError("交接前不能等待或释放订阅")
+
+    def launch(lease):
+        handle = QueryHandle(Future(), forbidden, forbidden)
+        notify_on_done(mailbox, lease, handle)
+        return handle
+
+    active = {}
+    if case == "trace-collect-flow":
+        if policy.dispatch_queries is None:
+            raise ValueError("需要 LAB-318")
+        ready = deque([a, b])
+        if policy.dispatch_queries(ready, active, 32, 2, launch) != "empty" or ready or list(active) != [a, b]:
+            raise ValueError("必须先按 A、B 顺序启动两条补查")
+    else:
+        active.update({a: launch(a), b: launch(b)})
+    first, second = active[a], active[b]
+    if case == "trace-collect-demo":
+        second.future.set_result(PROBE_RESULT)
+        first.future.cancel()
+        order = "、".join(mailbox.get_nowait().lease.ticket.token for _ in range(2))
+        return ("启动顺序 A、B。B 成功，A 取消。", f"通知顺序 {order}。交接前仍登记了 {len(active)} 个句柄。")
+    if policy.collect_queries is None:
+        raise ValueError("需要 LAB-319")
+
+    def verify(budget, expected, remaining):
+        batch = policy.collect_queries(active, mailbox, budget)
+        if (batch != expected or any(x.handle is not y.handle for x, y in zip(batch, expected))
+                or active.keys() != remaining.keys() or any(active[k] is not h for k, h in remaining.items())):
+            raise ValueError("核对交接顺序、原句柄身份和剩余登记")
+
+    if case == "trace-collect-stale":
+        fresh = launch(a)
+        active[a] = fresh
+        first.future.set_result(PROBE_RESULT)
+        verify(1, (), {a: fresh, b: second})
+        fresh.future.set_exception(OSError("断线"))
+        second.future.cancel()
+        verify(2, (Completion(a, fresh), Completion(b, second)), {})
+        lines = ("旧回执没有移除替换后的句柄", "异常与取消均已交接")
+    elif case == "trace-collect-budget":
+        second.future.cancel()
+        mailbox.put(Completion(b, second))
+        first.future.set_result(PROBE_RESULT)
+        verify(2, (Completion(b, second),), {a: first})
+        if mailbox.qsize() != 1:
+            raise ValueError("重复通知也要占一次预算")
+        verify(2, (Completion(a, first),), {})
+        lines = ("首轮处理 B 和重复通知，次轮交接 A",)
+    else:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(second.future.set_result, PROBE_RESULT).result()
+            pool.submit(first.future.set_result, PROBE_RESULT).result()
+        verify(3, (Completion(b, second), Completion(a, first)), {})
+        lines = ("后台线程先完成 B，调度线程按 B、A 顺序接管",)
+    if not mailbox.empty():
+        raise ValueError("仍有未消费的通知")
+    return lines
+
+
 def play(policy, case):
+    if case.startswith("trace-collect-"):
+        return collection_scene(policy, case)
     if case.startswith("trace-dispatch-"):
         return dispatch_scene(policy, case)
     if case.startswith("trace-admit-"):

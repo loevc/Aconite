@@ -339,6 +339,7 @@ class Policies:
     scope_query: Callable | None = None
     admit_query: Callable | None = None
     dispatch_queries: Callable | None = None
+    collect_queries: Callable | None = None
 
 
 class SelectionStopped(Exception):

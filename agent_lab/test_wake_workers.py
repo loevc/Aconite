@@ -1,5 +1,6 @@
 import sqlite3
 import unittest
+from concurrent.futures import Future
 from contextlib import closing
 from dataclasses import astuple
 from threading import get_ident
@@ -8,10 +9,53 @@ from unittest.mock import Mock
 from .evidence_journal import PROBE_INTENT, create_intents, create_journal, create_wakeups, wakeups
 from .page_inbox import inbox
 from .runtime import Policies
-from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play, take_once
+from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_leases, guarded_commit,
+                           leases, notify_on_done, play, take_once)
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_collect_demo_shows_completion_order(self):
+        self.assertIn("B、A", play(Policies(), "trace-collect-demo")[-1])
+
+    def test_inbox_preserves_identity_for_already_finished_job(self):
+        mailbox = CompletionInbox()
+        lease = WakeLease(PROBE_INTENT, "甲", 1, 40)
+        handle = QueryHandle(Future(), Mock(), Mock())
+        handle.future.cancel()
+        notify_on_done(mailbox, lease, handle)
+        item = mailbox.get_nowait()
+        self.assertIs(item.handle, handle)
+        self.assertIs(item.lease, lease)
+        self.assertTrue(mailbox.empty())
+        with self.assertRaisesRegex(ValueError, "阻塞"):
+            mailbox.get()
+
+    def test_collect_rejects_stale_removal(self):
+        def wrong(active, mailbox, budget):
+            item = mailbox.get_nowait()
+            self.assertIsNot(active.pop(item.lease), item.handle)
+            return ()
+
+        with self.assertRaisesRegex(ValueError, "原句柄"):
+            play(Policies(collect_queries=wrong), "trace-collect-stale")
+
+    def test_collect_worker_transfers_reverse_order(self):
+        def dispatch(ready, active, now, budget, launch):
+            a, b = ready
+            active[a], active[b] = launch(a), launch(b)
+            ready.clear()
+            return "empty"
+
+        def script(active, mailbox, budget):
+            second, first = mailbox.get_nowait(), mailbox.get_nowait()
+            self.assertEqual([x.lease.ticket.token for x in (second, first)], ["B", "A"])
+            self.assertTrue(first.handle.future.done() and second.handle.future.done())
+            active.clear()
+            return second, first
+
+        policy = Policies(dispatch_queries=dispatch, collect_queries=script)
+        self.assertIn("B、A", play(policy, "trace-collect-flow")[0])
+
     def test_dispatch_budget_rejects_scanning_past_expired_prefix(self):
         def overrun(ready, active, now, budget, admit):
             self.assertEqual((now, budget), (35, 2))
