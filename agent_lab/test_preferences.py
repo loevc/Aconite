@@ -6,6 +6,22 @@ from .runtime import Policies
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_version_replay_isolates_equal_snapshots(self):
+        hook = Mock(return_value={"language": 1, "style": 3})
+        policy = Policies(preference_versions=hook)
+        self.assertEqual(play(policy, "pref-version-aba"), ("language=中文 最后变更版=1", "style=默认 最后变更版=3"))
+        _, history = hook.call_args.args
+        self.assertEqual(history[1], history[3])
+        self.assertIsNot(history[1], history[3])
+        history[1].clear()
+        self.assertIn("style=默认 最后变更版=3", play(policy, "pref-version-aba"))
+        self.assertIn("第 3 版", play(Policies(), "pref-version-demo")[-1])
+
+    def test_version_preview_rejects_invalid_revisions(self):
+        for result in ({}, {"language": 0}, *({"language": 0, "style": v} for v in (-1, True, 2))):
+            with self.subTest(result=result), self.assertRaises(ValueError):
+                play(Policies(preference_versions=Mock(return_value=result)), "pref-version-base")
+
     def test_undo_uses_independent_session_snapshots(self):
         hook = Mock(return_value=Undo((Edit("language", "inherit"), Edit("style", "set", "列表")), ()))
         self.assertEqual(play(Policies(preference_undo=hook), "pref-undo-clean"),

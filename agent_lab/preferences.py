@@ -98,6 +98,27 @@ CASES.update({name: (264,) for name in UNDO_CURRENT})
 CASES["pref-undo-demo"] = ()
 
 
+BASE_HISTORY = ({"style": "列表"}, {"style": None, "language": "中文"})
+HISTORIES = {
+    "pref-version-base": BASE_HISTORY,
+    "pref-version-aba": BASE_HISTORY + ({"style": "表格", "language": "中文"}, BASE_HISTORY[-1]),
+    "pref-version-delete": BASE_HISTORY + ({"style": None}, {"style": None}),
+}
+CASES.update({name: (265,) for name in HISTORIES})
+CASES["pref-version-demo"] = ()
+
+
+def versions(policy, history):
+    if policy.preference_versions is None:
+        raise ValueError("需要 LAB-265")
+    result = policy.preference_versions(tuple(FORMATS), tuple(row.copy() for row in history))
+    if not isinstance(result, dict) or set(result) != set(FORMATS):
+        raise ValueError("版本字段不完整或越界")
+    if any(type(v) is not int or not 0 <= v < len(history) for v in result.values()):
+        raise ValueError("版本超出历史范围")
+    return result
+
+
 def preview_undo(policy, case):
     if policy.preference_undo is None:
         raise ValueError("需要 LAB-264")
@@ -183,6 +204,14 @@ def preview(policy, name, edits):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "pref-version-demo":
+        return ("第 0 版使用列表，第 1 版重置格式并指定中文。",
+                "第 2 版改用表格，第 3 版再次重置格式。语言一直保持中文。",
+                "对照第 1 版与第 3 版，哪些字段的最后变更时间不同？")
+    if case in HISTORIES:
+        history = HISTORIES[case]
+        revisions = versions(policy, history)
+        return tuple(f"{s}={history[-1].get(s, '继承') or '默认'} 最后变更版={revisions[s]}" for s in FORMATS)
     if case == "pref-undo-demo":
         return ("原会话继承语言，格式为列表。一次编辑指定中文，并将格式重置为默认。",
                 "后来用户把格式改为表格。现在要求撤销第一次编辑，语言能否单独恢复？")

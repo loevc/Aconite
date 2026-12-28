@@ -289,6 +289,7 @@
 | 262 | [修改当前会话偏好](lab262_edit_session_rules.py) | 显式默认值、恢复继承与批量校验 |
 | 263 | [预览偏好修改的影响](lab263_preference_impact.py) | 同轮对照、来源变化与临时指令失效 |
 | 264 | [撤销会话偏好编辑](lab264_preference_undo.py) | 比较三份快照、保护后续修改与整批撤销 |
+| 265 | [追踪字段最后变更版本](lab265_preference_versions.py) | 快照回放、删除记录与改过又改回的 ABA 问题 |
 
 ## 故障演练
 
@@ -1282,6 +1283,10 @@
 | pref-undo-clean | 264 | 两个字段仍处于编辑后的状态 |
 | pref-undo-conflict | 264 | 用户后来单独改了格式 |
 | pref-undo-repeat | 264 | 同一次撤销再次到达 |
+| pref-version-demo | 无 | 首尾相同的两版配置能说明什么？ |
+| pref-version-base | 265 | 只回放到原编辑完成 |
+| pref-version-aba | 265 | 格式改为表格后再次重置 |
+| pref-version-delete | 265 | 删除语言设置后又收到相同快照 |
 
 ### 用户说“只改这一次”
 
@@ -1300,6 +1305,10 @@
 运行 `python -m agent_lab practice pref-undo-demo`，再用 `python -m agent_lab 264` 独立验收。
 把编辑前、编辑后和现在的会话设置按字段列成三列，区分缺键和显式默认。
 本题只预览撤销计划，不写入设置。快照没有版本号，无法识别期间改过又改回的情况。
+
+运行 `python -m agent_lab practice pref-version-demo`，画两行时间线，分别标出语言和格式的变化。
+独立补全 265 后，对比 `pref-version-base` 和 `pref-version-aba` 的最终设置与最后变更版本。
+本题假设每次提交都有完整快照，版本 0 只表示基线，无法推断此前发生了什么。
 
 ### 从候选编号到可用记忆
 
