@@ -441,7 +441,55 @@ def refill_scene(policy, case):
     return tuple(trace)
 
 
+@dataclass(frozen=True)
+class RefillPage:
+    span: tuple[int, int]
+    events: tuple[ReplyEvent, ...]
+    complete: bool
+
+
+WINDOW = (2, 4)
+CACHED = (FIRST, LATER, ARCHIVE[4])
+GOOD_PAGE = RefillPage(WINDOW, (ARCHIVE[3], CANCEL, LATER, CANCEL), True)
+REFILL_PAGES = {
+    "local-check-complete": GOOD_PAGE,
+    "local-check-short": RefillPage(WINDOW, (LATER, CANCEL), False),
+    "local-check-hole": RefillPage(WINDOW, (CANCEL, ARCHIVE[3]), True),
+    "local-check-drift": RefillPage(WINDOW, (CANCEL, replace(LATER, reply=FIRST.reply)), False),
+    "local-check-stale": RefillPage(WINDOW, (replace(CANCEL, reply=REPLIES["local-reply-changed"]),), False),
+    "local-check-review": GOOD_PAGE,
+}
+CASES.update({name: (278,) for name in REFILL_PAGES})
+CASES.update({"local-check-demo": (), "local-check-review": (275, 278)})
+
+
+def check_scene(policy, case):
+    if case == "local-check-demo":
+        return ("本地有第 1、3、5 条。请求 [2,4]，回包声称完整，却只返回第 2、4 条。",
+                "合并后五个序号都在。能否据此认定回包完整，并确认第 3 条没有变化？")
+    if policy.inspect_refill is None:
+        raise ValueError("需要 LAB-278")
+    page = REFILL_PAGES[case]
+    status = policy.inspect_refill(QUESTION, REVISION, WINDOW, CACHED, page)
+    notices = {
+        "reject": "回包范围或完整性异常，整包丢弃。",
+        "conflict": "同号回复内容冲突，暂停核对。",
+        "partial": "回包未封存，等待补取完成。",
+    }
+    if isinstance(status, str) and status in notices:
+        return (notices[status],)
+    left, right = WINDOW
+    if (status != "accept" or not page.complete or page.span != WINDOW
+            or set(page.events) != set(ARCHIVE[left - 1:right])):
+        raise ValueError("未经核实的回包不得进入回复核对")
+    if case == "local-check-review":
+        return reconcile_batch(policy, len(ARCHIVE), CACHED + page.events, False)
+    return ("回包通过，保留原始记录供后续核对。",)
+
+
 def play(policy, case):
+    if case.startswith("local-check-"):
+        return check_scene(policy, case)
     if case.startswith("local-refill-"):
         return refill_scene(policy, case)
     if case.startswith("local-seal-"):

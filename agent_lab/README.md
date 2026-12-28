@@ -302,6 +302,7 @@
 | 275 | [整理改口与取消回复](lab275_reconcile_replies.py) | 乱序去重、缺号等待与取消终态 |
 | 276 | [定位回复序列缺口](lab276_reply_gaps.py) | 结束标记、空批次与稀疏区间 |
 | 277 | [规划回复补取请求](lab277_plan_refill.py) | 区间拆分与合并、调用预算和重读成本 |
+| 278 | [核验补取回包](lab278_inspect_refill.py) | 区间完整性、缓存冲突与结束标记 |
 
 ## 故障演练
 
@@ -1375,6 +1376,13 @@
 | local-refill-cost | 276–277 | 同样请求两次，减少重复读取 |
 | local-refill-stop | 276–277 | 请求不足，不做部分读取 |
 | local-refill-review | 275–277 | 补取后保留重复记录，检查是否漏掉取消 |
+| local-check-demo | 无 | 缓存能否替回包证明完整性？ |
+| local-check-complete | 278 | 完整回包乱序且含相同重复项 |
+| local-check-short | 278 | 回包尚未封存 |
+| local-check-hole | 278 | 声称完整却缺少缓存中的一条 |
+| local-check-drift | 278 | 重读内容与缓存冲突 |
+| local-check-stale | 278 | 收到旧报告版本的回复 |
+| local-check-review | 275、278 | 通过核验后保留原始记录，检查取消 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1414,6 +1422,11 @@
 本题把单批缺号限制在 20 个以内。先按请求次数比较方案，再按重读条数比较。
 联调 `local-refill-review` 时，运行时先验证整批计划，再从内存档案读取回复。
 观察为什么第 3 条可能出现两次，以及只看补取前的消息会遗漏哪项用户选择。
+
+运行 `python -m agent_lab practice local-check-demo`，用 `python -m agent_lab 278` 独立验收。
+本题固定使用 277 中的补取区间 [2,4]。分别画出缓存与回包的序号，比较 `local-check-hole`
+和 `local-check-drift`。前者需要判断消息源是否履行完整性承诺，后者需要检查重读内容。
+联调 `local-check-review` 时，275 只接收通过核验的回包与原缓存。
 
 ### 用户说“只改这一次”
 

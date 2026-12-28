@@ -8,6 +8,23 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_checked_page_keeps_duplicates_for_reconciliation(self):
+        policy = Policies(inspect_refill=Mock(return_value="accept"), reconcile_replies=Mock(return_value=CANCEL))
+        self.assertIn("cancel", play(policy, "local-check-review")[0])
+        question, revision, span, cached, page = policy.inspect_refill.call_args.args
+        self.assertEqual((question, revision, span), ("q7", 4, (2, 4)))
+        self.assertEqual([e.seq for e in page.events], [4, 2, 3, 2])
+        policy.reconcile_replies.assert_called_once_with("q7", 4, 5, cached + page.events)
+
+    def test_unverified_page_never_reaches_review(self):
+        for status in ("reject", "conflict", "partial"):
+            policy = Policies(inspect_refill=Mock(return_value=status), reconcile_replies=Mock())
+            play(policy, "local-check-review")
+            policy.reconcile_replies.assert_not_called()
+        for suffix in ("hole", "drift", "short", "stale"):
+            with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                play(Policies(inspect_refill=Mock(return_value="accept")), "local-check-" + suffix)
+
     def test_refill_preserves_reread_for_content_review(self):
         policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
                           plan_refill=Mock(return_value=((2, 4),)), reconcile_replies=Mock(return_value=CANCEL))

@@ -298,6 +298,7 @@ class Policies:
     reconcile_replies: Callable | None = None
     reply_gaps: Callable | None = None
     plan_refill: Callable | None = None
+    inspect_refill: Callable | None = None
 
 
 class SelectionStopped(Exception):
