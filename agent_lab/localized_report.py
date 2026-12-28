@@ -362,6 +362,17 @@ def seal_scene(policy, case):
         if gaps is not None:
             raise ValueError("没有结束标记，不可断言缺口范围")
         return ("等待消息源封存回复。",)
+    validate_gaps(count, seen, gaps)
+    if gaps:
+        return tuple(f"请求补取闭区间 [{left},{right}]" for left, right in gaps)
+    if count == 0:
+        return ("本批没有回复，不恢复发送。",)
+    if case == "local-seal-review":
+        return reconcile_batch(policy, count, events, False)
+    return ("序号齐全，下一步核对回复内容。",)
+
+
+def validate_gaps(count, seen, gaps):
     if not isinstance(gaps, tuple):
         raise ValueError("封存后须返回区间元组")
     previous = -1
@@ -376,16 +387,63 @@ def seal_scene(policy, case):
         missing += right - left + 1
     if missing + len(set(seen)) != count:
         raise ValueError("缺口未覆盖全部未收回复")
-    if gaps:
-        return tuple(f"请求补取闭区间 [{left},{right}]" for left, right in gaps)
-    if count == 0:
-        return ("本批没有回复，不恢复发送。",)
-    if case == "local-seal-review":
-        return reconcile_batch(policy, count, events, False)
-    return ("序号齐全，下一步核对回复内容。",)
+
+
+ARCHIVE = (FIRST, CANCEL, LATER, ReplyEvent(4, CHANGE.reply), ReplyEvent(5, CHANGE.reply))
+REFILLS = {
+    "local-refill-merge": ((1, 3, 5), 3, 1),
+    "local-refill-split": ((1, 5), 2, 2),
+    "local-refill-cost": ((2, 3), 4, 2),
+    "local-refill-stop": ((1, 3, 5), 2, 1),
+    "local-refill-review": ((1, 3, 5), 3, 1),
+}
+CASES.update({name: (276, 277) for name in REFILLS})
+CASES.update({"local-refill-demo": (), "local-refill-review": (275, 276, 277)})
+
+
+def refill_scene(policy, case):
+    if case == "local-refill-demo":
+        return ("缺第 1、4、5 条回复，最多请求两次，每次最多连续四条。",
+                "比较先取 [1,4] 和先取 [1,1] 两种方案。各要重读多少条已有回复？")
+    if policy.reply_gaps is None or policy.plan_refill is None:
+        raise ValueError("需要 LAB-276 和 LAB-277")
+    seen, width, calls = REFILLS[case]
+    count = len(ARCHIVE)
+    gaps = policy.reply_gaps(count, seen)
+    validate_gaps(count, seen, gaps)
+    plan = policy.plan_refill(gaps, width, calls)
+    if plan is None:
+        return ("补取预算不足，本轮未读取回复。",)
+    if not isinstance(plan, tuple) or len(plan) > calls:
+        raise ValueError("补取计划格式错误或请求次数超限")
+    previous = 0
+    covered = set(seen)
+    for span in plan:
+        if not isinstance(span, tuple) or len(span) != 2 or any(type(i) is not int for i in span):
+            raise ValueError("补取区间格式错误")
+        left, right = span
+        if not previous < left <= right <= count or right - left + 1 > width:
+            raise ValueError("补取区间重叠、乱序或越界")
+        if left in seen or right in seen:
+            raise ValueError("补取区间端点必须是缺号")
+        covered.update(range(left, right + 1))
+        previous = right
+    if len(covered) != count:
+        raise ValueError("补取计划未覆盖所有缺口")
+    events = tuple(ARCHIVE[i - 1] for i in seen)
+    trace = []
+    for left, right in plan:
+        events += ARCHIVE[left - 1:right]
+        trace.append(f"读取 [{left},{right}]")
+    trace.append(f"重读 {len(events) - count} 条")
+    if case == "local-refill-review":
+        trace.extend(reconcile_batch(policy, count, events, False))
+    return tuple(trace)
 
 
 def play(policy, case):
+    if case.startswith("local-refill-"):
+        return refill_scene(policy, case)
     if case.startswith("local-seal-"):
         return seal_scene(policy, case)
     if case.startswith("local-batch-"):

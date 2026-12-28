@@ -8,6 +8,27 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_refill_preserves_reread_for_content_review(self):
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                          plan_refill=Mock(return_value=((2, 4),)), reconcile_replies=Mock(return_value=CANCEL))
+        trace = play(policy, "local-refill-review")
+        self.assertEqual(trace[:2], ("读取 [2,4]", "重读 1 条"))
+        self.assertIn("cancel", trace[-1])
+        policy.plan_refill.assert_called_once_with(((2, 2), (4, 4)), 3, 1)
+        self.assertEqual([e.seq for e in policy.reconcile_replies.call_args.args[-1]], [1, 3, 5, 2, 3, 4])
+
+    def test_invalid_refill_never_reaches_review(self):
+        for plan in (((2, 2),), ((2, 2), (4, 4)), ((1, 4),), ((2, 5),), ((True, 2),)):
+            policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))),
+                              plan_refill=Mock(return_value=plan), reconcile_replies=Mock())
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                play(policy, "local-refill-review")
+            policy.reconcile_replies.assert_not_called()
+
+    def test_insufficient_refill_budget(self):
+        policy = Policies(reply_gaps=Mock(return_value=((2, 2), (4, 4))), plan_refill=Mock(return_value=None))
+        self.assertIn("未读取", play(policy, "local-refill-stop")[0])
+
     def test_open_empty_and_missing_batches_do_not_resume(self):
         gaps = Mock(side_effect=[None, (), ((3, 5),)])
         policy = Policies(reply_gaps=gaps, reconcile_replies=Mock())

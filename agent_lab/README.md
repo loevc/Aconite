@@ -301,6 +301,7 @@
 | 274 | [追问后恢复报告发送](lab274_resume_delivery.py) | 问题关联、报告版本与单次授权 |
 | 275 | [整理改口与取消回复](lab275_reconcile_replies.py) | 乱序去重、缺号等待与取消终态 |
 | 276 | [定位回复序列缺口](lab276_reply_gaps.py) | 结束标记、空批次与稀疏区间 |
+| 277 | [规划回复补取请求](lab277_plan_refill.py) | 区间拆分与合并、调用预算和重读成本 |
 
 ## 故障演练
 
@@ -1368,6 +1369,12 @@
 | local-seal-sparse | 276 | 乱序与重复投递下定位多段缺口 |
 | local-seal-ready | 276 | 序号齐全，仍须核对内容 |
 | local-seal-review | 275–276 | 封存后把完整事件交给 275 判断取消 |
+| local-refill-demo | 无 | 比较两种首段划分的重读成本 |
+| local-refill-merge | 276–277 | 一次请求跨越两个缺口 |
+| local-refill-split | 276–277 | 连续缺口长于单次读取上限 |
+| local-refill-cost | 276–277 | 同样请求两次，减少重复读取 |
+| local-refill-stop | 276–277 | 请求不足，不做部分读取 |
+| local-refill-review | 275–277 | 补取后保留重复记录，检查是否漏掉取消 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1402,6 +1409,11 @@
 运行 `python -m agent_lab practice local-seal-demo`，再用 `python -m agent_lab 276` 单练。
 比较 `local-seal-open`、`local-seal-empty` 和 `local-seal-ready`，说明为什么三者都没有
 待补取区间，却只有最后一种能进入内容核对。结束标记由模拟消息源提供，运行时只打印补取计划。
+
+运行 `python -m agent_lab practice local-refill-demo`，再用 `python -m agent_lab 277` 单练。
+本题把单批缺号限制在 20 个以内。先按请求次数比较方案，再按重读条数比较。
+联调 `local-refill-review` 时，运行时先验证整批计划，再从内存档案读取回复。
+观察为什么第 3 条可能出现两次，以及只看补取前的消息会遗漏哪项用户选择。
 
 ### 用户说“只改这一次”
 
