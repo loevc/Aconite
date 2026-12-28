@@ -107,6 +107,15 @@ HISTORIES = {
 CASES.update({name: (265,) for name in HISTORIES})
 CASES["pref-version-demo"] = ()
 
+GUARDED = {
+    "pref-guard-clean": BASE_HISTORY,
+    "pref-guard-aba": HISTORIES["pref-version-aba"],
+    "pref-guard-restored": HISTORIES["pref-version-delete"],
+    "pref-guard-conflict": BASE_HISTORY + (UNDO_CURRENT["pref-undo-conflict"],),
+}
+CASES.update({name: (264, 265, 266) for name in GUARDED})
+CASES["pref-guard-demo"] = ()
+
 
 def versions(policy, history):
     if policy.preference_versions is None:
@@ -119,12 +128,11 @@ def versions(policy, history):
     return result
 
 
-def preview_undo(policy, case):
+def preview_undo(policy, current, history=None):
     if policy.preference_undo is None:
         raise ValueError("需要 LAB-264")
     slots = ("language", "style")
-    plan = policy.preference_undo(slots, {"style": "列表"}, UNDO_CURRENT["pref-undo-clean"].copy(),
-                                  UNDO_CURRENT[case].copy())
+    plan = policy.preference_undo(slots, BASE_HISTORY[0].copy(), BASE_HISTORY[1].copy(), current.copy())
     if not isinstance(plan, Undo) or not isinstance(plan.edits, tuple) or not isinstance(plan.conflicts, tuple):
         raise ValueError("撤销计划格式错误")
     if plan.conflicts and plan.edits:
@@ -142,6 +150,14 @@ def preview_undo(policy, case):
         raise ValueError("撤销字段越界、重复或乱序")
     if plan.conflicts:
         return ("整批暂停，冲突字段：" + "、".join(plan.conflicts),)
+    if history is not None and plan.edits:
+        if policy.stale_undo_slots is None:
+            raise ValueError("需要 LAB-266")
+        stale = policy.stale_undo_slots(plan.edits, versions(policy, BASE_HISTORY), versions(policy, history))
+        if not isinstance(stale, tuple) or stale != tuple(s for s in targets if s in stale):
+            raise ValueError("版本冲突字段越界、重复或乱序")
+        if stale:
+            return ("整批暂停，版本已变化：" + "、".join(stale),)
     return tuple(f"拟撤销 {e.slot} {e.action} {e.value or ''}".rstrip() for e in plan.edits) or ("无需撤销",)
 
 
@@ -204,6 +220,12 @@ def preview(policy, name, edits):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "pref-guard-demo":
+        return ("甲把格式改成表格再重置，乙只把语言恢复为继承。两人各自撤销第 1 版编辑。",
+                "先列出还需要写入的字段，再圈出其中版本已变化的字段。")
+    if case in GUARDED:
+        history = GUARDED[case]
+        return preview_undo(policy, history[-1], history)
     if case == "pref-version-demo":
         return ("第 0 版使用列表，第 1 版重置格式并指定中文。",
                 "第 2 版改用表格，第 3 版再次重置格式。语言一直保持中文。",
@@ -216,7 +238,7 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         return ("原会话继承语言，格式为列表。一次编辑指定中文，并将格式重置为默认。",
                 "后来用户把格式改为表格。现在要求撤销第一次编辑，语言能否单独恢复？")
     if case in UNDO_CURRENT:
-        return preview_undo(policy, case)
+        return preview_undo(policy, UNDO_CURRENT[case])
     if case == "pref-impact-demo":
         return ("第 3 轮临时使用短段落，本会话原来使用列表，长期偏好为表格。",
                 "现在取消会话格式。分别预测保留和取消设置时，第 3 轮与第 4 轮各用什么格式。")

@@ -290,6 +290,7 @@
 | 263 | [预览偏好修改的影响](lab263_preference_impact.py) | 同轮对照、来源变化与临时指令失效 |
 | 264 | [撤销会话偏好编辑](lab264_preference_undo.py) | 比较三份快照、保护后续修改与整批撤销 |
 | 265 | [追踪字段最后变更版本](lab265_preference_versions.py) | 快照回放、删除记录与改过又改回的 ABA 问题 |
+| 266 | [检查撤销计划的版本](lab266_stale_undo_slots.py) | 待写字段、版本倒退与整批冲突 |
 
 ## 故障演练
 
@@ -1287,6 +1288,11 @@
 | pref-version-base | 265 | 只回放到原编辑完成 |
 | pref-version-aba | 265 | 格式改为表格后再次重置 |
 | pref-version-delete | 265 | 删除语言设置后又收到相同快照 |
+| pref-guard-demo | 无 | 判断哪些变化会影响待写操作 |
+| pref-guard-clean | 264–266 | 原编辑后直接请求撤销 |
+| pref-guard-aba | 264–266 | 格式改过又改回，比较两种撤销预览 |
+| pref-guard-restored | 264–266 | 语言已恢复，仍需撤销格式 |
+| pref-guard-conflict | 264–266 | 当前值已冲突，跳过版本检查 |
 
 ### 用户说“只改这一次”
 
@@ -1309,6 +1315,11 @@
 运行 `python -m agent_lab practice pref-version-demo`，画两行时间线，分别标出语言和格式的变化。
 独立补全 265 后，对比 `pref-version-base` 和 `pref-version-aba` 的最终设置与最后变更版本。
 本题假设每次提交都有完整快照，版本 0 只表示基线，无法推断此前发生了什么。
+
+用 `python -m agent_lab 266` 单练版本检查。联调时先运行 `python -m agent_lab practice pref-undo-clean`，
+再运行 `python -m agent_lab practice pref-guard-aba`。两次预览的三份值快照完全相同，
+第二次多了完整历史。解释为什么一个字段就能影响整批计划，再试试 `pref-guard-restored`。
+这里没有实际写入，生产系统还需要在提交时原子校验版本。
 
 ### 从候选编号到可用记忆
 

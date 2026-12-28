@@ -79,7 +79,7 @@
 | 用户偏好与遗忘 | 251–253 | 用户要求忘掉偏好后，旧副本和混合摘要还能进入上下文吗？ |
 | 异步记忆索引 | 254–256 | 旧清理任务和新摘要交错执行，如何避免误删和旧值复活？ |
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
-| 回答格式偏好 | 261–265 | 恢复默认与取消设置有何区别？撤销时怎样发现中间的修改？ |
+| 回答格式偏好 | 261–266 | 恢复默认与取消设置有何区别？撤销时怎样发现中间的修改？ |
 
 ## 从一次查询到多工单运行
 
@@ -138,6 +138,7 @@
 | [261](lab261_resolve_preferences.py) | pref-demo、pref-reset、pref-inherit、pref-impact-later、pref-impact-origin | 对比同一轮编辑前后的值和来源，再预测下一轮 |
 | [264](lab264_preference_undo.py) | pref-undo-demo、pref-undo-clean、pref-undo-conflict、pref-undo-repeat | 找出冲突字段，判断整批操作能否撤销 |
 | [265](lab265_preference_versions.py) | pref-version-demo、pref-version-base、pref-version-aba、pref-version-delete | 比较同值不同版本的字段，追踪删除时刻 |
+| [266](lab266_stale_undo_slots.py) | pref-guard-demo、pref-guard-clean、pref-guard-aba、pref-guard-restored、pref-guard-conflict | 区分值冲突与版本冲突，解释为何已恢复字段可以跳过 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

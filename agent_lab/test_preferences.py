@@ -6,6 +6,31 @@ from .runtime import Policies
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_version_guard_blocks_entire_batch(self):
+        edits = (Edit("language", "inherit"), Edit("style", "set", "列表"))
+        applied = {"style": 1, "language": 1}
+        current = {"style": 3, "language": 1}
+        policy = Policies(preference_undo=Mock(return_value=Undo(edits, ())),
+                          preference_versions=Mock(side_effect=[applied, current]),
+                          stale_undo_slots=Mock(return_value=("style",)))
+        self.assertEqual(play(policy, "pref-guard-aba"), ("整批暂停，版本已变化：style",))
+        policy.stale_undo_slots.assert_called_once_with(edits, applied, current)
+        self.assertEqual([len(call.args[1]) for call in policy.preference_versions.call_args_list], [2, 4])
+
+    def test_no_pending_writes_skip_version_guard(self):
+        policy = Policies(preference_undo=Mock(return_value=Undo((), ("style",))), preference_versions=Mock())
+        self.assertEqual(play(policy, "pref-guard-conflict"), ("整批暂停，冲突字段：style",))
+        policy.preference_versions.assert_not_called()
+
+    def test_guard_can_only_flag_pending_slots(self):
+        policy = Policies(preference_undo=Mock(return_value=Undo((Edit("style", "set", "列表"),), ())),
+                          preference_versions=Mock(return_value={"style": 1, "language": 1}),
+                          stale_undo_slots=Mock(return_value=()))
+        self.assertEqual(play(policy, "pref-guard-restored"), ("拟撤销 style set 列表",))
+        policy.stale_undo_slots.return_value = ("language",)
+        with self.assertRaisesRegex(ValueError, "越界"):
+            play(policy, "pref-guard-restored")
+
     def test_version_replay_isolates_equal_snapshots(self):
         hook = Mock(return_value={"language": 1, "style": 3})
         policy = Policies(preference_versions=hook)
