@@ -328,6 +328,7 @@
 | 301 | [预算内补查证据](lab301_plan_evidence.py) | 复用已有记录，按来源和成本选择只读检查组合 |
 | 302 | [逐项执行与重规划](lab302_run_evidence.py) | 先核验整份计划，执行一项后按实际回执重新归因 |
 | 303 | [核对乱序工具回执](lab303_reconcile_evidence.py) | 按调用身份和接收窗口隔离回执，处理更正、撤回与冲突 |
+| 304 | [受预算和时间约束的重试](lab304_retry_evidence.py) | 区分无响应与撤回，按完整窗口退避并逐次计费 |
 
 ## 故障演练
 
@@ -1564,6 +1565,13 @@
 | trace-reply-conflict | 303 | 同版本同时出现正文与撤回 |
 | trace-reply-flow | 300–303 | 更正迟到，第二次调用收到前一次的残留消息 |
 | trace-reply-stop | 300–303 | 更正及时到达，重新归因后停止补查 |
+| trace-retry-demo | 无 | 比较无响应和明确撤回的核验结果 |
+| trace-retry-recover | 303–304 | 重试时隔离前一次调用的高版本迟到回执 |
+| trace-retry-budget | 303–304 | 余额不足，不发起第二次调用 |
+| trace-retry-deadline | 303–304 | 退避后剩余时间容不下完整接收窗口 |
+| trace-retry-withdraw | 303–304 | 收到明确撤回，保留余额 |
+| trace-retry-conflict | 303–304 | 最高版本冲突，停止重试 |
+| trace-retry-exhaust | 303–304 | 三轮无响应，区分次数耗尽与余额不足 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1794,6 +1802,17 @@
 运行 `python -m agent_lab practice trace-reply-flow` 和 `python -m agent_lab practice trace-reply-stop`。
 比较进入 LAB-302 的实际记录、尝试次数和剩余预算。两次演练都使用固定回执批次，
 不等待真实时钟。单练中的撤回和冲突分别表示无可用记录与需要复核，尚未接入自动重试。
+
+### 同一个 None，是否值得重试？
+
+先跑 `python -m agent_lab practice trace-retry-demo`，再用 `python -m agent_lab 304` 单练。
+LAB-303 负责决定哪一条回执可用。运行时额外记录接收窗口内是否匹配到本次调用，
+让 LAB-304 区分没有响应和明确撤回。工具报告的连接超时仍是一条有效的诊断证据。
+
+比较 `python -m agent_lab practice trace-retry-recover` 和 `trace-retry-deadline`。
+把窗口画在时间轴上，先标结束点，再加退避间隔。接收窗口不包含右端点，
+但窗口可以恰好在总截止时刻结束。再跑 `trace-retry-exhaust`，解释最终的停止原因。
+本题只演练单项只读调用，使用独立预算和逻辑时钟，未与 LAB-302 的规划预算合并。
 
 ### 用户说“只改这一次”
 

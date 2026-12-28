@@ -254,7 +254,76 @@ def reply_scene(policy, case):
     return (f"本轮采用 {result.origin} 的 {result.kind} 记录。",)
 
 
+@dataclass(frozen=True)
+class AttemptResult:
+    matched: bool
+    outcome: Finding | str | None
+
+
+@dataclass(frozen=True)
+class RetryResult:
+    status: str
+    finding: Finding | None
+    remaining: int
+    starts: tuple[int, ...]
+
+
+def inspect_window(reconcile, attempt, check, start, end, replies):
+    # LAB-303 的 None 既可能是撤回，也可能是没有本次调用的回执。
+    matched = any(r.attempt == attempt and r.tool == check.name and start <= r.arrived < end for r in replies)
+    outcome = reconcile(attempt, check, start, end, replies)
+    if not matched and outcome is not None:
+        raise ValueError("没有匹配回执却返回了内容")
+    return AttemptResult(matched, outcome)
+
+
+LATE = replace(FIRST, arrived=15)
+SECOND = replace(CORRECTED, attempt="job-2", arrived=17)
+RECOVERY = ((LATE,), (replace(FIRST, arrived=16, revision=99), SECOND))
+RETRIES = {
+    # 初始预算、总截止时刻、各轮原始回执、期望结果。每轮宽 5，最多额外重试两次。
+    "trace-retry-recover": (3, 30, RECOVERY, RetryResult("ok", SECOND.finding, 1, (10, 16))),
+    "trace-retry-budget": (1, 30, ((LATE,),), RetryResult("budget", None, 0, (10,))),
+    "trace-retry-deadline": (3, 20, ((LATE,),), RetryResult("deadline", None, 2, (10,))),
+    "trace-retry-withdraw": (3, 30, ((FIRST, WITHDRAWN),), RetryResult("withdrawn", None, 2, (10,))),
+    "trace-retry-conflict": (3, 30, ((CORRECTED, WITHDRAWN),), RetryResult("conflict", None, 2, (10,))),
+    "trace-retry-exhaust": (3, 30, ((), (), ()), RetryResult("exhausted", None, 0, (10, 16, 23))),
+}
+CASES["trace-retry-demo"] = ()
+CASES.update({case: (303, 304) for case in RETRIES})
+
+
+def retry_scene(policy, case):
+    if case == "trace-retry-demo":
+        return ("第一次调用窗口为 [10, 15)，唯一回执在 15 到达。另一组实验在 13 收到明确撤回。",
+                "两组的 LAB-303 结果都是 None。哪一组值得再花一次预算？")
+    if policy.retry_evidence is None or policy.reconcile_evidence is None:
+        raise ValueError("需要 LAB-303 和 LAB-304")
+    budget, deadline, batches, expected = RETRIES[case]
+    starts = []
+    trace = []
+
+    def exchange(index, start, end):
+        i = len(starts)
+        if (i >= len(batches) or any(type(x) is not int for x in (index, start, end))
+                or (index, start, end) != (i + 1, expected.starts[i], expected.starts[i] + 5)):
+            raise ValueError("检查尝试序号、退避间隔和完整接收窗口")
+        starts.append(start)
+        attempt = f"job-{index}"
+        result = inspect_window(policy.reconcile_evidence, attempt, MIRROR, start, end, batches[i])
+        trace.append(f"{attempt} [{start}, {end})，匹配回执 {result.matched}，余额 {budget - index}")
+        return result
+
+    result = policy.retry_evidence(MIRROR, budget, 2, 10, deadline, 5, exchange)
+    if not isinstance(result, RetryResult) or result != expected or tuple(starts) != expected.starts:
+        raise ValueError("实际调用、预算或停止原因不一致")
+    detail = f"，实际证据 {result.finding.kind}" if result.finding else ""
+    return (*trace, f"结束 {result.status}{detail}")
+
+
 def play(policy, case):
+    if case.startswith("trace-retry-"):
+        return retry_scene(policy, case)
     if case.startswith("trace-reply-"):
         return reply_scene(policy, case)
     if case.startswith("trace-run-"):

@@ -6,6 +6,49 @@ from .runtime import Policies
 
 
 class ReportVerdictTests(unittest.TestCase):
+    def test_matched_window_differentiates_absence_from_withdrawal(self):
+        from dataclasses import replace
+        from .report_verdict import AttemptResult, FIRST, MIRROR, WITHDRAWN, inspect_window
+
+        def inspect(*batch):
+            return inspect_window(Mock(return_value=None), "job-1", MIRROR, 10, 15, batch)
+
+        self.assertEqual(inspect(WITHDRAWN), AttemptResult(True, None))
+        self.assertTrue(inspect(replace(WITHDRAWN, arrived=10)).matched)
+        self.assertEqual(inspect(replace(FIRST, arrived=9), replace(FIRST, arrived=15),
+                                 replace(FIRST, tool="other"), replace(FIRST, attempt="old")),
+                         AttemptResult(False, None))
+        with self.assertRaisesRegex(ValueError, "没有匹配"):
+            inspect_window(Mock(return_value=FIRST.finding), "job-1", MIRROR, 10, 15, ())
+
+    def test_retry_scene_gives_each_attempt_a_fresh_identity(self):
+        from .report_verdict import MIRROR, RetryResult, SECOND
+
+        def script(tool, budget, retries, start, deadline, width, exchange):
+            self.assertEqual((tool, budget, retries, start, deadline, width), (MIRROR, 3, 2, 10, 30, 5))
+            self.assertFalse(exchange(1, 10, 15).matched)
+            reply = exchange(2, 16, 21)
+            self.assertTrue(reply.matched)
+            return RetryResult("ok", reply.outcome, 1, (10, 16))
+
+        reconcile = Mock(side_effect=[None, SECOND.finding])
+        lines = play(Policies(retry_evidence=script, reconcile_evidence=reconcile), "trace-retry-recover")
+        first, second = reconcile.call_args_list
+        self.assertEqual(first.args[:4], ("job-1", MIRROR, 10, 15))
+        self.assertEqual(second.args[:4], ("job-2", MIRROR, 16, 21))
+        self.assertEqual(second.args[4][0].attempt, "job-1")
+        self.assertIn("实际证据 pass", lines[-1])
+
+    def test_retry_scene_rejects_extra_or_mistimed_attempts(self):
+        def extra(tool, budget, retries, start, deadline, width, exchange):
+            exchange(1, 10, 15)
+            exchange(2, 15, 20)
+
+        for suffix in ("budget", "deadline", "withdraw", "conflict", "recover"):
+            policy = Policies(retry_evidence=extra, reconcile_evidence=Mock(return_value=None))
+            with self.assertRaisesRegex(ValueError, "退避间隔"):
+                play(policy, "trace-retry-" + suffix)
+
     def test_execution_scenes_replan_from_receipts(self):
         from .report_verdict import AUDIT, GATEWAY, MIRROR, PROBE, RUNS, Investigation
 
