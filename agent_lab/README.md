@@ -329,6 +329,7 @@
 | 302 | [逐项执行与重规划](lab302_run_evidence.py) | 先核验整份计划，执行一项后按实际回执重新归因 |
 | 303 | [核对乱序工具回执](lab303_reconcile_evidence.py) | 按调用身份和接收窗口隔离回执，处理更正、撤回与冲突 |
 | 304 | [受预算和时间约束的重试](lab304_retry_evidence.py) | 区分无响应与撤回，按完整窗口退避并逐次计费 |
+| 305 | [为后续检查预留资源](lab305_reserve_evidence.py) | 给首项设置局部上限，按实际尝试结算全局余额与时刻 |
 
 ## 故障演练
 
@@ -1572,6 +1573,12 @@
 | trace-retry-withdraw | 303–304 | 收到明确撤回，保留余额 |
 | trace-retry-conflict | 303–304 | 最高版本冲突，停止重试 |
 | trace-retry-exhaust | 303–304 | 三轮无响应，区分次数耗尽与余额不足 |
+| trace-reserve-demo | 无 | 网关重试会挤掉探针的接收窗口吗 |
+| trace-reserve-budget | 304–305 | 全局仍有余额，首项却不能再付一次费用 |
+| trace-reserve-time | 304–305 | 退避后重试会占用探针的时间 |
+| trace-reserve-short | 304–305 | 整份计划的最短时间都不够，拒绝启动 |
+| trace-reserve-retry | 304–305 | 时间恰好容纳首项重试和尾项窗口 |
+| trace-reserve-flow | 300、301、303–305 | 共享时间和费用，重试成功后重新规划并归因 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1813,6 +1820,16 @@ LAB-303 负责决定哪一条回执可用。运行时额外记录接收窗口内
 把窗口画在时间轴上，先标结束点，再加退避间隔。接收窗口不包含右端点，
 但窗口可以恰好在总截止时刻结束。再跑 `trace-retry-exhaust`，解释最终的停止原因。
 本题只演练单项只读调用，使用独立预算和逻辑时钟，未与 LAB-302 的规划预算合并。
+
+### 给后续检查留出时间和费用
+
+运行 `python -m agent_lab practice trace-reserve-demo`，在时间轴上先画出探针最晚可以占用的
+五个时间单位。用 `python -m agent_lab 305` 单练，再对比 `trace-reserve-time` 和
+`trace-reserve-retry`。总截止时刻仅相差一刻，观察哪一次重试可以完整执行。
+
+运行 `python -m agent_lab practice trace-reserve-flow`。网关重试后交回全局余额和时刻，
+规划器拿到真实证据再决定是否调用探针。预留只限制首项，不能算成已经发生的开销。
+这里单独演练两轮调度。LAB-302 原有回调按一项一次计费，仍保留供对照。
 
 ### 用户说“只改这一次”
 

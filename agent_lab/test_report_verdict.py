@@ -6,6 +6,55 @@ from .runtime import Policies
 
 
 class ReportVerdictTests(unittest.TestCase):
+    def test_reserved_windows_leave_room_for_replanned_probe(self):
+        from .report_verdict import MIRROR, PROBE, RetryResult, StepResult
+
+        def reserve(plan, budget, start, deadline, width, run):
+            if start == 10:
+                self.assertEqual((plan, budget), ((MIRROR, PROBE), 4))
+                result = run(MIRROR, 2, 10, 21, 5)
+                return StepResult("ok", result.finding, 2, 21)
+            self.assertEqual((plan, budget, start), ((PROBE,), 2, 21))
+            result = run(PROBE, 2, 21, 26, 5)
+            return StepResult("ok", result.finding, 0, 26)
+
+        def retry(tool, funds, retries, start, cutoff, width, exchange):
+            if tool == MIRROR:
+                self.assertFalse(exchange(1, 10, 15).matched)
+                return RetryResult("ok", exchange(2, 16, 21).outcome, 0, (10, 16))
+            return RetryResult("ok", exchange(1, 21, 26).outcome, 0, (21,))
+
+        planner = Mock(side_effect=[(MIRROR.name, PROBE.name), (PROBE.name,)])
+        judge = Mock(side_effect=[("symptom", (1,)), ("symptom", (1,)), ("supported", (3, 2))])
+        reconcile = Mock(side_effect=[None, MIRROR.target, PROBE.target])
+        policy = Policies(reserve_evidence=reserve, retry_evidence=retry, plan_evidence=planner,
+                          weigh_reports=judge, reconcile_evidence=reconcile)
+        lines = play(policy, "trace-reserve-flow")
+        self.assertIn("全局余额 0，当前时刻 26", lines[-2])
+        self.assertEqual(planner.call_args.args[-1], 2)
+        self.assertNotIn(MIRROR, planner.call_args.args[-2])
+        self.assertEqual(judge.call_args.args[1][1:], (MIRROR.target, PROBE.target))
+        self.assertEqual(len({c.args[0] for c in reconcile.call_args_list}), 3)
+
+    def test_reservation_rejects_spending_the_tail_allowance(self):
+        def overspend(plan, budget, start, deadline, width, run):
+            run(plan[0], budget, start, deadline, width)
+
+        retry = Mock()
+        for case in ("short", "budget", "time", "retry"):
+            with self.assertRaisesRegex(ValueError, "预留"):
+                play(Policies(reserve_evidence=overspend, retry_evidence=retry), "trace-reserve-" + case)
+        retry.assert_not_called()
+
+    def test_short_plan_cannot_start(self):
+        from .report_verdict import StepResult
+
+        retry = Mock()
+        policy = Policies(reserve_evidence=Mock(return_value=StepResult("deadline", None, 4, 10)),
+                          retry_evidence=retry)
+        self.assertIn("全局余额 4", play(policy, "trace-reserve-short")[0])
+        retry.assert_not_called()
+
     def test_matched_window_differentiates_absence_from_withdrawal(self):
         from dataclasses import replace
         from .report_verdict import AttemptResult, FIRST, MIRROR, WITHDRAWN, inspect_window

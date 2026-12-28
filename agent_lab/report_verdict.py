@@ -321,7 +321,98 @@ def retry_scene(policy, case):
     return (*trace, f"结束 {result.status}{detail}")
 
 
+@dataclass(frozen=True)
+class StepResult:
+    status: str
+    finding: Finding | None
+    remaining: int
+    next_start: int
+
+
+# 总预算、总截止时刻、第一项应获得的局部限额、第一项结算结果。
+RESERVATIONS = {
+    "trace-reserve-budget": (3, 26, (1, 21), StepResult("budget", None, 2, 15)),
+    "trace-reserve-time": (4, 25, (2, 20), StepResult("deadline", None, 3, 15)),
+    "trace-reserve-short": (4, 19, None, StepResult("deadline", None, 4, 10)),
+    "trace-reserve-retry": (4, 26, (2, 21), StepResult("ok", MIRROR.target, 2, 21)),
+}
+CASES["trace-reserve-demo"] = ()
+CASES.update({case: (304, 305) for case in RESERVATIONS})
+CASES["trace-reserve-flow"] = (300, 301, 303, 304, 305)
+
+
+def reserve_scene(policy, case):
+    if case == "trace-reserve-demo":
+        return ("网关每次花 1，探针每次花 2。两项各需要 5 刻，总预算 4，从第 10 刻到第 25 刻。",
+                "网关首次无响应，退避 1 刻后重试。若还要留出探针窗口，最迟何时结束网关检查？")
+    flow = case == "trace-reserve-flow"
+    if policy.reserve_evidence is None or policy.retry_evidence is None:
+        raise ValueError("需要 LAB-304 和 LAB-305")
+    if flow and any(h is None for h in (policy.weigh_reports, policy.plan_evidence, policy.reconcile_evidence)):
+        raise ValueError("联练还需要 LAB-300、301、303")
+    budget, deadline, limits, expected = RESERVATIONS["trace-reserve-retry" if flow else case]
+    trace = []
+    history = (TIMEOUT.finding,)
+    available = OPTIONS
+
+    def replan(left, names):
+        verdict = policy.weigh_reports("t7", history)
+        if verdict != ("symptom", (1,)):
+            raise ValueError("补查前应保留超时现象")
+        planned = policy.plan_evidence("t7", verdict[0], history, available, left)
+        if planned != names:
+            raise ValueError("补查计划与实际余额不一致")
+        trace.append(f"本轮计划 {', '.join(planned)}")
+        return tuple(next(c for c in available if c.name == name) for name in planned)
+
+    def step(plan, left, now, cap, outcome, windows):
+        calls = []
+        starts = []
+
+        def run_head(check, funds, start, cutoff, width):
+            if calls or cap is None or check != plan[0] or (funds, cutoff) != cap or (start, width) != (now, 5):
+                raise ValueError("只给首项分配扣除预留后的费用和时间")
+            calls.append(check.name)
+
+            def exchange(index, opened, end):
+                if (index != len(starts) + 1 or index > len(windows)
+                        or opened != windows[index - 1] or end != opened + width):
+                    raise ValueError("实际尝试窗口不符合预期")
+                starts.append(opened)
+                attempt = f"{check.name}-{index}"
+                trace.append(f"{attempt} [{opened}, {end})")
+                silent = check == MIRROR and index == 1
+                if flow:
+                    replies = () if silent else (EvidenceReply(attempt, check.name, opened + 1, 1, check.target),)
+                    return inspect_window(policy.reconcile_evidence, attempt, check, opened, end, replies)
+                return AttemptResult(not silent, None if silent else check.target)
+
+            return policy.retry_evidence(check, funds, 2, start, cutoff, width, exchange)
+
+        result = policy.reserve_evidence(plan, left, now, deadline, 5, run_head)
+        if result != outcome or tuple(starts) != windows or len(calls) != int(cap is not None):
+            raise ValueError("首项结算与实际尝试不一致")
+        trace.append(f"{result.status}，全局余额 {result.remaining}，当前时刻 {result.next_start}")
+        return result
+
+    plan = replan(budget, (MIRROR.name, PROBE.name)) if flow else (MIRROR, PROBE)
+    windows = () if limits is None else ((10, 16) if expected.status == "ok" else (10,))
+    first = step(plan, budget, 10, limits, expected, windows)
+    if flow:
+        history += (first.finding,)
+        available = tuple(c for c in available if c != plan[0])
+        fresh = replan(first.remaining, (PROBE.name,))
+        second = step(fresh, first.remaining, first.next_start, (2, 26), StepResult("ok", PROBE.target, 0, 26), (21,))
+        final = policy.weigh_reports("t7", (*history, second.finding))
+        if final != ("supported", (3, 2)):
+            raise ValueError("只有两份实际回执可以支撑归因")
+        trace.append(ANSWERS[final[0]])
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("trace-reserve-"):
+        return reserve_scene(policy, case)
     if case.startswith("trace-retry-"):
         return retry_scene(policy, case)
     if case.startswith("trace-reply-"):

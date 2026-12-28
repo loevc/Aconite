@@ -84,7 +84,7 @@
 | 分页收件箱 | 283–293 | 并发补发时怎样避免覆盖，跨轮阅读与重启后怎样保持状态一致？ |
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
-| 补查证据 | 301–304 | 如何选取只读检查，回执迟到时该重试还是改换计划？ |
+| 补查证据 | 301–305 | 如何选取只读检查，回执迟到时怎样给后续检查留出预算？ |
 
 ## 从一次查询到多工单运行
 
@@ -182,6 +182,7 @@
 | [302](lab302_run_evidence.py) | trace-run-demo、trace-run-timeout、trace-run-fallback、trace-run-pass | 跟踪每次实际开销，区分执行超时和故障证据 |
 | [303](lab303_reconcile_evidence.py) | trace-reply-demo、trace-reply-conflict、trace-reply-flow、trace-reply-stop | 区分接收顺序与修订顺序，观察更正如何影响重规划 |
 | [304](lab304_retry_evidence.py) | trace-retry-demo、trace-retry-recover、trace-retry-withdraw、trace-retry-deadline | 按调用身份匹配回执，跟踪退避、余额和停止原因 |
+| [305](lab305_reserve_evidence.py) | trace-reserve-demo、trace-reserve-time、trace-reserve-retry、trace-reserve-flow | 分清预留与消费，结算首项后重新规划 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
