@@ -258,9 +258,12 @@ def reply_scene(policy, case):
     if case == "local-reply-demo":
         return ("报告第 4 版需要三条消息，当前最多两条。用户可选本次允许摘要、全文分三条或取消。",
                 "一条同意摘要的回复引用第 3 版，另一条只说“你看着办”。哪条能直接恢复发送？")
+    return resume(policy, REPLIES[case])
+
+
+def resume(policy, reply):
     if policy.resume_delivery is None:
         raise ValueError("需要 LAB-274")
-    reply = REPLIES[case]
     limits = DELIVERIES["local-route-ask"]
     result = policy.resume_delivery(QUESTION, REVISION, limits, 3, reply)
     notices = {
@@ -281,7 +284,57 @@ def reply_scene(policy, case):
     return plan_messages(policy, result)
 
 
+@dataclass(frozen=True)
+class ReplyEvent:
+    seq: int
+    reply: Reply
+
+
+FIRST = ReplyEvent(1, REPLIES["local-reply-summary"])
+CHANGE = ReplyEvent(2, REPLIES["local-reply-full"])
+CANCEL = ReplyEvent(2, REPLIES["local-reply-cancel"])
+LATER = ReplyEvent(3, REPLIES["local-reply-full"])
+REPLY_BATCHES = {
+    "local-batch-gap": (3, (FIRST, LATER)),
+    "local-batch-change": (2, (CHANGE, FIRST, FIRST)),
+    "local-batch-cancel": (3, (LATER, FIRST, CANCEL)),
+    "local-batch-vague": (2, (FIRST, ReplyEvent(2, REPLIES["local-reply-vague"]))),
+    "local-batch-scoped": (2, (FIRST, CHANGE, ReplyEvent(2, REPLIES["local-reply-changed"]))),
+}
+CASES.update({name: (275,) for name in REPLY_BATCHES})
+CASES.update({"local-batch-demo": (), "local-batch-resume": (272, 273, 274, 275),
+              "local-batch-stop": (274, 275)})
+
+
+def batch_scene(policy, case):
+    if case == "local-batch-demo":
+        return ("本批共三条回复。第 1 条同意摘要，第 3 条要求全文，第 2 条暂时缺失。",
+                "如果第 2 条是取消，按最后收到的消息直接恢复发送会有什么后果？")
+    if policy.reconcile_replies is None:
+        raise ValueError("需要 LAB-275")
+    linked = {"local-batch-resume": "local-batch-change", "local-batch-stop": "local-batch-cancel"}
+    count, events = REPLY_BATCHES[linked.get(case, case)]
+    event = policy.reconcile_replies(QUESTION, REVISION, count, events)
+    if event is None:
+        return ("等待补齐本批回复，暂不发送。",)
+    if (not isinstance(event, ReplyEvent) or event not in events or event.reply.question != QUESTION
+            or event.reply.revision != REVISION):
+        raise ValueError("不得使用其他问题、其他版本或虚构的回复")
+    scoped = [e for e in events if e.reply.question == QUESTION and e.reply.revision == REVISION]
+    if {e.seq for e in scoped} != set(range(1, count + 1)):
+        raise ValueError("回复序列不完整")
+    if event.reply.choice != "cancel" and any(e.reply.choice == "cancel" or e.seq > event.seq for e in scoped):
+        raise ValueError("不可沿用已经失效的回复")
+    if any(e.reply.choice == "cancel" and e.seq < event.seq for e in scoped):
+        raise ValueError("取消后不可恢复同一问题")
+    if case in linked:
+        return resume(policy, event.reply)
+    return (f"采用第 {event.seq} 条回复，选择 {event.reply.choice}",)
+
+
 def play(policy, case):
+    if case.startswith("local-batch-"):
+        return batch_scene(policy, case)
     if case.startswith("local-reply-"):
         return reply_scene(policy, case)
     if case.startswith("local-route-"):

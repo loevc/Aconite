@@ -1,12 +1,35 @@
 import unittest
 from unittest.mock import Mock
 
-from .localized_report import DELIVERIES, INCOMPLETE, REPORT, Delivery, Selection, play, render
+from .localized_report import (CANCEL, CHANGE, DELIVERIES, FIRST, INCOMPLETE, LATER, REPORT,
+                               Delivery, Selection, play, render)
 from .preferences import Choice
 from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_cancelled_batch_stops_before_planning(self):
+        reconcile = Mock(return_value=CANCEL)
+        policy = Policies(reconcile_replies=reconcile, resume_delivery=Mock(return_value="cancel"),
+                          plan_delivery=Mock())
+        self.assertIn("已取消", play(policy, "local-batch-stop")[0])
+        reconcile.assert_called_once_with("q7", 4, 3, (LATER, FIRST, CANCEL))
+        self.assertEqual(policy.resume_delivery.call_args.args[-1], CANCEL.reply)
+        policy.plan_delivery.assert_not_called()
+
+    def test_batch_rejects_gaps_and_resurrection(self):
+        for case, event in (("gap", FIRST), ("change", LATER), ("stop", LATER), ("stop", FIRST), ("vague", FIRST)):
+            policy = Policies(reconcile_replies=Mock(return_value=event), resume_delivery=Mock())
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                play(policy, "local-batch-" + case)
+            policy.resume_delivery.assert_not_called()
+        self.assertIn("等待", play(Policies(reconcile_replies=Mock(return_value=None)), "local-batch-gap")[0])
+
+    def test_changed_reply_is_forwarded_once(self):
+        policy = Policies(reconcile_replies=Mock(return_value=CHANGE), resume_delivery=Mock(return_value="clarify"))
+        play(policy, "local-batch-resume")
+        policy.resume_delivery.assert_called_once_with("q7", 4, DELIVERIES["local-route-ask"], 3, CHANGE.reply)
+
     def test_full_reply_replans_three_pages_without_summary(self):
         def plan(limits, full, minimum, probe):
             self.assertEqual(limits, Delivery(101, 3, False))

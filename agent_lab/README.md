@@ -299,6 +299,7 @@
 | 272 | [完整分页发送诊断报告](lab272_paginate_report.py) | 页码开销、连续分组与逐页保留结论边界 |
 | 273 | [选择报告交付方式](lab273_plan_delivery.py) | 按需试算、删减许可与澄清时机 |
 | 274 | [追问后恢复报告发送](lab274_resume_delivery.py) | 问题关联、报告版本与单次授权 |
+| 275 | [整理改口与取消回复](lab275_reconcile_replies.py) | 乱序去重、缺号等待与取消终态 |
 
 ## 故障演练
 
@@ -1351,6 +1352,14 @@
 | local-reply-vague | 274 | 回复含糊，等待明确选择 |
 | local-reply-old | 274 | 同一报告的其他问题收到回复 |
 | local-reply-changed | 274 | 用户回复时报告已经更新 |
+| local-batch-demo | 无 | 中间缺失的回复能否改变最终决定？ |
+| local-batch-gap | 275 | 第 2 条未到，不能只看第 3 条 |
+| local-batch-change | 275 | 用户改为全文，最早的授权重复到达 |
+| local-batch-cancel | 275 | 用户取消后又在原问题下选择全文 |
+| local-batch-vague | 275 | 最新回复模糊，不能沿用旧授权 |
+| local-batch-scoped | 275 | 旧版回复碰巧使用相同序号 |
+| local-batch-resume | 272–275 | 整理回复后恢复全文分页 |
+| local-batch-stop | 274–275 | 取消后不进入交付规划 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1376,6 +1385,11 @@
 场景从已发出的追问开始，使用预先标注的选项，不解析自然语言。假设每条 101 字节是通道硬限制，
 最多两条是用户原先的偏好。对比 `local-reply-summary` 与 `local-reply-full`，观察本次临时授权
 如何改变 273 的规划结果。再试 `local-reply-changed`，检查旧版回复是否会触发新报告发送。
+
+运行 `python -m agent_lab practice local-batch-demo`，再用 `python -m agent_lab 275` 单练。
+把用户提交顺序和消息到达顺序分成两列，比较 `local-batch-gap` 与 `local-batch-cancel`。
+练习假设发送前已知本批回复总数，取消后需要重新发起问题。联调时用 `local-batch-resume`
+和 `local-batch-stop` 对比哪些回复能进入报告规划。这里不处理发送后的撤回。
 
 ### 用户说“只改这一次”
 

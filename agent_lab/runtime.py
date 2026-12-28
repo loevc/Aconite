@@ -295,6 +295,7 @@ class Policies:
     paginate_report: Callable | None = None
     plan_delivery: Callable | None = None
     resume_delivery: Callable | None = None
+    reconcile_replies: Callable | None = None
 
 
 class SelectionStopped(Exception):
