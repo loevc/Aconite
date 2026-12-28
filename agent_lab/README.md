@@ -339,6 +339,7 @@
 | 312 | [并发领取到期任务](lab312_lease_wakeup.py) | 跳过有效租约，按到期顺序领取并递增接管代次 |
 | 313 | [拦截过期执行者的写入](lab313_fence_wakeup.py) | 同一事务内复核登记、续查时间与租约代次 |
 | 314 | [长查询的限时续租](lab314_renew_wakeup.py) | 复核心跳快照，处理并发续租、到期接管与持有上限 |
+| 315 | [长查询等待与心跳](lab315_watch_wakeup.py) | 只发一次查询，处理回执、心跳和到期同时发生的情况 |
 
 ## 故障演练
 
@@ -1639,6 +1640,12 @@
 | trace-renew-race | 313–314 | 两个连接使用同一快照续租 |
 | trace-renew-takeover | 312–314 | 原租约到期时，旧心跳与新执行者同时竞争 |
 | trace-renew-flow | 309、313–314 | 续租后旧快照失效，新快照可以完成结算 |
+| trace-watch-demo | 无 | 预测第 35 和 41 刻谁先执行 |
+| trace-watch-tie | 309、313–315 | 回执与心跳同时到达 |
+| trace-watch-flow | 309、313–315 | 续租后用最新快照结算 |
+| trace-watch-long | 309、313–315 | 连续两次心跳后收到回执 |
+| trace-watch-expired | 309、313–315 | 到期、心跳和回执同刻发生 |
+| trace-watch-lost | 309、313–315 | 等待期间续查被推迟，心跳遭拒 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1986,6 +1993,11 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 运行 `python -m agent_lab practice trace-renew-flow`。在第 36 刻，原快照上的到期时刻
 尚未到来，为什么写入仍被拒绝？回顾 LAB-313 检查的全部字段。本题由运行时提供本次
 持有的固定上限，使用逻辑时刻模拟心跳，未启动真实定时器或远程调用。
+
+先运行 `python -m agent_lab practice trace-watch-demo`。画出第 32 到 41 刻的时间线，
+分别标出工具完成、回执到达和租约到期。像写 Go 的 select 一样思考多个事件同时就绪时
+谁有权写入。补完 `python -m agent_lab 315` 对应的函数后，对比 `trace-watch-long`
+和 `trace-watch-expired`，解释为什么晚一刻收到同一份回执会改变结果。
 
 ### 用户说“只改这一次”
 

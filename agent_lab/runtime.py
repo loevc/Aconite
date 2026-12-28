@@ -335,6 +335,7 @@ class Policies:
     lease_wakeup: Callable | None = None
     fence_wakeup: Callable | None = None
     renew_wakeup: Callable | None = None
+    watch_wakeup: Callable | None = None
 
 
 class SelectionStopped(Exception):

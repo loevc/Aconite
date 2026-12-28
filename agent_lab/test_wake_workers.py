@@ -12,6 +12,55 @@ from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_watch_script_uses_receipt_time_and_latest_lease(self):
+        def renew(db, lease, now, ttl, cap, guard):
+            def write(conn, ticket):
+                conn.execute("UPDATE wake_leases SET expires=40")
+                return "renewed"
+
+            guard(db, lease, now, write)
+            return WakeLease(PROBE_INTENT, "甲", 1, 40)
+
+        def settle(db, ticket, reply):
+            self.assertEqual(reply.ended, 26)
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        def script(lease, start, period, wait, beat, commit):
+            self.assertEqual((start, period), (32, 3))
+            self.assertIsNone(wait(35))
+            fresh = beat(lease, 35)
+            event = wait(38)
+            return commit(fresh, 38, event.reply)
+
+        fence = Mock(side_effect=lambda db, lease, now, apply: apply(db, lease.ticket))
+        policy = Policies(watch_wakeup=script, renew_wakeup=renew, fence_wakeup=fence, settle_evidence=settle)
+        self.assertEqual(play(policy, "trace-watch-flow")[-1], "本轮结束 settled")
+        self.assertEqual([c.args[2] for c in fence.call_args_list], [35, 38])
+
+    def test_watch_reschedule_blocks_heartbeat(self):
+        def renew(db, lease, now, ttl, cap, guard):
+            self.assertEqual(db.execute("SELECT resume_at FROM wakeups").fetchone(), (42,))
+            self.assertEqual(guard(db, lease, now, None), "fenced")
+
+        def script(lease, start, period, wait, beat, commit):
+            self.assertIsNone(wait(35))
+            self.assertIsNone(beat(lease, 35))
+            return "fenced"
+
+        policy = Policies(watch_wakeup=script, renew_wakeup=renew, fence_wakeup=Mock(return_value="fenced"),
+                          settle_evidence=Mock(side_effect=AssertionError))
+        self.assertEqual(play(policy, "trace-watch-lost")[-1], "本轮结束 fenced")
+
+    def test_watch_cannot_skip_first_heartbeat(self):
+        def script(lease, start, period, wait, beat, commit):
+            wait(37)
+
+        policy = Policies(watch_wakeup=script, renew_wakeup=Mock(), fence_wakeup=Mock(), settle_evidence=Mock())
+        with self.assertRaisesRegex(ValueError, "等待窗口"):
+            play(policy, "trace-watch-expired")
+
     def test_renewal_exercise_fixture_reaches_student_hook(self):
         from unittest.mock import patch
         from . import lab314_renew_wakeup

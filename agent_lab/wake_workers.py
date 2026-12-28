@@ -6,7 +6,7 @@ from contextlib import closing
 from dataclasses import astuple, dataclass, replace
 from threading import Barrier
 
-from .evidence_journal import (PROBE_INTENT, PROBE_RESULT, Intent, PollResult, create_intents, create_wakeups,
+from .evidence_journal import (PROBE_INTENT, PROBE_RESULT, CallResult, Intent, PollResult, create_intents, create_wakeups,
                                defer_once, ledger, seed, wakeups)
 from .page_inbox import inbox
 
@@ -234,7 +234,94 @@ def renew_scene(policy, case):
         return ("第 36 刻旧快照已失效。", "第 40 刻用新快照结算成功。")
 
 
+@dataclass(frozen=True)
+class Arrival:
+    at: int
+    reply: CallResult
+
+
+# 回执到达时刻、等待边界、心跳时刻、结算时持有的到期时刻、最终状态
+WATCHES = {
+    "trace-watch-tie": (35, (35,), (), 37, "settled"),
+    "trace-watch-long": (40, (35, 38, 41), (35, 38), 41, "settled"),
+    "trace-watch-expired": (41, (35, 38, 41), (35, 38), None, "expired"),
+    "trace-watch-lost": (39, (35,), (35,), None, "fenced"),
+    "trace-watch-flow": (38, (35, 38), (35,), 40, "settled"),
+}
+CASES["trace-watch-demo"] = ()
+CASES.update({name: (309, 313, 314, 315) for name in WATCHES})
+
+
+def watch_scene(policy, case):
+    if case == "trace-watch-demo":
+        return ("第 32 刻开始等回执，每 3 刻发一次心跳，租约初始到第 37 刻，最多续到第 41 刻。",
+                "若回执和心跳同时到达，是先写入还是续租？如果此刻租约也到期呢？")
+    if any(h is None for h in (policy.watch_wakeup, policy.fence_wakeup, policy.renew_wakeup, policy.settle_evidence)):
+        raise ValueError("需要 LAB-309 和 LAB-313 至 LAB-315")
+    arrival, limits, beats, commit_expiry, expected = WATCHES[case]
+    initial = WakeLease(PROBE_INTENT, "甲", 1, 37)
+    waits, renewals, commits, trace = [], [], [], []
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            create_intents(db)
+            create_wakeups(db)
+            create_leases(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(initial.ticket))
+            db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+            db.execute("INSERT INTO wake_leases VALUES ('run-7','p-1','甲',1,37)")
+
+        def wait_until(boundary):
+            if (type(boundary) is not int or len(waits) >= len(limits) or boundary != limits[len(waits)]
+                    or len(waits) != len(renewals) or commits):
+                raise ValueError("等待窗口越界或跳过心跳")
+            waits.append(boundary)
+            if case == "trace-watch-lost":
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("UPDATE wakeups SET resume_at=42")
+            if arrival <= boundary:
+                trace.append(f"第 {arrival} 刻收到回执")
+                return Arrival(arrival, PROBE_RESULT)
+            return None
+
+        def renew(lease, now):
+            if (type(now) is not int or len(renewals) >= len(beats) or now != beats[len(renewals)]
+                    or len(waits) != len(renewals) + 1):
+                raise ValueError("心跳时刻或顺序错误")
+            renewals.append(now)
+            fresh = renew_once(path, policy, lease, now, 5, 41)
+            target = None if case == "trace-watch-lost" else replace(initial, expires={35: 40, 38: 41}[now])
+            if fresh != target:
+                raise ValueError("心跳后租约与预期不符")
+            trace.append(f"第 {now} 刻心跳，" + (f"租约至 {fresh.expires}" if fresh else "续租被拒绝"))
+            return fresh
+
+        def commit(lease, now, reply):
+            if (commits or commit_expiry is None or lease != replace(initial, expires=commit_expiry)
+                    or type(now) is not int or now != arrival or reply != PROBE_RESULT or tuple(waits) != limits):
+                raise ValueError("必须用最新有效快照在回执到达时结算一次")
+            commits.append(now)
+            return guarded_commit(path, policy.fence_wakeup, lease, now,
+                                  lambda db, ticket: policy.settle_evidence(db, ticket, reply), "settled")
+
+        result = policy.watch_wakeup(initial, 32, 3, wait_until, renew, commit)
+        if (result != expected or tuple(waits) != limits or tuple(renewals) != beats
+                or bool(commits) != (commit_expiry is not None)):
+            raise ValueError("等待、续租与结算轨迹不一致")
+        with closing(sqlite3.connect(path)) as db:
+            active, rows = ledger(db)
+            saved = tuple(r for r in rows if r[:2] == ("run-7", 2))
+            if expected == "settled":
+                if active or wakeups(db) or leases(db) or saved != (("run-7", 2, initial.ticket.tool, 1, 26, "ok", "pass"),):
+                    raise ValueError("结算没有完整提交")
+            elif active != (astuple(initial.ticket),) or saved:
+                raise ValueError("失去租约时必须保留登记")
+        return (*trace, f"本轮结束 {result}")
+
+
 def play(policy, case):
+    if case.startswith("trace-watch-"):
+        return watch_scene(policy, case)
     if case.startswith("trace-renew-"):
         return renew_scene(policy, case)
     if case.startswith("trace-fence-"):
