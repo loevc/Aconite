@@ -10,6 +10,38 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_restore_sees_only_committed_messages(self):
+        from .page_inbox import MenuState, PICK_TWO, VAGUE
+
+        def restore(db, menu_id, budget):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            ids = db.execute("SELECT message_id FROM menu_log WHERE menu_id=? ORDER BY seq", (menu_id,)).fetchall()
+            self.assertEqual(ids, expected)
+            return state
+
+        for case in ("open", "rollback", "done"):
+            expected = [("a",), ("b",)] if case == "done" else [("a",)]
+            state = MenuState(0, (VAGUE, PICK_TWO), "selected") if case == "done" else MenuState(1, (VAGUE,))
+            lines = play(Policies(restore_menu=restore), "inbox-restore-" + case)
+            self.assertIn(state.status, lines[0])
+
+    def test_restore_flow_parses_only_new_reply(self):
+        from .page_inbox import MenuState, PICK_TWO, VAGUE
+
+        restored = MenuState(1, (VAGUE,))
+
+        def advance(menu, state, reply, parse):
+            self.assertEqual(state, restored)
+            if reply == VAGUE:
+                return state, "ignore"
+            return MenuState(0, (VAGUE, PICK_TWO), "selected"), parse(reply.text)
+
+        policy = Policies(restore_menu=Mock(return_value=restored), advance_menu=advance,
+                          parse_menu_reply=Mock(return_value=2))
+        self.assertIn("剩余 0 次", play(policy, "inbox-restore-flow")[-1])
+        policy.parse_menu_reply.assert_called_once_with(PICK_TWO.text)
+
     def test_chat_refuses_second_parse_of_replayed_reply(self):
         from .page_inbox import MenuState
 

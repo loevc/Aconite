@@ -482,7 +482,76 @@ def chat_scene(policy, case, shown=(NETWORK.bookmark, DISK.bookmark)):
     return tuple(trace)
 
 
+CASES.update({"inbox-restore-demo": (), "inbox-restore-open": (291,), "inbox-restore-done": (291,),
+              "inbox-restore-rollback": (291,), "inbox-restore-flow": (289, 290, 291)})
+
+
+def create_menu_log(db):
+    db.execute("""CREATE TABLE menu_log(
+        menu_id TEXT NOT NULL, seq INTEGER NOT NULL, message_id TEXT NOT NULL,
+        text TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(menu_id, seq))""")
+
+
+def seed_menu_log(path, case):
+    with closing(sqlite3.connect(path)) as db:
+        create_menu_log(db)
+        db.executemany("INSERT INTO menu_log VALUES (?, ?, ?, ?, ?)", (
+            ("m3", 1, "b", "取消", "cancelled"),
+            ("m4", 1, VAGUE.message_id, VAGUE.text, "open"),
+        ))
+        db.commit()
+        if case in ("inbox-restore-done", "inbox-restore-rollback", "inbox-restore-flow"):
+            db.execute("INSERT INTO menu_log VALUES ('m4', 2, 'b', ?, 'selected')", (PICK_TWO.text,))
+            if case == "inbox-restore-done":
+                db.commit()
+            else:
+                db.rollback()
+
+
+def restore_scene(policy, case):
+    if case == "inbox-restore-demo":
+        return ("菜单有两次机会。含糊回复 a 已提交，明确选择 b 写入后事务回滚。",
+                "重新打开数据库后，a 和 b 先后重投。哪一条应该再次解析？")
+    if policy.restore_menu is None:
+        raise ValueError("需要 LAB-291")
+    with inbox() as path:
+        seed_menu_log(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            state = policy.restore_menu(db, "m4", 2)
+            if not db.in_transaction:
+                raise ValueError("恢复不得结束调用方事务")
+        expected = MenuState(0, (VAGUE, PICK_TWO), "selected") if case == "inbox-restore-done" else MenuState(1, (VAGUE,))
+        if not isinstance(state, MenuState) or state != expected or type(state.remaining) is not int:
+            raise ValueError("恢复结果与已提交日志不一致")
+        trace = [f"恢复状态 {state.status}，剩余 {state.remaining} 次，已处理 {len(state.seen)} 条"]
+        if case == "inbox-restore-flow":
+            if policy.advance_menu is None or policy.parse_menu_reply is None:
+                raise ValueError("需要 LAB-289 和 LAB-290")
+            menu = ReadingMenu("m4", (NETWORK.bookmark, DISK.bookmark))
+            for reply in (VAGUE, PICK_TWO):
+                parsed = []
+
+                def parse(text):
+                    if parsed or reply == VAGUE or text != reply.text:
+                        raise ValueError("不得重新解析已处理的消息或改写原文")
+                    parsed.append(policy.parse_menu_reply(text))
+                    return parsed[0]
+
+                updated, action = policy.advance_menu(menu, state, reply, parse)
+                if reply == VAGUE and (action != "ignore" or updated != state):
+                    raise ValueError("重投消息不可再次扣减机会")
+                if reply == PICK_TWO and (parsed != [2] or action != 2 or updated != MenuState(0, (VAGUE, PICK_TWO), "selected")):
+                    raise ValueError("新回复没有正确使用最后一次机会")
+                state = updated
+                trace.append(f"消息 {reply.message_id} 动作 {action}，剩余 {state.remaining} 次")
+        return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("inbox-restore-"):
+        return restore_scene(policy, case)
     if case == "inbox-chat-flow":
         return menu_scene(policy, case)
     if case.startswith("inbox-chat-"):

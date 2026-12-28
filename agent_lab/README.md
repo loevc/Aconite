@@ -315,6 +315,7 @@
 | 288 | [解析重排前的菜单选择](lab288_resolve_menu_pick.py) | 选项快照、权限复核与阅读位置变化 |
 | 289 | [解析中文续读回复](lab289_parse_menu_reply.py) | 整句匹配、明确改口与歧义澄清 |
 | 290 | [控制多轮菜单追问](lab290_advance_menu.py) | 消息去重、作答预算与终态 |
+| 291 | [从已提交日志恢复菜单](lab291_restore_menu.py) | 事件回放、事务可见性与状态校验 |
 
 ## 故障演练
 
@@ -1474,6 +1475,11 @@
 | inbox-chat-old | 289–290 | 旧菜单的取消消息先到 |
 | inbox-chat-cancel | 289–290 | 取消后又选第二项 |
 | inbox-chat-flow | 285、287–290 | 展示菜单、追问、去重并读取一次正文 |
+| inbox-restore-demo | 无 | 两次作答中只有一次提交成功 |
+| inbox-restore-open | 291 | 恢复剩余机会和已处理消息 |
+| inbox-restore-done | 291 | 恢复已选定的终态 |
+| inbox-restore-rollback | 291 | 第二次作答回滚，重新打开数据库 |
+| inbox-restore-flow | 289–291 | 恢复后先重投旧回复，再使用最后一次机会 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1575,6 +1581,11 @@
 本组假设按顺序处理消息，每份菜单允许两次作答。对比 `inbox-chat-repeat` 和 `inbox-chat-limit`，
 逐条记录消息编号、剩余机会和状态。联调 `inbox-chat-flow` 时检查重复选择是否导致再次读取正文。
 去重记录仅保留在本次内存会话中。
+
+运行 `python -m agent_lab practice inbox-restore-demo`，再用 `python -m agent_lab 291` 单练。
+比较 `inbox-restore-done` 和 `inbox-restore-rollback` 的可见日志。场景关闭写连接再打开
+只读连接模拟重启，日志来自临时 SQLite 样本。联调 `inbox-restore-flow` 时，恢复后的新动作
+只在内存中执行，观察哪条消息真正调用了解析器。
 
 ### 用户说“只改这一次”
 
