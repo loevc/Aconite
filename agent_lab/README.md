@@ -347,6 +347,7 @@
 | 320 | [混合批次结算](lab320_finish_queries.py) | 区分查询失败与写入失败，回滚后用原回执继续结算 |
 | 321 | [提交确认丢失](lab321_reconcile_commit.py) | 重连后核对调用凭据、结算与登记，决定是否重试 |
 | 322 | [进程退出后的回执重建](lab322_recover_reply.py) | 从暂存或最终凭据重建回执，区分补查、重试和复核 |
+| 323 | [恢复后的原子结算](lab323_promote_staged.py) | 写锁内重查暂存，保证结算、凭据与清理一起提交 |
 
 ## 故障演练
 
@@ -1683,6 +1684,10 @@
 | trace-restart-missing | 322 | 暂存尚未提交，检查是否仍有可补查的原登记 |
 | trace-restart-staged | 321–322 | 结算事务被中断，从已提交的暂存重建回执 |
 | trace-restart-saved | 321–322 | 结算已提交，核对最终凭据后停止重试 |
+| trace-promote-demo | 无 | 两名恢复者都读到 retry，哪次判断需要重做？ |
+| trace-promote-changed | 323 | 原暂存已被修改，保留现场 |
+| trace-promote-rollback | 309、323 | 凭据写入后清理失败，检查事务回滚 |
+| trace-promote-race | 309、313、321–323 | 两个独立连接先读取同一暂存，再争夺写锁 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2072,6 +2077,12 @@ receipts 表从本题开始使用，不会替旧记录补造凭据。这里假�
 试着画出两次提交之间的时间线，再用 `python -m agent_lab 322` 单练。
 联练时由框架提供原任务的 ticket，恢复函数只能从数据库重建回执。实验覆盖进程退出，
 没有模拟机器断电、磁盘损坏或工具服务丢失原始结果。
+
+先运行 `python -m agent_lab practice trace-promote-demo`，把读取、获取写锁、复核租约、
+结算和删除暂存分别画到时间线上。用 `python -m agent_lab 323` 单练，再运行
+`python -m agent_lab practice trace-promote-race`。两个线程都在只读事务结束后抵达
+同一屏障，随后用独立连接竞争 SQLite 写锁。对比 `trace-promote-rollback`，检查
+最后一步失败时下一次恢复仍能拿到哪些证据。
 
 ### 用户说“只改这一次”
 

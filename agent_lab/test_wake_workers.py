@@ -14,6 +14,46 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_promotion_serializes_recovery_and_rolls_back_cleanup_fault(self):
+        readers, writes = set(), []
+
+        def recover(db, ticket, reconcile):
+            readers.add(get_ident())
+            self.assertEqual(db.execute("SELECT kind FROM staged_replies").fetchone(), ("pass",))
+            return reconcile(db, ticket, PROBE_RESULT), PROBE_RESULT
+
+        def fence(db, lease, now, apply):
+            return apply(db, lease.ticket) if leases(db) else "fenced"
+
+        def settle(db, ticket, result):
+            writes.append(result)
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        def script(db, ticket, reply, callback):
+            self.assertEqual(callback(db, ticket, reply), "settled")
+            db.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?,?,?)", (*astuple(PROBE_INTENT), 26, "pass"))
+            db.execute("DELETE FROM staged_replies")
+            return "settled"
+
+        policy = Policies(recover_reply=recover, reconcile_commit=Mock(return_value="retry"),
+                          fence_wakeup=fence, settle_evidence=settle, promote_staged=script)
+        self.assertIn("仅一次", play(policy, "trace-promote-race")[0])
+        self.assertEqual(len(readers), 2)
+        self.assertEqual(writes, [PROBE_RESULT])
+        self.assertIn("回滚", play(policy, "trace-promote-rollback")[0])
+        self.assertEqual(writes, [PROBE_RESULT, PROBE_RESULT])
+
+    def test_changed_staging_rejects_early_cleanup(self):
+        def invalid(db, ticket, reply, settle):
+            self.assertEqual(db.execute("SELECT kind FROM staged_replies").fetchone(), ("drop",))
+            db.execute("DELETE FROM staged_replies")
+            return "review"
+
+        with self.assertRaisesRegex(ValueError, "保留原始状态"):
+            play(Policies(promote_staged=invalid), "trace-promote-changed")
+
     def test_restart_demo_observes_three_durable_states(self):
         self.assertEqual(play(Policies(), "trace-restart-demo"), (
             "before-stage  登记 1，暂存 0，凭据 0",

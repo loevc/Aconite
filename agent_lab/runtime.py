@@ -343,6 +343,7 @@ class Policies:
     finish_queries: Callable | None = None
     reconcile_commit: Callable | None = None
     recover_reply: Callable | None = None
+    promote_staged: Callable | None = None
 
 
 class SelectionStopped(Exception):

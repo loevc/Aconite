@@ -842,6 +842,13 @@ CASES.update({"trace-restart-demo": (), "trace-restart-missing": (322,),
               "trace-restart-staged": (321, 322), "trace-restart-saved": (321, 322)})
 
 
+def run_interrupted_writer(path, point):
+    proc = subprocess.run([sys.executable, "-m", "agent_lab.restart_fixture", str(path), point],
+                          cwd=Path(__file__).resolve().parents[1], timeout=15, check=False)
+    if proc.returncode != CRASH:
+        raise RuntimeError(f"练习子进程未到达断点 {point}，退出码 {proc.returncode}")
+
+
 def restart_scene(policy, case):
     demo = case == "trace-restart-demo"
     if not demo and policy.recover_reply is None:
@@ -855,10 +862,7 @@ def restart_scene(policy, case):
                 create_receipts(db)
                 create_staged(db)
                 db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
-            proc = subprocess.run([sys.executable, "-m", "agent_lab.restart_fixture", str(path), point],
-                                  cwd=Path(__file__).resolve().parents[1], timeout=15, check=False)
-            if proc.returncode != CRASH:
-                raise RuntimeError(f"练习子进程未到达断点 {point}，退出码 {proc.returncode}")
+            run_interrupted_writer(path, point)
             with closing(sqlite3.connect(path)) as db, db:
                 db.execute("PRAGMA query_only=ON")
                 db.execute("BEGIN")
@@ -889,7 +893,110 @@ def restart_scene(policy, case):
     return tuple(lines)
 
 
+CASES.update({"trace-promote-demo": (), "trace-promote-changed": (323,),
+              "trace-promote-rollback": (309, 323), "trace-promote-race": (309, 313, 321, 322, 323)})
+
+
+def promotion_scene(policy, case):
+    if case == "trace-promote-demo":
+        return ("两个恢复线程都读到同一份暂存回执，均得到 retry。第一条写事务提交后，登记已清除。",
+                "第二个线程拿到写锁时，哪些只读阶段的判断已经过期？")
+    if policy.promote_staged is None:
+        raise ValueError("需要 LAB-323")
+    race = case == "trace-promote-race"
+    changed = case == "trace-promote-changed"
+    if not changed and policy.settle_evidence is None:
+        raise ValueError("需要 LAB-309")
+    if race and any(h is None for h in (policy.fence_wakeup, policy.recover_reply, policy.reconcile_commit)):
+        raise ValueError("需要 LAB-313、321、322")
+    lease = WakeLease(PROBE_INTENT, "甲", 2, 42)
+    mark = (*astuple(PROBE_INTENT), PROBE_RESULT.ended, PROBE_RESULT.kind)
+
+    def snapshot(db):
+        return (ledger(db), wakeups(db), leases(db), tuple(db.execute("SELECT * FROM staged_replies")),
+                tuple(db.execute("SELECT * FROM receipts")))
+
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            for create in (create_intents, create_receipts, create_staged, create_wakeups, create_leases):
+                create(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
+            db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+            db.execute("INSERT INTO wake_leases VALUES ('run-7','p-1','甲',2,42)")
+        run_interrupted_writer(path, "during-commit")
+        with closing(sqlite3.connect(path)) as db, db:
+            if changed:
+                db.execute("UPDATE staged_replies SET kind='drop'")
+            elif not race:
+                db.execute("""CREATE TRIGGER fail_promotion BEFORE DELETE ON staged_replies
+                              WHEN EXISTS(SELECT 1 FROM receipts WHERE run_id=OLD.run_id AND seq=OLD.seq)
+                              AND EXISTS(SELECT 1 FROM settlements WHERE run_id=OLD.run_id AND seq=OLD.seq)
+                              BEGIN SELECT RAISE(ABORT,'staging fault'); END""")
+            before = snapshot(db)
+        barrier = Barrier(2)
+
+        def attempt():
+            reply = PROBE_RESULT
+            if race:
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("PRAGMA query_only=ON")
+                    db.execute("BEGIN")
+                    status, reply = policy.recover_reply(db, lease.ticket, policy.reconcile_commit)
+                    if status != "retry" or reply != PROBE_RESULT:
+                        raise ValueError("两名恢复者都应先读到同一份暂存")
+                barrier.wait(timeout=5)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                calls = []
+
+                def settle(conn, ticket, result):
+                    if changed or calls or conn is not db or ticket != lease.ticket or result != reply:
+                        raise ValueError("结算只能使用原事务和已核对的回执一次")
+                    if snapshot(db) != before or not db.in_transaction:
+                        raise ValueError("结算前不能修改数据")
+                    calls.append(ticket)
+                    return policy.settle_evidence(conn, ticket, result)
+
+                def apply(conn, ticket):
+                    return policy.promote_staged(conn, ticket, reply, settle)
+
+                outcome = (policy.fence_wakeup(db, lease, 38, apply) if race else apply(db, lease.ticket))
+                if not db.in_transaction or len(calls) != int(outcome == "settled"):
+                    raise ValueError("检查结算次数与事务边界")
+                return outcome
+
+        if race:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(attempt) for _ in range(2)]
+                if sorted(job.result() for job in jobs) != ["fenced", "settled"]:
+                    raise ValueError("只允许一名恢复者结算")
+            with closing(sqlite3.connect(path)) as db:
+                row = ("run-7", 2, lease.ticket.tool, 1, 26, "ok", "pass")
+                rows = tuple(sorted((*before[0][1], row)))
+                if snapshot(db) != (((), rows), (), (), (), (mark,)):
+                    raise ValueError("最终凭据、结算或关联清理不完整")
+            return ("两名恢复者均读到 retry，仅一次结算成功，另一次写入被拒绝",)
+        if changed:
+            if attempt() != "review":
+                raise ValueError("暂存内容已变化，需复核")
+        else:
+            try:
+                attempt()
+            except sqlite3.IntegrityError as exc:
+                if str(exc) != "staging fault":
+                    raise
+            else:
+                raise ValueError("删除暂存时的异常必须传播")
+        with closing(sqlite3.connect(path)) as db:
+            if snapshot(db) != before:
+                raise ValueError("失败时须完整保留原始状态")
+        return ("暂存变化，保留现场" if changed else "清理失败，结算与凭据均已回滚",)
+
+
 def play(policy, case):
+    if case.startswith("trace-promote-"):
+        return promotion_scene(policy, case)
     if case.startswith("trace-restart-"):
         return restart_scene(policy, case)
     if case.startswith(("trace-finish-", "trace-ack-")):
