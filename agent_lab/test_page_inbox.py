@@ -5,11 +5,39 @@ from threading import get_ident
 from unittest.mock import Mock
 
 from .localized_report import LOST_KEY
-from .page_inbox import attempt, inbox, play, publish_once, race, rows, visible_pages
+from .page_inbox import Bookmark, Reading, attempt, inbox, play, publish_once, race, rows, visible_pages
 from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_replay_reuses_bookmark_across_read_transactions(self):
+        saved = Bookmark("d7", 3, 2, 2)
+        first = Reading(3, 1, "旧版观察", saved)
+        last = Reading(3, 2, "旧版结论", None)
+        read = Mock(side_effect=[first, last, last])
+        lines = play(Policies(read_report=read), "inbox-read-replay")
+        self.assertEqual(lines, ("v3/1 旧版观察", "v3/2 旧版结论", "v3/2 旧版结论"))
+        self.assertEqual([c.args[2] for c in read.call_args_list], [None, saved, saved])
+        self.assertEqual(len({c.args[0] for c in read.call_args_list}), 3)
+
+    def test_missing_page_cannot_be_replaced_by_new_version(self):
+        first = Reading(3, 1, "旧版观察", Bookmark("d7", 3, 2, 2))
+        read = Mock(side_effect=[first, Reading(4, 2, "新版结论", None)])
+        with self.assertRaisesRegex(ValueError, "旧页缺失"):
+            play(Policies(read_report=read), "inbox-read-expired")
+        read = Mock(side_effect=[first, None])
+        self.assertIn("失效", play(Policies(read_report=read), "inbox-read-expired")[-1])
+
+    def test_bookmark_survives_publish_between_turns(self):
+        def publish(db, *args):
+            db.execute("UPDATE published SET revision=4 WHERE delivery='d7'")
+            return "published"
+
+        read = Mock(side_effect=[Reading(3, 1, "旧版观察", Bookmark("d7", 3, 2, 2)),
+                                 Reading(3, 2, "旧版结论", None)])
+        lines = play(Policies(read_report=read, publish_report=publish), "inbox-read-flow")
+        self.assertEqual(lines[-1], "v3/2 旧版结论")
+
     def test_uncommitted_pointer_is_invisible_to_other_connection(self):
         with inbox() as path, closing(sqlite3.connect(path)) as reader:
             with reader:

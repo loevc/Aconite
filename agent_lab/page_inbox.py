@@ -3,6 +3,7 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
@@ -125,7 +126,85 @@ def publish_scene(policy, case):
         return tuple(trace)
 
 
+@dataclass(frozen=True)
+class Bookmark:
+    delivery: str
+    revision: int
+    total: int
+    next_page: int
+
+
+@dataclass(frozen=True)
+class Reading:
+    revision: int
+    number: int
+    body: str
+    bookmark: Bookmark | None
+
+
+CASES.update({"inbox-read-demo": (), "inbox-read-next": (285,), "inbox-read-restart": (285,),
+              "inbox-read-expired": (285,), "inbox-read-replay": (285,), "inbox-read-flow": (284, 285)})
+
+
+def read_turn(path, read, bookmark):
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        head = db.execute("SELECT revision, total FROM published WHERE delivery='d7'").fetchone()
+        result = read(db, "d7", bookmark)
+        if not db.in_transaction:
+            raise ValueError("读取不得结束调用方事务")
+        revision, total, number = (*head, 1) if bookmark is None else (
+            bookmark.revision, bookmark.total, bookmark.next_page)
+        row = db.execute("SELECT body FROM pages WHERE delivery='d7' AND revision=? AND number=?",
+                         (revision, number)).fetchone()
+        if row is None:
+            if result is not None:
+                raise ValueError("旧页缺失，不得拼接新版本")
+            return None
+        if not isinstance(result, Reading) or (result.revision, result.number, result.body) != (revision, number, row[0]):
+            raise ValueError("读取结果与指定版本或页码不一致")
+        if number == total:
+            if result.bookmark is not None:
+                raise ValueError("末页不可继续")
+        elif result.bookmark != Bookmark("d7", revision, total, number + 1):
+            raise ValueError("书签未指向同版下一页")
+        return result
+
+
+def read_scene(policy, case):
+    if case == "inbox-read-demo":
+        return ("用户读完第 3 版第一页后，第 4 版发布。用户说“继续”。",
+                "如果旧版第二页已经清理，能否直接展示新版第二页？")
+    if policy.read_report is None:
+        raise ValueError("需要 LAB-285")
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executemany("INSERT INTO pages VALUES ('d7', 3, ?, ?)", ((1, "旧版观察"), (2, "旧版结论")))
+            db.execute("INSERT INTO pages VALUES ('d7', 4, 2, '新版结论')")
+            db.execute("INSERT INTO published VALUES ('d7', 3, 2)")
+        first = read_turn(path, policy.read_report, None)
+        if case == "inbox-read-flow":
+            if policy.publish_report is None:
+                raise ValueError("需要 LAB-284")
+            if publish_once(path, policy.publish_report, 4, 2) != "published":
+                raise ValueError("第 4 版应当发布成功")
+        else:
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE published SET revision=4 WHERE delivery='d7'")
+                if case == "inbox-read-expired":
+                    db.execute("DELETE FROM pages WHERE delivery='d7' AND revision=3")
+        cursor = None if case == "inbox-read-restart" else first.bookmark
+        readings = [first, read_turn(path, policy.read_report, cursor)]
+        if case == "inbox-read-replay":
+            readings.append(read_turn(path, policy.read_report, cursor))
+        return tuple(f"v{r.revision}/{r.number} {r.body}" if r else "书签已失效，请从最新版重新阅读。"
+                     for r in readings)
+
+
 def play(policy, case):
+    if case.startswith("inbox-read-"):
+        return read_scene(policy, case)
     if case.startswith("inbox-publish-"):
         return publish_scene(policy, case)
     if case == "inbox-demo":

@@ -305,6 +305,7 @@ class Policies:
     resume_pages: Callable | None = None
     receive_page: Callable | None = None
     publish_report: Callable | None = None
+    read_report: Callable | None = None
 
 
 class SelectionStopped(Exception):

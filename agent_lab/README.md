@@ -309,6 +309,7 @@
 | 282 | [从原始页码续发报告](lab282_resume_pages.py) | 回调适配、相对页码与累计确认进度 |
 | 283 | [并发接收续发页面](lab283_receive_page.py) | SQLite 写事务、页序与幂等接收 |
 | 284 | [整份发布分页报告](lab284_publish_report.py) | 发布指针、完整性检查与旧版回退保护 |
+| 285 | [跨轮续读同版报告](lab285_read_report.py) | 版本书签、重复读取与失效处理 |
 
 ## 故障演练
 
@@ -1427,6 +1428,12 @@
 | inbox-publish-old | 284 | 旧版发布请求迟到 |
 | inbox-publish-hole | 284 | 页数正确但第 3 页被第 4 页替代 |
 | inbox-publish-flow | 283–284 | 最后一页入库前后分别读取报告 |
+| inbox-read-demo | 无 | 用户说继续时报告已经更新 |
+| inbox-read-next | 285 | 继续阅读旧版第二页 |
+| inbox-read-restart | 285 | 从最新发布的第一页重新开始 |
+| inbox-read-expired | 285 | 两轮之间旧页已经清理 |
+| inbox-read-replay | 285 | 重复使用同一书签 |
+| inbox-read-flow | 284–285 | 两次独立读取之间执行发布 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1500,6 +1507,10 @@
 对比 `inbox-publish-ready` 和 `inbox-publish-hole`，两者都有三行新版数据。
 联调 `inbox-publish-flow` 时，独立读连接通过一条 JOIN 读取已发布页面。
 练习假设发布请求给出的总页数可信，已发布页不可变，旧版数据暂不清理。
+
+运行 `python -m agent_lab practice inbox-read-demo`，再用 `python -m agent_lab 285` 单练。
+每轮读取都使用新连接，运行时保留可信书签。对比 `inbox-read-next` 与 `inbox-read-restart`，
+记录每次返回的版本和页码。只有 `inbox-read-expired` 会模拟清理旧页，观察为何需要提示重新阅读。
 
 ### 用户说“只改这一次”
 
