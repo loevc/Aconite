@@ -327,6 +327,7 @@
 | 300 | [综合题：故障归因与证据选择](lab300_weigh_reports.py) | 关联同次请求、辨别独立采集源、优先处理矛盾证据 |
 | 301 | [预算内补查证据](lab301_plan_evidence.py) | 复用已有记录，按来源和成本选择只读检查组合 |
 | 302 | [逐项执行与重规划](lab302_run_evidence.py) | 先核验整份计划，执行一项后按实际回执重新归因 |
+| 303 | [核对乱序工具回执](lab303_reconcile_evidence.py) | 按调用身份和接收窗口隔离回执，处理更正、撤回与冲突 |
 
 ## 故障演练
 
@@ -1555,6 +1556,14 @@
 | trace-run-pass | 300–302 | 实际返回通过记录，停止后续补查 |
 | trace-run-timeout | 300–302 | 总预算 3，超时计费后无法补齐证据 |
 | trace-run-fallback | 300–302 | 总预算 7，超时后改用审计日志和网关日志 |
+| trace-reply-demo | 无 | 更正比原始回执更早到达 |
+| trace-reply-reorder | 303 | 乱序和重复投递下采用有效更正 |
+| trace-reply-deadline | 303 | 更正恰好到达截止时刻 |
+| trace-reply-foreign | 303 | 过滤其他调用和其他工具的消息 |
+| trace-reply-withdraw | 303 | 新版撤回，禁止恢复旧结论 |
+| trace-reply-conflict | 303 | 同版本同时出现正文与撤回 |
+| trace-reply-flow | 300–303 | 更正迟到，第二次调用收到前一次的残留消息 |
+| trace-reply-stop | 300–303 | 更正及时到达，重新归因后停止补查 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1775,6 +1784,16 @@
 注意区分工具调用超时和报告中的连接超时。前者消耗一次检查额度，后者才是诊断证据。
 再对比 `trace-run-confirm` 与 `trace-run-pass`。即使预算充足，第一项的实际回执也可能
 让第二项失去意义。本题模拟串行执行，工具回执已由运行时核验，额度只在本次运行内有效。
+
+### 一次工具调用收到多份结果
+
+运行 `python -m agent_lab practice trace-reply-demo`，把调用编号、接收时刻、修订号分别列出。
+用 `python -m agent_lab 303` 单练，再对比 `trace-reply-reorder` 与 `trace-reply-deadline`。
+网关最初回复规则命中，随后更正为通过。第一个窗口从 10 开始，到 15 之前结束。
+
+运行 `python -m agent_lab practice trace-reply-flow` 和 `python -m agent_lab practice trace-reply-stop`。
+比较进入 LAB-302 的实际记录、尝试次数和剩余预算。两次演练都使用固定回执批次，
+不等待真实时钟。单练中的撤回和冲突分别表示无可用记录与需要复核，尚未接入自动重试。
 
 ### 用户说“只改这一次”
 

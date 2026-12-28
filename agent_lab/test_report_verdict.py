@@ -39,6 +39,43 @@ class ReportVerdictTests(unittest.TestCase):
             lines = play(Policies(run_evidence=replay, weigh_reports=judge, plan_evidence=planner), case)
             self.assertIn("剩余预算 " + ("2" if suffix in ("pass", "timeout") else "0"), lines[-1])
             self.assertEqual(planner.call_count, len(proposed))
+            if suffix in ("confirm", "pass"):
+                reconcile = Mock(side_effect=[receipt for _, receipt in script])
+                policy = Policies(run_evidence=replay, weigh_reports=Mock(side_effect=[symptom] * len(script) + [final]),
+                                  plan_evidence=Mock(side_effect=proposed), reconcile_evidence=reconcile)
+                scene = "trace-reply-flow" if suffix == "confirm" else "trace-reply-stop"
+                self.assertEqual(play(policy, scene), lines)
+                calls = reconcile.call_args_list
+                self.assertEqual(calls[0].args[:4], ("job-1", MIRROR, 10, 15))
+                self.assertEqual(calls[0].args[4][0].arrived, 15 if suffix == "confirm" else 13)
+                self.assertEqual(len(calls), len(script))
+                if suffix == "confirm":
+                    self.assertEqual(calls[1].args[:4], ("job-2", PROBE, 20, 25))
+                    self.assertEqual(calls[1].args[4][0].attempt, "job-1")
+
+    def test_reply_scenes_distinguish_conflict_from_absence(self):
+        from .report_verdict import CORRECTED, FIRST
+
+        for suffix, answer, text in (("conflict", "conflict", "暂停归因"), ("withdraw", None, "没有可用证据"),
+                                     ("foreign", None, "没有可用证据"), ("reorder", CORRECTED.finding, "pass"),
+                                     ("deadline", FIRST.finding, "rule")):
+            policy = Policies(reconcile_evidence=Mock(return_value=answer))
+            self.assertIn(text, play(policy, "trace-reply-" + suffix)[0])
+        with self.assertRaisesRegex(ValueError, "最高修订号"):
+            play(Policies(reconcile_evidence=Mock(return_value=FIRST.finding)), "trace-reply-withdraw")
+
+    def test_wrong_revision_cannot_enter_evidence_history(self):
+        from .report_verdict import FIRST, MIRROR
+
+        def run(trace, facts, options, budget, weigh, plan, execute):
+            execute(MIRROR)
+
+        judge = Mock()
+        policy = Policies(run_evidence=run, plan_evidence=Mock(), weigh_reports=judge,
+                          reconcile_evidence=Mock(return_value=FIRST.finding))
+        with self.assertRaisesRegex(ValueError, "本轮实际证据"):
+            play(policy, "trace-reply-stop")
+        judge.assert_not_called()
 
     def test_stale_plan_tail_is_rejected_after_timeout(self):
         from .report_verdict import MIRROR, PROBE

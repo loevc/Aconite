@@ -136,7 +136,7 @@ CASES["trace-run-demo"] = ()
 CASES.update({case: (300, 301, 302) for case in RUNS})
 
 
-def run_scene(policy, case):
+def run_scene(policy, case, resolve=None):
     if case == "trace-run-demo":
         return ("计划先查网关规则，再查独立探针。网关查询消耗 1 个单位后超时，尚未得到规则记录。",
                 "若总预算分别是 3 和 7，原计划的第二项还有必要执行吗？")
@@ -172,6 +172,11 @@ def run_scene(policy, case):
         observed = script[len(attempts)][1]
         attempts.append(check.name)
         remaining -= check.cost
+        if resolve is not None:
+            actual = resolve(check, len(attempts))
+            if actual != observed:
+                raise ValueError("回执核验结果与本轮实际证据不一致")
+            observed = actual
         if observed is None:
             trace.append(f"{check.name} 超时，仍计费 {check.cost}")
             raise TimeoutError(check.name)
@@ -189,7 +194,69 @@ def run_scene(policy, case):
     return (*trace, ANSWERS[final[0]], f"剩余预算 {remaining}，已尝试 {len(attempts)} 项。")
 
 
+@dataclass(frozen=True)
+class EvidenceReply:
+    attempt: str
+    tool: str
+    arrived: int
+    revision: int
+    finding: Finding | None
+
+
+FIRST = EvidenceReply("job-1", MIRROR.name, 11, 1, MIRROR.target)
+CORRECTED = replace(FIRST, revision=2, arrived=13, finding=replace(MIRROR.target, kind="pass"))
+WITHDRAWN = replace(CORRECTED, finding=None)
+REPLIES = {
+    "trace-reply-reorder": ((CORRECTED, FIRST, replace(CORRECTED, arrived=14)), CORRECTED.finding),
+    "trace-reply-deadline": ((FIRST, replace(CORRECTED, arrived=15)), FIRST.finding),
+    "trace-reply-withdraw": ((WITHDRAWN, FIRST), None),
+    "trace-reply-foreign": ((replace(FIRST, attempt="job-0"), replace(FIRST, tool=PROBE.name)), None),
+    "trace-reply-conflict": ((FIRST, CORRECTED, WITHDRAWN), "conflict"),
+}
+CASES.update({case: (303,) for case in REPLIES})
+CASES.update({"trace-reply-demo": (), "trace-reply-flow": (300, 301, 302, 303),
+              "trace-reply-stop": (300, 301, 302, 303)})
+
+
+def reply_scene(policy, case):
+    if case == "trace-reply-demo":
+        return ("网关先发 v1 规则命中，再发 v2 更正为通过。网络先送达 v2，随后送达 v1。",
+                "若 v2 在截止时刻才到达，Agent 本轮应采用哪个版本？")
+    reconcile = policy.reconcile_evidence
+    if reconcile is None:
+        raise ValueError("需要 LAB-303")
+    if case in ("trace-reply-flow", "trace-reply-stop"):
+        stop = case == "trace-reply-stop"
+        batches = ((CORRECTED, FIRST),) if stop else (
+            (replace(CORRECTED, arrived=15), FIRST, FIRST),
+            (replace(CORRECTED, arrived=21), EvidenceReply("job-2", PROBE.name, 23, 1, PROBE.target)),
+        )
+        calls = []
+
+        def resolve(check, index):
+            start = index * 10
+            calls.append(check.name)
+            return reconcile(f"job-{index}", check, start, start + 5, batches[index - 1])
+
+        lines = run_scene(policy, "trace-run-pass" if stop else "trace-run-confirm", resolve)
+        if len(calls) != len(batches):
+            raise ValueError("每次执行都要核验自己的回执")
+        return lines
+
+    batch, expected = REPLIES[case]
+    result = reconcile("job-1", MIRROR, 10, 15, batch)
+    if result != expected:
+        raise ValueError("请核对调用身份、时间窗口和最高修订号")
+    if result == "conflict":
+        return ("最高版本的回执冲突，暂停归因。",)
+    if result is None:
+        return ("本轮没有可用证据。",)
+    return (f"本轮采用 {result.origin} 的 {result.kind} 记录。",)
+
+
 def play(policy, case):
+    if case.startswith("trace-reply-"):
+        return reply_scene(policy, case)
     if case.startswith("trace-run-"):
         return run_scene(policy, case)
     if case.startswith("trace-plan-"):
