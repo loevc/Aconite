@@ -345,6 +345,7 @@
 | 318 | [补查队列与背压](lab318_dispatch_queries.py) | 名额不足时保留队首，恢复调度时重新检查租约 |
 | 319 | [完成通知交接](lab319_collect_queries.py) | 按通知顺序接管已完成的查询，防止迟到通知误删新句柄 |
 | 320 | [混合批次结算](lab320_finish_queries.py) | 区分查询失败与写入失败，回滚后用原回执继续结算 |
+| 321 | [提交确认丢失](lab321_reconcile_commit.py) | 重连后核对调用凭据、结算与登记，决定是否重试 |
 
 ## 故障演练
 
@@ -1673,6 +1674,10 @@
 | trace-finish-mixed | 320 | 区分取消、查询失败与失去写权限 |
 | trace-finish-flow | 309、313、319–320 | 交接三个句柄，只有成功回执进入事务 |
 | trace-finish-rollback | 309、313、319–320 | 写入后注入异常，重新打开 SQLite 验证回滚，再复用原回执 |
+| trace-ack-demo | 无 | 提交前后出现相同的断线异常，怎样区分？ |
+| trace-ack-legacy | 321 | 旧日志缺少调用凭据，判断证据是否充分 |
+| trace-ack-lost | 309、313、319–321 | 事务已提交但确认丢失，重连后避免再次写入 |
+| trace-ack-retry | 309、313、319–321 | 事务未提交，重连后复用回执并重新验证租约 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2051,6 +2056,11 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 用 `python -m agent_lab 320` 单练。联练 `trace-finish-rollback` 时，在第一次写入和
 第二次写入之间，分别检查队首、报告、订阅和数据库。这里模拟的是已确认回滚且进程仍在运行
 的情况。提交结果未知时，恢复前还要核对持久化结算记录。
+
+运行 `python -m agent_lab practice trace-ack-demo`，再用 `python -m agent_lab 321` 单练。
+先尝试 `trace-ack-legacy`，再对比 `trace-ack-lost` 和 `trace-ack-retry` 的写入次数。
+两条联练路径在 SQLite 提交前后分别抛出同一种异常，使用新连接读取快照。新增的
+receipts 表仅用于本练习，不会替旧记录补造凭据。这里假定进程仍保留原回执。
 
 ### 用户说“只改这一次”
 

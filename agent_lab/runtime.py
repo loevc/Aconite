@@ -341,6 +341,7 @@ class Policies:
     dispatch_queries: Callable | None = None
     collect_queries: Callable | None = None
     finish_queries: Callable | None = None
+    reconcile_commit: Callable | None = None
 
 
 class SelectionStopped(Exception):

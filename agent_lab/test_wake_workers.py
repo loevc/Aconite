@@ -53,6 +53,38 @@ class WakeWorkerTests(unittest.TestCase):
         self.assertEqual(ticks, [36, 37, 36])
         self.assertIn("失去写权限", play(policy, "trace-finish-mixed")[0])
 
+        def inspect(db, ticket, reply):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            counts.append(tuple(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                                for table in ("receipts", "settlements", "intents")))
+            return next(verdicts)
+
+        counts = []
+        verdicts = iter(["confirmed", "retry", "review"])
+        policy = Policies(collect_queries=collect, fence_wakeup=fence, settle_evidence=settle,
+                          finish_queries=script, reconcile_commit=inspect)
+        ticks.clear()
+        self.assertIn("尝试写入 1 次", play(policy, "trace-ack-lost")[-1])
+        self.assertEqual(ticks, [36])
+        ticks.clear()
+        self.assertIn("尝试写入 2 次", play(policy, "trace-ack-retry")[-1])
+        self.assertEqual(ticks, [36, 37])
+        self.assertIn("人工复核", play(policy, "trace-ack-legacy")[0])
+        self.assertEqual(counts, [(1, 3, 0), (0, 2, 1), (0, 3, 0)])
+
+    def test_ack_legacy_rejects_guessed_confirmation(self):
+        with self.assertRaisesRegex(ValueError, "缺少调用凭据"):
+            play(Policies(reconcile_commit=Mock(return_value="confirmed")), "trace-ack-legacy")
+
+    def test_ack_inspection_cannot_end_read_transaction(self):
+        def invalid(db, ticket, reply):
+            db.commit()
+            return "review"
+
+        with self.assertRaisesRegex(ValueError, "事务快照"):
+            play(Policies(reconcile_commit=invalid), "trace-ack-legacy")
+
     def test_finish_rejects_submission_of_cancelled_query(self):
         def wrong(pending, reports, commit):
             commit(pending[0].lease, None)

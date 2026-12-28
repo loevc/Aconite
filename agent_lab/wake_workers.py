@@ -662,7 +662,44 @@ CASES.update({"trace-finish-demo": (), "trace-finish-mixed": (320,),
               "trace-finish-flow": (309, 313, 319, 320), "trace-finish-rollback": (309, 313, 319, 320)})
 
 
+CASES.update({"trace-ack-demo": (), "trace-ack-legacy": (321,),
+              "trace-ack-lost": (309, 313, 319, 320, 321),
+              "trace-ack-retry": (309, 313, 319, 320, 321)})
+
+
+def create_receipts(db):
+    db.execute("""CREATE TABLE receipts(
+        run_id TEXT NOT NULL, seq INTEGER NOT NULL, token TEXT NOT NULL,
+        tool TEXT NOT NULL, cost INTEGER NOT NULL, opened INTEGER NOT NULL,
+        ended INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(run_id, seq))""")
+
+
+def inspect_commit(path, policy, ticket, reply):
+    if policy.reconcile_commit is None:
+        raise ValueError("需要 LAB-321")
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        result = policy.reconcile_commit(db, ticket, reply)
+        if not db.in_transaction or db.total_changes:
+            raise ValueError("只能读取调用方提供的事务快照")
+        return result
+
+
 def finish_scene(policy, case):
+    if case == "trace-ack-demo":
+        return ("甲在提交前断线，乙在提交后丢失确认。两边都收到同样的异常。",
+                "旧结算表只记录运行、序号和结果等字段，没有调用 token。怎样证明是这次调用？")
+    if case == "trace-ack-legacy":
+        with inbox() as path:
+            seed(path, case)
+            with closing(sqlite3.connect(path)) as db, db:
+                create_intents(db)
+                create_receipts(db)
+                db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            if inspect_commit(path, policy, PROBE_INTENT, PROBE_RESULT) != "review":
+                raise ValueError("缺少调用凭据不能认定提交成功")
+        return ("旧记录缺少调用凭据，转人工复核",)
     if case == "trace-finish-demo":
         cancelled, failed = Future(), Future()
         cancelled.cancel()
@@ -713,11 +750,14 @@ def finish_scene(policy, case):
     pending = deque(policy.collect_queries(active, mailbox, 3))
     if active or not mailbox.empty() or [item.lease for item in pending] != leases_in_order:
         raise ValueError("交接顺序不符")
-    rollback = case == "trace-finish-rollback"
-    failure = sqlite3.OperationalError("模拟提交前中断")
+    reconcile = case.startswith("trace-ack-")
+    rollback = case in ("trace-finish-rollback", "trace-ack-retry")
+    failure = sqlite3.OperationalError("未收到提交确认")
     with inbox() as path:
         seed(path, case)
         with closing(sqlite3.connect(path)) as db, db:
+            if reconcile:
+                create_receipts(db)
             create_intents(db)
             create_wakeups(db)
             create_leases(db)
@@ -731,13 +771,19 @@ def finish_scene(policy, case):
 
             def write(db, ticket):
                 result = policy.settle_evidence(db, ticket, reply)
+                if reconcile and result == "settled":
+                    db.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?,?,?)",
+                               (*astuple(ticket), reply.ended, reply.kind))
                 if rollback and len(writes) == 1:
                     raise failure
                 return result
 
-            return guarded_commit(path, policy.fence_wakeup, key, 35 + len(writes), write, "settled")
+            result = guarded_commit(path, policy.fence_wakeup, key, 35 + len(writes), write, "settled")
+            if case == "trace-ack-lost":
+                raise failure
+            return result
 
-        if rollback:
+        if rollback or reconcile:
             last = pending[-1]
             try:
                 finish(pending, reports, commit)
@@ -747,24 +793,44 @@ def finish_scene(policy, case):
             else:
                 raise ValueError("不能吞掉事务异常")
             with closing(sqlite3.connect(path)) as db:
-                if (ledger(db), wakeups(db), leases(db)) != before:
+                if rollback and (ledger(db), wakeups(db), leases(db)) != before:
                     raise ValueError("事务中断后登记或结算已改变")
+                if reconcile:
+                    marks = tuple(db.execute("SELECT * FROM receipts"))
+                    expected_marks = () if rollback else ((*astuple(lease.ticket), 26, "pass"),)
+                    if marks != expected_marks:
+                        raise ValueError("凭据必须与结算同时提交或回滚")
             if list(pending) != [last] or reports != expected or detached != [x, y]:
                 raise ValueError("应保留未提交的队首和订阅")
-        finish(pending, reports, commit)
+        resume = commit
+        if reconcile:
+            decision = inspect_commit(path, policy, lease.ticket, PROBE_RESULT)
+            if decision != ("retry" if rollback else "confirmed"):
+                raise ValueError("重新连接后未正确识别提交结果")
+            if decision == "confirmed":
+                def resume(key, reply):
+                    if key != lease or reply is not PROBE_RESULT:
+                        raise ValueError("必须复用已确认的原回执")
+                    return "settled"
+
+        finish(pending, reports, resume)
         with closing(sqlite3.connect(path)) as db:
             remaining, rows = ledger(db)
             saved = tuple(r for r in rows if r[:2] == ("run-7", 2))
+            if reconcile and tuple(db.execute("SELECT * FROM receipts")) != ((*astuple(lease.ticket), 26, "pass"),):
+                raise ValueError("最终结算必须有对应的调用凭据")
             if remaining or wakeups(db) or leases(db) or saved != (("run-7", 2, lease.ticket.tool, 1, 26, "ok", "pass"),):
                 raise ValueError("应持久化一次结算并清理登记")
         if (pending or reports != expected + [(z, "settled")] or detached != leases_in_order
                 or writes != [z] * (2 if rollback else 1)):
             raise ValueError("批次报告或释放次数不符")
+        if reconcile:
+            return (f"新连接核对结果 {decision}", f"尝试写入 {len(writes)} 次，最终结算一次")
         return ("事务回滚后复用原回执" if rollback else "三条通知按序交接", "成功结算一次，释放三份订阅")
 
 
 def play(policy, case):
-    if case.startswith("trace-finish-"):
+    if case.startswith(("trace-finish-", "trace-ack-")):
         return finish_scene(policy, case)
     if case.startswith("trace-collect-"):
         return collection_scene(policy, case)
