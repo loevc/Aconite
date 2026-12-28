@@ -650,7 +650,10 @@ CASES.update({name: (281,) for name in LOOKUPS})
 CASES.update({"local-locate-demo": (), "local-locate-flow": (280, 281)})
 
 
-def locate_scene(policy, case):
+SAMPLE_MESSAGES = ("样例正文甲", "样例正文乙", "样例正文丙")
+
+
+def locate_scene(policy, case, after_lookup=None):
     if case == "local-locate-demo":
         return ("第 2 页发送超时。第一次查不到记录，第二次显示处理中，第三次确认已送达。",
                 "哪一次可以推进确认页数？如果始终查不到，是否足以证明没有发送？")
@@ -677,14 +680,70 @@ def locate_scene(policy, case):
         labels = {"sent": "原页已送达", "not_sent": "原页确定未发送", "unknown": "仍未确认",
                   "mismatch": "回执归属不符，暂停核对"}
         confirmed = progress.confirmed + int(outcome == "sent")
-        return (*trace, f"{labels[outcome]}，累计确认 {confirmed} 页")
+        lines = (*trace, f"{labels[outcome]}，累计确认 {confirmed} 页")
+        if after_lookup is not None:
+            return (*lines, *after_lookup(key, outcome))
+        return lines
 
     if case == "local-locate-flow":
-        return send_scene(policy, "local-send-lost", ("样例正文甲", "样例正文乙", "样例正文丙"), recover)
+        return send_scene(policy, "local-send-lost", SAMPLE_MESSAGES, recover)
     return recover(SendResult(1, "unknown"))
 
 
+RESUME_CASES = {
+    "local-resume-found": ("local-locate-flow", ((3, "sent"),)),
+    "local-resume-unsent": ("local-locate-unsent", ((2, "sent"), (3, "sent"))),
+    "local-resume-race": ("local-locate-unsent", ((2, "sent"), (3, "stale"))),
+    "local-resume-lost": ("local-locate-flow", ((3, "unknown"),)),
+    "local-resume-wait": ("local-locate-missing", ()),
+    "local-resume-other": ("local-locate-other", ()),
+}
+CASES.update({name: (280, 281, 282) if script else (281, 282)
+              for name, (_, script) in RESUME_CASES.items()})
+CASES["local-resume-demo"] = ()
+
+
+def resume_scene(policy, case):
+    if case == "local-resume-demo":
+        return ("三页报告中第 2 页超时，查询证实已送达。原发送器对每批正文都从 1 开始编号。",
+                "剩余批次的第 1 页应使用哪个原始页码？若它再次超时，累计确认几页？")
+    if policy.resume_pages is None:
+        raise ValueError("需要 LAB-282")
+    source, script = RESUME_CASES[case]
+
+    def continue_after(key, outcome):
+        trace = []
+
+        def send(request, body):
+            if len(trace) >= len(script):
+                raise ValueError("禁止未获确认的补发或重复尝试")
+            number, status = script[len(trace)]
+            if request != replace(key, number=number) or body != SAMPLE_MESSAGES[number - 1]:
+                raise ValueError("续发必须保留原交付编号、版本、绝对页码和正文")
+            trace.append(f"续发原第 {number} 页 {status}")
+            return status
+
+        def deliver(revision, batch, attempt):
+            if not script:
+                raise ValueError("原页状态未确认，禁止启动发送器")
+            return policy.deliver_pages(revision, batch, attempt)
+
+        result = policy.resume_pages(key, SAMPLE_MESSAGES, outcome, deliver, send)
+        confirmed = key.number - 1 + int(outcome == "sent") + sum(s == "sent" for _, s in script)
+        status = script[-1][1] if script else outcome
+        expected = SendResult(confirmed, "done" if status == "sent" else status)
+        if (len(trace) != len(script) or result != expected or type(result.confirmed) is not int):
+            raise ValueError("续发结果与原报告累计进度不符")
+        return (*trace, f"累计确认 {confirmed}/{len(SAMPLE_MESSAGES)} 页，状态 {result.status}")
+
+    if script and policy.deliver_pages is None:
+        raise ValueError("需要 LAB-280")
+    return locate_scene(policy, source, continue_after)
+
+
 def play(policy, case):
+    if case.startswith("local-resume-"):
+        return resume_scene(policy, case)
     if case.startswith("local-locate-"):
         return locate_scene(policy, case)
     if case == "local-send-demo":
@@ -693,7 +752,7 @@ def play(policy, case):
     if case in LINKED_SENDS:
         return collect_scene(policy, case)
     if case in SEND_SCRIPTS:
-        return send_scene(policy, case, ("样例正文甲", "样例正文乙", "样例正文丙"))
+        return send_scene(policy, case, SAMPLE_MESSAGES)
     if case.startswith("local-collect-"):
         return collect_scene(policy, case)
     if case.startswith("local-check-"):

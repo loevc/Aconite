@@ -302,6 +302,7 @@ class Policies:
     collect_refills: Callable | None = None
     deliver_pages: Callable | None = None
     locate_page: Callable | None = None
+    resume_pages: Callable | None = None
 
 
 class SelectionStopped(Exception):

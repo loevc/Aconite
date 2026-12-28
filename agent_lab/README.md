@@ -306,6 +306,7 @@
 | 279 | [整批交付补取结果](lab279_collect_refills.py) | 逐段核验、失败即停与完整交付 |
 | 280 | [发送途中检查报告版本](lab280_deliver_pages.py) | 条件发送、已确认进度与未知结果 |
 | 281 | [查询丢失的分页回执](lab281_locate_page.py) | 交付归属、查询预算与确定未发送 |
+| 282 | [从原始页码续发报告](lab282_resume_pages.py) | 回调适配、相对页码与累计确认进度 |
 
 ## 故障演练
 
@@ -1406,6 +1407,13 @@
 | local-locate-unsent | 281 | 通道明确确认未发送 |
 | local-locate-other | 281 | 同版本同页码，交付编号不同 |
 | local-locate-flow | 280–281 | 从第二页发送超时到核对原请求 |
+| local-resume-demo | 无 | 剩余批次第一页对应原报告哪一页？ |
+| local-resume-found | 280–282 | 查到第二页已送达，只发送第三页 |
+| local-resume-unsent | 280–282 | 确定第二页未发送，从第二页继续 |
+| local-resume-race | 280–282 | 第二页补发成功后版本更新 |
+| local-resume-lost | 280–282 | 续发第三页再次丢失回执 |
+| local-resume-wait | 281–282 | 查不到回执时保留原进度 |
+| local-resume-other | 281–282 | 查到其他交付的回执，停止续发 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1464,6 +1472,10 @@
 运行 `python -m agent_lab practice local-locate-demo`，用 `python -m agent_lab 281` 单练。
 比较 `local-locate-missing` 和 `local-locate-unsent` 的确认页数与结论。两者都不能推进页码，
 但只有一种证明原页没有发送。联调 `local-locate-flow` 时沿用原交付编号，仅查询，不补发或续发。
+
+运行 `python -m agent_lab practice local-resume-demo`，再用 `python -m agent_lab 282` 独立验收。
+对比 `local-resume-found` 和 `local-resume-unsent` 的首个续发页码。用 `local-resume-race`
+检查途中停止时的累计进度。练习假设单个执行者使用固定报告快照，原发送已确定未生效时才可补发该页。
 
 ### 用户说“只改这一次”
 

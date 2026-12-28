@@ -8,6 +8,64 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_lookup_after_initial_timeout_reaches_original_third_page(self):
+        def initial(revision, messages, attempt):
+            self.assertEqual(attempt(revision, 1, messages[0]), "sent")
+            self.assertEqual(attempt(revision, 2, messages[1]), "unknown")
+            return SendResult(1, "unknown")
+
+        def query(key, budget, lookup):
+            self.assertEqual(lookup(key).status, "pending")
+            return lookup(key).status
+
+        def resume(key, messages, outcome, deliver, send):
+            self.assertEqual(outcome, "sent")
+            self.assertEqual(send(type(key)("d7", 4, 3), messages[2]), "unknown")
+            return SendResult(2, "unknown")
+
+        policy = Policies(deliver_pages=initial, locate_page=query, resume_pages=resume)
+        lines = play(policy, "local-resume-lost")
+        self.assertEqual(lines[-2:], ("续发原第 3 页 unknown", "累计确认 2/3 页，状态 unknown"))
+
+    def test_unresolved_resume_does_not_need_sender(self):
+        def query(key, budget, lookup):
+            for _ in range(budget):
+                self.assertIsNone(lookup(key))
+            return "unknown"
+
+        resume = Mock(return_value=SendResult(1, "unknown"))
+        lines = play(Policies(locate_page=query, resume_pages=resume), "local-resume-wait")
+        self.assertIn("1/3", lines[-1])
+        with self.assertRaisesRegex(ValueError, "禁止启动"):
+            resume.call_args.args[3](4, (), Mock())
+
+    def test_resume_rejects_relative_page_and_false_progress(self):
+        def query(key, budget, lookup):
+            lookup(key)
+            return lookup(key).status
+
+        def wrong_page(key, messages, outcome, deliver, send):
+            send(type(key)(key.delivery, key.revision, 1), messages[1])
+
+        for hook in (wrong_page, Mock(return_value=SendResult(3, "done"))):
+            policy = Policies(locate_page=query, resume_pages=hook, deliver_pages=Mock())
+            with self.assertRaises(ValueError):
+                play(policy, "local-resume-unsent")
+
+    def test_resume_preserves_progress_when_revision_changes(self):
+        def query(key, budget, lookup):
+            lookup(key)
+            return lookup(key).status
+
+        def script(key, messages, outcome, deliver, send):
+            self.assertEqual(outcome, "not_sent")
+            self.assertEqual(send(key, messages[1]), "sent")
+            self.assertEqual(send(type(key)("d7", 4, 3), messages[2]), "stale")
+            return SendResult(2, "stale")
+
+        lines = play(Policies(locate_page=query, resume_pages=script, deliver_pages=Mock()), "local-resume-race")
+        self.assertIn("2/3 页，状态 stale", lines[-1])
+
     def test_unresolved_lookup_does_not_advance_confirmed_pages(self):
         for case, count, outcome in (("missing", 3, "unknown"), ("other", 1, "mismatch"),
                                      ("unsent", 2, "not_sent")):
