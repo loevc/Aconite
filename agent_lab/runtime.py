@@ -328,6 +328,7 @@ class Policies:
     reserve_evidence: Callable | None = None
     schedule_evidence: Callable | None = None
     replay_evidence: Callable | None = None
+    claim_evidence: Callable | None = None
 
 
 class SelectionStopped(Exception):

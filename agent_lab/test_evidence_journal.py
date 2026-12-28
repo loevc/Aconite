@@ -1,15 +1,70 @@
 import sqlite3
 import unittest
 from contextlib import closing
+from dataclasses import astuple
+from threading import get_ident
 from unittest.mock import Mock
 
-from .evidence_journal import ResumeState, play, seed
+from .evidence_journal import PROBE_INTENT, ResumeState, claim_once, create_intents, intents, play, seed
 from .page_inbox import inbox
 from .report_verdict import MIRROR, PROBE, Schedule
 from .runtime import Policies
 
 
 class EvidenceJournalTests(unittest.TestCase):
+    def test_claim_race_observes_committed_winner(self):
+        workers = set()
+
+        def compete(db, intent):
+            self.assertTrue(db.in_transaction)
+            workers.add(get_ident())
+            if len(workers) == 1:
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(intent))
+                return "claimed"
+            self.assertEqual(len(intents(db)), 1)
+            self.assertNotEqual(intents(db)[0][2], intent.token)
+            return "busy"
+
+        lines = play(Policies(claim_evidence=compete), "trace-claim-race")
+        self.assertEqual(len(workers), 2)
+        self.assertIn("未结算登记 1 条", lines[-1])
+
+    def test_pending_intent_does_not_reduce_settled_balance(self):
+        def register(db, intent):
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(intent))
+            return "claimed"
+
+        def repeat(db, intent):
+            self.assertEqual(intents(db), (astuple(intent),))
+            return "pending"
+
+        def restore(db, run, trace, facts, options, budget, start):
+            self.assertEqual(intents(db), (astuple(PROBE_INTENT),))
+            self.assertEqual(db.execute("SELECT count(*) FROM settlements WHERE run_id=?", (run,)).fetchone(), (1,))
+            return ResumeState((*facts, MIRROR.target), (PROBE,), (MIRROR.name,), 2, 21)
+
+        steps = iter((register, repeat))
+        policy = Policies(claim_evidence=lambda *args: next(steps)(*args), replay_evidence=restore)
+        self.assertIn("结算余额 2，在途预留 2", play(policy, "trace-claim-flow")[1])
+
+    def test_inconsistent_claims_roll_back(self):
+        def invalid(db, intent):
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(intent))
+            return "busy"
+
+        def settle(db, intent):
+            db.execute("DELETE FROM settlements")
+            return "pending"
+
+        with inbox() as path, closing(sqlite3.connect(path)) as db:
+            seed(path, "trace-claim-repeat")
+            create_intents(db)
+            for hook in (invalid, settle, Mock(return_value="claimed"), Mock(return_value="ok")):
+                with self.assertRaises(ValueError):
+                    claim_once(path, hook, PROBE_INTENT)
+                self.assertEqual(intents(db), ())
+                self.assertEqual(db.execute("SELECT count(*) FROM settlements").fetchone(), (2,))
+
     def test_reopened_database_excludes_uncommitted_step(self):
         with inbox() as path:
             seed(path, "trace-resume-rollback")
