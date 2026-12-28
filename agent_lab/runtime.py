@@ -279,6 +279,7 @@ class Policies:
     install_summary: Callable | None = None
     load_hits: Callable | None = None
     refill_hits: Callable | None = None
+    snapshot_lookup: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -26,6 +26,46 @@ REFILLS = {
     "refill-zero": ("forget-before", 0, 3),
 }
 CASES.update({name: (251, 252, 257, 258) for name in REFILLS})
+CASES.update({
+    "lookup-wal-demo": (),
+    "lookup-pinned": (259,),
+    "lookup-outer": (259,),
+    "lookup-refill": (251, 252, 257, 258, 259),
+})
+
+
+def evict(path):
+    # 模拟索引淘汰，不改变用户授权或偏好版本。
+    with connect(path) as writer:
+        writer.execute("PRAGMA busy_timeout=500")
+        writer.execute("DELETE FROM docs WHERE tenant=? AND user=? AND doc=?", (LIN.tenant, LIN.user, "lang"))
+
+
+def interleave(policy, path, reader, case):
+    before = documents(reader)
+    outer = case == "lookup-outer"
+    if outer:
+        reader.execute("BEGIN")
+        documents(reader)
+
+    def scan():
+        evict(path)
+        if case == "lookup-refill":
+            keys, _ = refill(policy, reader, HISTORIES["forget-late"], RANK_PAGES, 1, 3)
+            return keys
+        return documents(reader)
+
+    if case == "lookup-wal-demo":
+        during = scan()
+    else:
+        if policy.snapshot_lookup is None:
+            raise ValueError("需要 LAB-259")
+        during = policy.snapshot_lookup(reader, scan)
+        if reader.in_transaction != outer:
+            raise ValueError("读事务归属错误")
+    if outer:
+        reader.rollback()
+    return (f"before={before}", f"result={during}", f"after={documents(reader)}")
 
 
 def load(policy, db, keys):
@@ -70,6 +110,10 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
         path = Path(folder) / "memory.db"
         seed(path)
         with connect(path) as db:
+            if case in ("lookup-wal-demo", "lookup-pinned", "lookup-outer", "lookup-refill"):
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("PRAGMA query_only=ON")
+                return interleave(policy, path, db, case)
             db.execute("PRAGMA query_only=ON")
             if case in REFILLS:
                 history, limit, budget = REFILLS[case]

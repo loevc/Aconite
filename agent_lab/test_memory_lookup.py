@@ -7,6 +7,30 @@ from .runtime import Policies
 
 
 class LookupTests(unittest.TestCase):
+    def test_unpinned_reader_observes_committed_eviction(self):
+        before, during, after = play(Policies(), "lookup-wal-demo")
+        self.assertIn("'lang'", before)
+        self.assertNotIn("'lang'", during)
+        self.assertNotIn("'lang'", after)
+
+    def test_outer_transaction_remains_visible_until_caller_releases_it(self):
+        def script(db, scan):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual(db.execute("PRAGMA journal_mode").fetchone(), ("wal",))
+            return scan()
+
+        before, during, after = play(Policies(snapshot_lookup=script), "lookup-outer")
+        self.assertEqual(before.split("=")[1], during.split("=")[1])
+        self.assertNotIn("'lang'", after)
+
+    def test_reader_cannot_end_caller_transaction(self):
+        def broken(db, scan):
+            db.rollback()
+            return scan()
+
+        with self.assertRaisesRegex(ValueError, "事务归属"):
+            play(Policies(snapshot_lookup=broken), "lookup-outer")
+
     def test_demo_exposes_distinct_orders(self):
         ranked, stored = play(Policies(), "lookup-demo")
         self.assertTrue(ranked.startswith("ranked=('summary-v1'"))
