@@ -349,6 +349,7 @@
 | 322 | [进程退出后的回执重建](lab322_recover_reply.py) | 从暂存或最终凭据重建回执，区分补查、重试和复核 |
 | 323 | [恢复后的原子结算](lab323_promote_staged.py) | 写锁内重查暂存，保证结算、凭据与清理一起提交 |
 | 324 | [首次暂存与冲突隔离](lab324_stage_reply.py) | 去重相同投递，保存矛盾证据，阻止未经复核的结算 |
+| 325 | [记录人工裁决](lab325_record_ruling.py) | 核对证据快照，区分请求重放和并发改判 |
 
 ## 故障演练
 
@@ -1693,6 +1694,10 @@
 | trace-stage-repeat | 324 | 双线程投递同一回执，验证仅写入一次 |
 | trace-stage-conflict | 324 | 两份不同结果竞争，重连后重放原回执 |
 | trace-stage-flow | 309、313、321–324 | 暂存、重连、恢复、重新核对租约并完成结算 |
+| trace-ruling-demo | 无 | 两人同时裁决，先提交者遇到页面超时 |
+| trace-ruling-stale | 325 | 页面打开后证据发生变化，拒绝旧决定 |
+| trace-ruling-race | 325 | 两个线程做出相反决定，重放先提交的请求 |
+| trace-ruling-flow | 324–325 | 从矛盾投递到保存裁决，验证原证据与结算限制 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2094,6 +2099,12 @@ receipts 表从本题开始使用，不会替旧记录补造凭据。这里假�
 两个线程的先后顺序不固定，先写入的暂存必须保留。冲突表只保存首份矛盾证据，
 SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内。最后跑
 `python -m agent_lab practice trace-stage-flow`，串起从接收回执到恢复结算的流程。
+
+运行 `python -m agent_lab practice trace-ruling-demo`，分别预测页面重试和另一位审核人
+提交时的返回值。用 `python -m agent_lab 325` 单练，再用
+`python -m agent_lab practice trace-ruling-race` 验证不同提交顺序。实验用固定身份模拟
+已认证的审核人，SQLite 触发器禁止直接修改、删除或替换决定。记录决定后仍保留冲突，
+应用裁决并恢复结算是独立步骤。
 
 ### 用户说“只改这一次”
 

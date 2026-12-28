@@ -998,7 +998,14 @@ CASES.update({"trace-stage-demo": (), "trace-stage-repeat": (324,), "trace-stage
               "trace-stage-flow": (309, 313, 321, 322, 323, 324)})
 
 
+CASES.update({"trace-ruling-demo": (), "trace-ruling-stale": (325,),
+              "trace-ruling-race": (325,), "trace-ruling-flow": (324, 325)})
+
+
 def play(policy, case):
+    if case.startswith("trace-ruling-"):
+        from .reply_staging import ruling_scene
+        return ruling_scene(policy, case)
     if case.startswith("trace-stage-"):
         from .reply_staging import staging_scene
         return staging_scene(policy, case)

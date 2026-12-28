@@ -3,10 +3,10 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from dataclasses import astuple, replace
+from dataclasses import astuple, dataclass, replace
 from threading import Barrier
 
-from .evidence_journal import PROBE_INTENT, PROBE_RESULT, create_intents, create_wakeups, ledger, seed, wakeups
+from .evidence_journal import PROBE_INTENT, PROBE_RESULT, Intent, create_intents, create_wakeups, ledger, seed, wakeups
 from .page_inbox import inbox
 from .restart_fixture import create_staged
 from .wake_workers import WakeLease, create_leases, create_receipts, guarded_commit, leases
@@ -98,3 +98,108 @@ def staging_scene(policy, case):
             if evidence(db) != ((marks[winner],), (marks[1-winner],) if conflict else (), ()):
                 raise ValueError("第一份回执和冲突证据必须分别保留")
         return ("矛盾回执分别保留，后续重放转复核" if conflict else "两次相同投递仅写入一次",)
+
+
+@dataclass(frozen=True)
+class Ruling:
+    ticket: Intent
+    first_ended: int
+    first_kind: str
+    rival_ended: int
+    rival_kind: str
+    reviewer: str
+    choice: str
+    reason: str
+
+    def fields(self):
+        return (*astuple(self.ticket), self.first_ended, self.first_kind, self.rival_ended,
+                self.rival_kind, self.reviewer, self.choice, self.reason)
+
+
+def create_rulings(db):
+    db.execute("""CREATE TABLE reply_rulings(
+        run_id TEXT NOT NULL, seq INTEGER NOT NULL, token TEXT NOT NULL,
+        tool TEXT NOT NULL, cost INTEGER NOT NULL, opened INTEGER NOT NULL,
+        first_ended INTEGER NOT NULL, first_kind TEXT NOT NULL,
+        rival_ended INTEGER NOT NULL, rival_kind TEXT NOT NULL,
+        reviewer TEXT NOT NULL, choice TEXT NOT NULL, reason TEXT NOT NULL,
+        PRIMARY KEY(run_id, seq))""")
+    db.execute("""CREATE TRIGGER deny_ruling_replace BEFORE INSERT ON reply_rulings
+                  WHEN EXISTS(SELECT 1 FROM reply_rulings WHERE run_id=NEW.run_id AND seq=NEW.seq)
+                  BEGIN SELECT RAISE(ABORT, 'immutable ruling'); END""")
+    for action in ("UPDATE", "DELETE"):
+        db.execute(f"""CREATE TRIGGER deny_ruling_{action} BEFORE {action} ON reply_rulings
+                       BEGIN SELECT RAISE(ABORT, 'immutable ruling'); END""")
+
+
+def ruling_scene(policy, case):
+    if case == "trace-ruling-demo":
+        return ("甲、乙同时查看 pass 与 drop，甲选择首份，乙选择冲突项。",
+                "甲保存成功但页面超时。甲重试和乙提交时，系统如何区分重复与改判？")
+    if policy.record_ruling is None:
+        raise ValueError("需要 LAB-325")
+    t = PROBE_INTENT
+    first = Ruling(t, 26, "pass", 27, "drop", "甲", "first", "已核对原始探针记录")
+    rival = replace(first, reviewer="乙", choice="rival", reason="已核对后续采样")
+    race = case == "trace-ruling-race"
+    stale = case == "trace-ruling-stale"
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            for create in (create_intents, create_staged, create_receipts, create_conflicts, create_rulings):
+                create(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(t))
+            if case == "trace-ruling-flow":
+                if policy.stage_reply is None:
+                    raise ValueError("需要 LAB-324")
+                other = replace(PROBE_RESULT, ended=27, kind="drop")
+                if (policy.stage_reply(db, t, PROBE_RESULT), policy.stage_reply(db, t, other)) != ("staged", "conflict"):
+                    raise ValueError("必须先保存两份矛盾回执")
+            else:
+                db.execute("INSERT INTO staged_replies VALUES (?,?,?,?,?,?,?,?)", (*astuple(t), 26, "pass"))
+                db.execute("INSERT INTO reply_conflicts VALUES (?,?,?,?,?,?,?,?)", (*astuple(t), 27, "drop"))
+            if evidence(db) != (((*astuple(t), 26, "pass"),), ((*astuple(t), 27, "drop"),), ()):
+                raise ValueError("证据快照不完整")
+            if stale:
+                db.execute("UPDATE reply_conflicts SET ended=28")
+            before = ledger(db), evidence(db)
+
+        def submit(request, barrier=None):
+            with closing(sqlite3.connect(path)) as db, db:
+                if barrier is not None:
+                    barrier.wait(timeout=5)
+                db.execute("BEGIN IMMEDIATE")
+                result = policy.record_ruling(db, request)
+                if (not db.in_transaction or db.total_changes != int(result == "recorded")
+                        or (ledger(db), evidence(db)) != before):
+                    raise ValueError("审核只能追加一次决定，不能改动证据或结束事务")
+                return result
+
+        if race:
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(submit, item, barrier) for item in (first, rival)]
+                outcomes = [job.result() for job in jobs]
+            if sorted(outcomes) != ["locked", "recorded"]:
+                raise ValueError("同一冲突只能接受一个决定")
+            winner = (first, rival)[outcomes.index("recorded")]
+        else:
+            winner = first
+            if submit(first) != ("stale" if stale else "recorded"):
+                raise ValueError("检查审核时看到的两份证据是否仍然有效")
+        if not stale and submit(winner) != "duplicate":
+            raise ValueError("相同请求重放不得产生第二份决定")
+        with closing(sqlite3.connect(path)) as db:
+            rows = tuple(db.execute("SELECT * FROM reply_rulings"))
+            if rows != (() if stale else (winner.fields(),)):
+                raise ValueError("审核记录必须完整保留原快照、审核人和理由")
+            try:
+                db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            except sqlite3.IntegrityError as exc:
+                if str(exc) != "unresolved reply conflict":
+                    raise
+            else:
+                raise ValueError("记录决定后仍须保留结算限制")
+        if stale:
+            return ("证据已变化，旧页面未写入决定",)
+        return (f"{winner.reviewer} 的决定已记录，重放未重复写入", "两份证据仍在，结算继续受限")

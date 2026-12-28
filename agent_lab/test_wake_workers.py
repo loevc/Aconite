@@ -14,6 +14,65 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_ruling_race_replays_winning_request(self):
+        requests = []
+        workers = set()
+
+        def script(db, request):
+            requests.append(request)
+            if len(requests) <= 2:
+                workers.add(get_ident())
+            if len(requests) == 1:
+                db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", request.fields())
+                return "recorded"
+            return "locked" if len(requests) == 2 else "duplicate"
+
+        lines = play(Policies(record_ruling=script), "trace-ruling-race")
+        self.assertEqual(len(workers), 2)
+        self.assertNotEqual(requests[0].choice, requests[1].choice)
+        self.assertEqual(requests[0], requests[2])
+        self.assertIn("结算继续受限", lines[-1])
+
+    def test_ruling_rejects_outdated_page(self):
+        def stale(db, request):
+            self.assertEqual(request.rival_ended, 27)
+            self.assertEqual(db.execute("SELECT ended FROM reply_conflicts").fetchone(), (28,))
+            return "stale"
+
+        self.assertIn("旧页面", play(Policies(record_ruling=stale), "trace-ruling-stale")[0])
+
+    def test_ruling_cannot_be_replaced_by_sql(self):
+        from .reply_staging import Ruling, create_rulings
+
+        request = Ruling(PROBE_INTENT, 26, "pass", 27, "drop", "甲", "first", "核对")
+        with closing(sqlite3.connect(":memory:")) as db:
+            create_rulings(db)
+            db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", request.fields())
+            for sql in ("UPDATE reply_rulings SET choice='rival'", "DELETE FROM reply_rulings",
+                        "INSERT OR REPLACE INTO reply_rulings SELECT * FROM reply_rulings"):
+                with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable ruling"):
+                    db.execute(sql)
+            self.assertEqual(db.execute("SELECT * FROM reply_rulings").fetchall(), [request.fields()])
+
+    def test_ruling_flow_keeps_conflicting_evidence(self):
+        tables = iter(["staged_replies", "reply_conflicts"])
+
+        def stage(db, ticket, reply):
+            table = next(tables)
+            db.execute(f"INSERT INTO {table} VALUES (?,?,?,?,?,?,?,?)", (*astuple(ticket), reply.ended, reply.kind))
+            return "staged" if table == "staged_replies" else "conflict"
+
+        outcomes = iter(["recorded", "duplicate"])
+
+        def record(db, request):
+            outcome = next(outcomes)
+            if outcome == "recorded":
+                db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", request.fields())
+            return outcome
+
+        policy = Policies(stage_reply=stage, record_ruling=record)
+        self.assertIn("两份证据仍在", play(policy, "trace-ruling-flow")[-1])
+
     def test_staging_races_preserve_first_writer(self):
         for scenario, second, expected in (("repeat", "duplicate", "仅写入一次"),
                                             ("conflict", "conflict", "转复核")):

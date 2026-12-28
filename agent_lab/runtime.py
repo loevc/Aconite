@@ -345,6 +345,7 @@ class Policies:
     recover_reply: Callable | None = None
     promote_staged: Callable | None = None
     stage_reply: Callable | None = None
+    record_ruling: Callable | None = None
 
 
 class SelectionStopped(Exception):
