@@ -298,6 +298,7 @@
 | 271 | [按消息上限选择诊断内容](lab271_fit_report.py) | UTF-8 字节计费、证据覆盖与稳定取舍 |
 | 272 | [完整分页发送诊断报告](lab272_paginate_report.py) | 页码开销、连续分组与逐页保留结论边界 |
 | 273 | [选择报告交付方式](lab273_plan_delivery.py) | 按需试算、删减许可与澄清时机 |
+| 274 | [追问后恢复报告发送](lab274_resume_delivery.py) | 问题关联、报告版本与单次授权 |
 
 ## 故障演练
 
@@ -1343,6 +1344,13 @@
 | local-route-ask | 272、273 | 同样的预算，未获得删减许可 |
 | local-route-single | 271、273 | 仅允许一条且可以删减 |
 | local-route-stop | 273 | 必要说明也超限 |
+| local-reply-demo | 无 | 旧版回复和模糊答复能否恢复发送？ |
+| local-reply-summary | 271–274 | 允许本次删减，保留原条数上限 |
+| local-reply-full | 272–274 | 只允许增加到三条，保留全文 |
+| local-reply-cancel | 274 | 用户取消发送 |
+| local-reply-vague | 274 | 回复含糊，等待明确选择 |
+| local-reply-old | 274 | 同一报告的其他问题收到回复 |
+| local-reply-changed | 274 | 用户回复时报告已经更新 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1363,6 +1371,11 @@
 运行 `python -m agent_lab practice local-route-demo`，再用 `python -m agent_lab 273` 独立验收。
 单练用脚本模拟规划器，联调时调用 271 和 272。比较 `local-route-pages` 与 `local-route-summary`，
 再对照 `local-route-ask`。试算的中间页面不会展示给用户，最终只输出选定方案或澄清提示。
+
+运行 `python -m agent_lab practice local-reply-demo`，用 `python -m agent_lab 274` 独立验收。
+场景从已发出的追问开始，使用预先标注的选项，不解析自然语言。假设每条 101 字节是通道硬限制，
+最多两条是用户原先的偏好。对比 `local-reply-summary` 与 `local-reply-full`，观察本次临时授权
+如何改变 273 的规划结果。再试 `local-reply-changed`，检查旧版回复是否会触发新报告发送。
 
 ### 用户说“只改这一次”
 

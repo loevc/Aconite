@@ -294,6 +294,7 @@ class Policies:
     fit_report: Callable | None = None
     paginate_report: Callable | None = None
     plan_delivery: Callable | None = None
+    resume_delivery: Callable | None = None
 
 
 class SelectionStopped(Exception):

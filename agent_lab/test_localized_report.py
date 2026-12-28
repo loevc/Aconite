@@ -1,12 +1,52 @@
 import unittest
 from unittest.mock import Mock
 
-from .localized_report import INCOMPLETE, REPORT, Selection, play, render
+from .localized_report import DELIVERIES, INCOMPLETE, REPORT, Delivery, Selection, play, render
 from .preferences import Choice
 from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_full_reply_replans_three_pages_without_summary(self):
+        def plan(limits, full, minimum, probe):
+            self.assertEqual(limits, Delivery(101, 3, False))
+            self.assertEqual(probe("pages"), 3)
+            return "pages"
+
+        pages = tuple(Selection("中文", ("finding", key, "limit")) for key in ("detail", "volume", "probe"))
+        policy = Policies(resume_delivery=Mock(return_value=Delivery(101, 3, False)), plan_delivery=plan,
+                          paginate_report=Mock(return_value=pages), fit_report=Mock())
+        lines = play(policy, "local-reply-full")
+        self.assertEqual(len(lines), 3)
+        self.assertIn("[3/3]", lines[-1])
+        policy.fit_report.assert_not_called()
+
+    def test_reply_only_changes_this_delivery(self):
+        def plan(limits, full, minimum, probe):
+            probe("summary")
+            return "summary"
+
+        resume = Mock(return_value=Delivery(101, 2, True))
+        policy = Policies(resume_delivery=resume, plan_delivery=plan,
+                          fit_report=Mock(return_value=Selection("中文", ("finding", "limit"))))
+        self.assertIn("尚未确认", play(policy, "local-reply-summary")[0])
+        self.assertEqual(resume.call_args.args[2:4], (Delivery(101, 2, False), 3))
+        self.assertFalse(DELIVERIES["local-route-ask"].allow_summary)
+
+    def test_reply_cannot_expand_both_permissions_or_reuse_old_consent(self):
+        for case, result in (("old", Delivery(101, 2, True)), ("changed", Delivery(101, 2, True)),
+                             ("full", Delivery(101, 3, True)), ("summary", Delivery(102, 2, True)),
+                             ("vague", Delivery(101, 2, True)), ("cancel", Delivery(101, 3, False))):
+            policy = Policies(resume_delivery=Mock(return_value=result), plan_delivery=Mock())
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                play(policy, "local-reply-" + case)
+            policy.plan_delivery.assert_not_called()
+
+    def test_reply_notice_does_not_plan_messages(self):
+        policy = Policies(resume_delivery=Mock(return_value="clarify"), plan_delivery=Mock())
+        self.assertIn("请选择", play(policy, "local-reply-vague")[0])
+        policy.plan_delivery.assert_not_called()
+
     def test_direct_report_uses_no_page_header(self):
         policy = Policies(plan_delivery=Mock(return_value="direct"))
         lines = play(policy, "local-route-direct")

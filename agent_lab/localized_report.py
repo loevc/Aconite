@@ -184,9 +184,12 @@ def route_scene(policy, case):
     if case == "local-route-demo":
         return ("用户最多接收两条消息，每条 101 字节。完整列表需要三页。",
                 "甲允许删减细节，乙未说明能否删减。分别应尝试哪些方案，什么时候需要追问？")
+    return plan_messages(policy, DELIVERIES[case])
+
+
+def plan_messages(policy, limits):
     if policy.plan_delivery is None:
         raise ValueError("需要 LAB-273")
-    limits = DELIVERIES[case]
     direct = payload(EXTENDED, FULL, "列表")
     minimum = payload(EXTENDED, MINIMUM, "列表")
     plans = {}
@@ -229,7 +232,58 @@ def route_scene(policy, case):
     return plans[decision]
 
 
+@dataclass(frozen=True)
+class Reply:
+    question: str
+    revision: int
+    choice: str
+
+
+QUESTION = "q7"
+REVISION = 4
+REPLIES = {
+    "local-reply-summary": Reply("q7", 4, "summary"),
+    "local-reply-full": Reply("q7", 4, "full"),
+    "local-reply-cancel": Reply("q7", 4, "cancel"),
+    "local-reply-vague": Reply("q7", 4, "unclear"),
+    "local-reply-old": Reply("q6", 4, "summary"),
+    "local-reply-changed": Reply("q7", 3, "summary"),
+}
+CASES.update({name: (274,) for name in REPLIES})
+CASES.update({"local-reply-demo": (), "local-reply-summary": (271, 272, 273, 274),
+              "local-reply-full": (272, 273, 274)})
+
+
+def reply_scene(policy, case):
+    if case == "local-reply-demo":
+        return ("报告第 4 版需要三条消息，当前最多两条。用户可选本次允许摘要、全文分三条或取消。",
+                "一条同意摘要的回复引用第 3 版，另一条只说“你看着办”。哪条能直接恢复发送？")
+    if policy.resume_delivery is None:
+        raise ValueError("需要 LAB-274")
+    reply = REPLIES[case]
+    limits = DELIVERIES["local-route-ask"]
+    result = policy.resume_delivery(QUESTION, REVISION, limits, 3, reply)
+    notices = {
+        "ignore": "回复属于其他问题，当前问题仍待确认。",
+        "refresh": "报告已更新，请基于新版本重新确认。",
+        "cancel": "已取消本次发送。",
+        "clarify": "请选择本次允许摘要、全文分三条或取消。",
+    }
+    if isinstance(result, str) and result in notices:
+        return (notices[result],)
+    if (not isinstance(result, Delivery) or reply.question != QUESTION or reply.revision != REVISION
+            or result.budget != limits.budget or type(result.allow_summary) is not bool
+            or type(result.max_messages) is not int):
+        raise ValueError("无效的恢复计划或回复已失效")
+    if (reply.choice, result.max_messages, result.allow_summary) not in (
+            ("summary", 2, True), ("full", 3, False)):
+        raise ValueError("恢复计划超出本次授权")
+    return plan_messages(policy, result)
+
+
 def play(policy, case):
+    if case.startswith("local-reply-"):
+        return reply_scene(policy, case)
     if case.startswith("local-route-"):
         return route_scene(policy, case)
     if case.startswith("local-pages-"):
