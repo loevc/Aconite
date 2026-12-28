@@ -286,6 +286,7 @@
 | 259 | [固定分页检索的读快照](lab259_snapshot_lookup.py) | SQLite WAL、延迟读取与事务归属 |
 | 260 | [跨版本重试共享检索预算](lab260_lookup_budget.py) | 快照释放、实际页数计费和最终提交 |
 | 261 | [区分本轮、会话和长期偏好](lab261_resolve_preferences.py) | 逐字段覆盖、显式重置与来源追踪 |
+| 262 | [修改当前会话偏好](lab262_edit_session_rules.py) | 显式默认值、恢复继承与批量校验 |
 
 ## 故障演练
 
@@ -1263,12 +1264,22 @@
 | pref-next | 261 | 同会话下一轮恢复列表和英文 |
 | pref-elsewhere | 261 | 另一会话即使轮次相同也只使用长期偏好 |
 | pref-neighbor | 261 | 不同租户下的同名用户只使用默认配置 |
+| pref-edit-demo | 无 | 对比恢复默认和取消覆盖两种指令 |
+| pref-reset | 261–262 | 会话显式选择默认段落 |
+| pref-inherit | 261–262 | 删除会话覆盖后恢复长期的表格偏好 |
+| pref-shadow | 261–262 | 取消会话覆盖，但本轮仍有临时格式 |
+| pref-batch | 261–262 | 一次调整语言和格式 |
+| pref-invalid | 261–262 | 第二项非法，整批拒绝，预期退出码 1 |
 
 ### 用户说“只改这一次”
 
 从 261 独立开始。运行 `python -m agent_lab practice pref-demo`，给每个字段画一列，
 按当前轮次、会话、长期偏好、默认值检查来源。再对比 `pref-once` 和 `pref-next`。
 假设记忆已经通过检索核验。临时指令只改变这次生成回答的配置，不修改记忆库。
+
+运行 `python -m agent_lab practice pref-edit-demo`，先预测两条指令的区别。262 可以
+单独验收，联调时再对比 `pref-reset`、`pref-inherit` 和 `pref-shadow` 的值及来源。
+每个场景从同一份内存快照开始，编辑结果仅传给当次解析器。
 
 ### 从候选编号到可用记忆
 

@@ -282,6 +282,7 @@ class Policies:
     snapshot_lookup: Callable | None = None
     lookup_budget: Callable | None = None
     resolve_preferences: Callable | None = None
+    edit_session_rules: Callable | None = None
 
 
 class SelectionStopped(Exception):

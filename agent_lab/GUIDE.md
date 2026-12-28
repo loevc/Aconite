@@ -79,7 +79,7 @@
 | 用户偏好与遗忘 | 251–253 | 用户要求忘掉偏好后，旧副本和混合摘要还能进入上下文吗？ |
 | 异步记忆索引 | 254–256 | 旧清理任务和新摘要交错执行，如何避免误删和旧值复活？ |
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
-| 回答格式偏好 | 261 | 用户只想这次使用默认语言，下一轮还记得原来的偏好吗？ |
+| 回答格式偏好 | 261–262 | 用户恢复默认与取消会话设置，下一轮分别使用哪个偏好？ |
 
 ## 从一次查询到多工单运行
 
@@ -135,7 +135,7 @@
 | [251](lab251_memory_heads.py) | forget-demo、recall-forgotten、attach-demo、attach-again、attach-exhaust | 独立练习，区分偏好版本、摘要来源和用户快照号 |
 | [254](lab254_advance_index.py) | index-demo、prune-forget、install-demo、install-replay | 单独练习 SQLite 写事务，逐次记录 heads、docs 和 refs 的变化 |
 | [257](lab257_load_hits.py) | lookup-demo、refill-late、lookup-wal-demo、lookup-retry、lookup-tight | 联调复用 251–252，对比页数预算、读快照和用户改口的影响 |
-| [261](lab261_resolve_preferences.py) | pref-demo、pref-once、pref-next、pref-elsewhere | 逐字段追踪临时指令的生效和失效 |
+| [261](lab261_resolve_preferences.py) | pref-demo、pref-next、pref-edit-demo、pref-reset、pref-inherit、pref-shadow | 逐字段追踪临时指令与会话编辑的生效范围 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
