@@ -321,6 +321,7 @@ class Policies:
     open_read: Callable | None = None
     verify_lines: Callable | None = None
     weigh_reports: Callable | None = None
+    plan_evidence: Callable | None = None
 
 
 class SelectionStopped(Exception):

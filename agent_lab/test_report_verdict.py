@@ -6,6 +6,34 @@ from .runtime import Policies
 
 
 class ReportVerdictTests(unittest.TestCase):
+    def test_planner_keeps_actual_observation_separate_from_target(self):
+        from .report_verdict import Finding, PROBE
+
+        weigh = Mock(side_effect=[("symptom", (3,)), ("conflict", (1, 4))])
+        plan = Mock(return_value=("probe-log",))
+        lines = play(Policies(weigh_reports=weigh, plan_evidence=plan), "trace-plan-flow")
+        first, second = weigh.call_args_list
+        self.assertEqual(plan.call_args.args[:3], ("t7", "symptom", first.args[1]))
+        self.assertEqual(second.args[1][:-1], first.args[1])
+        self.assertNotEqual(second.args[1][-1], PROBE.target)
+        self.assertEqual(second.args[1][-1], Finding("t7", "probe", "pass"))
+        self.assertIn("2/3", lines[1])
+        self.assertIn("矛盾", lines[-1])
+
+    def test_invalid_plan_never_requests_second_verdict(self):
+        for selected in (("restricted",), ("restart",), ("gateway-log", "gateway-rules"), ["probe-log"]):
+            weigh = Mock(return_value=("symptom", (3,)))
+            with self.assertRaisesRegex(ValueError, "最优组合"):
+                play(Policies(weigh_reports=weigh, plan_evidence=Mock(return_value=selected)), "trace-plan-flow")
+            weigh.assert_called_once()
+
+    def test_standalone_plans_show_cost_only_for_complete_plans(self):
+        for case, choice, expected in (("pair", ("gateway-rules", "probe-log"), "3/3"),
+                                       ("reuse", ("probe-log",), "2/2"),
+                                       ("tight", (), "不安排"), ("restrict", (), "不安排"), ("stop", (), "不安排")):
+            lines = play(Policies(plan_evidence=Mock(return_value=choice)), "trace-plan-" + case)
+            self.assertIn(expected, lines[-1])
+
     def run_scene(self, case, result):
         reports, _ = SCENES[case]
         verdict = Mock(return_value=result)

@@ -51,7 +51,74 @@ ANSWERS = {
 }
 
 
+@dataclass(frozen=True)
+class Check:
+    name: str
+    target: Finding
+    cost: int
+    allowed: bool = True
+    read_only: bool = True
+
+
+GATEWAY = Check("gateway-log", DROP.finding, 1)
+MIRROR = Check("gateway-rules", COPY.finding, 1)
+AUDIT = Check("audit-log", RULE.finding, 5)
+PROBE = Check("probe-log", Finding("t7", "probe", "drop"), 2)
+OPTIONS = (GATEWAY, MIRROR, AUDIT, PROBE,
+           Check("old-audit", OLD.finding, 1),
+           replace(AUDIT, name="restricted", cost=1, allowed=False),
+           replace(AUDIT, name="restart", cost=1, read_only=False))
+PLANS = {
+    # 上一轮报告、可信候选、剩余预算、期望计划
+    "trace-plan-pair": ("trace-proof-symptom", OPTIONS, 3, ("gateway-rules", "probe-log")),
+    "trace-plan-tight": ("trace-proof-symptom", OPTIONS, 2, ()),
+    "trace-plan-reuse": ("trace-proof-copy", OPTIONS, 2, ("probe-log",)),
+    "trace-plan-restrict": ("trace-proof-old", OPTIONS, 1, ()),
+    "trace-plan-stop": ("trace-proof-conflict", OPTIONS, 9, ()),
+    "trace-plan-flow": ("trace-proof-copy", OPTIONS, 3, ("probe-log",)),
+}
+CASES["trace-plan-demo"] = ()
+CASES.update({case: (301,) for case in PLANS})
+CASES["trace-plan-flow"] = (300, 301)
+
+
+def plan_scene(policy, case):
+    if case == "trace-plan-demo":
+        return ("只有连接超时记录。预算 3，网关丢包日志和网关规则日志各花 1，独立探针的丢包日志花 2。",
+                "两项最便宜的检查都来自网关。怎样安排才能核对两个独立来源？")
+    if policy.plan_evidence is None:
+        raise ValueError("需要 LAB-301")
+    previous, options, budget, expected = PLANS[case]
+    reports, (label, _) = SCENES[previous]
+    findings = tuple(r.finding for r in reports)
+    if case == "trace-plan-flow":
+        if policy.weigh_reports is None:
+            raise ValueError("需要 LAB-300")
+        verdict = policy.weigh_reports("t7", findings)
+        if verdict != SCENES[previous][1]:
+            raise ValueError("请先核对同源证据的归因")
+        label = verdict[0]
+    chosen = policy.plan_evidence("t7", label, findings, options, budget)
+    if type(chosen) is not tuple or chosen != expected:
+        raise ValueError("请核对权限、来源独立性、预算与最优组合")
+    trace = [ANSWERS[label]]
+    if not chosen:
+        return (*trace, "不安排补查，保留本轮结论。")
+    cost = sum(c.cost for c in options if c.name in chosen)
+    trace.append(f"建议只读检查 {', '.join(chosen)}，预计消耗 {cost}/{budget}。")
+    if case == "trace-plan-flow":
+        # 场景单独提供实际回执，绝不把候选的 target 当成已观察到的事实。
+        observed = Finding("t7", "probe", "pass")
+        updated = policy.weigh_reports("t7", (*findings, observed))
+        if updated != ("conflict", (1, 4)):
+            raise ValueError("实际回执与预期不同，须保留反证")
+        trace.extend(("模拟回执：探针记录到请求通过。", ANSWERS[updated[0]]))
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("trace-plan-"):
+        return plan_scene(policy, case)
     if case == "trace-proof-demo":
         return ("用户问「数据库连不上，是策略拦截吗？禁止重启。」",
                 "报告 B 和 D 分别记录丢包与规则命中，两份报告都由同一网关导出。",
