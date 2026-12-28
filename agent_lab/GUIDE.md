@@ -85,7 +85,7 @@
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
-| 补查恢复 | 307–312 | 怎样恢复已结算的进度，并协调多个执行者领取到期任务？ |
+| 补查恢复 | 307–313 | 怎样恢复进度、协调并发领取，并阻止失效租约继续写入？ |
 
 ## 从一次查询到多工单运行
 
@@ -191,6 +191,7 @@
 | [310](lab310_poll_evidence.py) | trace-poll-demo、trace-poll-peer、trace-poll-race、trace-poll-limit | 对照竞争时序，记录查询次数和最早续查时刻 |
 | [311](lab311_defer_evidence.py) | trace-wake-demo、trace-wake-restart、trace-wake-race、trace-wake-flow | 观察乱序写入、到期边界与结算时的原子清理 |
 | [312](lab312_lease_wakeup.py) | trace-lease-demo、trace-lease-race、trace-lease-next、trace-lease-flow | 比较续查时间与租约到期时间，验证领取顺序和接管代次 |
+| [313](lab313_fence_wakeup.py) | trace-fence-demo、trace-fence-generation、trace-fence-delay、trace-fence-flow | 在结算事务内复核当前租约，阻止同名旧执行者提交 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

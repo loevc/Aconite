@@ -8,10 +8,70 @@ from unittest.mock import Mock
 from .evidence_journal import PROBE_INTENT, create_intents, create_journal, create_wakeups, wakeups
 from .page_inbox import inbox
 from .runtime import Policies
-from .wake_workers import WakeLease, create_leases, leases, play, take_once
+from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play, take_once
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_same_name_takeover_allows_only_one_settlement(self):
+        generations = iter((1, 2))
+        seen = []
+
+        def acquire(db, worker, now, ttl):
+            generation = next(generations)
+            db.execute("INSERT OR REPLACE INTO wake_leases VALUES ('run-7','p-1',?,?,?)",
+                       (worker, generation, now + ttl))
+            return WakeLease(PROBE_INTENT, worker, generation, now + ttl)
+
+        def script(db, lease, now, apply):
+            seen.append((lease.generation, now))
+            if now == 39:
+                return apply(db, lease.ticket)
+            return "fenced"
+
+        def settle(db, ticket, reply):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual(leases(db), (("run-7", "p-1", "甲", 2, 42),))
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        hook = Mock(side_effect=settle)
+        policy = Policies(lease_wakeup=acquire, fence_wakeup=script, settle_evidence=hook)
+        lines = play(policy, "trace-fence-flow")
+        self.assertEqual(seen, [(1, 38), (2, 39), (2, 40)])
+        self.assertIn("结算成功", lines[1])
+        hook.assert_called_once()
+
+    def test_rejected_worker_cannot_call_writer(self):
+        def unchecked(db, lease, now, apply):
+            return apply(db, lease.ticket)
+
+        for suffix in ("expire", "generation", "delay"):
+            with self.assertRaisesRegex(ValueError, "越权"):
+                play(Policies(fence_wakeup=unchecked), "trace-fence-" + suffix)
+
+    def test_failed_writer_rolls_back_trigger_cleanup(self):
+        def fail(db, ticket):
+            db.execute("DELETE FROM intents")
+            raise sqlite3.IntegrityError("故障")
+
+        with inbox() as path, closing(sqlite3.connect(path)) as db:
+            with db:
+                create_journal(db)
+                create_intents(db)
+                create_wakeups(db)
+                create_leases(db)
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(PROBE_INTENT))
+                db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+                db.execute("INSERT INTO wake_leases VALUES ('run-7','p-1','甲',1,37)")
+            lease = WakeLease(PROBE_INTENT, "甲", 1, 37)
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "故障"):
+                guarded_commit(path, lambda conn, l, now, apply: apply(conn, l.ticket),
+                               lease, 35, fail, "settled")
+            self.assertEqual(leases(db), (("run-7", "p-1", "甲", 1, 37),))
+            self.assertEqual(wakeups(db), (("run-7", "p-1", 32),))
+            self.assertEqual(db.execute("SELECT * FROM intents").fetchone(), astuple(PROBE_INTENT))
+
     def test_two_connections_observe_one_committed_lease(self):
         workers = set()
 

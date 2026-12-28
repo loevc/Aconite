@@ -337,6 +337,7 @@
 | 310 | [限次核对失联调用](lab310_poll_evidence.py) | 遵循服务端建议时刻，识别其他恢复者的提交 |
 | 311 | [持久化最早续查时刻](lab311_defer_evidence.py) | 重启后遵守等待期限，防止旧写入提前唤醒 |
 | 312 | [并发领取到期任务](lab312_lease_wakeup.py) | 跳过有效租约，按到期顺序领取并递增接管代次 |
+| 313 | [拦截过期执行者的写入](lab313_fence_wakeup.py) | 同一事务内复核登记、续查时间与租约代次 |
 
 ## 故障演练
 
@@ -1627,6 +1628,11 @@
 | trace-lease-expire | 312 | 租约到期时由另一位执行者接管 |
 | trace-lease-next | 312 | 跳过已领取任务，处理同一时刻到期的另一项 |
 | trace-lease-flow | 311–312 | 续查推迟后，租约到期仍要等待 |
+| trace-fence-demo | 无 | 同名进程接管后，旧执行者带回真实结果 |
+| trace-fence-expire | 313 | 到期时刻拒绝写入 |
+| trace-fence-generation | 313 | 单独改变租约代次，验证旧代次失效 |
+| trace-fence-delay | 313 | 租约仍有效，但续查时间已经推迟 |
+| trace-fence-flow | 309、312–313 | 拒绝旧执行者，允许新执行者结算一次并清理租约 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1954,6 +1960,16 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 联练 `python -m agent_lab practice trace-lease-flow` 将最早续查时间从第 32 刻推迟到第 40 刻。
 甲的租约在第 37 刻失效。检查乙何时才能接管，以及接管后代次是否递增。
 本题只演练领取。短事务提交后才可以查询外部结果，旧执行者恢复后的写入保护留待后续练习。
+
+### 接管之后，谁还能写入？
+
+运行 `python -m agent_lab practice trace-fence-demo`，先把查询发出、租约到期、同名执行者
+接管和旧回执到达标在时间轴上。用 `python -m agent_lab 313` 单练。比较
+`trace-fence-expire`、`trace-fence-generation` 和 `trace-fence-delay`，找出各自失效的条件。
+
+联练 `python -m agent_lab practice trace-fence-flow` 把 LAB-309 作为事务内的写入回调。
+验证租约和执行回调共用同一连接，写入失败时登记、续查安排和租约都随事务回滚。
+本题使用已经取得的模拟回执，只保护本地写入，无法取消旧进程已经发出的远程请求。
 
 ### 用户说“只改这一次”
 
