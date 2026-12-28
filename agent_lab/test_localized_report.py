@@ -7,6 +7,46 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_direct_report_uses_no_page_header(self):
+        policy = Policies(plan_delivery=Mock(return_value="direct"))
+        lines = play(policy, "local-route-direct")
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(len(lines[0].encode()), 126)
+        self.assertEqual(policy.plan_delivery.call_args.args[1:3], (126, 55))
+
+    def test_trial_pages_stay_private_when_summary_chosen(self):
+        pages = tuple(Selection("中文", ("finding", key, "limit")) for key in ("detail", "volume", "probe"))
+
+        def choose(limits, full, minimum, probe):
+            self.assertEqual(probe("pages"), 3)
+            self.assertEqual(probe("summary"), 1)
+            return "summary"
+
+        policy = Policies(plan_delivery=choose, paginate_report=Mock(return_value=pages),
+                          fit_report=Mock(return_value=Selection("中文", ("finding", "limit"))))
+        lines = play(policy, "local-route-summary")
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("[1/3]", lines[0])
+        policy.fit_report.assert_called_once()
+
+        def over_limit(limits, full, minimum, probe):
+            probe("pages")
+            return "pages"
+
+        policy.plan_delivery = over_limit
+        with self.assertRaisesRegex(ValueError, "条数"):
+            play(policy, "local-route-summary")
+
+    def test_router_cannot_bypass_permission_or_validation(self):
+        fit = Mock()
+        policy = Policies(plan_delivery=lambda *args: args[-1]("summary"), fit_report=fit)
+        with self.assertRaisesRegex(ValueError, "未允许"):
+            play(policy, "local-route-ask")
+        fit.assert_not_called()
+        for decision in ("direct", "summary", "pages"):
+            with self.assertRaises(ValueError):
+                play(Policies(plan_delivery=Mock(return_value=decision)), "local-route-stop")
+
     def test_pages_repeat_limits_and_count_headers(self):
         first = Selection("中文", ("finding", "detail", "limit"))
         last = Selection("中文", ("finding", "volume", "probe", "limit"))

@@ -297,6 +297,7 @@
 | 270 | [生成单语诊断报告](lab270_localize_report.py) | 整篇语言回退、必要说明与原始引用 |
 | 271 | [按消息上限选择诊断内容](lab271_fit_report.py) | UTF-8 字节计费、证据覆盖与稳定取舍 |
 | 272 | [完整分页发送诊断报告](lab272_paginate_report.py) | 页码开销、连续分组与逐页保留结论边界 |
+| 273 | [选择报告交付方式](lab273_plan_delivery.py) | 按需试算、删减许可与澄清时机 |
 
 ## 故障演练
 
@@ -1335,6 +1336,13 @@
 | local-pages-three | 272 | 每页预算少一个字节 |
 | local-pages-stop | 272 | 有一项无法完整发送 |
 | local-pages-table | 272 | 每页都要重复表头 |
+| local-route-demo | 无 | 同一通道下，两位用户的删减许可不同 |
+| local-route-direct | 273 | 全文恰好能直接发送 |
+| local-route-pages | 272、273 | 两页可发，优先保留全文 |
+| local-route-summary | 271–273 | 三页超过上限，允许改发摘要 |
+| local-route-ask | 272、273 | 同样的预算，未获得删减许可 |
+| local-route-single | 271、273 | 仅允许一条且可以删减 |
+| local-route-stop | 273 | 必要说明也超限 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1351,6 +1359,10 @@
 运行 `python -m agent_lab practice local-pages-demo`，再用 `python -m agent_lab 272` 独立验收。
 这次用户要求保留全部已选内容，允许分条发送。对比 `local-pages-two` 和 `local-pages-three`，
 检查每页能否独立说明结论与限制。运行时先校验整批消息，再在终端展示，不连接外部通道。
+
+运行 `python -m agent_lab practice local-route-demo`，再用 `python -m agent_lab 273` 独立验收。
+单练用脚本模拟规划器，联调时调用 271 和 272。比较 `local-route-pages` 与 `local-route-summary`，
+再对照 `local-route-ask`。试算的中间页面不会展示给用户，最终只输出选定方案或澄清提示。
 
 ### 用户说“只改这一次”
 

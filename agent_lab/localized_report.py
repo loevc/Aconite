@@ -97,6 +97,10 @@ def page_scene(policy, case):
     pages = policy.paginate_report(EXTENDED, FULL, style, cap)
     if pages is None:
         return ("暂停发送，无法完整分页",)
+    return checked_pages(pages, style, cap)
+
+
+def checked_pages(pages, style, cap):
     if not isinstance(pages, tuple) or not pages:
         raise ValueError("分页计划必须为非空元组")
     messages = []
@@ -142,16 +146,92 @@ def fit_scene(policy, case):
         if len(payload(EXTENDED, required, style)) <= budget:
             raise ValueError("必要内容仍可发送")
         return (f"暂停发送，必要内容超过 {budget} 字节",)
+    size = checked_size(result, available, style, budget)
+    return (f"正文 {size}/{budget} 字节", *render(EXTENDED, result, style))
+
+
+def checked_size(result, available, style, budget):
     if (not isinstance(result, Selection) or result.language != available.language
             or not isinstance(result.keys, tuple) or any(k not in available.keys for k in result.keys)):
         raise ValueError("不得改变语言或添加未选内容")
     size = len(payload(EXTENDED, result, style))
     if size > budget:
         raise ValueError("报告超过字节上限")
-    return (f"正文 {size}/{budget} 字节", *render(EXTENDED, result, style))
+    return size
+
+
+@dataclass(frozen=True)
+class Delivery:
+    budget: int
+    max_messages: int
+    allow_summary: bool
+
+
+DELIVERIES = {
+    "local-route-direct": Delivery(126, 1, False),
+    "local-route-pages": Delivery(102, 2, True),
+    "local-route-summary": Delivery(101, 2, True),
+    "local-route-ask": Delivery(101, 2, False),
+    "local-route-single": Delivery(102, 1, True),
+    "local-route-stop": Delivery(54, 3, True),
+}
+CASES.update({"local-route-demo": (), "local-route-direct": (273,), "local-route-pages": (272, 273),
+              "local-route-summary": (271, 272, 273), "local-route-ask": (272, 273),
+              "local-route-single": (271, 273), "local-route-stop": (273,)})
+
+
+def route_scene(policy, case):
+    if case == "local-route-demo":
+        return ("用户最多接收两条消息，每条 101 字节。完整列表需要三页。",
+                "甲允许删减细节，乙未说明能否删减。分别应尝试哪些方案，什么时候需要追问？")
+    if policy.plan_delivery is None:
+        raise ValueError("需要 LAB-273")
+    limits = DELIVERIES[case]
+    direct = payload(EXTENDED, FULL, "列表")
+    minimum = payload(EXTENDED, MINIMUM, "列表")
+    plans = {}
+    attempts = set()
+
+    def probe(kind):
+        if kind not in ("pages", "summary") or kind in attempts:
+            raise ValueError("方案未知或重复试算")
+        attempts.add(kind)
+        if kind == "pages":
+            if limits.max_messages < 2:
+                raise ValueError("只允许单条消息")
+            if policy.paginate_report is None:
+                raise ValueError("需要 LAB-272")
+            pages = policy.paginate_report(EXTENDED, FULL, "列表", limits.budget)
+            if pages is None:
+                return None
+            plans[kind] = checked_pages(pages, "列表", limits.budget)
+        else:
+            if not limits.allow_summary:
+                raise ValueError("用户未允许删减")
+            if policy.fit_report is None:
+                raise ValueError("需要 LAB-271")
+            result = policy.fit_report(EXTENDED, FULL, "列表", limits.budget)
+            if result is None:
+                raise ValueError("必要内容应能装入单条消息")
+            checked_size(result, FULL, "列表", limits.budget)
+            plans[kind] = (payload(EXTENDED, result, "列表").decode(),)
+        return len(plans[kind])
+
+    decision = policy.plan_delivery(limits, len(direct), len(minimum), probe)
+    if decision == "stop":
+        return ("暂停发送，必要说明无法装入消息。",)
+    if decision == "ask":
+        return ("完整报告无法按当前限制发送，是否允许删减可选细节？",)
+    if decision == "direct" and len(direct) <= limits.budget:
+        return (direct.decode(),)
+    if not isinstance(decision, str) or decision not in plans or len(plans[decision]) > limits.max_messages:
+        raise ValueError("方案未经验证或超过消息条数上限")
+    return plans[decision]
 
 
 def play(policy, case):
+    if case.startswith("local-route-"):
+        return route_scene(policy, case)
     if case.startswith("local-pages-"):
         return page_scene(policy, case)
     if case.startswith("local-fit-"):
