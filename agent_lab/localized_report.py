@@ -589,7 +589,7 @@ CASES.update({name: tuple(range(272, 281)) for name in LINKED_SENDS})
 CASES["local-send-demo"] = ()
 
 
-def send_scene(policy, case, messages):
+def send_scene(policy, case, messages, on_unknown=None):
     if policy.deliver_pages is None:
         raise ValueError("需要 LAB-280")
     script = SEND_SCRIPTS[LINKED_SENDS.get(case, case)]
@@ -617,10 +617,76 @@ def send_scene(policy, case, messages):
     if (not isinstance(result, SendResult) or type(result.confirmed) is not int
             or result != SendResult(len(confirmed), stopped or "done")):
         raise ValueError("结果与通道回执不一致")
-    return (*trace, f"已确认 {result.confirmed}/{len(messages)} 页，状态 {result.status}", *confirmed)
+    lines = (*trace, f"已确认 {result.confirmed}/{len(messages)} 页，状态 {result.status}", *confirmed)
+    if result.status == "unknown" and on_unknown is not None:
+        return (*lines, *on_unknown(result))
+    return lines
+
+
+@dataclass(frozen=True)
+class PageKey:
+    delivery: str
+    revision: int
+    number: int
+
+
+@dataclass(frozen=True)
+class PageReceipt:
+    key: PageKey
+    status: str
+
+
+LOST_KEY = PageKey("d7", REVISION, 2)
+FOUND = PageReceipt(LOST_KEY, "sent")
+PENDING = PageReceipt(LOST_KEY, "pending")
+LOOKUPS = {
+    "local-locate-late": (None, PENDING, FOUND),
+    "local-locate-missing": (None, None, None),
+    "local-locate-unsent": (PENDING, PageReceipt(LOST_KEY, "not_sent")),
+    "local-locate-other": (PageReceipt(replace(LOST_KEY, delivery="d8"), "sent"),),
+    "local-locate-flow": (PENDING, FOUND),
+}
+CASES.update({name: (281,) for name in LOOKUPS})
+CASES.update({"local-locate-demo": (), "local-locate-flow": (280, 281)})
+
+
+def locate_scene(policy, case):
+    if case == "local-locate-demo":
+        return ("第 2 页发送超时。第一次查不到记录，第二次显示处理中，第三次确认已送达。",
+                "哪一次可以推进确认页数？如果始终查不到，是否足以证明没有发送？")
+    if policy.locate_page is None:
+        raise ValueError("需要 LAB-281")
+
+    def recover(progress):
+        key = PageKey("d7", REVISION, progress.confirmed + 1)
+        receipts = LOOKUPS[case]
+        trace = []
+
+        def lookup(request):
+            if request != key or len(trace) >= len(receipts):
+                raise ValueError("查询超出原发送范围或次数")
+            receipt = receipts[len(trace)]
+            trace.append(f"查询第 {key.number} 页，返回 {receipt.status if receipt else '无记录'}")
+            return receipt
+
+        outcome = policy.locate_page(key, 3, lookup)
+        expected = {"local-locate-late": "sent", "local-locate-flow": "sent", "local-locate-other": "mismatch",
+                    "local-locate-missing": "unknown", "local-locate-unsent": "not_sent"}
+        if len(trace) != len(receipts) or outcome != expected[case]:
+            raise ValueError("查询结果与原发送回执不一致")
+        labels = {"sent": "原页已送达", "not_sent": "原页确定未发送", "unknown": "仍未确认",
+                  "mismatch": "回执归属不符，暂停核对"}
+        confirmed = progress.confirmed + int(outcome == "sent")
+        return (*trace, f"{labels[outcome]}，累计确认 {confirmed} 页")
+
+    if case == "local-locate-flow":
+        return send_scene(policy, "local-send-lost", ("样例正文甲", "样例正文乙", "样例正文丙"), recover)
+    return recover(SendResult(1, "unknown"))
 
 
 def play(policy, case):
+    if case.startswith("local-locate-"):
+        return locate_scene(policy, case)
     if case == "local-send-demo":
         return ("第 1 页已确认。第 2 页可能已发出，但回执丢失。此时报告更新为第 5 版。",
                 "能确认几页？能否直接重发第 2 页或把第 3 页换成新版内容？")

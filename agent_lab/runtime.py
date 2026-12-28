@@ -301,6 +301,7 @@ class Policies:
     inspect_refill: Callable | None = None
     collect_refills: Callable | None = None
     deliver_pages: Callable | None = None
+    locate_page: Callable | None = None
 
 
 class SelectionStopped(Exception):

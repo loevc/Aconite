@@ -80,7 +80,7 @@
 | 异步记忆索引 | 254–256 | 旧清理任务和新摘要交错执行，如何避免误删和旧值复活？ |
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
 | 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
-| 诊断报告本地化 | 270–280 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
+| 诊断报告本地化 | 270–281 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
 
 ## 从一次查询到多工单运行
 
@@ -154,6 +154,7 @@
 | [278](lab278_inspect_refill.py) | local-check-demo、local-check-hole、local-check-drift、local-check-review | 分开核验回包覆盖范围与缓存内容一致性 |
 | [279](lab279_collect_refills.py) | local-collect-demo、local-collect-early、local-collect-late、local-collect-review | 跟踪读取和核验顺序，检查异常后是否交付了半批回复 |
 | [280](lab280_deliver_pages.py) | local-send-demo、local-send-lost、local-send-flow、local-send-race | 从回复补取追踪到分页发送，区分未发送与结果未知 |
+| [281](lab281_locate_page.py) | local-locate-demo、local-locate-missing、local-locate-unsent、local-locate-flow | 核对原交付编号，比较查询无记录与确定未发送 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

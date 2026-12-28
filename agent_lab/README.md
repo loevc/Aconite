@@ -305,6 +305,7 @@
 | 278 | [核验补取回包](lab278_inspect_refill.py) | 区间完整性、缓存冲突与结束标记 |
 | 279 | [整批交付补取结果](lab279_collect_refills.py) | 逐段核验、失败即停与完整交付 |
 | 280 | [发送途中检查报告版本](lab280_deliver_pages.py) | 条件发送、已确认进度与未知结果 |
+| 281 | [查询丢失的分页回执](lab281_locate_page.py) | 交付归属、查询预算与确定未发送 |
 
 ## 故障演练
 
@@ -1399,6 +1400,12 @@
 | local-send-cancel | 280 | 第三页尝试时授权已撤销 |
 | local-send-flow | 272–280 | 补齐回复后按用户选择发送三页全文 |
 | local-send-race | 272–280 | 同一流程在第二页遇到版本变化 |
+| local-locate-demo | 无 | 查不到回执能否证明未发送？ |
+| local-locate-late | 281 | 回执延迟可见，最后一次查到成功 |
+| local-locate-missing | 281 | 三次查询均无记录 |
+| local-locate-unsent | 281 | 通道明确确认未发送 |
+| local-locate-other | 281 | 同版本同页码，交付编号不同 |
+| local-locate-flow | 280–281 | 从第二页发送超时到核对原请求 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1453,6 +1460,10 @@
 单练使用三条样例正文。联调 `local-send-flow` 与 `local-send-race` 时，第 2 条补回的回复
 改为同意全文，随后按第 4 版报告分页。比较确认页数与尝试次数。终端仅展示已确认的正文。
 这里假设模拟通道能在发送时原子核对版本和授权，不连接外部服务，也无法撤回已送达页面。
+
+运行 `python -m agent_lab practice local-locate-demo`，用 `python -m agent_lab 281` 单练。
+比较 `local-locate-missing` 和 `local-locate-unsent` 的确认页数与结论。两者都不能推进页码，
+但只有一种证明原页没有发送。联调 `local-locate-flow` 时沿用原交付编号，仅查询，不补发或续发。
 
 ### 用户说“只改这一次”
 

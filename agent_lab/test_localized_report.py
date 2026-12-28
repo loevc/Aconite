@@ -8,6 +8,48 @@ from .runtime import Policies
 
 
 class LocalizedReportTests(unittest.TestCase):
+    def test_unresolved_lookup_does_not_advance_confirmed_pages(self):
+        for case, count, outcome in (("missing", 3, "unknown"), ("other", 1, "mismatch"),
+                                     ("unsent", 2, "not_sent")):
+            def script(key, budget, read):
+                for _ in range(count):
+                    read(key)
+                return outcome
+
+            with self.subTest(case=case):
+                trace = play(Policies(locate_page=script), "local-locate-" + case)
+                self.assertIn("累计确认 1 页", trace[-1])
+                self.assertEqual(len(trace), count + 1)
+
+    def test_lost_page_lookup_never_restarts_delivery(self):
+        def send(revision, messages, attempt):
+            attempt(revision, 1, messages[0])
+            attempt(revision, 2, messages[1])
+            return SendResult(1, "unknown")
+
+        def lookup(key, budget, read):
+            self.assertEqual((key.delivery, key.number, budget), ("d7", 2, 3))
+            self.assertEqual(read(key).status, "pending")
+            return read(key).status
+
+        policy = Policies(deliver_pages=Mock(side_effect=send), locate_page=lookup)
+        trace = play(policy, "local-locate-flow")
+        self.assertIn("累计确认 2 页", trace[-1])
+        policy.deliver_pages.assert_called_once()
+        self.assertNotIn("样例正文丙", trace)
+
+    def test_lookup_rejects_false_confirmation_or_extra_reads(self):
+        def wrong_receipt(key, budget, read):
+            return read(key).status
+
+        def extra(key, budget, read):
+            for _ in range(budget + 1):
+                read(key)
+
+        for hook, case in ((wrong_receipt, "other"), (extra, "missing"), (Mock(return_value="sent"), "late")):
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                play(Policies(locate_page=hook), "local-locate-" + case)
+
     def test_unknown_delivery_shows_only_confirmed_pages(self):
         def script(revision, messages, send):
             self.assertEqual(send(revision, 1, messages[0]), "sent")
