@@ -6,6 +6,82 @@ from .runtime import Policies
 
 
 class ReportVerdictTests(unittest.TestCase):
+    def test_schedule_rejects_discarding_tail_before_reservation(self):
+        from .report_verdict import MIRROR, PROBE
+
+        def truncate(facts, options, budget, now, weigh, plan, step):
+            selected = plan("symptom", facts, options, budget)
+            step(selected[:1], budget, now)
+
+        reserve = Mock()
+        policy = Policies(schedule_evidence=truncate, weigh_reports=Mock(), reserve_evidence=reserve,
+                          plan_evidence=Mock(return_value=(MIRROR.name, PROBE.name)),
+                          retry_evidence=Mock(), reconcile_evidence=Mock())
+        with self.assertRaisesRegex(ValueError, "完整"):
+            play(policy, "trace-schedule-flow")
+        reserve.assert_not_called()
+
+    def test_schedule_replans_after_withdrawal_with_actual_budget(self):
+        from .report_verdict import AUDIT, GATEWAY, MIRROR, PROBE, RetryResult, Schedule, StepResult
+
+        symptom = ("symptom", (1,))
+        supported = ("supported", (3, 2))
+        tools = (MIRROR, AUDIT, GATEWAY)
+        plans = ((MIRROR, PROBE), (AUDIT, GATEWAY), (GATEWAY,))
+        balances = (7, 6, 1, 0)
+        statuses = ("withdrawn", "ok", "ok")
+        receipts = (None, AUDIT.target, GATEWAY.target)
+        caps = ((5, 30), (5, 30), (1, 35))
+
+        def schedule(facts, options, budget, now, weigh, plan, step):
+            for i, expected in enumerate(plans):
+                self.assertEqual(weigh(facts), symptom)
+                selected = plan("symptom", facts, options, balances[i])
+                self.assertEqual(selected, expected)
+                result = step(selected, balances[i], 10 + i * 5)
+                self.assertEqual(result.status, statuses[i])
+                options = tuple(c for c in options if c != tools[i])
+                if i:
+                    facts += (result.finding,)
+            return Schedule("supported", weigh(facts), facts, tuple(c.name for c in tools), 0, 25)
+
+        def reserve(selected, remaining, now, deadline, width, run):
+            i = tools.index(selected[0])
+            funds, cutoff = caps[i]
+            result = run(tools[i], funds, now, cutoff, width)
+            return StepResult(result.status, result.finding, balances[i + 1], now + 5)
+
+        def retry(tool, funds, retries, start, cutoff, width, exchange):
+            i = tools.index(tool)
+            reply = exchange(1, start, start + width)
+            self.assertTrue(reply.matched)
+            return RetryResult(statuses[i], reply.outcome, funds - tool.cost, (start,))
+
+        planner = Mock(side_effect=[tuple(c.name for c in p) for p in plans])
+        policy = Policies(schedule_evidence=schedule, reserve_evidence=reserve, retry_evidence=retry,
+                          plan_evidence=planner, weigh_reports=Mock(side_effect=[symptom] * 3 + [supported]),
+                          reconcile_evidence=Mock(side_effect=receipts))
+        lines = play(policy, "trace-schedule-switch")
+        self.assertIn("剩余 0，时刻 25", lines[-2])
+        self.assertIn(PROBE, planner.call_args_list[1].args[3])
+        self.assertNotIn(MIRROR, planner.call_args_list[1].args[3])
+
+    def test_schedule_short_plan_does_not_invoke_retry(self):
+        from .report_verdict import MIRROR, PROBE, Schedule, StepResult
+
+        def short(facts, options, budget, now, weigh, plan, step):
+            verdict = weigh(facts)
+            result = step(plan(verdict[0], facts, options, budget), budget, now)
+            return Schedule(result.status, verdict, facts, (), budget, now)
+
+        retry = Mock()
+        policy = Policies(schedule_evidence=short, weigh_reports=Mock(return_value=("symptom", (1,))),
+                          plan_evidence=Mock(return_value=(MIRROR.name, PROBE.name)), retry_evidence=retry,
+                          reserve_evidence=Mock(return_value=StepResult("deadline", None, 4, 10)),
+                          reconcile_evidence=Mock())
+        self.assertIn("停止原因 deadline", play(policy, "trace-schedule-short")[-2])
+        retry.assert_not_called()
+
     def test_reserved_windows_leave_room_for_replanned_probe(self):
         from .report_verdict import MIRROR, PROBE, RetryResult, StepResult
 

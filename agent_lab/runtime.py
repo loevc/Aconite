@@ -326,6 +326,7 @@ class Policies:
     reconcile_evidence: Callable | None = None
     retry_evidence: Callable | None = None
     reserve_evidence: Callable | None = None
+    schedule_evidence: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -410,7 +410,121 @@ def reserve_scene(policy, case):
     return tuple(trace)
 
 
+@dataclass(frozen=True)
+class Schedule:
+    reason: str
+    verdict: tuple[str, tuple[int, ...]]
+    findings: tuple[Finding, ...]
+    attempted: tuple[str, ...]
+    remaining: int
+    now: int
+
+
+SCHEDULES = {
+    # 预算、截止时刻、网关的回执剧本、预期已启动工具、余额、结束时刻、停止原因
+    "trace-schedule-short": (4, 19, "silent", (), 4, 10, "deadline"),
+    "trace-schedule-tight": (3, 30, "silent", (MIRROR,), 2, 15, "no-plan"),
+    "trace-schedule-clash": (7, 35, "conflict", (MIRROR,), 6, 15, "review"),
+    "trace-schedule-switch": (7, 35, "withdraw", (MIRROR, AUDIT, GATEWAY), 0, 25, "supported"),
+    "trace-schedule-flow": (4, 26, "retry", (MIRROR, PROBE), 0, 26, "supported"),
+}
+CASES["trace-schedule-demo"] = ()
+CASES.update({name: (300, 301, 303, 304, 305, 306) for name in SCHEDULES})
+
+
+def schedule_scene(policy, case):
+    if case == "trace-schedule-demo":
+        return ("两次调度都返回 deadline。第一次余额和时刻不变；第二次余额减少 1，时刻推进 5。",
+                "哪一次真正调用了工具？下一轮应从目录移除哪一项？")
+    if any(h is None for h in (policy.schedule_evidence, policy.plan_evidence, policy.weigh_reports,
+                               policy.reconcile_evidence, policy.retry_evidence, policy.reserve_evidence)):
+        raise ValueError("需要 LAB-300、301 和 303 至 306")
+    budget, deadline, mode, expected_tools, balance, end, reason = SCHEDULES[case]
+    trace = []
+    started = []
+    observed = [TIMEOUT.finding]
+    funds, clock = budget, 10
+    rounds = 0
+    pending = None
+
+    def plan(label, facts, available, remaining):
+        nonlocal pending
+        if pending is not None:
+            raise ValueError("上一份计划尚未结算")
+        if (facts != tuple(observed) or remaining != funds or label != "symptom"
+                or available != tuple(c for c in OPTIONS if c not in started)):
+            raise ValueError("规划输入未同步实际消耗和可用目录")
+        names = policy.plan_evidence("t7", label, facts, available, remaining)
+        catalog = {c.name: c for c in available}
+        if (type(names) is not tuple or len(names) > 2 or any(type(n) is not str or n not in catalog for n in names)
+                or len(set(names)) != len(names)):
+            raise ValueError("计划包含无效工具")
+        selected = tuple(catalog[n] for n in names)
+        if any(not c.allowed or not c.read_only or c.target.trace != "t7" for c in selected):
+            raise ValueError("计划越权")
+        trace.append(f"余额 {funds}，计划 {names or '停止'}")
+        pending = selected
+        return selected
+
+    def step(selected, remaining, now):
+        nonlocal rounds, pending
+        if not pending or selected != pending:
+            raise ValueError("步骤必须使用本轮完整的已校验计划")
+        pending = None
+        rounds += 1
+        if rounds > len(OPTIONS) or (remaining, now) != (funds, clock):
+            raise ValueError("重复调度或全局资源未同步")
+
+        def run(tool, local, start, cutoff, width):
+            if (not selected or tool != selected[0] or len(started) >= len(expected_tools)
+                    or tool != expected_tools[len(started)]):
+                raise ValueError("不应启动该检查")
+            started.append(tool)
+
+            def exchange(index, opened, closed):
+                nonlocal funds, clock
+                if opened < clock or closed != opened + 5 or closed > deadline or funds < tool.cost:
+                    raise ValueError("调用超出全局限制")
+                funds -= tool.cost
+                clock = closed
+                attempt = f"{tool.name}-{index}"
+                reply = EvidenceReply(attempt, tool.name, opened + 1, 1, tool.target)
+                batch = (reply,)
+                if tool == MIRROR:
+                    if mode == "silent" or (mode == "retry" and index == 1):
+                        batch = ()
+                    elif mode == "withdraw":
+                        batch = (replace(reply, finding=None),)
+                    elif mode == "conflict":
+                        batch = (reply, replace(reply, finding=None))
+                trace.append(f"{attempt} [{opened}, {closed})，扣费 {tool.cost}")
+                return inspect_window(policy.reconcile_evidence, attempt, tool, opened, closed, batch)
+
+            return policy.retry_evidence(tool, local, 2, start, cutoff, width, exchange)
+
+        result = policy.reserve_evidence(selected, remaining, now, deadline, 5, run)
+        if (result.remaining, result.next_start) != (funds, clock):
+            raise ValueError("结算与实际执行不一致")
+        if result.finding is not None:
+            observed.append(result.finding)
+        trace.append(f"首项 {result.status}，余额 {funds}，时刻 {clock}")
+        return result
+
+    result = policy.schedule_evidence(tuple(observed), OPTIONS, budget, 10,
+                                      lambda facts: policy.weigh_reports("t7", facts), plan, step)
+    verdict = ("supported", (3, 2)) if reason == "supported" else ("symptom", (1,))
+    facts = (TIMEOUT.finding, *(c.target for c in expected_tools if c != MIRROR or mode == "retry"))
+    expected = Schedule(reason, verdict, facts, tuple(c.name for c in expected_tools), balance, end)
+    if (result != expected or tuple(started) != expected_tools or tuple(observed) != facts
+            or (funds, clock) != (balance, end) or not rounds):
+        raise ValueError("核对停止原因、实际工具和最终证据")
+    answer = "同版回执冲突，暂停补查，请复核工具记录。" if reason == "review" else ANSWERS[verdict[0]]
+    return (*trace, f"停止原因 {reason}，剩余 {balance}，时刻 {end}", answer)
+
+
 def play(policy, case):
+    if case.startswith("trace-schedule-"):
+        return schedule_scene(policy, case)
     if case.startswith("trace-reserve-"):
         return reserve_scene(policy, case)
     if case.startswith("trace-retry-"):

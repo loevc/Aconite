@@ -330,6 +330,7 @@
 | 303 | [核对乱序工具回执](lab303_reconcile_evidence.py) | 按调用身份和接收窗口隔离回执，处理更正、撤回与冲突 |
 | 304 | [受预算和时间约束的重试](lab304_retry_evidence.py) | 区分无响应与撤回，按完整窗口退避并逐次计费 |
 | 305 | [为后续检查预留资源](lab305_reserve_evidence.py) | 给首项设置局部上限，按实际尝试结算全局余额与时刻 |
+| 306 | [补查调度循环](lab306_schedule_evidence.py) | 根据实际结算区分未启动、换工具、暂停复核和最终归因 |
 
 ## 故障演练
 
@@ -1579,6 +1580,12 @@
 | trace-reserve-short | 304–305 | 整份计划的最短时间都不够，拒绝启动 |
 | trace-reserve-retry | 304–305 | 时间恰好容纳首项重试和尾项窗口 |
 | trace-reserve-flow | 300、301、303–305 | 共享时间和费用，重试成功后重新规划并归因 |
+| trace-schedule-demo | 无 | 相同的 deadline 状态，是否都应停止调度 |
+| trace-schedule-short | 300、301、303–306 | 时间不足，保留全部预算和原始证据 |
+| trace-schedule-tight | 300、301、303–306 | 局部预算耗尽后重新规划，剩余资金无法补齐证据 |
+| trace-schedule-clash | 300、301、303–306 | 同一版本回执冲突，暂停并请求复核 |
+| trace-schedule-switch | 300、301、303–306 | 网关撤回后改查审计记录，再补查网关丢包日志 |
+| trace-schedule-flow | 300、301、303–306 | 首项内部重试，第二项耗尽余额后仍做最终归因 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1830,6 +1837,17 @@ LAB-303 负责决定哪一条回执可用。运行时额外记录接收窗口内
 运行 `python -m agent_lab practice trace-reserve-flow`。网关重试后交回全局余额和时刻，
 规划器拿到真实证据再决定是否调用探针。预留只限制首项，不能算成已经发生的开销。
 这里单独演练两轮调度。LAB-302 原有回调按一项一次计费，仍保留供对照。
+
+### 把补查接成循环
+
+运行 `python -m agent_lab practice trace-schedule-demo`。先看余额和时刻是否改变，
+再判断首项有没有真正启动。用 `python -m agent_lab 306` 单练，回调由题卡提供。
+联练用 `python -m agent_lab progress trace-schedule-switch` 检查依赖。
+
+运行 `python -m agent_lab practice trace-schedule-switch`，跟踪网关撤回后目录里的探针。
+它仍可选，但旧计划已失效。再跑 `trace-schedule-flow`，比较工具启动次数和实际扣费次数。
+每次继续时至少移除一个已启动工具，因此不会在原地反复规划。这里沿用 LAB-302 的逐项调度思路，
+由 LAB-305 结算内部重试。场景固定了模拟回执，未启动真实工具，也不跨进程保存运行状态。
 
 ### 用户说“只改这一次”
 
