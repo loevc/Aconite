@@ -140,7 +140,103 @@ def fence_scene(policy, case):
         return ("第 1 代迟到回执被拒绝。", "第 2 代结算成功，释放登记。", "相同租约再次写入被拒绝。")
 
 
+CASES.update({"trace-renew-demo": (), "trace-renew-cap": (313, 314), "trace-renew-race": (313, 314),
+              "trace-renew-takeover": (312, 313, 314), "trace-renew-flow": (309, 313, 314)})
+
+
+def renew_once(path, policy, lease, now, ttl, ceiling, barrier=None):
+    if barrier is not None:
+        barrier.wait(timeout=5)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        before = ledger(db), wakeups(db)
+        expected = leases(db)
+        calls = []
+
+        def fence(conn, presented, tick, apply):
+            if conn is not db or presented != lease or tick != now or calls or leases(db) != expected:
+                raise ValueError("续租必须在原事务写入前复核一次原租约")
+            outcome = policy.fence_wakeup(conn, presented, tick, apply)
+            calls.append((outcome, leases(conn)))
+            return outcome
+
+        result = policy.renew_wakeup(db, lease, now, ttl, ceiling, fence)
+        if not db.in_transaction or (ledger(db), wakeups(db)) != before:
+            raise ValueError("续租不得结算、更改续查时间或结束事务")
+        status = "fenced"
+        if result is not None:
+            if (not isinstance(result, WakeLease) or type(result.expires) is not int
+                    or result != replace(lease, expires=result.expires) or not lease.expires <= result.expires <= ceiling):
+                raise ValueError("续租不能更换身份、缩短租期或超过上限")
+            old = (lease.ticket.run_id, lease.ticket.token, lease.worker, lease.generation, lease.expires)
+            if old not in expected:
+                raise ValueError("不能续租过期快照")
+            status = "renewed" if result.expires > lease.expires else "kept"
+            expected = tuple((*row[:-1], result.expires) if row == old else row for row in expected)
+        if calls != [(status, expected)] or leases(db) != expected:
+            raise ValueError("续租结果、回调与持久化租约不一致")
+        return result
+
+
+def renew_scene(policy, case):
+    if case == "trace-renew-demo":
+        return ("第 35 刻收到心跳，租约原本到第 37 刻。请求再保留 8 刻，但任务最晚只能占用到第 41 刻。",
+                "如果两条心跳都携带第 37 刻到期的快照，第二条能否接着第一条再延长一次？")
+    if policy.renew_wakeup is None or policy.fence_wakeup is None:
+        raise ValueError("需要 LAB-313 和 LAB-314")
+    old = WakeLease(PROBE_INTENT, "甲", 1, 37)
+    new = replace(old, expires=41)
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            create_intents(db)
+            create_wakeups(db)
+            create_leases(db)
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(old.ticket))
+            db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+            db.execute("INSERT INTO wake_leases VALUES ('run-7','p-1','甲',1,37)")
+        if case in ("trace-renew-race", "trace-renew-takeover"):
+            takeover = case == "trace-renew-takeover"
+            if takeover and policy.lease_wakeup is None:
+                raise ValueError("需要 LAB-312")
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                a = pool.submit(renew_once, path, policy, old, 37 if takeover else 35, 8, 41, barrier)
+                if takeover:
+                    b = pool.submit(take_once, path, policy.lease_wakeup, "乙", 37, 5, barrier)
+                else:
+                    b = pool.submit(renew_once, path, policy, old, 35, 8, 41, barrier)
+                pair = (a.result(), b.result())
+            if takeover:
+                if pair != (None, WakeLease(old.ticket, "乙", 2, 42)):
+                    raise ValueError("到期边界只允许新执行者接管")
+                return ("第 37 刻旧心跳失效，乙取得第 2 代租约。",)
+            if pair not in ((None, new), (new, None)):
+                raise ValueError("相同快照的并发续租只能成功一次")
+            return ("一条心跳续到第 41 刻，另一条因快照过期被拒绝。",)
+        fresh = renew_once(path, policy, old, 35, 8, 41)
+        if fresh != new or renew_once(path, policy, fresh, 36, 2, 41) != new:
+            raise ValueError("续租须遵守上限，短心跳不能缩短已有租期")
+        if case == "trace-renew-cap":
+            return ("第 1 代续到第 41 刻，短心跳未缩短租期。",)
+        if policy.settle_evidence is None:
+            raise ValueError("需要 LAB-309")
+
+        def settle(db, ticket):
+            return policy.settle_evidence(db, ticket, PROBE_RESULT)
+
+        guarded_commit(path, policy.fence_wakeup, old, 36, settle, "fenced")
+        guarded_commit(path, policy.fence_wakeup, fresh, 40, settle, "settled")
+        with closing(sqlite3.connect(path)) as db:
+            active, rows = ledger(db)
+            if active or wakeups(db) or leases(db) or ("run-7", 2, old.ticket.tool, 1, 26, "ok", "pass") not in rows:
+                raise ValueError("续租后的结算未完整提交")
+        return ("第 36 刻旧快照已失效。", "第 40 刻用新快照结算成功。")
+
+
 def play(policy, case):
+    if case.startswith("trace-renew-"):
+        return renew_scene(policy, case)
     if case.startswith("trace-fence-"):
         return fence_scene(policy, case)
     if case == "trace-lease-demo":

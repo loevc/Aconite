@@ -338,6 +338,7 @@
 | 311 | [持久化最早续查时刻](lab311_defer_evidence.py) | 重启后遵守等待期限，防止旧写入提前唤醒 |
 | 312 | [并发领取到期任务](lab312_lease_wakeup.py) | 跳过有效租约，按到期顺序领取并递增接管代次 |
 | 313 | [拦截过期执行者的写入](lab313_fence_wakeup.py) | 同一事务内复核登记、续查时间与租约代次 |
+| 314 | [长查询的限时续租](lab314_renew_wakeup.py) | 复核心跳快照，处理并发续租、到期接管与持有上限 |
 
 ## 故障演练
 
@@ -1633,6 +1634,11 @@
 | trace-fence-generation | 313 | 单独改变租约代次，验证旧代次失效 |
 | trace-fence-delay | 313 | 租约仍有效，但续查时间已经推迟 |
 | trace-fence-flow | 309、312–313 | 拒绝旧执行者，允许新执行者结算一次并清理租约 |
+| trace-renew-demo | 无 | 两条心跳都持有原到期时间 |
+| trace-renew-cap | 313–314 | 不越过持有上限，短心跳不缩短已有租期 |
+| trace-renew-race | 313–314 | 两个连接使用同一快照续租 |
+| trace-renew-takeover | 312–314 | 原租约到期时，旧心跳与新执行者同时竞争 |
+| trace-renew-flow | 309、313–314 | 续租后旧快照失效，新快照可以完成结算 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1970,6 +1976,16 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 联练 `python -m agent_lab practice trace-fence-flow` 把 LAB-309 作为事务内的写入回调。
 验证租约和执行回调共用同一连接，写入失败时登记、续查安排和租约都随事务回滚。
 本题使用已经取得的模拟回执，只保护本地写入，无法取消旧进程已经发出的远程请求。
+
+### 查询还没结束，如何续租？
+
+运行 `python -m agent_lab practice trace-renew-demo`，标出当前时刻、原到期时刻和持有上限。
+用 `python -m agent_lab 314` 单练。对比 `trace-renew-race` 与 `trace-renew-takeover`，
+分别观察两个相同快照竞争续租和到期时新旧执行者竞争的结果。
+
+运行 `python -m agent_lab practice trace-renew-flow`。在第 36 刻，原快照上的到期时刻
+尚未到来，为什么写入仍被拒绝？回顾 LAB-313 检查的全部字段。本题由运行时提供本次
+持有的固定上限，使用逻辑时刻模拟心跳，未启动真实定时器或远程调用。
 
 ### 用户说“只改这一次”
 

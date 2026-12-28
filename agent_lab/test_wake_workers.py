@@ -12,6 +12,73 @@ from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_renewal_exercise_fixture_reaches_student_hook(self):
+        from unittest.mock import patch
+        from . import lab314_renew_wakeup
+
+        with patch.object(lab314_renew_wakeup, "solve", side_effect=NotImplementedError("fixture ready")):
+            with self.assertRaisesRegex(NotImplementedError, "fixture ready"):
+                lab314_renew_wakeup.check()
+
+    def test_renewal_race_serializes_same_snapshot(self):
+        workers = set()
+
+        def fence(db, lease, now, apply):
+            workers.add(get_ident())
+            return apply(db, lease.ticket) if leases(db)[0][-1] == 37 else "fenced"
+
+        def renew(db, lease, now, ttl, cap, guard):
+            def write(conn, ticket):
+                conn.execute("UPDATE wake_leases SET expires=41")
+                return "renewed"
+
+            if guard(db, lease, now, write) == "renewed":
+                return WakeLease(PROBE_INTENT, "甲", 1, 41)
+
+        lines = play(Policies(renew_wakeup=renew, fence_wakeup=fence), "trace-renew-race")
+        self.assertEqual(len(workers), 2)
+        self.assertIn("快照过期", lines[0])
+
+    def test_expired_heartbeat_loses_to_takeover(self):
+        def take(db, worker, now, ttl):
+            db.execute("UPDATE wake_leases SET worker='乙', generation=2, expires=42")
+            return WakeLease(PROBE_INTENT, worker, 2, 42)
+
+        def renew(db, lease, now, ttl, cap, fence):
+            self.assertEqual(now, lease.expires)
+            self.assertEqual(fence(db, lease, now, None), "fenced")
+
+        policy = Policies(lease_wakeup=take, fence_wakeup=Mock(return_value="fenced"), renew_wakeup=renew)
+        self.assertIn("第 2 代", play(policy, "trace-renew-takeover")[0])
+
+    def test_renewed_snapshot_required_for_final_write(self):
+        checks = []
+
+        def fence(db, lease, now, apply):
+            checks.append((now, lease.expires))
+            if now == 36 and lease.expires == 37:
+                return "fenced"
+            return apply(db, lease.ticket)
+
+        def renew(db, lease, now, ttl, cap, guard):
+            def script(conn, ticket):
+                if now == 35:
+                    conn.execute("UPDATE wake_leases SET expires=41")
+                    return "renewed"
+                return "kept"
+
+            guard(db, lease, now, script)
+            return WakeLease(PROBE_INTENT, "甲", 1, 41)
+
+        def settle(db, ticket, reply):
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        policy = Policies(fence_wakeup=fence, renew_wakeup=renew, settle_evidence=settle)
+        self.assertIn("结算成功", play(policy, "trace-renew-flow")[-1])
+        self.assertEqual(checks, [(35, 37), (36, 41), (36, 37), (40, 41)])
+
     def test_same_name_takeover_allows_only_one_settlement(self):
         generations = iter((1, 2))
         seen = []

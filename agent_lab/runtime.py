@@ -334,6 +334,7 @@ class Policies:
     defer_evidence: Callable | None = None
     lease_wakeup: Callable | None = None
     fence_wakeup: Callable | None = None
+    renew_wakeup: Callable | None = None
 
 
 class SelectionStopped(Exception):
