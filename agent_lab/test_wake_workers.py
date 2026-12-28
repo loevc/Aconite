@@ -12,6 +12,59 @@ from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_scope_demo_compares_real_future_states(self):
+        lines = play(Policies(), "trace-scope-demo")
+        self.assertIn("True", lines[0])
+        self.assertIn("False", lines[1])
+
+    def test_scope_cancel_race_after_lost_heartbeat(self):
+        def watch(lease, start, period, wait, renew, commit):
+            self.assertIsNone(wait(35))
+            self.assertIsNone(renew(lease, 35))
+            return "fenced"
+
+        def script(start, run):
+            handle = start()
+            self.assertEqual(run(handle.wait_until), "fenced")
+            self.assertFalse(handle.future.done())
+            handle.future.cancel()
+            handle.detach()
+            return "fenced"
+
+        policy = Policies(scope_query=script, watch_wakeup=watch)
+        self.assertEqual(play(policy, "trace-scope-queued")[-1], "退出 fenced")
+        self.assertIn("迟到回执未结算", play(policy, "trace-scope-running")[-1])
+
+    def test_scope_completed_at_expiry_requires_detach(self):
+        def watch(lease, start, period, wait, renew, commit):
+            self.assertEqual(wait(35).at, lease.expires)
+            return "expired"
+
+        def script(start, run):
+            handle = start()
+            result = run(handle.wait_until)
+            self.assertTrue(handle.future.done())
+            handle.detach()
+            return result
+
+        policy = Policies(scope_query=script, watch_wakeup=watch)
+        self.assertEqual(play(policy, "trace-scope-expired")[-1], "退出 expired")
+        leak = Policies(scope_query=lambda start, run: run(start().wait_until), watch_wakeup=watch)
+        with self.assertRaisesRegex(ValueError, "释放顺序"):
+            play(leak, "trace-scope-expired")
+
+    def test_scope_rejects_error_converted_to_status(self):
+        def watch(lease, start, period, wait, renew, commit):
+            wait(35)
+
+        def swallow(start, run):
+            with self.assertRaises(OSError):
+                run(start().wait_until)
+            return "断线"
+
+        with self.assertRaisesRegex(ValueError, "异常被吞掉"):
+            play(Policies(scope_query=swallow, watch_wakeup=watch), "trace-scope-error")
+
     def test_watch_script_uses_receipt_time_and_latest_lease(self):
         def renew(db, lease, now, ttl, cap, guard):
             def write(conn, ticket):

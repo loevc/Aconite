@@ -1,7 +1,8 @@
 """模拟多个后台执行者领取已经到期的续查任务。"""
 
 import sqlite3
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import astuple, dataclass, replace
 from threading import Barrier
@@ -319,7 +320,104 @@ def watch_scene(policy, case):
         return (*trace, f"本轮结束 {result}")
 
 
+@dataclass(frozen=True)
+class QueryHandle:
+    future: Future[CallResult]
+    wait_until: Callable[[int], Arrival | None]
+    detach: Callable[[], None]
+
+
+CASES["trace-scope-demo"] = ()
+SCOPE_CASES = {
+    "trace-scope-queued": ("fenced", ["open", "wait", "renew", "cancel", "detach"]),
+    "trace-scope-running": ("fenced", ["open", "wait", "renew", "cancel", "detach"]),
+    "trace-scope-expired": ("expired", ["open", "wait", "detach"]),
+    "trace-scope-error": ("断线", ["open", "wait", "cancel", "detach"]),
+    "trace-scope-flow": ("settled", ["open", "wait", "commit", "detach"]),
+}
+CASES.update({name: (315, 316) for name in SCOPE_CASES})
+
+
+def scope_scene(policy, case):
+    if case == "trace-scope-demo":
+        queued, running = Future(), Future()
+        running.set_running_or_notify_cancel()
+        lines = (f"排队中 cancel() → {queued.cancel()}", f"执行中 cancel() → {running.cancel()}")
+        running.set_result(PROBE_RESULT)
+        return (*lines, "执行中的查询仍返回了回执。哪个本地资源必须在退出等待时释放？")
+    if policy.scope_query is None or policy.watch_wakeup is None:
+        raise ValueError("需要 LAB-315 和 LAB-316")
+    expected, events = SCOPE_CASES[case]
+    trace = []
+    failure = OSError("断线")
+    lease = WakeLease(PROBE_INTENT, "甲", 1, 35 if case == "trace-scope-expired" else 37)
+
+    class Probe(Future):
+        def cancel(self):
+            trace.append("cancel")
+            return super().cancel()
+
+        def result(self, timeout=None):
+            if not self.done():
+                raise ValueError("不能阻塞等待迟到回执")
+            return super().result(timeout)
+
+    future = Probe()
+    if case != "trace-scope-queued":
+        future.set_running_or_notify_cancel()
+
+    def wait(boundary):
+        trace.append("wait")
+        if boundary != 35 or trace != ["open", "wait"]:
+            raise ValueError("只允许在订阅期间等待第一个窗口")
+        if case == "trace-scope-error":
+            raise failure
+        if case in ("trace-scope-expired", "trace-scope-flow"):
+            future.set_result(PROBE_RESULT)
+            return Arrival(35, PROBE_RESULT)
+        return None
+
+    def start():
+        trace.append("open")
+        return QueryHandle(future, wait, lambda: trace.append("detach"))
+
+    def renew(snapshot, now):
+        trace.append("renew")
+        if snapshot != lease or now != 35:
+            raise ValueError("心跳参数错误")
+        return None
+
+    def commit(snapshot, now, reply):
+        trace.append("commit")
+        if (snapshot, now, reply) != (lease, 35, PROBE_RESULT):
+            raise ValueError("结算参数错误")
+        return "settled"
+
+    def watch(wait_until):
+        return policy.watch_wakeup(lease, 32, 3, wait_until, renew, commit)
+
+    try:
+        outcome = policy.scope_query(start, watch)
+    except OSError as exc:
+        if exc is not failure:
+            raise
+        outcome = str(exc)
+    else:
+        if case == "trace-scope-error":
+            raise ValueError("断线异常被吞掉")
+    if outcome != expected or trace != events or future.cancelled() != (case == "trace-scope-queued"):
+        raise ValueError(f"检查退出结果和订阅释放顺序 {trace}")
+    if future.running():
+        future.set_result(PROBE_RESULT)
+        if trace != events:
+            raise ValueError("迟到回执触发了额外操作")
+        return (" → ".join(trace), f"退出 {outcome}，取消失败，迟到回执未结算")
+    return (" → ".join(trace), f"退出 {outcome}")
+
+
 def play(policy, case):
+    if case.startswith("trace-scope-"):
+        return scope_scene(policy, case)
     if case.startswith("trace-watch-"):
         return watch_scene(policy, case)
     if case.startswith("trace-renew-"):

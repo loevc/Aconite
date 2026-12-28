@@ -336,6 +336,7 @@ class Policies:
     fence_wakeup: Callable | None = None
     renew_wakeup: Callable | None = None
     watch_wakeup: Callable | None = None
+    scope_query: Callable | None = None
 
 
 class SelectionStopped(Exception):

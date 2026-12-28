@@ -340,6 +340,7 @@
 | 313 | [拦截过期执行者的写入](lab313_fence_wakeup.py) | 同一事务内复核登记、续查时间与租约代次 |
 | 314 | [长查询的限时续租](lab314_renew_wakeup.py) | 复核心跳快照，处理并发续租、到期接管与持有上限 |
 | 315 | [长查询等待与心跳](lab315_watch_wakeup.py) | 只发一次查询，处理回执、心跳和到期同时发生的情况 |
+| 316 | [查询取消与订阅释放](lab316_scope_query.py) | 区分等待退出与任务完成，取消失败或断线时仍释放订阅 |
 
 ## 故障演练
 
@@ -1646,6 +1647,12 @@
 | trace-watch-long | 309、313–315 | 连续两次心跳后收到回执 |
 | trace-watch-expired | 309、313–315 | 到期、心跳和回执同刻发生 |
 | trace-watch-lost | 309、313–315 | 等待期间续查被推迟，心跳遭拒 |
+| trace-scope-demo | 无 | 比较排队中与执行中的 Future 能否取消 |
+| trace-scope-queued | 315–316 | 续租遭拒，取消排队中的补查 |
+| trace-scope-running | 315–316 | 取消失败后不再消费迟到回执 |
+| trace-scope-expired | 315–316 | 到期时已收到回执，只释放订阅 |
+| trace-scope-error | 315–316 | 断线后释放资源，保留原始异常 |
+| trace-scope-flow | 315–316 | 正常结算后释放订阅 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1998,6 +2005,11 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 分别标出工具完成、回执到达和租约到期。像写 Go 的 select 一样思考多个事件同时就绪时
 谁有权写入。补完 `python -m agent_lab 315` 对应的函数后，对比 `trace-watch-long`
 和 `trace-watch-expired`，解释为什么晚一刻收到同一份回执会改变结果。
+
+运行 `python -m agent_lab practice trace-scope-demo`，观察两次取消的返回值。
+单练 `python -m agent_lab 316` 时，把订阅看作由当前函数持有的资源。
+再比较 `trace-scope-queued` 和 `trace-scope-running`。两者都失去了租约，
+但只有一个查询能被取消。这里手动推进标准库 Future 的状态，未启动线程或网络请求。
 
 ### 用户说“只改这一次”
 
