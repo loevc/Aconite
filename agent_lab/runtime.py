@@ -314,6 +314,7 @@ class Policies:
     restore_menu: Callable | None = None
     append_menu: Callable | None = None
     retry_menu: Callable | None = None
+    enqueue_read: Callable | None = None
 
 
 class SelectionStopped(Exception):

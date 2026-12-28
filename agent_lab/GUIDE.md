@@ -82,6 +82,7 @@
 | 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
 | 诊断报告本地化 | 270–282 | 遇到译文缺失或消息长度限制时，怎样保留结论边界和引用？ |
 | 分页收件箱 | 283–293 | 并发补发时怎样避免覆盖，跨轮阅读与重启后怎样保持状态一致？ |
+| 续读发件箱 | 294 | 选择成功后进程退出，怎样让 Agent 找回原来的书签？ |
 
 ## 从一次查询到多工单运行
 
@@ -168,6 +169,7 @@
 | [291](lab291_restore_menu.py) | inbox-restore-demo、inbox-restore-done、inbox-restore-rollback、inbox-restore-flow | 按提交记录恢复预算，确认历史回复不会重新解析 |
 | [292](lab292_append_menu.py) | inbox-append-demo、inbox-append-repeat、inbox-append-race、inbox-append-flow | 分辨旧版本和消息重放，核对重启后只有一个终态 |
 | [293](lab293_retry_menu.py) | inbox-retry-demo、inbox-retry-limit、inbox-retry-cancel、inbox-retry-flow | 区分作答机会和重试额度，跟踪哪次提议可以执行 |
+| [294](lab294_enqueue_read.py) | outbox-demo、outbox-abort、outbox-restart、outbox-replay | 画出事务边界，对比待办写入失败和提交后重启 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
