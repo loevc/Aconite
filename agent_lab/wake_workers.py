@@ -994,7 +994,14 @@ def promotion_scene(policy, case):
         return ("暂存变化，保留现场" if changed else "清理失败，结算与凭据均已回滚",)
 
 
+CASES.update({"trace-stage-demo": (), "trace-stage-repeat": (324,), "trace-stage-conflict": (324,),
+              "trace-stage-flow": (309, 313, 321, 322, 323, 324)})
+
+
 def play(policy, case):
+    if case.startswith("trace-stage-"):
+        from .reply_staging import staging_scene
+        return staging_scene(policy, case)
     if case.startswith("trace-promote-"):
         return promotion_scene(policy, case)
     if case.startswith("trace-restart-"):

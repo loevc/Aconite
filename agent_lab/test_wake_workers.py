@@ -14,6 +14,65 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_staging_races_preserve_first_writer(self):
+        for scenario, second, expected in (("repeat", "duplicate", "仅写入一次"),
+                                            ("conflict", "conflict", "转复核")):
+            script = iter(["staged", second, "review"])
+            workers = set()
+
+            def stage(db, ticket, reply):
+                status = next(script)
+                if status != "review":
+                    workers.add(get_ident())
+                values = (*astuple(PROBE_INTENT), 26, reply.kind)
+                if status == "staged":
+                    db.execute("INSERT INTO staged_replies VALUES (?,?,?,?,?,?,?,?)", values)
+                if status == "conflict":
+                    db.execute("INSERT INTO reply_conflicts VALUES (?,?,?,?,?,?,?,?)", values)
+                return status
+
+            self.assertIn(expected, play(Policies(stage_reply=stage), "trace-stage-" + scenario)[0])
+            self.assertEqual(len(workers), 2)
+
+    def test_conflict_blocks_only_matching_settlement_after_reopen(self):
+        from .reply_staging import create_conflicts
+
+        with inbox() as path:
+            with closing(sqlite3.connect(path)) as db, db:
+                create_journal(db)
+                create_conflicts(db)
+                db.execute("INSERT INTO reply_conflicts VALUES (?,?,?,?,?,?,?,?)",
+                           (*astuple(PROBE_INTENT), 26, "drop"))
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("INSERT INTO settlements VALUES ('other',2,'probe-log',1,26,'ok','pass')")
+                with self.assertRaisesRegex(sqlite3.IntegrityError, "unresolved reply conflict"):
+                    db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+                self.assertEqual(db.execute("SELECT run_id FROM settlements").fetchall(), [("other",)])
+
+    def test_staged_flow_checks_lease_twice(self):
+        ticks = []
+
+        def fence(db, lease, now, apply):
+            ticks.append(now)
+            return apply(db, lease.ticket)
+
+        def stage(db, ticket, reply):
+            db.execute("INSERT INTO staged_replies VALUES (?,?,?,?,?,?,?,?)", (*astuple(ticket), 26, "pass"))
+            return "staged"
+
+        def promote(db, ticket, reply, settle):
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,26,'ok','pass')")
+            db.execute("INSERT INTO receipts SELECT * FROM staged_replies")
+            db.execute("DELETE FROM staged_replies")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        policy = Policies(stage_reply=stage, fence_wakeup=fence, promote_staged=promote,
+                          recover_reply=Mock(return_value=("retry", PROBE_RESULT)),
+                          settle_evidence=Mock(), reconcile_commit=Mock())
+        self.assertIn("结算一次", play(policy, "trace-stage-flow")[0])
+        self.assertEqual(ticks, [35, 36])
+
     def test_promotion_serializes_recovery_and_rolls_back_cleanup_fault(self):
         readers, writes = set(), []
 

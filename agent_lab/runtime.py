@@ -344,6 +344,7 @@ class Policies:
     reconcile_commit: Callable | None = None
     recover_reply: Callable | None = None
     promote_staged: Callable | None = None
+    stage_reply: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -348,6 +348,7 @@
 | 321 | [提交确认丢失](lab321_reconcile_commit.py) | 重连后核对调用凭据、结算与登记，决定是否重试 |
 | 322 | [进程退出后的回执重建](lab322_recover_reply.py) | 从暂存或最终凭据重建回执，区分补查、重试和复核 |
 | 323 | [恢复后的原子结算](lab323_promote_staged.py) | 写锁内重查暂存，保证结算、凭据与清理一起提交 |
+| 324 | [首次暂存与冲突隔离](lab324_stage_reply.py) | 去重相同投递，保存矛盾证据，阻止未经复核的结算 |
 
 ## 故障演练
 
@@ -1688,6 +1689,10 @@
 | trace-promote-changed | 323 | 原暂存已被修改，保留现场 |
 | trace-promote-rollback | 309、323 | 凭据写入后清理失败，检查事务回滚 |
 | trace-promote-race | 309、313、321–323 | 两个独立连接先读取同一暂存，再争夺写锁 |
+| trace-stage-demo | 无 | 同一调用收到两份相同回执和一份矛盾回执 |
+| trace-stage-repeat | 324 | 双线程投递同一回执，验证仅写入一次 |
+| trace-stage-conflict | 324 | 两份不同结果竞争，重连后重放原回执 |
+| trace-stage-flow | 309、313、321–324 | 暂存、重连、恢复、重新核对租约并完成结算 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2083,6 +2088,12 @@ receipts 表从本题开始使用，不会替旧记录补造凭据。这里假�
 `python -m agent_lab practice trace-promote-race`。两个线程都在只读事务结束后抵达
 同一屏障，随后用独立连接竞争 SQLite 写锁。对比 `trace-promote-rollback`，检查
 最后一步失败时下一次恢复仍能拿到哪些证据。
+
+运行 `python -m agent_lab practice trace-stage-demo`，列出三次投递各自允许的写入。
+用 `python -m agent_lab 324` 单练，再对比 `trace-stage-repeat` 和 `trace-stage-conflict`。
+两个线程的先后顺序不固定，先写入的暂存必须保留。冲突表只保存首份矛盾证据，
+SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内。最后跑
+`python -m agent_lab practice trace-stage-flow`，串起从接收回执到恢复结算的流程。
 
 ### 用户说“只改这一次”
 

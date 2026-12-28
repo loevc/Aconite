@@ -85,7 +85,7 @@
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
-| 补查恢复 | 307–323 | 怎样协调续租、限制并发、重建回执并避免并发恢复时重复结算？ |
+| 补查恢复 | 307–324 | 怎样协调续租、限制并发、重建回执并隔离矛盾的工具结果？ |
 
 ## 从一次查询到多工单运行
 
@@ -202,6 +202,7 @@
 | [321](lab321_reconcile_commit.py) | trace-ack-demo、trace-ack-legacy、trace-ack-lost、trace-ack-retry | 根据只读快照判断确认、重试或人工复核 |
 | [322](lab322_recover_reply.py) | trace-restart-demo、trace-restart-missing、trace-restart-staged、trace-restart-saved | 对比两个提交点，在丢失内存状态后重建回执 |
 | [323](lab323_promote_staged.py) | trace-promote-demo、trace-promote-changed、trace-promote-rollback、trace-promote-race | 写入前重查暂存，处理并发恢复与清理失败 |
+| [324](lab324_stage_reply.py) | trace-stage-demo、trace-stage-repeat、trace-stage-conflict、trace-stage-flow | 暂存首份回执，区分重复投递与结果冲突 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
