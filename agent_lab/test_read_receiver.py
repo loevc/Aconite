@@ -11,6 +11,58 @@ from .runtime import Policies
 
 
 class ReceiverTransactionTests(unittest.TestCase):
+    def test_open_demo_uses_distinct_snapshots(self):
+        lines = play(Policies(), "receive-open-demo")
+        self.assertIn("原事务看到 1，新事务看到 0", lines[0])
+
+    def test_open_scenarios_observe_read_only_snapshots(self):
+        def seed(db, ticket, body, now):
+            db.execute("INSERT INTO received VALUES (?,?,?,?,?,?,?,?)", (*target(ticket), body))
+            return "accepted"
+
+        cases = {
+            "owner": [(3, 4), (3, 4)],
+            "expire": [(3, 4), (3, 4)],
+            "retarget": [(3, 4), (3, 5)],
+            "snapshot": [(3, 4), (3, 4), None],
+            "flow": [(3, 4), None, (4, 4)],
+        }
+        for name, expected in cases.items():
+            with self.subTest(case=name):
+                observed = []
+                results = iter({"snapshot": ["磁盘结论", "磁盘结论", None],
+                                "flow": ["磁盘结论", None, "磁盘结论"]}.get(name, ["磁盘结论", None]))
+
+                def inspect(db, recipient, key, now):
+                    self.assertTrue(db.in_transaction)
+                    observed.append(db.execute("SELECT epoch, revision FROM grants").fetchone())
+                    self.assertEqual(key, SENT.key)
+                    if name == "owner" and len(observed) == 2:
+                        self.assertNotEqual(recipient, SENT.recipient)
+                    if name == "expire" and len(observed) == 2:
+                        self.assertEqual(now, SENT.expires)
+                    return next(results)
+
+                lines = play(Policies(open_read=inspect, accept_read=seed), "receive-open-" + name)
+                self.assertEqual(observed, expected)
+                self.assertNotIn("磁盘结论", "".join(lines))
+
+    def test_open_rejects_write_extra_query_and_leaked_body(self):
+        def write(db, *args):
+            db.execute("DELETE FROM received")
+
+        def twice(db, *args):
+            db.execute("SELECT 1")
+            db.execute("SELECT 2")
+
+        def leak(db, *args):
+            db.execute("SELECT 1")
+            return "磁盘结论"
+
+        for hook, error in ((write, sqlite3.OperationalError), (twice, ValueError), (leak, ValueError)):
+            with self.assertRaises(error):
+                play(Policies(open_read=hook), "receive-open-owner")
+
     def test_concurrent_connections_see_one_committed_receipt(self):
         workers = set()
 

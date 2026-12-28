@@ -318,6 +318,7 @@ class Policies:
     deliver_read: Callable | None = None
     guard_read: Callable | None = None
     accept_read: Callable | None = None
+    open_read: Callable | None = None
 
 
 class SelectionStopped(Exception):
