@@ -313,6 +313,7 @@
 | 286 | [判断“继续”指哪份报告](lab286_choose_bookmark.py) | 对话焦点、显式指代与已读完状态 |
 | 287 | [区分同名续读选项](lab287_menu_fields.py) | 字段组合、展示成本与最少披露 |
 | 288 | [解析重排前的菜单选择](lab288_resolve_menu_pick.py) | 选项快照、权限复核与阅读位置变化 |
+| 289 | [解析中文续读回复](lab289_parse_menu_reply.py) | 整句匹配、明确改口与歧义澄清 |
 
 ## 故障演练
 
@@ -1458,6 +1459,14 @@
 | inbox-pick-stale | 288 | 收到其他菜单的回复 |
 | inbox-pick-range | 288 | 新增候选不能扩展旧菜单的有效编号 |
 | inbox-pick-flow | 285、287、288 | 从生成选项到按原编号读取正文 |
+| inbox-text-demo | 无 | 对比改口、并列与否定 |
+| inbox-text-number | 289 | 全角数字与首尾空白 |
+| inbox-text-change | 289 | 同一句话中明确改选 |
+| inbox-text-either | 289 | 两个候选未确定 |
+| inbox-text-negate | 289 | 否定句中含有合法编号 |
+| inbox-text-cancel | 289 | 用户取消本次续读 |
+| inbox-text-range | 288–289 | 语法有效但原菜单没有第三项 |
+| inbox-text-flow | 285、288、289 | 中文改口后按原菜单读取第二项 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1550,6 +1559,10 @@
 把原菜单和当前可读清单并排写下，比较 `inbox-pick-reorder` 与 `inbox-pick-changed`。
 联调 `inbox-pick-flow` 时，订单服务的磁盘报告从第二项变成第一项，用户仍在回答原菜单。
 本题用结构化序号和模拟权限清单，假设本次读取期间权限不再变化。
+
+运行 `python -m agent_lab practice inbox-text-demo`，再用 `python -m agent_lab 289` 单练。
+本题只接受题卡列出的表达，其他说法需要追问。联调 `inbox-text-range` 和 `inbox-text-flow`
+时，运行时提供原菜单编号，解析器只处理回复文本。比较识别出编号、选项仍然有效和实际读取这三个步骤。
 
 ### 用户说“只改这一次”
 

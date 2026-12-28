@@ -10,6 +10,35 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_text_correction_passes_only_selected_index_to_snapshot(self):
+        parse = Mock(return_value=2)
+        pick = Mock(return_value=DISK.bookmark)
+        read = Mock(return_value=Reading(4, 2, "磁盘结论", None))
+        policy = Policies(parse_menu_reply=parse, resolve_menu_pick=pick, read_report=read)
+        self.assertIn("磁盘结论", play(policy, "inbox-text-flow")[0])
+        parse.assert_called_once_with("选1，改选第２个")
+        self.assertEqual(pick.call_args.args[1:3], ("m4", 2))
+        read.assert_called_once()
+
+    def test_text_intents_and_invalid_outputs_never_trigger_reading(self):
+        policy = Policies(resolve_menu_pick=Mock(), read_report=Mock())
+        for intent in ("cancel", "clarify"):
+            policy.parse_menu_reply = Mock(return_value=intent)
+            play(policy, "inbox-text-flow")
+        for invalid in (True, 0, 10, "2", None):
+            policy.parse_menu_reply = Mock(return_value=invalid)
+            with self.assertRaises(ValueError):
+                play(policy, "inbox-text-flow")
+        policy.resolve_menu_pick.assert_not_called()
+        policy.read_report.assert_not_called()
+
+    def test_valid_syntax_may_exceed_shown_menu(self):
+        pick = Mock(return_value="invalid")
+        policy = Policies(parse_menu_reply=Mock(return_value=3), resolve_menu_pick=pick, read_report=Mock())
+        self.assertIn("重新选择", play(policy, "inbox-text-range")[0])
+        self.assertEqual(pick.call_args.args[2], 3)
+        policy.read_report.assert_not_called()
+
     def test_menu_pick_keeps_original_display_order(self):
         pick = Mock(return_value=DISK.bookmark)
         read = Mock(return_value=Reading(4, 2, "磁盘结论", None))

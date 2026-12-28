@@ -349,9 +349,13 @@ def pick_scene(policy, case, shown=(NETWORK.bookmark, DISK.bookmark)):
     if case == "inbox-pick-demo":
         return ("刚才的选项是 1. 库存服务，2. 订单服务。现在候选排序反了，用户回复“第 2 个”。",
                 "应当读哪份报告？如果订单报告的访问权限已撤销呢？")
+    reply_id, index, current = PICKS[case]
+    return resolve_pick(policy, shown, reply_id, index, current, case == "inbox-pick-flow")
+
+
+def resolve_pick(policy, shown, reply_id, index, current, read):
     if policy.resolve_menu_pick is None:
         raise ValueError("需要 LAB-288")
-    reply_id, index, current = PICKS[case]
     menu = ReadingMenu("m4", shown)
     choice = policy.resolve_menu_pick(menu, reply_id, index, current)
     notices = {"ignore": "回复对应其他菜单，未读取报告。", "invalid": "请按原菜单编号重新选择。",
@@ -361,12 +365,48 @@ def pick_scene(policy, case, shown=(NETWORK.bookmark, DISK.bookmark)):
     if (not isinstance(choice, Bookmark) or reply_id != menu.menu_id or not 1 <= index <= len(shown)
             or choice != shown[index - 1] or choice not in current):
         raise ValueError("选择与原菜单或当前可读书签不一致")
-    if case == "inbox-pick-flow":
+    if read:
         return read_choice(policy, choice)
     return (f"已选原菜单第 {index} 项，续读第 {choice.next_page} 页。",)
 
 
+MENU_REPLIES = {
+    "inbox-text-number": " 第２个 ",
+    "inbox-text-change": "选第一项，改选第二项",
+    "inbox-text-either": "第一项或第二项",
+    "inbox-text-negate": "不要选第二项",
+    "inbox-text-cancel": "取消",
+    "inbox-text-range": "选第三项",
+    "inbox-text-flow": "选1，改选第２个",
+}
+CASES.update({name: (289,) for name in MENU_REPLIES})
+CASES.update({"inbox-text-demo": (), "inbox-text-range": (288, 289), "inbox-text-flow": (285, 288, 289)})
+
+
+def text_scene(policy, case):
+    if case == "inbox-text-demo":
+        return ("菜单有两项。甲说“选1，改选第２个”，乙说“第一项或第二项”，丙说“不要选第二项”。",
+                "三句话都提到第二项。哪些回复足以确定用户的选择？")
+    if policy.parse_menu_reply is None:
+        raise ValueError("需要 LAB-289")
+    text = MENU_REPLIES[case]
+    result = policy.parse_menu_reply(text)
+    if result == "cancel":
+        return ("已取消本次续读。",)
+    if result == "clarify":
+        return ("请明确选择一项，或回复“取消”。",)
+    if type(result) is not int or not 1 <= result <= 9:
+        raise ValueError("菜单回复必须是单个有效编号或已知意图")
+    if case in ("inbox-text-range", "inbox-text-flow"):
+        reply_id, _, current = PICKS["inbox-pick-reorder"]
+        return resolve_pick(policy, (NETWORK.bookmark, DISK.bookmark), reply_id, result, current,
+                            case == "inbox-text-flow")
+    return (f"识别到编号 {result}，等待原菜单核验。",)
+
+
 def play(policy, case):
+    if case.startswith("inbox-text-"):
+        return text_scene(policy, case)
     if case == "inbox-pick-flow":
         return menu_scene(policy, case)
     if case.startswith("inbox-pick-"):
