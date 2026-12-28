@@ -316,6 +316,7 @@
 | 289 | [解析中文续读回复](lab289_parse_menu_reply.py) | 整句匹配、明确改口与歧义澄清 |
 | 290 | [控制多轮菜单追问](lab290_advance_menu.py) | 消息去重、作答预算与终态 |
 | 291 | [从已提交日志恢复菜单](lab291_restore_menu.py) | 事件回放、事务可见性与状态校验 |
+| 292 | [并发追加菜单回复](lab292_append_menu.py) | 预期版本、幂等重放与终态保护 |
 
 ## 故障演练
 
@@ -1480,6 +1481,12 @@
 | inbox-restore-done | 291 | 恢复已选定的终态 |
 | inbox-restore-rollback | 291 | 第二次作答回滚，重新打开数据库 |
 | inbox-restore-flow | 289–291 | 恢复后先重投旧回复，再使用最后一次机会 |
+| inbox-append-demo | 无 | 两条消息争用最后一次机会 |
+| inbox-append-race | 292 | 两个连接基于相同日志长度追加 |
+| inbox-append-repeat | 292 | 成功提交后重投相同消息 |
+| inbox-append-conflict | 292 | 同一消息编号改成取消 |
+| inbox-append-stale | 292 | 根据过时的日志长度尝试追加 |
+| inbox-append-flow | 291–292 | 竞争结束后重新打开数据库，核对胜出的终态 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1586,6 +1593,11 @@
 比较 `inbox-restore-done` 和 `inbox-restore-rollback` 的可见日志。场景关闭写连接再打开
 只读连接模拟重启，日志来自临时 SQLite 样本。联调 `inbox-restore-flow` 时，恢复后的新动作
 只在内存中执行，观察哪条消息真正调用了解析器。
+
+运行 `python -m agent_lab practice inbox-append-demo`，再用 `python -m agent_lab 292` 单练。
+比较 `inbox-append-repeat` 与 `inbox-append-stale`，区分已提交消息重放和基于旧状态的新决策。
+联调 `inbox-append-flow` 时，两个线程各自打开 SQLite 写事务，先提交者胜出。
+练习假设状态已由上游校验，提交顺序不代表用户发言顺序，也不赋予取消请求更高优先级。
 
 ### 用户说“只改这一次”
 

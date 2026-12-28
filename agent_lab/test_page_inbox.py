@@ -10,6 +10,38 @@ from .runtime import Policies
 
 
 class PageInboxTests(unittest.TestCase):
+    def test_menu_writers_use_distinct_transactions_and_restore_winner(self):
+        from .page_inbox import MenuReply, MenuState, VAGUE
+
+        workers = []
+
+        def scripted(db, reply, expected, status):
+            self.assertTrue(db.in_transaction)
+            workers.append(get_ident())
+            if len(workers) == 2:
+                self.assertEqual(db.execute("SELECT count(*) FROM menu_log WHERE menu_id='m4'").fetchone(), (2,))
+                return "stale"
+            db.execute("INSERT INTO menu_log VALUES ('m4', 2, ?, ?, ?)", (reply.message_id, reply.text, status))
+            return "appended"
+
+        def restore(db, menu_id, budget):
+            mid, text, status = db.execute("SELECT message_id, text, status FROM menu_log WHERE menu_id=? AND seq=2",
+                                           (menu_id,)).fetchone()
+            return MenuState(0, (VAGUE, MenuReply(menu_id, mid, text)), status)
+
+        lines = play(Policies(append_menu=scripted, restore_menu=restore), "inbox-append-flow")
+        self.assertEqual(len(set(workers)), 2)
+        self.assertIn("剩余 0 次", lines[1])
+        self.assertEqual(lines[-1], "本菜单已提交 2 条")
+
+    def test_menu_append_rejects_unreported_write(self):
+        def invalid(db, *args):
+            db.execute("UPDATE menu_log SET text='改写'")
+            return "stale"
+
+        with self.assertRaisesRegex(ValueError, "日志变更"):
+            play(Policies(append_menu=invalid), "inbox-append-stale")
+
     def test_restore_sees_only_committed_messages(self):
         from .page_inbox import MenuState, PICK_TWO, VAGUE
 

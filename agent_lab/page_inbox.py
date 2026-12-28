@@ -549,7 +549,80 @@ def restore_scene(policy, case):
         return tuple(trace)
 
 
+CASES.update({"inbox-append-demo": (), "inbox-append-race": (292,), "inbox-append-repeat": (292,),
+              "inbox-append-conflict": (292,), "inbox-append-stale": (292,), "inbox-append-flow": (291, 292)})
+
+
+def append_once(path, append, reply, status, expected=1, start=None):
+    with closing(sqlite3.connect(path)) as db:
+        if start is not None:
+            start.wait(timeout=5)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            query = "SELECT * FROM menu_log ORDER BY menu_id, seq"
+            before = tuple(db.execute(query))
+            outcome = append(db, reply, expected, status)
+            if not db.in_transaction:
+                raise ValueError("菜单事务由调用方结束")
+            if outcome == "appended":
+                row = (reply.menu_id, expected + 1, reply.message_id, reply.text, status)
+                before = tuple(sorted((*before, row)))
+            elif outcome not in ("replay", "conflict", "stale", "closed"):
+                raise ValueError("未知日志写入结果")
+            if tuple(db.execute(query)) != before:
+                raise ValueError("日志变更与返回结果不一致")
+        return outcome
+
+
+def race_menu(path, append):
+    start = Barrier(2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(append_once, path, append, reply, status, 1, start)
+                for reply, status in ((PICK_TWO, "selected"), (MenuReply("m4", "c", "取消"), "cancelled"))]
+        return tuple(job.result() for job in jobs)
+
+
+def append_scene(policy, case):
+    if case == "inbox-append-demo":
+        return ("两位执行者都读到只剩一次机会。A 收到选择，B 收到取消，二者都基于第 1 条日志。",
+                "如果先提交的执行者丢了确认，重试时如何区分已写入和被另一条消息抢先？")
+    append = policy.append_menu
+    if append is None:
+        raise ValueError("需要 LAB-292")
+    with inbox() as path:
+        seed_menu_log(path, "inbox-restore-open")
+        if case in ("inbox-append-race", "inbox-append-flow"):
+            a, b = race_menu(path, append)
+            if sorted((a, b)) != ["appended", "stale"]:
+                raise ValueError("相同前缀只允许一条新回复成功提交")
+            trace = [f"选择 {a}，取消 {b}"]
+            if case == "inbox-append-flow":
+                if policy.restore_menu is None:
+                    raise ValueError("需要 LAB-291")
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("PRAGMA query_only=ON")
+                    db.execute("BEGIN")
+                    state = policy.restore_menu(db, "m4", 2)
+                winner = PICK_TWO if a == "appended" else MenuReply("m4", "c", "取消")
+                terminal = "selected" if a == "appended" else "cancelled"
+                if state != MenuState(0, (VAGUE, winner), terminal):
+                    raise ValueError("重启后的状态与胜出消息不一致")
+                trace.append(f"恢复 {state.status}，剩余 {state.remaining} 次")
+        elif case == "inbox-append-stale":
+            trace = [append_once(path, append, PICK_TWO, "selected", 0)]
+        else:
+            trace = [append_once(path, append, PICK_TWO, "selected")]
+            changed = case == "inbox-append-conflict"
+            reply = MenuReply("m4", "b", "取消") if changed else PICK_TWO
+            trace.append(append_once(path, append, reply, "cancelled" if changed else "selected"))
+        with closing(sqlite3.connect(path)) as db:
+            count = db.execute("SELECT count(*) FROM menu_log WHERE menu_id='m4'").fetchone()[0]
+        return (*trace, f"本菜单已提交 {count} 条")
+
+
 def play(policy, case):
+    if case.startswith("inbox-append-"):
+        return append_scene(policy, case)
     if case.startswith("inbox-restore-"):
         return restore_scene(policy, case)
     if case == "inbox-chat-flow":

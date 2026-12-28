@@ -312,6 +312,7 @@ class Policies:
     parse_menu_reply: Callable | None = None
     advance_menu: Callable | None = None
     restore_menu: Callable | None = None
+    append_menu: Callable | None = None
 
 
 class SelectionStopped(Exception):
