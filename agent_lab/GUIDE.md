@@ -85,7 +85,7 @@
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
-| 补查恢复 | 307–317 | 怎样恢复进度、协调续租、阻止失效写入并限制后台并发？ |
+| 补查恢复 | 307–318 | 怎样恢复进度、协调续租、限制后台并发并在拥堵后继续调度？ |
 
 ## 从一次查询到多工单运行
 
@@ -196,6 +196,7 @@
 | [315](lab315_watch_wakeup.py) | trace-watch-demo、trace-watch-flow、trace-watch-long、trace-watch-expired、trace-watch-lost | 安排等待窗口，判断回执、心跳和到期的优先级 |
 | [316](lab316_scope_query.py) | trace-scope-demo、trace-scope-queued、trace-scope-running、trace-scope-expired、trace-scope-error、trace-scope-flow | 用 Future 观察取消竞争，保证等待结束后释放订阅 |
 | [317](lab317_admit_query.py) | trace-admit-demo、trace-admit-race、trace-admit-queued、trace-admit-running | 区分订阅和后台查询的生命周期，控制实际并发量 |
+| [318](lab318_dispatch_queries.py) | trace-dispatch-demo、trace-dispatch-budget、trace-dispatch-resume、trace-dispatch-expire | 保留受阻队首，恢复时检查过期快照和每轮预算 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

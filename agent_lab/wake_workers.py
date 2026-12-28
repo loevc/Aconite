@@ -1,6 +1,7 @@
 """模拟多个后台执行者领取已经到期的续查任务。"""
 
 import sqlite3
+from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
@@ -504,7 +505,74 @@ def admission_scene(policy, case):
     return (*lines, "唯一的名额已可复用")
 
 
+CASES.update({"trace-dispatch-demo": (), "trace-dispatch-budget": (318,),
+              "trace-dispatch-resume": (317, 318), "trace-dispatch-expire": (317, 318)})
+
+
+def dispatch_scene(policy, case):
+    if case == "trace-dispatch-demo":
+        return ("第 32 刻，A 占用了唯一名额，B 和 C 仍在排队。B 在第 35 刻到期。",
+                "如果 A 在第 34 刻完成，下一条该启动谁？换成第 35 刻呢？")
+    dispatch = policy.dispatch_queries
+    if dispatch is None:
+        raise ValueError("需要 LAB-318")
+    a, b, c = (WakeLease(replace(PROBE_INTENT, token=t), "甲", 1, expiry)
+               for t, expiry in zip("ABC", (34, 35, 40)))
+    ready, active = deque([a, b, c]), {}
+    if case == "trace-dispatch-budget":
+        def forbidden(lease):
+            raise ValueError("本轮预算只够检查过期项")
+
+        status = dispatch(ready, active, 35, 2, forbidden)
+        if status != "yield" or list(ready) != [c] or active:
+            raise ValueError("过期项也应消耗检查预算")
+        return ("第 35 刻，检查两项后让出执行权，C 留在队首",)
+    if policy.admit_query is None:
+        raise ValueError("需要 LAB-317")
+    limit = BoundedSemaphore(1)
+    attempts, launched = [], {}
+
+    def admit(lease):
+        attempts.append(lease)
+        if len(attempts) > 4:
+            raise ValueError("名额不足时不能原地重试")
+
+        def launch():
+            handle = QueryHandle(Future(), lambda tick: None, lambda: None)
+            handle.future.set_running_or_notify_cancel()
+            launched[lease] = handle
+            return handle
+
+        return policy.admit_query(lambda: limit.acquire(blocking=False), limit.release, launch)
+
+    def verify(now, expected, remaining, calls, started):
+        status = dispatch(ready, active, now, 3, admit)
+        if (status != expected or list(ready) != remaining or attempts != calls
+                or list(launched) != started or active != launched
+                or any(active[key] is not launched[key] for key in started)):
+            raise ValueError(f"第 {now} 刻的队首、尝试顺序或已启动句柄不符")
+
+    verify(32, "busy", [b, c], [a, b], [a])
+    active[a].future.set_result(PROBE_RESULT)
+    lines = ["第 32 刻启动 A，B 遭拒后保留 B、C"]
+    if case == "trace-dispatch-expire":
+        verify(35, "empty", [], [a, b, c], [a, c])
+        lines.append("第 35 刻 B 已到期，直接启动 C")
+    else:
+        verify(34, "busy", [c], [a, b, b, c], [a, b])
+        lines.append("第 34 刻从 B 继续，C 等待下一轮")
+    for handle in active.values():
+        if handle.future.running():
+            handle.future.set_result(PROBE_RESULT)
+    if not limit.acquire(blocking=False):
+        raise ValueError("查询完成后名额未恢复")
+    limit.release()
+    return tuple(lines)
+
+
 def play(policy, case):
+    if case.startswith("trace-dispatch-"):
+        return dispatch_scene(policy, case)
     if case.startswith("trace-admit-"):
         return admission_scene(policy, case)
     if case.startswith("trace-scope-"):

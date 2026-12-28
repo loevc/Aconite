@@ -338,6 +338,7 @@ class Policies:
     watch_wakeup: Callable | None = None
     scope_query: Callable | None = None
     admit_query: Callable | None = None
+    dispatch_queries: Callable | None = None
 
 
 class SelectionStopped(Exception):

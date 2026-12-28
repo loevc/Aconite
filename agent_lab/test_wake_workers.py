@@ -12,6 +12,57 @@ from .wake_workers import WakeLease, create_leases, guarded_commit, leases, play
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_dispatch_budget_rejects_scanning_past_expired_prefix(self):
+        def overrun(ready, active, now, budget, admit):
+            self.assertEqual((now, budget), (35, 2))
+            admit(ready[2])
+
+        with self.assertRaisesRegex(ValueError, "过期项"):
+            play(Policies(dispatch_queries=overrun), "trace-dispatch-budget")
+
+    def test_dispatch_resumes_or_drops_expired_head(self):
+        def scripted_admission(reserve, release, launch):
+            if not reserve():
+                return None
+            handle = launch()
+
+            def completed(job):
+                self.assertEqual(job.result().ended, 26)
+                release()
+
+            handle.future.add_done_callback(completed)
+            return handle
+
+        def rounds(ready, active, now, budget, admit):
+            self.assertEqual(budget, 3)
+            if now == 35:
+                self.assertEqual(ready.popleft().ticket.token, "B")
+                key = ready.popleft()
+                active[key] = admit(key)
+                return "empty"
+            key = ready.popleft()
+            active[key] = admit(key)
+            self.assertIsNone(admit(ready[0]))
+            return "busy"
+
+        policy = Policies(admit_query=scripted_admission, dispatch_queries=rounds)
+        self.assertIn("从 B 继续", play(policy, "trace-dispatch-resume")[-1])
+        self.assertIn("B 已到期", play(policy, "trace-dispatch-expire")[-1])
+
+    def test_dispatch_refuses_lost_head(self):
+        def drop(ready, active, now, budget, admit):
+            key = ready.popleft()
+            active[key] = admit(key)
+            self.assertIsNone(admit(ready.popleft()))
+            return "busy"
+
+        def first_only(reserve, release, launch):
+            return launch() if reserve() else None
+
+        policy = Policies(admit_query=first_only, dispatch_queries=drop)
+        with self.assertRaisesRegex(ValueError, "队首"):
+            play(policy, "trace-dispatch-resume")
+
     def test_admit_demo_orders_detach_before_completion(self):
         lines = play(Policies(), "trace-admit-demo")
         self.assertIn("取消成功 False", lines[0])

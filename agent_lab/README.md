@@ -342,6 +342,7 @@
 | 315 | [长查询等待与心跳](lab315_watch_wakeup.py) | 只发一次查询，处理回执、心跳和到期同时发生的情况 |
 | 316 | [查询取消与订阅释放](lab316_scope_query.py) | 区分等待退出与任务完成，取消失败或断线时仍释放订阅 |
 | 317 | [后台查询并发上限](lab317_admit_query.py) | 非阻塞申请名额，在查询真正结束时归还 |
+| 318 | [补查队列与背压](lab318_dispatch_queries.py) | 名额不足时保留队首，恢复调度时重新检查租约 |
 
 ## 故障演练
 
@@ -1658,6 +1659,10 @@
 | trace-admit-race | 317 | 两个线程争抢一个名额，获准的查询异常结束 |
 | trace-admit-queued | 316–317 | 排队中的查询取消成功，名额立即可用 |
 | trace-admit-running | 316–317 | 取消失败时拒绝新请求，迟到回执到达后恢复容量 |
+| trace-dispatch-demo | 无 | 预测名额在两个不同时刻恢复时，哪条查询会启动 |
+| trace-dispatch-budget | 318 | 过期项也消耗检查预算，避免长队列占满一轮 |
+| trace-dispatch-resume | 317–318 | 名额恢复后从曾被拒绝的队首继续 |
+| trace-dispatch-expire | 317–318 | 等待期间队首到期，保留后续有效项 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2021,6 +2026,11 @@ LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶�
 `python -m agent_lab 317`，再运行 `python -m agent_lab practice trace-admit-race`。
 竞争场景使用两个真实线程和一个进程内信号量，查询结果由测试控制，不访问外部服务。
 联练时想一想，多个 Agent 进程各自持有一个信号量，能否限制整个集群的并发量？
+
+运行 `python -m agent_lab practice trace-dispatch-demo`，先在纸上画出每轮结束时的
+等待队列和已启动句柄表。用 `python -m agent_lab 318` 单练，再对照
+`trace-dispatch-resume` 和 `trace-dispatch-expire`。调度器只丢弃本地过期快照，
+持久化登记仍由租约与结算流程管理。这里的单线程队列不提供崩溃恢复。
 
 ### 用户说“只改这一次”
 
