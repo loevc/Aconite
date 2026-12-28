@@ -85,6 +85,7 @@
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
+| 补查恢复 | 307 | 怎样从已提交记录恢复证据、剩余工具和预算？ |
 
 ## 从一次查询到多工单运行
 
@@ -184,6 +185,7 @@
 | [304](lab304_retry_evidence.py) | trace-retry-demo、trace-retry-recover、trace-retry-withdraw、trace-retry-deadline | 按调用身份匹配回执，跟踪退避、余额和停止原因 |
 | [305](lab305_reserve_evidence.py) | trace-reserve-demo、trace-reserve-time、trace-reserve-retry、trace-reserve-flow | 分清预留与消费，结算首项后重新规划 |
 | [306](lab306_schedule_evidence.py) | trace-schedule-demo、trace-schedule-short、trace-schedule-switch、trace-schedule-flow | 用真实结算推进循环，核对目录缩小和停止原因 |
+| [307](lab307_replay_evidence.py) | trace-resume-demo、trace-resume-rollback、trace-resume-gap、trace-resume-flow | 区分工具结算与内部尝试，恢复后只调度剩余工具 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

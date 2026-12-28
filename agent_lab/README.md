@@ -331,6 +331,7 @@
 | 304 | [受预算和时间约束的重试](lab304_retry_evidence.py) | 区分无响应与撤回，按完整窗口退避并逐次计费 |
 | 305 | [为后续检查预留资源](lab305_reserve_evidence.py) | 给首项设置局部上限，按实际尝试结算全局余额与时刻 |
 | 306 | [补查调度循环](lab306_schedule_evidence.py) | 根据实际结算区分未启动、换工具、暂停复核和最终归因 |
+| 307 | [重启后回放补查日志](lab307_replay_evidence.py) | 按已提交的结算恢复费用、时刻、实际证据与工具目录 |
 
 ## 故障演练
 
@@ -1586,6 +1587,11 @@
 | trace-schedule-clash | 300、301、303–306 | 同一版本回执冲突，暂停并请求复核 |
 | trace-schedule-switch | 300、301、303–306 | 网关撤回后改查审计记录，再补查网关丢包日志 |
 | trace-schedule-flow | 300、301、303–306 | 首项内部重试，第二项耗尽余额后仍做最终归因 |
+| trace-resume-demo | 无 | 观察关闭连接后哪些结算仍然可见 |
+| trace-resume-rollback | 307 | 读取已提交的网关结算，忽略未提交的探针结算 |
+| trace-resume-review | 307 | 恢复冲突标记，暂停自动调度 |
+| trace-resume-gap | 307 | 序号从 2 开始，拒绝恢复 |
+| trace-resume-flow | 300、301、306、307 | 重启后仅补查独立探针，结合历史记录重新归因 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1848,6 +1854,17 @@ LAB-303 负责决定哪一条回执可用。运行时额外记录接收窗口内
 它仍可选，但旧计划已失效。再跑 `trace-schedule-flow`，比较工具启动次数和实际扣费次数。
 每次继续时至少移除一个已启动工具，因此不会在原地反复规划。这里沿用 LAB-302 的逐项调度思路，
 由 LAB-305 结算内部重试。场景固定了模拟回执，未启动真实工具，也不跨进程保存运行状态。
+
+### 重启后从哪里继续？
+
+运行 `python -m agent_lab practice trace-resume-demo`，计算一次工具结算与两次实际尝试
+分别怎样影响目录和余额。用 `python -m agent_lab 307` 单练，再对比
+`trace-resume-rollback`、`trace-resume-gap` 和 `trace-resume-review`。
+
+运行 `python -m agent_lab practice trace-resume-flow`。LAB-307 恢复已结算的前缀，
+LAB-306 从剩余目录继续，调度结果中的 attempted 只记录续跑阶段。练习假设工具目录、
+单价和授权未变，用关闭后重新打开 SQLite 连接模拟重启，续跑回执由脚本提供。
+没有提交的结算无法说明外部工具是否执行过。此处未处理在途调用，也不把续跑结果写回日志。
 
 ### 用户说“只改这一次”
 
