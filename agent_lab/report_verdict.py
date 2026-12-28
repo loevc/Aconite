@@ -116,7 +116,82 @@ def plan_scene(policy, case):
     return tuple(trace)
 
 
+@dataclass(frozen=True)
+class Investigation:
+    verdict: tuple[str, tuple[int, ...]]
+    findings: tuple[Finding, ...]
+    attempts: tuple[str, ...]
+    remaining: int
+
+
+# 每个剧本给出实际工具回执和最终答案，None 表示工具超时。
+RUNS = {
+    "trace-run-confirm": (3, ((MIRROR, MIRROR.target), (PROBE, PROBE.target)), ("supported", (3, 2))),
+    "trace-run-pass": (3, ((MIRROR, Finding("t7", "gateway", "pass")),), ("symptom", (1,))),
+    "trace-run-timeout": (3, ((MIRROR, None),), ("symptom", (1,))),
+    "trace-run-fallback": (7, ((MIRROR, None), (AUDIT, AUDIT.target), (GATEWAY, GATEWAY.target)),
+                           ("supported", (3, 2))),
+}
+CASES["trace-run-demo"] = ()
+CASES.update({case: (300, 301, 302) for case in RUNS})
+
+
+def run_scene(policy, case):
+    if case == "trace-run-demo":
+        return ("计划先查网关规则，再查独立探针。网关查询消耗 1 个单位后超时，尚未得到规则记录。",
+                "若总预算分别是 3 和 7，原计划的第二项还有必要执行吗？")
+    if policy.run_evidence is None or policy.weigh_reports is None or policy.plan_evidence is None:
+        raise ValueError("需要 LAB-300 至 LAB-302")
+    budget, script, final = RUNS[case]
+    history = [TIMEOUT.finding]
+    attempts = []
+    trace = []
+    remaining = budget
+    events = []
+
+    def weigh(request, findings):
+        if request != "t7" or findings != tuple(history):
+            raise ValueError("归因只能使用本次实际收到的证据")
+        events.append("weigh")
+        return policy.weigh_reports(request, findings)
+
+    def plan(request, label, findings, options, left):
+        available = tuple(c for c in OPTIONS if c.name not in attempts)
+        if (request, label, findings, options, left) != ("t7", "symptom", tuple(history), available, remaining):
+            raise ValueError("重规划必须更新已尝试清单、证据和余额")
+        events.append("plan")
+        names = policy.plan_evidence(request, label, findings, options, left)
+        trace.append(f"余额 {left}，建议 {names or '停止'}")
+        return names
+
+    def execute(check):
+        nonlocal remaining
+        if len(attempts) >= len(script) or check != script[len(attempts)][0]:
+            raise ValueError("未按当前计划执行，或尝试了多余的检查")
+        events.append("execute")
+        observed = script[len(attempts)][1]
+        attempts.append(check.name)
+        remaining -= check.cost
+        if observed is None:
+            trace.append(f"{check.name} 超时，仍计费 {check.cost}")
+            raise TimeoutError(check.name)
+        history.append(observed)
+        trace.append(f"{check.name} 实际返回 {observed.kind}")
+        return observed
+
+    result = policy.run_evidence("t7", tuple(history), OPTIONS, budget, weigh, plan, execute)
+    expected = Investigation(final, tuple(history), tuple(c.name for c, _ in script), remaining)
+    order = ["weigh", "plan", "execute"] * len(script) + ["weigh"]
+    if final[0] == "symptom":
+        order.append("plan")
+    if result != expected or type(result.remaining) is not int or events != order:
+        raise ValueError("检查轮次、实际回执、最终归因或余额不一致")
+    return (*trace, ANSWERS[final[0]], f"剩余预算 {remaining}，已尝试 {len(attempts)} 项。")
+
+
 def play(policy, case):
+    if case.startswith("trace-run-"):
+        return run_scene(policy, case)
     if case.startswith("trace-plan-"):
         return plan_scene(policy, case)
     if case == "trace-proof-demo":

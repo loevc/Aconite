@@ -326,6 +326,7 @@
 | 299 | [核验模型引用的完整原文行](lab299_verify_lines.py) | 防止截断否定词，按实际来源复用本轮已授权正文 |
 | 300 | [综合题：故障归因与证据选择](lab300_weigh_reports.py) | 关联同次请求、辨别独立采集源、优先处理矛盾证据 |
 | 301 | [预算内补查证据](lab301_plan_evidence.py) | 复用已有记录，按来源和成本选择只读检查组合 |
+| 302 | [逐项执行与重规划](lab302_run_evidence.py) | 先核验整份计划，执行一项后按实际回执重新归因 |
 
 ## 故障演练
 
@@ -1549,6 +1550,11 @@
 | trace-plan-restrict | 301 | 排除旧请求、受限日志和重启操作 |
 | trace-plan-stop | 301 | 已有反证时保留矛盾结论 |
 | trace-plan-flow | 300、301 | 计划查丢包，实际收到通过记录，重新归因 |
+| trace-run-demo | 无 | 第一项超时后，对比两档预算 |
+| trace-run-confirm | 300–302 | 两次检查各得到一份独立证据 |
+| trace-run-pass | 300–302 | 实际返回通过记录，停止后续补查 |
+| trace-run-timeout | 300–302 | 总预算 3，超时计费后无法补齐证据 |
+| trace-run-fallback | 300–302 | 总预算 7，超时后改用审计日志和网关日志 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -1758,6 +1764,17 @@
 最后运行 `python -m agent_lab practice trace-plan-flow`。第一次归因只看已有记录，
 规划阶段用 target 表示检查可能补齐的证据。第二次归因只追加实际模拟回执。
 这里假设工具目录可信，预算是一次规划的上限，练习没有连接真实工具或扣减持久化额度。
+
+### 工具超时后，还要继续原计划吗？
+
+先运行 `python -m agent_lab practice trace-run-demo`，再用 `python -m agent_lab 302` 单练。
+联练前运行 `python -m agent_lab progress trace-run-fallback` 核对依赖。比较
+`python -m agent_lab practice trace-run-timeout` 和 `python -m agent_lab practice trace-run-fallback`。
+每轮记下已尝试的工具、收到的证据、剩余预算和下一份计划。
+
+注意区分工具调用超时和报告中的连接超时。前者消耗一次检查额度，后者才是诊断证据。
+再对比 `trace-run-confirm` 与 `trace-run-pass`。即使预算充足，第一项的实际回执也可能
+让第二项失去意义。本题模拟串行执行，工具回执已由运行时核验，额度只在本次运行内有效。
 
 ### 用户说“只改这一次”
 

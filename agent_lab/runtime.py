@@ -322,6 +322,7 @@ class Policies:
     verify_lines: Callable | None = None
     weigh_reports: Callable | None = None
     plan_evidence: Callable | None = None
+    run_evidence: Callable | None = None
 
 
 class SelectionStopped(Exception):

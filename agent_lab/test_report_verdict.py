@@ -6,6 +6,51 @@ from .runtime import Policies
 
 
 class ReportVerdictTests(unittest.TestCase):
+    def test_execution_scenes_replan_from_receipts(self):
+        from .report_verdict import AUDIT, GATEWAY, MIRROR, PROBE, RUNS, Investigation
+
+        pair = (MIRROR.name, PROBE.name)
+        plans = {"confirm": [pair, (PROBE.name,)], "pass": [pair, ()], "timeout": [pair, ()],
+                 "fallback": [pair, (AUDIT.name, GATEWAY.name), (GATEWAY.name,)]}
+        for suffix, proposed in plans.items():
+            case = "trace-run-" + suffix
+            _, script, final = RUNS[case]
+            symptom = ("symptom", (1,))
+            planner = Mock(side_effect=proposed)
+            judge = Mock(side_effect=[symptom] * len(script) + [final])
+
+            def replay(trace, facts, options, budget, weigh, plan, execute):
+                for i, (check, receipt) in enumerate(script):
+                    self.assertEqual(weigh(trace, facts), symptom)
+                    self.assertEqual(plan(trace, "symptom", facts, options, budget), proposed[i])
+                    if receipt is None:
+                        with self.assertRaises(TimeoutError):
+                            execute(check)
+                    else:
+                        self.assertEqual(execute(check), receipt)
+                        facts += (receipt,)
+                    budget -= check.cost
+                    options = tuple(item for item in options if item != check)
+                self.assertEqual(weigh(trace, facts), final)
+                if suffix in ("pass", "timeout"):
+                    self.assertEqual(plan(trace, "symptom", facts, options, budget), ())
+                return Investigation(final, facts, tuple(c.name for c, _ in script), budget)
+
+            lines = play(Policies(run_evidence=replay, weigh_reports=judge, plan_evidence=planner), case)
+            self.assertIn("剩余预算 " + ("2" if suffix in ("pass", "timeout") else "0"), lines[-1])
+            self.assertEqual(planner.call_count, len(proposed))
+
+    def test_stale_plan_tail_is_rejected_after_timeout(self):
+        from .report_verdict import MIRROR, PROBE
+
+        def stale(trace, facts, options, budget, weigh, plan, execute):
+            with self.assertRaises(TimeoutError):
+                execute(MIRROR)
+            execute(PROBE)
+
+        with self.assertRaisesRegex(ValueError, "多余"):
+            play(Policies(run_evidence=stale, plan_evidence=Mock(), weigh_reports=Mock()), "trace-run-timeout")
+
     def test_planner_keeps_actual_observation_separate_from_target(self):
         from .report_verdict import Finding, PROBE
 

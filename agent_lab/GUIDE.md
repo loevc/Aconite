@@ -84,7 +84,7 @@
 | 分页收件箱 | 283–293 | 并发补发时怎样避免覆盖，跨轮阅读与重启后怎样保持状态一致？ |
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
-| 补查证据 | 301 | 预算有限时，哪组只读检查可能补齐独立来源？ |
+| 补查证据 | 301–302 | 如何选取只读检查，执行一项后何时改换计划？ |
 
 ## 从一次查询到多工单运行
 
@@ -179,6 +179,7 @@
 | [299](lab299_verify_lines.py) | receive-quote-demo、receive-quote-negation、receive-quote-revoke、receive-quote-flow | 对比子串与完整行，跟踪别名、真实页和查询次数 |
 | [300](lab300_weigh_reports.py) | trace-proof-demo、trace-proof-copy、trace-proof-flow、trace-proof-conflict、trace-proof-revoked | 综合练习，比较同源副本、独立观测、反证和权限失效 |
 | [301](lab301_plan_evidence.py) | trace-plan-demo、trace-plan-pair、trace-plan-tight、trace-plan-flow | 比较检查组合的成本，用真实回执修正原结论 |
+| [302](lab302_run_evidence.py) | trace-run-demo、trace-run-timeout、trace-run-fallback、trace-run-pass | 跟踪每次实际开销，区分执行超时和故障证据 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
