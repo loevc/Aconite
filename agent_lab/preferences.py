@@ -1,6 +1,6 @@
 """从已确认的偏好生成本轮格式配置，不修改长期记忆。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .memory_forget import LIN, Owner
 from .runtime import Policies
@@ -65,6 +65,24 @@ CASES.update({name: (261, 262) for name in EDITS})
 CASES["pref-edit-demo"] = ()
 
 
+@dataclass(frozen=True)
+class Impact:
+    slot: str
+    current: str
+    following: str
+
+
+IMPACTS = {
+    "pref-impact-now": EDITS["pref-inherit"],
+    "pref-impact-later": EDITS["pref-shadow"],
+    "pref-impact-origin": ("pref-next", (Edit("language", "set", "英文"),)),
+    "pref-impact-same": ("pref-next", (Edit("style", "set", "列表"),)),
+    "pref-impact-batch": ("pref-once", (Edit("style", "reset"), Edit("language", "set", "英文"))),
+}
+CASES.update({name: (261, 262, 263) for name in IMPACTS})
+CASES["pref-impact-demo"] = ()
+
+
 def update(policy, context, edits):
     if policy.edit_session_rules is None:
         raise ValueError("需要 LAB-262")
@@ -87,18 +105,9 @@ def update(policy, context, edits):
     return rules
 
 
-def play(policy: Policies, case: str) -> tuple[str, ...]:
-    if case == "pref-edit-demo":
-        return ("长期偏好为表格，会话当前用列表，默认格式为段落。",
-                "甲：这个会话用默认格式。", "乙：取消这个会话的格式设置。", "预测甲、乙分别会看到什么格式。")
-    if case == "pref-demo":
-        return ("长期偏好：英文、表格。", "db 会话：改用列表。",
-                "db 第 3 轮：仅本轮用短段落，语言回到默认中文。", "预测第 4 轮和 web 会话的回答格式。")
+def resolve(policy, context, rules):
     if policy.resolve_preferences is None:
         raise ValueError("需要 LAB-261")
-    name, edits = EDITS.get(case, (case, ()))
-    context = CONTEXTS[name]
-    rules = update(policy, context, edits) if edits else RULES
     choices = policy.resolve_preferences(context, DEFAULTS.copy(), rules)
     if not isinstance(choices, dict) or set(choices) != set(DEFAULTS):
         raise ValueError("回答选项缺失或越界")
@@ -110,4 +119,42 @@ def play(policy: Policies, case: str) -> tuple[str, ...]:
                      and r.turn in (None, context.turn)}
         if choice.value != DEFAULTS[slot] and choice.value not in permitted:
             raise ValueError("不可使用范围外的偏好")
+    return choices
+
+
+def preview(policy, name, edits):
+    if policy.preference_impact is None:
+        raise ValueError("需要 LAB-263")
+    current = CONTEXTS[name]
+    following = replace(current, turn=current.turn + 1)
+    updated = update(policy, current, edits)
+    slots = tuple(e.slot for e in edits)
+    views = tuple(resolve(policy, ctx, rules) for ctx in (current, following) for rules in (RULES, updated))
+    impacts = policy.preference_impact(slots, *views)
+    if not isinstance(impacts, tuple) or any(not isinstance(i, Impact) for i in impacts):
+        raise ValueError("影响清单格式无效")
+    if tuple(i.slot for i in impacts) != slots:
+        raise ValueError("只能按编辑顺序解释本次涉及的字段")
+    labels = {"value": "值变化", "origin": "仅来源变化", "same": "无变化"}
+    if any(i.current not in labels or i.following not in labels for i in impacts):
+        raise ValueError("未知影响类型")
+    return tuple(f"{i.slot} 本轮{labels[i.current]}，下轮{labels[i.following]}" for i in impacts)
+
+
+def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case == "pref-impact-demo":
+        return ("第 3 轮临时使用短段落，本会话原来使用列表，长期偏好为表格。",
+                "现在取消会话格式。分别预测保留和取消设置时，第 3 轮与第 4 轮各用什么格式。")
+    if case in IMPACTS:
+        return preview(policy, *IMPACTS[case])
+    if case == "pref-edit-demo":
+        return ("长期偏好为表格，会话当前用列表，默认格式为段落。",
+                "甲：这个会话用默认格式。", "乙：取消这个会话的格式设置。", "预测甲、乙分别会看到什么格式。")
+    if case == "pref-demo":
+        return ("长期偏好：英文、表格。", "db 会话：改用列表。",
+                "db 第 3 轮：仅本轮用短段落，语言回到默认中文。", "预测第 4 轮和 web 会话的回答格式。")
+    name, edits = EDITS.get(case, (case, ()))
+    context = CONTEXTS[name]
+    rules = update(policy, context, edits) if edits else RULES
+    choices = resolve(policy, context, rules)
     return tuple(f"{slot}={choices[slot].value} ({choices[slot].origin})" for slot in DEFAULTS)

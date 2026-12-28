@@ -287,6 +287,7 @@
 | 260 | [跨版本重试共享检索预算](lab260_lookup_budget.py) | 快照释放、实际页数计费和最终提交 |
 | 261 | [区分本轮、会话和长期偏好](lab261_resolve_preferences.py) | 逐字段覆盖、显式重置与来源追踪 |
 | 262 | [修改当前会话偏好](lab262_edit_session_rules.py) | 显式默认值、恢复继承与批量校验 |
+| 263 | [预览偏好修改的影响](lab263_preference_impact.py) | 同轮对照、来源变化与临时指令失效 |
 
 ## 故障演练
 
@@ -1270,6 +1271,12 @@
 | pref-shadow | 261–262 | 取消会话覆盖，但本轮仍有临时格式 |
 | pref-batch | 261–262 | 一次调整语言和格式 |
 | pref-invalid | 261–262 | 第二项非法，整批拒绝，预期退出码 1 |
+| pref-impact-demo | 无 | 预测本轮和下轮的格式差异 |
+| pref-impact-now | 261–263 | 无临时覆盖时取消会话设置 |
+| pref-impact-later | 261–263 | 本轮仍用短段落，下轮才能观察到差异 |
+| pref-impact-origin | 261–263 | 语言仍为英文，但从长期偏好改为会话指定 |
+| pref-impact-same | 261–263 | 会话再次设置为列表 |
+| pref-impact-batch | 261–263 | 同时修改两项，按用户指令顺序报告 |
 
 ### 用户说“只改这一次”
 
@@ -1280,6 +1287,10 @@
 运行 `python -m agent_lab practice pref-edit-demo`，先预测两条指令的区别。262 可以
 单独验收，联调时再对比 `pref-reset`、`pref-inherit` 和 `pref-shadow` 的值及来源。
 每个场景从同一份内存快照开始，编辑结果仅传给当次解析器。
+
+运行 `python -m agent_lab practice pref-impact-demo`，画两行分别代表本轮与下轮，
+两列分别代表保留原配置与应用编辑。单练 263 可直接使用题卡里的四份视图。
+联调时比较 `pref-impact-now` 和 `pref-impact-later`，假设下一轮没有新指令。
 
 ### 从候选编号到可用记忆
 
