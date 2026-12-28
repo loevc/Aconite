@@ -6,6 +6,28 @@ from .runtime import Policies
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_savepoint_report_uses_committed_receipt(self):
+        def record(db, request, plan, apply):
+            self.assertTrue(db.in_transaction)
+            self.assertTrue(apply())
+            db.execute("INSERT INTO receipt VALUES (?, ?, 'committed')", (request, plan))
+
+        report = Mock(return_value="confirmed")
+        policy = Policies(record_undo=record, undo_outcome=report)
+        self.assertIn("成功", play(policy, "pref-savepoint-lost")[0])
+        self.assertEqual(report.call_args.args[2][0].status, "committed")
+        self.assertIn("第二行", play(Policies(), "pref-savepoint-demo")[0])
+
+    def test_partial_undo_cannot_be_reported(self):
+        def partial(db, request, plan, apply):
+            self.assertFalse(apply())
+            db.execute("INSERT INTO receipt VALUES (?, ?, 'stale')", (request, plan))
+
+        policy = Policies(record_undo=partial, undo_outcome=Mock())
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            play(policy, "pref-savepoint-stale")
+        policy.undo_outcome.assert_not_called()
+
     def test_receipts_only_report_history(self):
         self.assertIn("u2", play(Policies(), "pref-receipt-demo")[-1])
         hook = Mock(side_effect=["unknown", "confirmed", "stale", "mismatch", "invalid"])

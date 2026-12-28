@@ -142,10 +142,10 @@ CASES.update({name: (268,) for name in RECEIPTS})
 CASES["pref-receipt-demo"] = ()
 
 
-def report_undo(policy, case):
+def report_undo(policy, receipts):
     if policy.undo_outcome is None:
         raise ValueError("需要 LAB-268")
-    outcome = policy.undo_outcome("u1", "p1", RECEIPTS[case])
+    outcome = policy.undo_outcome("u1", "p1", receipts)
     messages = {
         "confirmed": "已确认该请求曾成功撤销，当前设置可能已有后续变化。",
         "stale": "已记录的尝试因版本冲突未写入，请重新预览。",
@@ -171,6 +171,55 @@ def session_store():
 
 def stored(db):
     return tuple(db.execute("SELECT slot, action, value, version FROM preference ORDER BY slot"))
+
+
+CASES.update({"pref-savepoint-demo": (), "pref-savepoint-ok": (269,), "pref-savepoint-race": (269,),
+              "pref-savepoint-lost": (268, 269), "pref-savepoint-stale": (268, 269)})
+
+
+def receipt_store():
+    db = session_store()
+    db.execute("""CREATE TABLE receipt(request TEXT NOT NULL, plan TEXT NOT NULL,
+                  status TEXT NOT NULL CHECK(status IN ('committed', 'stale')))""")
+    return db
+
+
+def read_receipts(db):
+    return tuple(UndoReceipt(*row) for row in db.execute("SELECT request, plan, status FROM receipt ORDER BY rowid"))
+
+
+def savepoint_scene(policy, case):
+    if case == "pref-savepoint-demo":
+        return ("外层事务已开始。第一行语言写入成功，第二行格式版本过期。",
+                "需要撤回语言写入，同时保留本次冲突回执。如果此时回执也写失败，哪些数据可以提交？")
+    if policy.record_undo is None:
+        raise ValueError("需要 LAB-269")
+    race = case in ("pref-savepoint-race", "pref-savepoint-stale")
+    with closing(receipt_store()) as db:
+        if race:
+            db.execute("UPDATE preference SET value='表格', action='set', version=2 WHERE slot='style'")
+            db.commit()
+        before = stored(db)
+        calls = []
+
+        def apply():
+            calls.append(1)
+            db.execute("UPDATE preference SET action='inherit', value=NULL, version=3 WHERE slot='language'")
+            return db.execute("""UPDATE preference SET action='set', value='列表', version=3
+                                 WHERE slot='style' AND version=1""").rowcount == 1
+
+        with db:
+            db.execute("BEGIN")
+            policy.record_undo(db, "u1", "p1", apply)
+            if not db.in_transaction or len(calls) != 1:
+                raise ValueError("须在外层事务内执行一次写入并保留事务")
+            expected = before if race else (("language", "inherit", None, 3), ("style", "set", "列表", 3))
+            if stored(db) != expected or read_receipts(db) != (UndoReceipt("u1", "p1", "stale" if race else "committed"),):
+                raise ValueError("偏好状态与回执不一致")
+        receipts = read_receipts(db)
+        if case in ("pref-savepoint-lost", "pref-savepoint-stale"):
+            return report_undo(policy, receipts)
+        return (f"提交后回执={receipts[0].status}", f"语言操作={stored(db)[0][1]}")
 
 
 def commit_preview(policy, case):
@@ -310,11 +359,13 @@ def preview(policy, name, edits):
 
 
 def play(policy: Policies, case: str) -> tuple[str, ...]:
+    if case.startswith("pref-savepoint-"):
+        return savepoint_scene(policy, case)
     if case == "pref-receipt-demo":
         return ("撤销请求 u1 的响应丢失。重试时版本已变化，当前设置恰好符合目标。",
                 "如果只有另一个请求 u2 的成功回执，能否说 u1 成功了？")
     if case in RECEIPTS:
-        return report_undo(policy, case)
+        return report_undo(policy, RECEIPTS[case])
     if case == "pref-commit-demo" or case in COMMIT_CASES:
         return commit_preview(policy, case)
     if case == "pref-guard-demo":

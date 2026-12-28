@@ -289,6 +289,7 @@ class Policies:
     stale_undo_slots: Callable | None = None
     commit_undo: Callable | None = None
     undo_outcome: Callable | None = None
+    record_undo: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -79,7 +79,7 @@
 | 用户偏好与遗忘 | 251–253 | 用户要求忘掉偏好后，旧副本和混合摘要还能进入上下文吗？ |
 | 异步记忆索引 | 254–256 | 旧清理任务和新摘要交错执行，如何避免误删和旧值复活？ |
 | 记忆检索补查 | 257–260 | 旧摘要失效，重新检索的剩余页数够不够找到有效偏好？ |
-| 回答格式偏好 | 261–268 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
+| 回答格式偏好 | 261–269 | 怎样保护后续修改？响应丢失时凭什么确认撤销成功？ |
 
 ## 从一次查询到多工单运行
 
@@ -141,6 +141,7 @@
 | [266](lab266_stale_undo_slots.py) | pref-guard-demo、pref-guard-clean、pref-guard-aba、pref-guard-restored、pref-guard-conflict | 区分值冲突与版本冲突，解释为何已恢复字段可以跳过 |
 | [267](lab267_commit_undo.py) | pref-commit-demo、pref-commit-clean、pref-commit-race、pref-commit-aba、pref-commit-retry | 观察第二次条件更新失败时第一行能否回滚 |
 | [268](lab268_undo_outcome.py) | pref-receipt-demo、pref-receipt-other、pref-receipt-stale、pref-receipt-late | 从尝试回执判断原请求是否曾经成功 |
+| [269](lab269_record_undo.py) | pref-savepoint-demo、pref-savepoint-race、pref-savepoint-lost、pref-savepoint-stale | 比较部分回滚与外层事务整体回滚 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

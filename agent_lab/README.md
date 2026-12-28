@@ -293,6 +293,7 @@
 | 266 | [检查撤销计划的版本](lab266_stale_undo_slots.py) | 待写字段、版本倒退与整批冲突 |
 | 267 | [原子提交偏好撤销](lab267_commit_undo.py) | SQLite 条件更新、整批回滚与异常传播 |
 | 268 | [响应丢失后核对撤销回执](lab268_undo_outcome.py) | 请求归属、重复尝试与结果不确定性 |
+| 269 | [在事务内记录撤销回执](lab269_record_undo.py) | 保存点、局部回滚与事务所有权 |
 
 ## 故障演练
 
@@ -1307,6 +1308,11 @@
 | pref-receipt-reused | 268 | 同号关联另一份计划 |
 | pref-receipt-stale | 268 | 只查到版本冲突 |
 | pref-receipt-late | 268 | 成功之后又收到冲突回执 |
+| pref-savepoint-demo | 无 | 分辨业务冲突与回执存储失败 |
+| pref-savepoint-ok | 269 | 偏好与成功回执一起提交 |
+| pref-savepoint-race | 269 | 撤回部分写入并保留冲突回执 |
+| pref-savepoint-lost | 268–269 | 丢弃直接响应，根据提交后的回执回答用户 |
+| pref-savepoint-stale | 268–269 | 检查冲突回执能否支持重新预览的建议 |
 
 ### 用户说“只改这一次”
 
@@ -1343,6 +1349,11 @@
 运行 `python -m agent_lab practice pref-receipt-demo`，先写下你会怎样回答用户。
 268 独立使用模拟回执，不读取 267 的临时库。对比 `pref-receipt-stale` 和 `pref-receipt-late`，
 两者最后一次尝试都发生了冲突。用 `python -m agent_lab 268` 检查你的判断是否依赖到达顺序。
+
+运行 `python -m agent_lab practice pref-savepoint-demo`，在纸上标出外层事务与偏好写入的边界。
+用 `python -m agent_lab 269` 单练。这里由调用方决定最终提交，题目提供只做写入的回调，
+无需完成 267。补全 268 和 269 后，对比 `pref-savepoint-lost` 与 `pref-savepoint-stale`。
+两个场景都从本次内存数据库提交后的回执生成回答，关闭连接后数据消失。
 
 ### 从候选编号到可用记忆
 
