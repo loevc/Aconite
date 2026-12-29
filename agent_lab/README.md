@@ -439,6 +439,7 @@
 | 412 | [预算内核实采样配置](lab412_plan_sampling_reads.py) | 规划只读查询组合，最大化告警差额范围的缩减量 |
 | 413 | [核验采样配置的副本回执](lab413_supported_sampling_ranges.py) | 按副本去重，保留不连续的概率范围 |
 | 414 | [核验整份采样快照](lab414_witness_sampling_snapshot.py) | 跨实例核对同版本的共同支持者 |
+| 415 | [核对副本的共同依赖](lab415_independent_witness_count.py) | 计算区域和采集器均不重复的最大引用数 |
 
 ## 故障演练
 
@@ -2097,6 +2098,9 @@
 | sampling-snapshot-demo | 无 | 每项都有两票，整份配置有几票 |
 | sampling-snapshot-split | 414 | 区分旧版回执与当前版本的共同证据 |
 | sampling-snapshot-flow | 413、414 | 比较单项支持与整份快照支持 |
+| sampling-domain-demo | 无 | 先选第一个副本会排除哪些候选 |
+| sampling-domain-rematch | 415 | 重新匹配区域与采集器，避免低估可用证据 |
+| sampling-domain-flow | 414、415 | 确认快照支持者后检查共同依赖 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3146,6 +3150,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab 414` 和 `python -m agent_lab practice sampling-snapshot-split`。
 完成 413 后用 `python -m agent_lab practice sampling-snapshot-flow` 观察，
 为什么补到一条新回执后，单项结论没变，整份快照却有了足够的引用。
+
+运行 `python -m agent_lab practice sampling-domain-demo`，左侧写区域，右侧写
+采集器，给每条连线标上副本编号。补完后运行 `python -m agent_lab 415` 和
+`python -m agent_lab practice sampling-domain-rematch`。完成 414 后再用
+`python -m agent_lab practice sampling-domain-flow` 对照前两个支持者和全部支持者。
+本工单仅检查两类已知依赖，其他共用的上游服务仍可能影响证据。
 
 ### 用户说“只改这一次”
 

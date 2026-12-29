@@ -7,6 +7,26 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_domain_flow_uses_all_snapshot_witnesses(self):
+        witness = Mock(return_value=("r1", "r2", "r3"))
+        count = Mock(side_effect=[1, 2])
+        policy = Policies(witness_sampling_snapshot=witness, independent_witness_count=count)
+        self.assertIn("r2 与 r3", play(policy, "sampling-domain-flow")[0])
+        target, revision, reports, required = witness.call_args.args
+        self.assertEqual((revision, required), (7, 3))
+        self.assertEqual(set(reports), {(7, r, k, p, p) for r in witness.return_value
+                                       for k, p in target.items()})
+        first, full = count.call_args_list
+        self.assertEqual(first.args[0], ("r1", "r2"))
+        self.assertEqual(full.args[0], witness.return_value)
+        self.assertEqual(first.args[1], full.args[1])
+
+    def test_domain_scene_rejects_greedy_choice(self):
+        self.assertIn("采集器", play(Policies(), "sampling-domain-demo")[0])
+        policy = Policies(independent_witness_count=Mock(return_value=1))
+        with self.assertRaisesRegex(ValueError, "重新安排"):
+            play(policy, "sampling-domain-rematch")
+
     def test_snapshot_rejects_union_of_supporters(self):
         self.assertIn("版本 6", play(Policies(), "sampling-snapshot-demo")[-1])
         witness = Mock(return_value=("r1", "r2"))

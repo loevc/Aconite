@@ -435,6 +435,7 @@ class Policies:
     plan_sampling_reads: Callable | None = None
     supported_sampling_ranges: Callable | None = None
     witness_sampling_snapshot: Callable | None = None
+    independent_witness_count: Callable | None = None
 
 
 class SelectionStopped(Exception):

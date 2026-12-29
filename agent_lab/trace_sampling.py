@@ -37,7 +37,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-support-demo": (), "sampling-support-gap": (413,),
          "sampling-support-flow": (409, 413),
          "sampling-snapshot-demo": (), "sampling-snapshot-split": (414,),
-         "sampling-snapshot-flow": (413, 414)}
+         "sampling-snapshot-flow": (413, 414),
+         "sampling-domain-demo": (), "sampling-domain-rematch": (415,),
+         "sampling-domain-flow": (414, 415)}
 
 
 def order_samples():
@@ -287,7 +289,36 @@ def snapshot_scene(policy, case):
     return ("起初只有 r2 支持整份配置。补到版本 7 的回执后，可同时引用 r1 和 r2。",)
 
 
+def domain_scene(policy, case):
+    if case == "sampling-domain-demo":
+        return ("r1 来自东区采集器 X，r2 来自东区采集器 Y，r3 来自西区采集器 X。",
+                "工单要求引用的副本既不能同区，也不能共享采集器。先选 r1 会怎样？")
+    count = policy.independent_witness_count
+    if count is None:
+        raise ValueError("需要 LAB-415")
+    domains = {"r1": ("east", "X"), "r2": ("east", "Y"), "r3": ("west", "X")}
+    candidates = tuple(domains)
+    if case == "sampling-domain-flow":
+        witness = policy.witness_sampling_snapshot
+        if witness is None:
+            raise ValueError("需要 LAB-414")
+        target = {"B": Fraction(1, 6), "C": Fraction(1)}
+        reports = tuple((7, replica, key, p, p) for replica in domains for key, p in target.items())
+        confirmed = witness(target, 7, reports, 3)
+        if confirmed != candidates:
+            raise ValueError("先确认三个副本都支持同一版本的完整快照")
+        candidates = confirmed
+    if count(candidates[:2], domains) != 1:
+        raise ValueError("前两个副本来自同一区域，不能同时计入")
+    if count(candidates, domains) != 2:
+        raise ValueError("尝试重新安排东区的采集器，给西区留出选择")
+    return ("只看前两个副本最多计一份。加入 r3 后，r2 与 r3 可同时计入。",
+            "这只能保证已登记的区域和采集器不同，无法排除其他共同依赖。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-domain-"):
+        return domain_scene(policy, case)
     if case.startswith("sampling-snapshot-"):
         return snapshot_scene(policy, case)
     if case.startswith("sampling-support-"):
