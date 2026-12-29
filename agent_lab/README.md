@@ -420,6 +420,7 @@
 | 393 | [多次调用的共同校正量](lab393_reconcile_query_shifts.py) | 检查批次一致性并定位冲突证据 |
 | 394 | [保留互斥的匹配候选](lab394_merge_candidates.py) | 合并同一调用的备选偏移，保留空洞 |
 | 395 | [跨调用筛选偏移](lab395_intersect_domains.py) | 求两次调用共同允许的离散范围 |
+| 396 | [重建连接池拥堵窗口](lab396_find_congestion.py) | 从并发等待事件提取达到阈值的时段 |
 
 ## 故障演练
 
@@ -2028,6 +2029,8 @@
 | joint-candidates | 394 | 合并同一调用的备选偏移，保留空洞 |
 | joint-domains-demo | 无 | 第二次调用只允许 -3 到 3 ms，第一次留下的空洞能填上吗？ |
 | joint-domains | 395 | 求两次调用共同允许的离散范围 |
+| joint-congestion-demo | 无 | 两个请求恰好在 2 ms 交接，拥堵会中断吗？ |
+| joint-congestion | 396 | 从并发等待事件提取达到阈值的时段 |
 
 ### 让诊断报告遵循回答偏好
 

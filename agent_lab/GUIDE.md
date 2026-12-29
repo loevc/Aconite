@@ -92,7 +92,7 @@
 | 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
-| 联合诊断 | 391–395 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
+| 联合诊断 | 391–396 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 
 ## 从一次查询到多工单运行
 
@@ -281,6 +281,7 @@
 | [393](lab393_reconcile_query_shifts.py) | joint-shift-demo、joint-shift-edge、joint-shift-flow | 检查一批调用能否共用同一校正量，给出冲突来源 |
 | [394](lab394_merge_candidates.py) | joint-candidates-demo、joint-candidates | 合并同一调用的备选偏移，保留空洞 |
 | [395](lab395_intersect_domains.py) | joint-domains-demo、joint-domains | 求两次调用共同允许的离散范围 |
+| [396](lab396_find_congestion.py) | joint-congestion-demo、joint-congestion | 从并发等待事件提取达到阈值的时段 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

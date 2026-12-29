@@ -22,6 +22,10 @@ STEPS = (
          "第二次调用只允许 -3 到 3 ms，第一次留下的空洞能填上吗？",
          (((-4, -1), (2, 4)), ((-3, 3),)),
          ((-3, -1), (2, 3))),
+    Step(396, "joint-congestion", "find_congestion",
+         "两个请求恰好在 2 ms 交接，拥堵会中断吗？",
+         (((0, 8), (2, 4), (0, 2), (6, 8)), 2),
+         ((0, 4), (6, 8))),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

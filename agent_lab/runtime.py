@@ -416,6 +416,7 @@ class Policies:
     reconcile_query_shifts: Callable | None = None
     merge_candidates: Callable | None = None
     intersect_domains: Callable | None = None
+    find_congestion: Callable | None = None
 
 
 class SelectionStopped(Exception):
