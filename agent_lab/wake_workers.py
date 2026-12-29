@@ -1147,7 +1147,14 @@ CASES.update({"trace-ackcheck-demo": (), "trace-ackcheck-gap": (361,),
               "trace-ackcheck-conflict": (361,), "trace-ackcheck-flow": (360, 361)})
 
 
+CASES.update({"trace-ackpage-demo": (), "trace-ackpage-gap": (362,),
+              "trace-ackpage-overlap": (362,), "trace-ackpage-flow": (361, 362)})
+
+
 def play(policy, case):
+    if case.startswith("trace-ackpage-"):
+        from .report_receipts import page_scene
+        return page_scene(policy, case)
     if case.startswith("trace-ackcheck-"):
         from .report_receipts import receipt_scene
         return receipt_scene(policy, case)

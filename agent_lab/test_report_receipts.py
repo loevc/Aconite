@@ -1,11 +1,46 @@
 import unittest
 from unittest.mock import Mock
 
-from .report_receipts import DeliveryResolution, receipt_scene
+from .report_receipts import DeliveryResolution, page_scene, receipt_scene
 from .runtime import Policies
 
 
 class ReceiptSceneTests(unittest.TestCase):
+    def test_gap_is_not_filled_by_old_snapshot(self):
+        assemble = Mock(return_value=DeliveryResolution("wait"))
+        self.assertTrue(page_scene(Policies(assemble_receipts=assemble), "trace-ackpage-gap"))
+        _, snapshot, total, pages, _ = assemble.call_args.args
+        self.assertEqual(total, 4)
+        self.assertEqual([p.offset for p in pages if p.snapshot == snapshot], [1, 0, 0])
+        self.assertEqual(pages[-1].offset, 3)
+        self.assertNotEqual(pages[-1].snapshot, snapshot)
+
+    def test_overlap_conflict_after_complete_coverage(self):
+        def replay(key, snapshot, total, pages, resolve):
+            if pages[-1].offset == 1:
+                self.assertNotEqual(pages[0].items[1], pages[-1].items[0])
+                return DeliveryResolution("review")
+            self.assertEqual(pages[1], pages[-1])
+            return resolve(key, pages[1].items + pages[0].items[1:] + pages[2].items)
+
+        self.assertTrue(page_scene(Policies(assemble_receipts=replay), "trace-ackpage-overlap"))
+
+    def test_business_conflict_is_only_checked_after_tail_arrives(self):
+        def replay(key, snapshot, total, pages, resolve):
+            if len(pages) == 2:
+                return DeliveryResolution("wait")
+            tail, middle, head = pages
+            return resolve(key, head.items + middle.items[1:] + tail.items)
+
+        resolve = Mock(return_value=DeliveryResolution("review"))
+        policy = Policies(assemble_receipts=replay, resolve_delivery=resolve)
+        self.assertTrue(page_scene(policy, "trace-ackpage-flow"))
+        resolve.assert_called_once()
+        self.assertEqual([r.state for r in resolve.call_args.args[1]], ["sent", "pending", "sent", "rejected"])
+        with self.assertRaisesRegex(ValueError, "裁决时机"):
+            page_scene(Policies(assemble_receipts=Mock(return_value=DeliveryResolution("sent", "m"))),
+                       "trace-ackpage-gap")
+
     def test_missing_and_rejected_are_distinct(self):
         wait = DeliveryResolution("wait")
         resolve = Mock(side_effect=[wait, wait, DeliveryResolution("regenerate")])

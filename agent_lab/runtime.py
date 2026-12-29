@@ -382,6 +382,7 @@ class Policies:
     disclose_usage: Callable | None = None
     deliver_report: Callable | None = None
     resolve_delivery: Callable | None = None
+    assemble_receipts: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -27,6 +27,58 @@ class DeliveryResolution:
     message_id: str | None = None
 
 
+@dataclass(frozen=True)
+class ReceiptPage:
+    snapshot: str
+    offset: int
+    items: tuple[DeliveryReceipt, ...]
+
+
+def page_scene(policy, case):
+    if case == "trace-ackpage-demo":
+        return ("快照有 4 条回执。两页分别覆盖位置 0、1 和 1、2。位置 0 显示已送达。",
+                "收到的条数加起来是 4，能直接确认吗？若位置 3 显示拒绝呢？")
+    if policy.assemble_receipts is None:
+        raise ValueError("需要 LAB-362")
+    flow = case == "trace-ackpage-flow"
+    if flow and policy.resolve_delivery is None:
+        raise ValueError("需要 LAB-361")
+    attempt = DeliveryAttempt("甲", "诊断组", "try-9", 7, "draft-3")
+    sent = DeliveryReceipt(attempt, "sent", "m-42")
+    pending = DeliveryReceipt(attempt, "pending")
+    rejected = DeliveryReceipt(attempt, "rejected")
+    head = ReceiptPage("s1", 0, (sent, pending))
+    middle = ReceiptPage("s1", 1, (pending, sent))
+    tail = ReceiptPage("s1", 3, (rejected,))
+    calls = []
+
+    def resolve(key, items):
+        calls.append((key, items))
+        if flow:
+            return policy.resolve_delivery(key, items)
+        return DeliveryResolution("sent", "m-42")
+
+    def check(pages, expected, complete=None):
+        calls.clear()
+        result = policy.assemble_receipts(attempt, "s1", 4, pages, resolve)
+        wanted = [] if complete is None else [(attempt, complete)]
+        if result != expected or calls != wanted:
+            raise ValueError("检查覆盖位置、重叠一致性和裁决时机")
+
+    if case == "trace-ackpage-gap":
+        check((middle, head, head, replace(tail, snapshot="s0")), DeliveryResolution("wait"))
+        return ("位置 3 仍缺失。旧快照不能补洞，尚未调用裁决器。",)
+    if case == "trace-ackpage-overlap":
+        check((head, middle, replace(tail, items=(sent,)), ReceiptPage("s1", 1, (sent,))),
+              DeliveryResolution("review"))
+        check((middle, head, replace(tail, items=(sent,)), head),
+              DeliveryResolution("sent", "m-42"), (sent, pending, sent, sent))
+        return ("同位置内容冲突时转人工。不同位置的相同回执仍按原序保留。",)
+    check((head, middle), DeliveryResolution("wait"))
+    check((tail, middle, head), DeliveryResolution("review"), (sent, pending, sent, rejected))
+    return ("补齐前暂缓裁决。最后一页出现拒绝回执，与送达记录冲突，转人工核对。",)
+
+
 def receipt_scene(policy, case):
     if case == "trace-ackcheck-demo":
         return ("网关接收第 7 版报告后连接超时。只读副本暂时查不到消息。",

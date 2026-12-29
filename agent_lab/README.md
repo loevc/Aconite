@@ -386,6 +386,7 @@
 | 359 | [共享对账摘要](lab359_disclose_usage.py) | 在发送给模型前按共同权限限制可见记录、点数和分页提示 |
 | 360 | [共享摘要的交付复核](lab360_deliver_report.py) | 读者变化时丢弃旧稿，撤权或连续冲突时停止 |
 | 361 | [发送超时后的回执裁决](lab361_resolve_delivery.py) | 检查投递范围和草稿绑定，合并多个副本的乱序回执 |
+| 362 | [并行回执分页组装](lab362_assemble_receipts.py) | 发现缺口、越界与重叠冲突，完整后才交给裁决器 |
 
 ## 故障演练
 
@@ -1891,6 +1892,10 @@
 | trace-ackcheck-gap | 361 | 区分暂无记录与明确拒绝 |
 | trace-ackcheck-conflict | 361 | 送达与拒绝并存，或出现不同的送达编号 |
 | trace-ackcheck-flow | 360、361 | 网关接收后超时，等待副本同步再确认送达 |
+| trace-ackpage-demo | 无 | 两页共四条，为什么仍有位置缺失 |
+| trace-ackpage-gap | 362 | 旧快照中的末页不能补齐新快照 |
+| trace-ackpage-overlap | 362 | 区分同位置冲突和不同位置内容相同 |
+| trace-ackpage-flow | 361、362 | 补齐后才发现末页的拒绝回执与送达记录冲突 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2560,6 +2565,14 @@ Agent 各自知道的事实。用 `python -m agent_lab 361` 独立验收，再�
 `trace-ackcheck-gap` 和 `trace-ackcheck-conflict`。完成 360 后运行
 `python -m agent_lab practice trace-ackcheck-flow`。离线网关先登记消息再模拟超时，
 副本稍后才显示送达记录。只有网关明确保证未发送且不会再执行时，才允许重新生成。
+
+### 两页各有两条回执，能拼出四条吗？
+
+运行 `python -m agent_lab practice trace-ackpage-demo`，画出编号 0 到 3 的四个格子，
+按每页起点填入回执。用 `python -m agent_lab 362` 单练，再比较
+`trace-ackpage-gap` 和 `trace-ackpage-overlap`。完成 361 后运行
+`python -m agent_lab practice trace-ackpage-flow`。本题用离线样本模拟并行读取。
+先核对同一位置的内容是否一致，集齐后再检查不同位置的业务结论是否矛盾。
 
 ### 用户说“只改这一次”
 
