@@ -369,6 +369,7 @@ class Policies:
     tick_notices: Callable | None = None
     restore_notices: Callable | None = None
     save_notices: Callable | None = None
+    publish_schedule: Callable | None = None
 
 
 class SelectionStopped(Exception):

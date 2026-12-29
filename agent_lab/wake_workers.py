@@ -1094,7 +1094,14 @@ CASES.update({"trace-save-demo": (), "trace-save-merge": (348,),
               "trace-save-rollback": (348,), "trace-save-flow": (346, 347, 348)})
 
 
+CASES.update({"trace-cas-demo": (), "trace-cas-stale": (349,),
+              "trace-cas-rollback": (349,), "trace-cas-flow": (348, 349)})
+
+
 def play(policy, case):
+    if case.startswith("trace-cas-"):
+        from .schedule_version import cas_scene
+        return cas_scene(policy, case)
     if case.startswith("trace-save-"):
         from .notice_schedule import save_scene
         return save_scene(policy, case)
