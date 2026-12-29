@@ -13,7 +13,9 @@ class SampledCall:
 
 CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,),
          "sampling-impact-demo": (), "sampling-impact-single": (406,),
-         "sampling-impact-flow": (405, 406)}
+         "sampling-impact-flow": (405, 406),
+         "sampling-size-demo": (), "sampling-size-compare": (407,),
+         "sampling-size-flow": (405, 407)}
 
 
 def order_samples():
@@ -46,7 +48,34 @@ def impact_scene(policy, case):
             "结果对单条轨迹敏感。先核验采样记录，保留原始证据。")
 
 
+def size_scene(policy, case):
+    if case == "sampling-size-demo":
+        return ("甲批慢请求权重为 1、1，普通请求权重为 8。乙批慢请求权重为 2，普通请求权重为 4、4。",
+                "两批各有三个独立请求，加权慢请求占比均为 1/5。哪批权重更集中？")
+    size = policy.effective_sample_size
+    if size is None:
+        raise ValueError("需要 LAB-407")
+    first = order_samples()
+    second = (SampledCall("s3", True, Fraction(1, 2)),
+              SampledCall("f2", False, Fraction(1, 4)),
+              SampledCall("f3", False, Fraction(1, 4)))
+    batches = ((*first, first[-1]), second)
+    if case == "sampling-size-flow":
+        estimate = policy.estimate_slow_share
+        if estimate is None:
+            raise ValueError("需要 LAB-405")
+        if any(estimate(rows) != Fraction(1, 5) for rows in batches):
+            raise ValueError("先复核两批慢请求的加权占比")
+    a, b = (size(rows) for rows in batches)
+    if (a, b) != (Fraction(50, 33), Fraction(25, 9)):
+        raise ValueError("检查重复投递，以及平方和与和的平方")
+    return (f"甲批有效样本量为 {a}，乙批为 {b}。甲批的权重更集中。",
+            "两批加权慢请求占比均为 1/5。仅凭权重分布无法断定哪批更接近真实占比。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-size-"):
+        return size_scene(policy, case)
     if case.startswith("sampling-impact-"):
         return impact_scene(policy, case)
     rows = order_samples()

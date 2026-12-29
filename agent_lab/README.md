@@ -431,6 +431,7 @@
 | 404 | [联合诊断发布前复核](lab404_gate_release.py) | 按权限、快照版本和证据审核结果决定是否放行 |
 | 405 | [校正慢请求采样偏差](lab405_estimate_slow_share.py) | 逆概率加权与重复投递 |
 | 406 | [识别影响最大的轨迹](lab406_most_influential_call.py) | 逐个移除独立请求，比较加权占比的变化 |
+| 407 | [比较有效样本量](lab407_effective_sample_size.py) | 用权重分布解释相同估计背后的差异 |
 
 ## 故障演练
 
@@ -2065,6 +2066,9 @@
 | sampling-impact-demo | 无 | 预测缺失一条轨迹会怎样影响估计 |
 | sampling-impact-single | 406 | 同一请求的副本需要一起移除 |
 | sampling-impact-flow | 405、406 | 复算移除前后的占比，交叉检查敏感性分析 |
+| sampling-size-demo | 无 | 预测两批订单中哪批权重更集中 |
+| sampling-size-compare | 407 | 去重后比较两批请求的有效样本量 |
+| sampling-size-flow | 405、407 | 复核相同加权占比下的权重差异 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3065,6 +3069,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-impact-single` 检查重复投递。
 完成 405 后可运行 `python -m agent_lab practice sampling-impact-flow` 复算。
 这里仅在内存中模拟缺失，影响大的记录值得核验，不能据此剔除。
+
+运行 `python -m agent_lab practice sampling-size-demo`，给两批请求各画三根
+代表权重的柱子。哪一批更依赖单个请求？补完后运行 `python -m agent_lab 407`
+和 `python -m agent_lab practice sampling-size-compare`。若已完成 405，
+再用 `python -m agent_lab practice sampling-size-flow` 对照加权占比与有效样本量。
+有效样本量描述权重集中程度，不能单凭这个数判断估计误差。
 
 ### 用户说“只改这一次”
 

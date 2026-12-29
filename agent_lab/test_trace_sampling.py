@@ -7,6 +7,32 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_size_comparison_is_independent(self):
+        self.assertIn("权重", play(Policies(), "sampling-size-demo")[0])
+        size = Mock(side_effect=[Fraction(50, 33), Fraction(25, 9)])
+        lines = play(Policies(effective_sample_size=size), "sampling-size-compare")
+        self.assertIn("甲批的权重更集中", lines[0])
+        first, second = (call.args[0] for call in size.call_args_list)
+        self.assertEqual(first, (*order_samples(), order_samples()[-1]))
+        self.assertEqual([(row.slow, 1 / row.inclusion) for row in second],
+                         [(True, 2), (False, 4), (False, 4)])
+
+    def test_size_flow_compares_identical_inputs(self):
+        estimate = Mock(return_value=Fraction(1, 5))
+        size = Mock(side_effect=[Fraction(50, 33), Fraction(25, 9)])
+        policy = Policies(estimate_slow_share=estimate, effective_sample_size=size)
+        play(policy, "sampling-size-flow")
+        self.assertEqual(estimate.call_args_list, size.call_args_list)
+        estimate.return_value = Fraction(2, 3)
+        with self.assertRaisesRegex(ValueError, "加权占比"):
+            play(policy, "sampling-size-flow")
+        self.assertEqual(size.call_count, 2)
+
+    def test_size_rejects_distinct_count(self):
+        policy = Policies(effective_sample_size=Mock(return_value=Fraction(3)))
+        with self.assertRaisesRegex(ValueError, "平方和"):
+            play(policy, "sampling-size-compare")
+
     def test_impact_single_needs_no_estimator(self):
         self.assertIn("投递", play(Policies(), "sampling-impact-demo")[0])
         impact = Mock(return_value=("f1", Fraction(1), Fraction(4, 5)))

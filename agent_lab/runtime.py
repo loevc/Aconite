@@ -427,6 +427,7 @@ class Policies:
     gate_release: Callable | None = None
     estimate_slow_share: Callable | None = None
     most_influential_call: Callable | None = None
+    effective_sample_size: Callable | None = None
 
 
 class SelectionStopped(Exception):

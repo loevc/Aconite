@@ -93,7 +93,7 @@
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
-| 轨迹采样 | 405–406 | 慢请求更容易入样时，如何解释占比及其对单条轨迹的敏感性？ |
+| 轨迹采样 | 405–407 | 慢请求更容易入样时，如何解释占比、单条轨迹的影响和权重集中程度？ |
 
 ## 从一次查询到多工单运行
 
@@ -294,6 +294,7 @@
 | 联合验收 | joint-review-demo、joint-review-flow | 串联 394–404，比较三个发布时点 |
 | [405](lab405_estimate_slow_share.py) | sampling-demo、sampling-tail、sampling-replay | 按请求去重，用入样概率估计慢请求占比 |
 | [406](lab406_most_influential_call.py) | sampling-impact-demo、sampling-impact-single、sampling-impact-flow | 逐一假设轨迹失效，找出占比变化最大的情况 |
+| [407](lab407_effective_sample_size.py) | sampling-size-demo、sampling-size-compare、sampling-size-flow | 比较相同慢请求占比下的有效样本量 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
