@@ -92,7 +92,7 @@
 | 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
-| 联合诊断 | 391–397 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
+| 联合诊断 | 391–398 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 
 ## 从一次查询到多工单运行
 
@@ -283,6 +283,7 @@
 | [395](lab395_intersect_domains.py) | joint-domains-demo、joint-domains | 求两次调用共同允许的离散范围 |
 | [396](lab396_find_congestion.py) | joint-congestion-demo、joint-congestion | 从并发等待事件提取达到阈值的时段 |
 | [397](lab397_bound_congestion.py) | joint-overlap-bounds-demo、joint-overlap-bounds | 为最短和最长重叠各找一个可行偏移 |
+| [398](lab398_classify_coverage.py) | joint-coverage-demo、joint-coverage | 用精确比例判断重叠时长是否达标 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

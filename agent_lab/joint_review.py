@@ -30,6 +30,10 @@ STEPS = (
          "只检查允许偏移的端点，会漏掉最长重叠吗？",
          (((-3, -1), (2, 3)), ((0, 4), (6, 8)), (2, 6)),
          (2, 2, 4, -2)),
+    Step(398, "joint-coverage", "classify_coverage",
+         "执行 4 ms，要求至少 75% 落在拥堵期，能否断言达标？",
+         ((2, 2, 4, -2), 4, 7500),
+         "mixed"),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

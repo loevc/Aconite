@@ -422,6 +422,7 @@
 | 395 | [跨调用筛选偏移](lab395_intersect_domains.py) | 求两次调用共同允许的离散范围 |
 | 396 | [重建连接池拥堵窗口](lab396_find_congestion.py) | 从并发等待事件提取达到阈值的时段 |
 | 397 | [计算拥堵重叠的上下界](lab397_bound_congestion.py) | 为最短和最长重叠各找一个可行偏移 |
+| 398 | [区分必然与可能覆盖](lab398_classify_coverage.py) | 用精确比例判断重叠时长是否达标 |
 
 ## 故障演练
 
@@ -2034,6 +2035,8 @@
 | joint-congestion | 396 | 从并发等待事件提取达到阈值的时段 |
 | joint-overlap-bounds-demo | 无 | 只检查允许偏移的端点，会漏掉最长重叠吗？ |
 | joint-overlap-bounds | 397 | 为最短和最长重叠各找一个可行偏移 |
+| joint-coverage-demo | 无 | 执行 4 ms，要求至少 75% 落在拥堵期，能否断言达标？ |
+| joint-coverage | 398 | 用精确比例判断重叠时长是否达标 |
 
 ### 让诊断报告遵循回答偏好
 

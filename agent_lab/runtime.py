@@ -418,6 +418,7 @@ class Policies:
     intersect_domains: Callable | None = None
     find_congestion: Callable | None = None
     bound_congestion: Callable | None = None
+    classify_coverage: Callable | None = None
 
 
 class SelectionStopped(Exception):
