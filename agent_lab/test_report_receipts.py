@@ -2,12 +2,41 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock
 
-from .report_receipts import (DeliveryResolution, ScanDecision, gap_scene, lease_scene,
+from .report_receipts import (DeliveryResolution, PageLease, PageRequest, ScanBatch, ScanDecision,
+                              cap_scene, gap_scene, lease_scene,
                               page_scene, receipt_scene, timer_scene)
 from .runtime import Policies
 
 
 class ReceiptSceneTests(unittest.TestCase):
+    def test_empty_pages_do_not_refund_calls(self):
+        def register(state, decision, now, ttl, limit, ids):
+            self.assertEqual((ttl, limit, state.active), (5, 3, ()))
+            self.assertEqual(len(state.issued), now - 4)
+            if now == 7:
+                return ScanBatch("exhausted", state)
+            request = PageRequest(ids[0], PageLease("s", 0, 2, now + 5))
+            pending = replace(state, issued=(*state.issued, request), active=ids)
+            return ScanBatch("fetch", pending, (request,))
+
+        policy = Policies(reserve_receipt_batch=register)
+        lines = cap_scene(policy, "trace-ackcap-empty")
+        self.assertIn("停止", lines[-1])
+        policy.schedule_receipt_scan = Mock(return_value=ScanDecision("fetch", ranges=((0, 2),)))
+        policy.plan_receipt_gaps = Mock()
+        policy.accept_receipt_page = Mock(side_effect=lambda s, name, page: replace(s, active=()))
+        self.assertEqual(cap_scene(policy, "trace-ackcap-flow"), lines)
+        self.assertEqual(policy.schedule_receipt_scan.call_count, 3)
+        self.assertEqual([c.args[1] for c in policy.accept_receipt_page.call_args_list], ["R1", "R2"])
+        policy.accept_receipt_page.side_effect = lambda s, name, page: replace(s, issued=(), active=())
+        with self.assertRaisesRegex(ValueError, "查询历史"):
+            cap_scene(policy, "trace-ackcap-flow")
+
+    def test_reject_premature_exhaustion(self):
+        policy = Policies(reserve_receipt_batch=lambda s, *args: ScanBatch("exhausted", s))
+        with self.assertRaisesRegex(ValueError, "登记"):
+            cap_scene(policy, "trace-ackcap-empty")
+
     def test_overlap_blocks_first_timer(self):
         def schedule(state, total, now, width, budget, plan):
             leases = tuple(r.lease for r in state.issued)

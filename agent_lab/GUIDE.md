@@ -89,7 +89,7 @@
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
-| 共享报告投递 | 361–365 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
+| 共享报告投递 | 361–366 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
 
 ## 从一次查询到多工单运行
 
@@ -248,6 +248,7 @@
 | [363](lab363_plan_receipt_gaps.py) | trace-ackgap-demo、trace-ackgap-budget、trace-ackgap-expire、trace-ackgap-flow | 合并已收页和在途范围，按查询预算补查缺口 |
 | [364](lab364_accept_receipt_page.py) | trace-acklease-demo、trace-acklease-late、trace-acklease-conflict、trace-acklease-flow | 核对迟到页，按请求编号结束租约并保留接手者 |
 | [365](lab365_schedule_receipt_scan.py) | trace-acktimer-demo、trace-acktimer-overlap、trace-acktimer-flow | 跳过无效唤醒，响应到达后重新安排补查 |
+| [366](lab366_reserve_receipt_batch.py) | trace-ackcap-demo、trace-ackcap-empty、trace-ackcap-flow | 跨快照累计查询成本，限制连续空页重试 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

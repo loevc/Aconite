@@ -390,6 +390,7 @@
 | 363 | [回执缺口补查计划](lab363_plan_receipt_gaps.py) | 跳过已收和在途范围，租约到期后重新安排 |
 | 364 | [迟到分页与租约交接](lab364_accept_receipt_page.py) | 按位置核对重复证据，按请求编号结束在途状态 |
 | 365 | [回执补查定时器](lab365_schedule_receipt_scan.py) | 多份租约重叠时找出最早可查时刻 |
+| 366 | [补查总预算](lab366_reserve_receipt_batch.py) | 发起查询前登记整批租约，空页仍计费 |
 
 ## 故障演练
 
@@ -1910,6 +1911,9 @@
 | trace-acktimer-demo | 无 | 预测两份租约先后到期时的唤醒时间 |
 | trace-acktimer-overlap | 365 | 用固定探针排除无效唤醒 |
 | trace-acktimer-flow | 363、364、365 | 短页提前到达，重新决定是否立即补查 |
+| trace-ackcap-demo | 无 | 预测连续空页后的剩余额度 |
+| trace-ackcap-empty | 366 | 使用固定计划检查总预算 |
+| trace-ackcap-flow | 363、364、365、366 | 串起缺口规划、调度、登记和空页接收 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2611,6 +2615,13 @@ Agent 各自知道的事实。用 `python -m agent_lab 361` 独立验收，再�
 `python -m agent_lab 365` 单练，再运行 `python -m agent_lab practice trace-acktimer-flow`
 联调。这里用虚拟秒计算下一步，不启动真实定时器。即使分页已经完整，也要交给
 LAB-362 核对投递结果，不能直接把报告标为已送达。
+
+### 为什么每轮只查一次也可能超支
+
+先运行 `python -m agent_lab practice trace-ackcap-demo`，画出每轮结束时
+issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成前面三题后，
+运行 `python -m agent_lab practice trace-ackcap-flow`，观察两次空页之后的决定。
+本题用内存状态模拟登记，未接入持久化存储或真实网关。
 
 ### 用户说“只改这一次”
 

@@ -63,6 +63,52 @@ class ScanDecision:
     ranges: tuple[tuple[int, int], ...] = ()
 
 
+@dataclass(frozen=True)
+class ScanBatch:
+    action: str
+    state: PageState
+    requests: tuple[PageRequest, ...] = ()
+    wake_at: int | None = None
+
+
+def cap_scene(policy, case):
+    if case == "trace-ackcap-demo":
+        return ("任务最多查 3 次。旧快照已查 1 次，新快照连续收到两张空页。",
+                "现在没有在途请求，缺口仍是 [0, 2)。第 4 次查询能发出去吗？")
+    if policy.reserve_receipt_batch is None:
+        raise ValueError("需要 LAB-366")
+    flow = case == "trace-ackcap-flow"
+    if flow and any(p is None for p in (policy.schedule_receipt_scan, policy.plan_receipt_gaps,
+                                        policy.accept_receipt_page)):
+        raise ValueError("需要 LAB-363 至 365")
+    prior = PageRequest("R0", PageLease("old", 0, 2, 4))
+    state = PageState("s", (prior,), (), ())
+    lines = []
+    for now, name in enumerate(("R1", "R2", "R3"), start=5):
+        expected = ScanDecision("fetch", ranges=((0, 2),))
+        decision = (policy.schedule_receipt_scan(state, 2, now, 2, 1, policy.plan_receipt_gaps)
+                    if flow else expected)
+        if decision != expected:
+            raise ValueError("空页没有补入任何位置")
+        batch = policy.reserve_receipt_batch(state, decision, now, 5, 3, (name,))
+        if name == "R3":
+            if batch != ScanBatch("exhausted", state):
+                raise ValueError("累计已查三次，不能再发请求")
+            lines.append("已用 3/3，仍缺 [0, 2)，停止自动补查。")
+            break
+        request = PageRequest(name, PageLease("s", 0, 2, now + 5))
+        pending = replace(state, issued=(*state.issued, request), active=(name,))
+        if batch != ScanBatch("fetch", pending, (request,)):
+            raise ValueError("查询前必须登记请求和租约")
+        closed = replace(pending, active=())
+        state = (policy.accept_receipt_page(batch.state, name, ReceiptPage("s", 0, ()))
+                 if flow else closed)
+        if state != closed:
+            raise ValueError("空页结束在途请求，保留查询历史")
+        lines.append(f"{name} 返回空页，已用 {len(state.issued)}/3。")
+    return tuple(lines)
+
+
 def timer_scene(policy, case):
     if case == "trace-acktimer-demo":
         return ("第 8 秒，位置 0 已收到。A 覆盖 [1, 3)，第 10 秒到期。"
