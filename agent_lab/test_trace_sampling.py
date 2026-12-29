@@ -7,6 +7,28 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_flip_replays_first_plan_from_threshold(self):
+        half, one = Fraction(1, 2), Fraction(1)
+        flip = Mock(side_effect=[(("A", half), ("B", half)), (("A", one),)])
+        policy = Policies(flip_sampling_alert=flip)
+        self.assertIn("一半", play(Policies(), "sampling-flip-demo")[1])
+        self.assertIn("未修改", play(policy, "sampling-flip-edge")[-1])
+        first, second = flip.call_args_list
+        self.assertEqual(first.args[:2], second.args[:2])
+        self.assertEqual(first.args[2], {"A": one, "B": one, "C": Fraction(1, 4)})
+        self.assertEqual(second.args[2], {"A": half, "B": half, "C": Fraction(1, 4)})
+
+    def test_flip_requires_mixed_classification_before_replay(self):
+        classify = Mock(side_effect=["always", "mixed"])
+        flip = Mock(return_value=(("A", Fraction(1, 2)),))
+        policy = Policies(classify_shared_sampling=classify, flip_sampling_alert=flip)
+        with self.assertRaisesRegex(ValueError, "两种告警"):
+            play(policy, "sampling-flip-flow")
+        flip.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "实例数量"):
+            play(policy, "sampling-flip-flow")
+        self.assertEqual(classify.call_args.args, flip.call_args.args[:2])
+
     def test_shared_thresholds_without_prior_labs(self):
         self.assertIn("共用", play(Policies(), "sampling-shared-demo")[0])
         classify = Mock(side_effect=["always", "mixed", "never"])

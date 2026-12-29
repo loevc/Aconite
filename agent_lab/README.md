@@ -434,6 +434,7 @@
 | 407 | [比较有效样本量](lab407_effective_sample_size.py) | 用权重分布解释相同估计背后的差异 |
 | 408 | [采样配置不确定时的占比范围](lab408_bound_slow_share.py) | 找到可达到的上下界 |
 | 409 | [实例共享采样配置](lab409_classify_shared_sampling.py) | 判断共享约束下告警是否触发 |
+| 410 | [翻转告警判断的最小变更](lab410_flip_sampling_alert.py) | 给出可复现的假设配置，比较触发与解除 |
 
 ## 故障演练
 
@@ -2077,6 +2078,9 @@
 | sampling-shared-demo | 无 | 识别同一实例上无法同时生效的配置 |
 | sampling-shared-alert | 409 | 区分必然、可能和无法触发的告警 |
 | sampling-shared-flow | 408、409 | 固定轨迹，对比独立与共享配置的判断 |
+| sampling-flip-demo | 无 | 预测两个方向所需的最少实例数 |
+| sampling-flip-edge | 410 | 在内存中回放变更，复核阈值等号 |
+| sampling-flip-flow | 409、410 | 先确认判断可变，再构造具体配置 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3096,6 +3100,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab 409` 和 `python -m agent_lab practice sampling-shared-alert`。
 完成 408 后再运行 `python -m agent_lab practice sampling-shared-flow`。
 复盘时指出独立配置允许、共享配置却无法实现的一组概率。
+
+运行 `python -m agent_lab practice sampling-flip-demo`，分别从告警线两侧
+推演。补完后用 `python -m agent_lab 410` 单练，再用
+`python -m agent_lab practice sampling-flip-edge` 将第一次的结果作为第二次的起点。
+完成 409 后可运行 `python -m agent_lab practice sampling-flip-flow`。
+这些假设配置用于解释判断对输入的敏感程度，演练不会修改实际采样配置。
 
 ### 用户说“只改这一次”
 

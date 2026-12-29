@@ -27,7 +27,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-range-demo": (), "sampling-range-alert": (408,),
          "sampling-range-flow": (405, 408),
          "sampling-shared-demo": (), "sampling-shared-alert": (409,),
-         "sampling-shared-flow": (408, 409)}
+         "sampling-shared-flow": (408, 409),
+         "sampling-flip-demo": (), "sampling-flip-edge": (410,),
+         "sampling-flip-flow": (409, 410)}
 
 
 def order_samples():
@@ -136,7 +138,35 @@ def shared_scene(policy, case):
     return (*lines, "同实例共用概率时，估计必达 1/3，可能达到 4/9，无法达到 1/2。")
 
 
+def flip_scene(policy, case):
+    if case == "sampling-flip-demo":
+        return ("A、B 各有一个慢请求，入样概率均可在 [1/2, 1] 中选取。C 的普通请求固定为 1/4。",
+                "占比达到一半就告警。A、B 同为 1 或同为 1/2 时，各要改几个实例才能翻转判断？")
+    flip = policy.flip_sampling_alert
+    if flip is None:
+        raise ValueError("需要 LAB-410")
+    one, half, quarter = Fraction(1), Fraction(1, 2), Fraction(1, 4)
+    rows = (("B", SamplingRange("s2", True, half, one)),
+            ("A", SamplingRange("s1", True, half, one)),
+            ("C", SamplingRange("f1", False, quarter, quarter)))
+    if case == "sampling-flip-flow":
+        if policy.classify_shared_sampling is None:
+            raise ValueError("需要 LAB-409")
+        if policy.classify_shared_sampling(rows, half) != "mixed":
+            raise ValueError("先确认两种告警结果都可达到")
+    base = {"A": one, "B": one, "C": quarter}
+    changes = flip(rows, half, base)
+    if changes != (("A", half), ("B", half)):
+        raise ValueError("检查达到阈值所需的实例数量和同分顺序")
+    if flip(rows, half, {**base, **dict(changes)}) != (("A", one),):
+        raise ValueError("从恰好告警回到严格低于阈值时，只需一个实例")
+    return ("从未触发到恰好触发要改两个实例，反向只需一个。",
+            "这是配置敏感性分析，未修改采集器。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-flip-"):
+        return flip_scene(policy, case)
     if case.startswith("sampling-shared-"):
         return shared_scene(policy, case)
     if case.startswith("sampling-range-"):
