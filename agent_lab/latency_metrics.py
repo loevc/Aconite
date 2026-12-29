@@ -66,7 +66,17 @@ class ProbePlan:
     reduction: int = 0
 
 
-CASES = {"metrics-refine-demo": (), "metrics-refine-conflict": (377,),
+@dataclass(frozen=True)
+class ProbeOutcome:
+    windows: tuple[ShardWindow, ...]
+    spent: int
+    timeouts: tuple[str, ...] = ()
+    rejected: tuple[str, ...] = ()
+
+
+CASES = {"metrics-run-demo": (), "metrics-run-timeout": (378,),
+         "metrics-run-flow": (375, 376, 377, 378),
+         "metrics-refine-demo": (), "metrics-refine-conflict": (377,),
          "metrics-refine-flow": (375, 376, 377),
          "metrics-plan-demo": (), "metrics-plan-budget": (376,),
          "metrics-plan-flow": (375, 376),
@@ -296,7 +306,64 @@ def refine_scene(policy, case):
             "追问甲分片时，仍能确认 (300 ms, 500 ms] 内有 1 次查询。")
 
 
+def probe_run_scene(policy, case):
+    if case == "metrics-run-demo":
+        return ("甲的 90 次查询都在 300 ms 以内。乙有 4 次，补查花 2 点后超时。",
+                "丙有 6 次，补查花 3 点，确认其中 5 次在 300 ms 以内。",
+                "全库 P95 能否确认达标？这轮预算要扣几点？")
+    execute = policy.execute_latency_plan
+    if execute is None:
+        raise ValueError("需要 LAB-378")
+    flow = case == "metrics-run-flow"
+    if flow and any(p is None for p in (policy.bound_latency_target, policy.plan_latency_probes,
+                                        policy.refine_latency_window)):
+        raise ValueError("需要 LAB-375 至 377")
+    a = ShardWindow("a", 90, (LatencyBand(300_000, 90), LatencyBand(None, 0)))
+    b, c = ShardWindow("b", 4), ShardWindow("c", 6)
+    rows = (a, b, c)
+    costs = {"b": 2, "c": 3}
+    plan = ProbePlan(("b", "c"), 5, 10)
+    if flow:
+        bounds = policy.bound_latency_target(rows, 9500, 300_000)
+        if bounds != TargetBounds("unknown", 95, 90, 100, ("b", "c")):
+            raise ValueError("补查前仍有十次查询待确认")
+        selected = policy.plan_latency_probes(rows, bounds, 300_000, costs, 5)
+        if selected != plan:
+            raise ValueError("预算足够查询乙和丙")
+        plan = selected
+    calls = []
+    reply = ThresholdCount("c", 300_000, 5)
+    updated = replace(c, bands=(LatencyBand(300_000, 5), LatencyBand(None, 1)))
+
+    def probe(source, limit):
+        calls.append((source, limit))
+        if source == "b":
+            raise TimeoutError("乙超时")
+        return reply
+
+    def merge(window, replies):
+        if window != c or replies != (reply,):
+            raise ValueError("只应合并丙的回执")
+        return updated
+
+    refine = policy.refine_latency_window if flow else merge
+    result = execute(rows, plan, 300_000, costs, 5, probe, refine)
+    if calls != [("b", 300_000), ("c", 300_000)]:
+        raise ValueError("每个分片只查一次，乙超时后仍需查询丙")
+    if result != ProbeOutcome((a, b, updated), 5, ("b",)):
+        raise ValueError("超时也计费，保留乙的缺报状态和丙的证据")
+    lines = ("乙超时，丙返回有效计数。本轮共花 5 点。",)
+    if not flow:
+        return lines
+    after = policy.bound_latency_target(result.windows, 9500, 300_000)
+    if after != TargetBounds("met", 95, 95, 99, ("b",)):
+        raise ValueError("乙的四次仍未知，但已有 95 次达标")
+    return (*lines, "全库有 95 至 99 次不超过 300 ms，P95 达标。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-run-"):
+        return probe_run_scene(policy, case)
     if case.startswith("metrics-refine-"):
         return refine_scene(policy, case)
     if case.startswith("metrics-plan-"):

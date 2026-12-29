@@ -402,6 +402,7 @@
 | 375 | [分片缺报时的 P95](lab375_bound_latency_target.py) | 保留缺报查询量，判断现有证据能否确定结论 |
 | 376 | [分片补查预算](lab376_plan_latency_probes.py) | 用 0/1 背包选择补查组合，结论确定后停止 |
 | 377 | [补查证据合并](lab377_refine_latency_window.py) | 保留原直方图的边界，核对多条累计计数是否相容 |
+| 378 | [补查执行与计费](lab378_execute_latency_plan.py) | 单个工具超时后继续执行，保留其他分片的有效结果 |
 
 ## 故障演练
 
@@ -1958,6 +1959,9 @@
 | metrics-refine-demo | 无 | 检查两条补查结果能否同时成立 |
 | metrics-refine-conflict | 377 | 拒绝彼此矛盾的累计次数 |
 | metrics-refine-flow | 375、376、377 | 规划补查、处理重复回执、重新判断全库 P95 |
+| metrics-run-demo | 无 | 预测乙超时、丙成功后的全库结论与实际成本 |
+| metrics-run-timeout | 378 | 核对调用顺序、超时计费和证据保留 |
+| metrics-run-flow | 375–378 | 联调范围判断、规划、执行和回执合并 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2769,6 +2773,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 375–377 后运行 `python -m agent_lab practice metrics-refine-flow`。
 本次只查甲分片，模拟同一回执到达两次。用户还可能追问甲分片有多少次查询
 超过 300 毫秒且不超过 500 毫秒。想想只保存最新阈值会丢掉什么信息。
+
+### 预算花完，有一个工具超时了
+
+运行 `python -m agent_lab practice metrics-run-demo`，分别记下每次调用的费用
+和确认达标的查询次数。用 `python -m agent_lab 378` 单练，再运行
+`python -m agent_lab practice metrics-run-timeout` 检查超时后能否保留其他结果。
+
+完成 375–378 后运行 `python -m agent_lab practice metrics-run-flow`。
+本题约定发出查询即计费。工具用固定异常模拟超时，不访问实际数据库。
+比较计划预测能消除的不确定性和最后仍缺失的查询次数。
 
 ### 用户说“只改这一次”
 

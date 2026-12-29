@@ -1,12 +1,41 @@
 import unittest
 from unittest.mock import Mock
 
-from .latency_metrics import (LatencyBand, PercentileRange, ProbePlan, ShardWindow,
+from .latency_metrics import (LatencyBand, PercentileRange, ProbeOutcome, ProbePlan, ShardWindow,
                               TargetBounds, play, read_latency)
 from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_timeout_is_charged_and_other_evidence_survives(self):
+        def replay(rows, plan, limit, costs, budget, probe, refine):
+            self.assertEqual((plan.sources, costs, budget), (("b", "c"), {"b": 2, "c": 3}, 5))
+            with self.assertRaises(TimeoutError):
+                probe("b", limit)
+            updated = refine(rows[2], (probe("c", limit),))
+            return ProbeOutcome((*rows[:2], updated), 5, ("b",))
+
+        policy = Policies(execute_latency_plan=replay)
+        lines = play(policy, "metrics-run-timeout")
+        policy.bound_latency_target = Mock(side_effect=[
+            TargetBounds("unknown", 95, 90, 100, ("b", "c")), TargetBounds("met", 95, 95, 99, ("b",))])
+        policy.plan_latency_probes = Mock(return_value=ProbePlan(("b", "c"), 5, 10))
+        updated = ShardWindow("c", 6, (LatencyBand(300_000, 5), LatencyBand(None, 1)))
+        policy.refine_latency_window = Mock(return_value=updated)
+        self.assertEqual(play(policy, "metrics-run-flow")[:-1], lines)
+        before, after = policy.bound_latency_target.call_args_list
+        self.assertEqual(after.args[0], (*before.args[0][:2], updated))
+        self.assertEqual(policy.refine_latency_window.call_args.args[1][0].count, 5)
+
+    def test_timeout_cannot_cancel_remaining_probes(self):
+        def stop(rows, plan, limit, costs, budget, probe, refine):
+            with self.assertRaises(TimeoutError):
+                probe("b", limit)
+            return ProbeOutcome(rows, 2, ("b",))
+
+        with self.assertRaisesRegex(ValueError, "仍需查询"):
+            play(Policies(execute_latency_plan=stop), "metrics-run-timeout")
+
     def test_refinement_checks_replies_against_each_other(self):
         refine = Mock(side_effect=ValueError("冲突"))
         policy = Policies(refine_latency_window=refine)
