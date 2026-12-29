@@ -439,6 +439,7 @@ class Policies:
     verify_witness_certificate: Callable | None = None
     repair_witness_path: Callable | None = None
     apply_witness_repair: Callable | None = None
+    reconcile_repair_timeout: Callable | None = None
 
 
 class SelectionStopped(Exception):

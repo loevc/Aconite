@@ -7,6 +7,25 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_timeout_replays_one_write_against_different_logs(self):
+        apply = Mock(return_value=("applied", 8, ("a", "b")))
+        recover = Mock(side_effect=["wait", "applied", "unknown", "superseded"])
+        policy = Policies(apply_witness_repair=apply, reconcile_repair_timeout=recover)
+        self.assertIn("曾成功", play(policy, "sampling-timeout-flow")[0])
+        apply.assert_called_once()
+        lag, synced, expired, other = [call.args for call in recover.call_args_list]
+        self.assertEqual(lag[0], ("op7", 7, apply.call_args.args[-1]))
+        self.assertEqual(synced[1:4], (9, 8, 9))
+        self.assertEqual(expired[-1], synced[-1][:1])
+        self.assertEqual(synced[-1][1][2], other[-1][0][2])
+        self.assertNotEqual(synced[-1][1][1], other[-1][0][1])
+
+    def test_timeout_rejects_retry_during_lag(self):
+        self.assertIn("超时", play(Policies(), "sampling-timeout-demo")[0])
+        policy = Policies(reconcile_repair_timeout=Mock(return_value="retry"))
+        with self.assertRaisesRegex(ValueError, "日志窗口"):
+            play(policy, "sampling-timeout-lag")
+
     def test_commit_replays_version_and_permission_changes_separately(self):
         path = ("a", "busy", "b")
         chosen = ("busy", "keep")

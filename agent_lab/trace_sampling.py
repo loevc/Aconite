@@ -45,7 +45,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-repair-demo": (), "sampling-repair-chain": (417,),
          "sampling-repair-flow": (416, 417),
          "sampling-commit-demo": (), "sampling-commit-race": (418,),
-         "sampling-commit-flow": (417, 418)}
+         "sampling-commit-flow": (417, 418),
+         "sampling-timeout-demo": (), "sampling-timeout-lag": (419,),
+         "sampling-timeout-flow": (418, 419)}
 
 
 def order_samples():
@@ -403,7 +405,41 @@ def commit_scene(policy, case):
     return ("三个独立回放中，旧版本和授权撤销均保留原状态。仅有效方案一次更新到版本 8。",)
 
 
+def timeout_scene(policy, case):
+    if case == "sampling-timeout-demo":
+        return ("请求 op7 预期从版本 7 写到 8，响应超时。当前版本已到 9，日志只同步到 7。",
+                "等日志追上后，如何区分 op7 曾成功、其他请求抢先提交和记录已过期？")
+    reconcile = policy.reconcile_repair_timeout
+    if reconcile is None:
+        raise ValueError("需要 LAB-419")
+    path = ("a", "busy", "b")
+    revision = 8
+    if case == "sampling-timeout-flow":
+        if policy.apply_witness_repair is None:
+            raise ValueError("需要 LAB-418")
+        domains = {"busy": ("west", "Y"), "a": ("east", "Y"), "b": ("west", "X")}
+        result = policy.apply_witness_repair(7, 7, tuple(domains), domains, ("busy",), path)
+        if result != ("applied", 8, ("a", "b")):
+            raise ValueError("先确认服务端完成了一次原子替换")
+        revision = result[1]
+    request = ("op7", 7, path)
+    own = (revision, "op7", path)
+    later = (9, "op9", ("extra",))
+    for start, end, entries, expected in (
+        (7, 7, ((7, "op6", ("busy",)),), "wait"),
+        (8, 9, (later, own), "applied"),
+        (9, 9, (later,), "unknown"),
+        (8, 9, ((8, "other", path), later), "superseded"),
+    ):
+        if reconcile(request, 9, start, end, entries) != expected:
+            raise ValueError(f"请复核日志窗口 [{start}, {end}] 与第 8 版的请求身份")
+    return ("日志落后时等待。第 8 版可证明原请求曾成功，即使当前已是第 9 版。",
+            "若第 8 版已清理则结果未知。相同路径由其他请求写入时，旧计划已失效。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-timeout-"):
+        return timeout_scene(policy, case)
     if case.startswith("sampling-commit-"):
         return commit_scene(policy, case)
     if case.startswith("sampling-repair-"):

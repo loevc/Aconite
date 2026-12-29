@@ -443,6 +443,7 @@
 | 416 | [核验最大独立引用数的证明](lab416_verify_witness_certificate.py) | 验证可行引用与覆盖全部候选的上界 |
 | 417 | [撤销后的引用修复](lab417_repair_witness_path.py) | 寻找最短替换路径，保留尽可能多的现有引用 |
 | 418 | [提交前复核引用修复方案](lab418_apply_witness_repair.py) | 模拟乐观锁与整批替换 |
+| 419 | [修复提交超时后的对账](lab419_reconcile_repair_timeout.py) | 从版本窗口与请求身份核验历史提交 |
 
 ## 故障演练
 
@@ -2113,6 +2114,9 @@
 | sampling-commit-demo | 无 | 引用编号相同，版本变化后还能否提交 |
 | sampling-commit-race | 418 | 对比版本变化、授权撤销和成功替换 |
 | sampling-commit-flow | 417、418 | 对同一条规划路径回放三种提交条件 |
+| sampling-timeout-demo | 无 | 响应超时且日志落后时，能否重试 |
+| sampling-timeout-lag | 419 | 对比日志延迟、追平、过期和其他请求抢先提交 |
+| sampling-timeout-flow | 418、419 | 模拟提交成功但响应丢失，再对照不同日志快照 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3186,6 +3190,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-commit-race`。完成 417 后再运行
 `python -m agent_lab practice sampling-commit-flow`。本题用纯函数模拟一次提交，
 真实服务还需要让版本校验与状态写入处于同一原子操作中。
+
+运行 `python -m agent_lab practice sampling-timeout-demo`，在时间轴上标出预期
+版本、目标提交版本、当前版本和日志保留窗口。补完后运行 `python -m agent_lab 419`
+和 `python -m agent_lab practice sampling-timeout-lag`。完成 418 后再用
+`python -m agent_lab practice sampling-timeout-flow` 回放响应丢失的场景。
+最后一组日志来自另一种可能的提交历史，用来检查同路径不同编号的情况。
 
 ### 用户说“只改这一次”
 
