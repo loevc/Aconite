@@ -1038,7 +1038,14 @@ CASES.update({"trace-seal-demo": (), "trace-seal-stale": (334,), "trace-seal-rep
               "trace-seal-race": (332, 333, 334), "trace-seal-rollback": (332, 334)})
 
 
+CASES.update({"trace-serve-demo": (), "trace-serve-wait": (335,), "trace-serve-conflict": (335,),
+              "trace-serve-revoke": (331, 332, 333, 334, 335), "trace-serve-flow": (331, 332, 333, 334, 335)})
+
+
 def play(policy, case):
+    if case.startswith("trace-serve-"):
+        from .answer_delivery import serve_scene
+        return serve_scene(policy, case)
     if case.startswith("trace-seal-"):
         from .answer_delivery import seal_scene
         return seal_scene(policy, case)

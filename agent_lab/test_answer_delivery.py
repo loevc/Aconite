@@ -6,12 +6,60 @@ from threading import get_ident
 from unittest.mock import Mock
 
 from .answer_delivery import (GenerationLease, audience_scene, display_scene, fill_scene, initialize,
-                              leader_scene, publish, read_view, refresh_scene, seal_scene)
+                              leader_scene, publish, read_view, refresh_scene, seal_scene, serve_scene)
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_serve_rejects_exposing_drafts_after_conflict(self):
+        def unsafe(claim, generate, seal, read):
+            token = claim()
+            draft = generate(token)
+            seal(token, draft)
+            return "answered", draft
+
+        with self.assertRaisesRegex(ValueError, "短路"):
+            serve_scene(Policies(serve_answer=unsafe), "trace-serve-conflict")
+
+    def test_serve_committed_answer_needs_fresh_read(self):
+        checks = []
+
+        def claim(db, who, epoch, version, worker, now, ttl):
+            if now == 14:
+                return "ready"
+            db.execute("INSERT INTO answer_generations VALUES ('北','甲','T7',3,7,'A',1,15)")
+            return GenerationLease("A", 1, 15)
+
+        def fill(db, who, epoch, version, draft):
+            db.execute("INSERT INTO answer_index VALUES (55,'北','甲','T7',3,7)")
+            db.execute("INSERT INTO answer_payloads VALUES (55,'supported','[42, 71]')")
+            return "stored"
+
+        def seal(db, token, now, answer, write):
+            db.execute("UPDATE answer_generations SET expires=12")
+            return write(db, token.who, 3, 7, answer)
+
+        def read(db, who, epoch, version, load):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            enabled, = db.execute("SELECT enabled FROM answer_grants").fetchone()
+            checks.append(enabled)
+            return load(55) if enabled else None
+
+        def script(acquire, generate, commit, reopen):
+            token = acquire()
+            if token != "ready":
+                self.assertEqual(commit(token, generate(token)), "stored")
+            answer = reopen()
+            return ("answered", answer) if answer else ("unavailable", None)
+
+        policy = Policies(claim_generation=claim, fill_answer=fill, seal_generation=seal,
+                          audience_answer=read, serve_answer=script)
+        self.assertIn("只生成一次", serve_scene(policy, "trace-serve-flow")[-1])
+        self.assertIn("未向页面", serve_scene(policy, "trace-serve-revoke")[-1])
+        self.assertEqual(checks, [1, 1, 0])
+
     def test_seal_same_worker_race_and_transaction_fault(self):
         workers, writes = set(), []
 

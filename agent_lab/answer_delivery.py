@@ -546,3 +546,114 @@ def seal_scene(policy, case):
             if saved != expected or len(calls) != int(case != "trace-seal-stale"):
                 raise ValueError("缓存或回调次数不符")
         return (line,)
+
+
+def serve_scene(policy, case):
+    if case == "trace-serve-demo":
+        return ("第 10 刻领取生成权，第 12 刻回答提交成功，第 13 刻撤权，第 14 刻页面读取。",
+                "提交成功能否代替第 14 刻的授权判断？")
+    serve = policy.serve_answer
+    if serve is None:
+        raise ValueError("需要 LAB-335")
+    who = Audience("北", "甲", "T7")
+    draft = ("supported", (42, 71))
+    expected = GenerationClaim(who, 3, 7, GenerationLease("A", 1, 15))
+    events = []
+
+    def generate(claim):
+        if claim != expected:
+            raise ValueError("生成前必须取得原请求范围的租约")
+        events.append("生成")
+        return draft
+
+    if case in ("trace-serve-wait", "trace-serve-conflict"):
+        waiting = case == "trace-serve-wait"
+
+        def scripted_claim():
+            events.append("领取")
+            return "wait" if waiting else expected
+
+        def conflict(claim, answer):
+            if claim != expected or answer != draft:
+                raise ValueError("草稿与领取记录不符")
+            events.append("写入")
+            return "conflict"
+
+        def forbidden():
+            raise ValueError("等待或冲突路径不得打开缓存")
+
+        result = serve(scripted_claim, generate, conflict, forbidden)
+        status = "pending" if waiting else "review"
+        if events != (["领取"] if waiting else ["领取", "生成", "写入"]) or result != (status, None):
+            raise ValueError("检查等待与冲突的短路路径")
+        return (" → ".join(events), f"本轮结束 {status}，未展示草稿")
+
+    if any(h is None for h in (policy.claim_generation, policy.fill_answer, policy.seal_generation,
+                                policy.audience_answer)):
+        raise ValueError("需要 LAB-331 至 LAB-335")
+    revoke = case == "trace-serve-revoke"
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            create_audiences(db)
+            create_payloads(db)
+            create_generations(db)
+            db.execute("INSERT INTO answer_grants VALUES ('北','甲','T7',3,7,1)")
+
+        def claim():
+            events.append("领取")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                lease = policy.claim_generation(db, who, 3, 7, "A", 10 if len(events) == 1 else 14, 5)
+                if not db.in_transaction:
+                    raise ValueError("领取事务被提前结束")
+                return GenerationClaim(who, 3, 7, lease) if isinstance(lease, GenerationLease) else lease
+
+        def seal(token, answer):
+            if token != expected or answer != draft:
+                raise ValueError("不得替换生成租约或草稿")
+            events.append("提交")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA foreign_keys=ON")
+                db.execute("BEGIN IMMEDIATE")
+                status = policy.seal_generation(db, token, 12, answer, policy.fill_answer)
+                if status != "stored" or not db.in_transaction:
+                    raise ValueError("应在同一事务内完成首次写入")
+            if revoke:
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("UPDATE answer_grants SET enabled=0")
+                events.append("撤权")
+            return status
+
+        def read():
+            events.append("复核")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+
+                def open_entry(entry):
+                    if revoke:
+                        raise ValueError("撤权后不得读取缓存正文")
+                    events.append("打开")
+                    row = db.execute("SELECT label,refs FROM answer_payloads WHERE entry=?", (entry,)).fetchone()
+                    if row != (draft[0], json.dumps(draft[1])):
+                        raise ValueError("未找到本次提交的回答")
+                    return row[0], tuple(json.loads(row[1]))
+
+                return policy.audience_answer(db, who, 3, 7, open_entry)
+
+        result = serve(claim, generate, seal, read)
+        with closing(sqlite3.connect(path)) as db:
+            saved = db.execute("""SELECT tenant,viewer,ticket,epoch,version,label,refs FROM answer_index
+                                  JOIN answer_payloads USING(entry)""").fetchall()
+            if saved != [("北", "甲", "T7", 3, 7, draft[0], json.dumps(draft[1]))]:
+                raise ValueError("发布记录不完整")
+        if revoke:
+            if events != ["领取", "生成", "提交", "撤权", "复核"] or result != ("unavailable", None):
+                raise ValueError("提交后撤权时必须隐藏草稿")
+            return (" → ".join(events), "未向页面交付任何回答")
+        if result != ("answered", draft) or events != ["领取", "生成", "提交", "复核", "打开"]:
+            raise ValueError("首次生成必须经复核后打开")
+        again = serve(claim, generate, seal, read)
+        if again != result or events[5:] != ["领取", "复核", "打开"]:
+            raise ValueError("再次打开应命中缓存并重新授权，不得重做推理")
+        return (" → ".join(events), "两次请求只生成一次，每次展示都重新复核权限")

@@ -359,6 +359,7 @@
 | 332 | [按授权快照填充回答缓存](lab332_fill_answer.py) | 写入前复核授权，区分重复内容和竞争冲突 |
 | 333 | [并发领取回答生成权](lab333_claim_generation.py) | 合并同一读者的重复请求，处理租约到期与缓存就绪 |
 | 334 | [生成完成后的写入复核](lab334_seal_generation.py) | 拒绝迟到草稿，在同一事务写入缓存并结束租约 |
+| 335 | [综合练习：从请求到展示](lab335_serve_answer.py) | 串联领取、生成、提交和重新授权读取，防止直接返回草稿 |
 
 ## 故障演练
 
@@ -1749,6 +1750,11 @@
 | trace-seal-replay | 334 | 模拟相同缓存内容，结束租约后拒绝重放 |
 | trace-seal-race | 332–334 | 两个线程提交不同草稿，仅新一代可以写入 |
 | trace-seal-rollback | 332、334 | 写入正文后结束租约失败，验证整笔事务回滚 |
+| trace-serve-demo | 无 | 回答提交成功后、打开前撤权 |
+| trace-serve-wait | 335 | 已有生成者时交还调度权 |
+| trace-serve-conflict | 335 | 内容冲突时停止展示并请求复核 |
+| trace-serve-revoke | 331–335 | 提交后独立连接撤权，禁止读取缓存正文 |
+| trace-serve-flow | 331–335 | 同一请求两次打开，一次生成、两次复核 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2201,6 +2207,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 单练 `python -m agent_lab 334` 后，运行 `python -m agent_lab practice trace-seal-race`。
 再对比 `trace-seal-rollback`。写入时用逻辑时刻复核租约，数据库触发器模拟最后一步
 失败。重新连接后，检查回答索引、正文和租约是否保持一致。
+
+用 `python -m agent_lab practice trace-serve-demo` 预测写入成功后还能否展示回答。
+执行 `python -m agent_lab 335` 可单练编排，不依赖前四题。完成 LAB-331 至 LAB-335 后，
+对比 `trace-serve-flow` 和 `trace-serve-revoke` 的事件顺序。实验使用固定模型草稿，
+每次领取、提交和读取各用独立的 SQLite 连接。两个请求都要重新授权，只有首次需要生成。
 
 ### 用户说“只改这一次”
 

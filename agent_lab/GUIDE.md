@@ -86,7 +86,7 @@
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
-| 回答访问控制 | 331–334 | 如何按读者隔离缓存、合并并发请求并阻止旧执行者写入？ |
+| 回答访问控制 | 331–335 | 如何按读者隔离缓存、合并并发请求并在展示前重新授权？ |
 
 ## 从一次查询到多工单运行
 
@@ -214,6 +214,7 @@
 | [332](lab332_fill_answer.py) | trace-fill-demo、trace-fill-regrant、trace-fill-race、trace-fill-rollback、trace-fill-flow | 写入时复核授权，处理竞争、幂等与回滚 |
 | [333](lab333_claim_generation.py) | trace-leader-demo、trace-leader-race、trace-leader-split、trace-leader-expiry、trace-leader-flow | 按读者和版本领取生成权，比较并发竞争及到期接管 |
 | [334](lab334_seal_generation.py) | trace-seal-demo、trace-seal-stale、trace-seal-replay、trace-seal-race、trace-seal-rollback | 写入前复核读者授权和生成租约，防止迟到草稿覆盖结果 |
+| [335](lab335_serve_answer.py) | trace-serve-demo、trace-serve-wait、trace-serve-conflict、trace-serve-revoke、trace-serve-flow | 串联一次请求，比较首次生成、缓存命中和展示前撤权 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
