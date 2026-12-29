@@ -405,6 +405,7 @@
 | 378 | [补查执行与计费](lab378_execute_latency_plan.py) | 单个工具超时后继续执行，保留其他分片的有效结果 |
 | 379 | [延迟报告发布前审查](lab379_audit_latency_claim.py) | 核对达标范围、调用成本与证据标注，一次列出所有问题 |
 | 380 | [延迟诊断与报告修订](lab380_revise_latency_claim.py) | 限制模型修订次数，识别循环并复用工具证据 |
+| 381 | [连接池等待与持有](lab381_measure_checkout.py) | 核对调用时间线，避免把排队和持有时间全部归因于 SQL |
 
 ## 故障演练
 
@@ -1970,6 +1971,9 @@
 | metrics-report-demo | 无 | 预测模型在两份错误草稿间循环时的停止点 |
 | metrics-report-loop | 380 | 保留重复稿的问题代码，拒绝交出未通过稿 |
 | metrics-report-flow | 371–380 | 从原始分片观测到补查、交叉核验和报告修订 |
+| pool-time-demo | 无 | 查看发生重复上报的单次连接申请 |
+| pool-time-replay | 381 | 比较成功取得连接和申请超时两种轨迹 |
+| pool-time-invalid | 381 | 拒绝串行连接上相互重叠的查询调用 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2812,6 +2816,17 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 `python -m agent_lab practice metrics-report-flow`。这张工单只允许花 3 点补查乙分片，
 再从分片计数和合并直方图两个角度核对 P95。模型漏记费用时只能复用原证据修订。
 [离线工单](latency_report.py) 使用固定工具响应和草稿，不连接数据库或模型服务。
+
+### 一秒钟都花在执行 SQL 上了吗
+
+运行 `python -m agent_lab practice pool-time-demo`，先画一条连接申请时间线，
+再在下方标注每次查询调用。类比 Java 连接池里的 `getConnection()` 和
+`Connection.close()`，留意取得连接后、第一条查询前发生的等待。
+
+用 `python -m agent_lab 381` 单练，完成后分别运行
+`python -m agent_lab practice pool-time-replay` 与
+`python -m agent_lab practice pool-time-invalid`。本组使用[离线轨迹](pool_trace.py)，
+只观测客户端调用。要区分网络等待与数据库内部执行时间，还需要其他证据。
 
 ### 用户说“只改这一次”
 
