@@ -1130,7 +1130,14 @@ CASES.update({"trace-post-demo": (), "trace-post-replay": (357,),
               "trace-post-rollback": (357,), "trace-post-flow": (356, 357)})
 
 
+CASES.update({"trace-balance-demo": (), "trace-balance-offset": (358,),
+              "trace-balance-orphan": (358,), "trace-balance-flow": (357, 358)})
+
+
 def play(policy, case):
+    if case.startswith("trace-balance-"):
+        from .usage_ledger import balance_scene
+        return balance_scene(policy, case)
     if case.startswith("trace-post-"):
         from .usage_ledger import post_scene
         return post_scene(policy, case)

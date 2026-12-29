@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
 
 from .page_inbox import inbox
 from .token_stream import StreamUsage, UsageRecord, UsageUpdate
@@ -43,6 +44,67 @@ def post_once(path, post, owner, incoming, reconcile, *, interrupt=False):
         if not db.in_transaction:
             raise ValueError("事务应由外层提交")
         return result, db.total_changes
+
+
+@dataclass(frozen=True)
+class BalanceIssue:
+    owner: str
+    kind: str
+    request: str | None
+    delta: int
+
+
+def inspect_ledger(path, audit):
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        statements = []
+        db.set_trace_callback(statements.append)
+        try:
+            result = audit(db)
+        finally:
+            db.set_trace_callback(None)
+        if not db.in_transaction or not 1 <= len(statements) <= 2:
+            raise ValueError("对账必须保留读事务，执行一到两条查询")
+        return result
+
+
+def balance_scene(policy, case):
+    if case == "trace-balance-demo":
+        return ("甲多记 5 点冻结额，乙少记 5 点。两边请求明细没有变化。",
+                "只核对全库总额会看到什么？能据此决定给哪个账户退款吗？")
+    if policy.audit_usage is None:
+        raise ValueError("需要 LAB-358")
+    with inbox() as path:
+        prepare_ledger(path)
+        if case == "trace-balance-flow":
+            if policy.post_usage is None:
+                raise ValueError("需要 LAB-357")
+            if inspect_ledger(path, policy.audit_usage) != ():
+                raise ValueError("初始账目应一致")
+            change = UsageUpdate(FINAL, 5, 5)
+            if post_once(path, policy.post_usage, OWNER, FINAL, lambda *_: change) != ("applied", 2):
+                raise ValueError("检查最终回执入账")
+            if inspect_ledger(path, policy.audit_usage) != ():
+                raise ValueError("释放额已返回可用余额，不能再计入冻结额")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE wallets SET spent=30 WHERE owner=?", (OWNER,))
+            expected = (BalanceIssue(OWNER, "spent", None, -5),)
+        elif case == "trace-balance-offset":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE wallets SET held=held+5 WHERE owner=?", (OWNER,))
+                db.execute("UPDATE wallets SET held=held-5 WHERE owner='乙'")
+            expected = (BalanceIssue("乙", "held", None, -5), BalanceIssue(OWNER, "held", None, 5))
+        else:
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("DELETE FROM wallets WHERE owner='乙'")
+                db.execute("UPDATE stream_usage SET final=1 WHERE request='gen-7'")
+            expected = (BalanceIssue("乙", "orphan", "gen-7", 0),
+                        BalanceIssue("乙", "final_hold", "gen-7", 40),
+                        BalanceIssue(OWNER, "final_hold", "gen-7", 10))
+        if inspect_ledger(path, policy.audit_usage) != expected:
+            raise ValueError("核对差额方向、孤立请求和终态残留冻结额")
+        return tuple(f"{i.owner} / {i.request or '账户'} / {i.kind} / {i.delta:+d}" for i in expected)
 
 
 def post_scene(policy, case):

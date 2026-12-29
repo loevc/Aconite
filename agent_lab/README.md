@@ -382,6 +382,7 @@
 | 355 | [流中断后的用量核对](lab355_meter_stream.py) | 区分已生成、已拉取和已确认，核对冻结和释放的点数 |
 | 356 | [累计用量与本次划账](lab356_reconcile_usage.py) | 迟到预估不能撤销最终状态，重复回执不再划账 |
 | 357 | [请求用量与账户同步入账](lab357_post_usage.py) | 核对同名请求的账户归属，让两张表一起提交或回滚 |
+| 358 | [流式用量只读对账](lab358_audit_usage.py) | 检出被全库合计掩盖的账户差额与请求异常 |
 
 ## 故障演练
 
@@ -1870,6 +1871,10 @@
 | trace-post-replay | 357 | 最终回执重投后再收到迟到预估，账户余额不变 |
 | trace-post-rollback | 357 | 账户写入成功后用量写入失败，验证外层事务回滚 |
 | trace-post-flow | 356、357 | 每次在事务中重读记录并计算增量，只划账一次 |
+| trace-balance-demo | 无 | 思考全库冻结总额相同是否足以证明各账户正确 |
+| trace-balance-offset | 358 | 甲乙差额方向相反，合计为零仍须分别报告 |
+| trace-balance-orphan | 358 | 同一个请求同时缺少账户且终态仍有冻结额 |
+| trace-balance-flow | 357、358 | 比较入账前、正常入账后和模拟数据损坏后的对账结果 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2507,6 +2512,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 `python -m agent_lab practice trace-post-rollback`。临时 SQLite 触发器会在更新账户后
 中断用量写入，新连接检查两张表是否都已回滚。完成 356 后联练 `trace-post-flow`，
 观察回执重投时读取的是哪一版记录。练习使用本地点数，不连接支付服务。
+
+### 两笔差额刚好抵消，Agent 还能发现吗？
+
+运行 `python -m agent_lab practice trace-balance-demo`，按账户分别列出冻结额和
+已计点数，再与各自的请求明细核对。用 `python -m agent_lab 358` 单练，
+完成 357 后运行 `python -m agent_lab practice trace-balance-flow`。框架在临时库中
+模拟一笔已计点数被改动的情况。对账函数只能读取一致快照，输出异常供复核。
+缺少原始凭据时，即使找到了差额，也无法确定应该修改哪一张表。
 
 ### 用户说“只改这一次”
 
