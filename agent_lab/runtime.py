@@ -422,6 +422,7 @@ class Policies:
     verify_contrast: Callable | None = None
     choose_probe_cut: Callable | None = None
     apply_probe_receipts: Callable | None = None
+    audit_refinement: Callable | None = None
 
 
 class SelectionStopped(Exception):

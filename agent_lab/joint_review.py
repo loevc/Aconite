@@ -46,6 +46,10 @@ STEPS = (
          "版本 6 与版本 7 的回答相反，哪些偏移还可信？",
          (((-3, -1), (2, 3)), ("mid", -1, 2), 7, ((6, "mid", False), (7, "mid", True))),
          ((-3, -1),)),
+    Step(402, "joint-refinement", "audit_refinement",
+         "收窄偏移后，最短重叠增加但见证偏移变小，合理吗？",
+         ((2, 2, 4, -2), (3, -3, 4, -2), "mixed", "always"),
+         "ok"),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

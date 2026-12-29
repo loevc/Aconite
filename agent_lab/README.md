@@ -426,6 +426,7 @@
 | 399 | [独立复算相反样本](lab399_verify_contrast.py) | 验证模型提供的两条覆盖证据 |
 | 400 | [用一次探测减少不确定性](lab400_choose_probe_cut.py) | 在预算内最小化最坏情况下剩余的偏移数 |
 | 401 | [过滤过期探测回执](lab401_apply_probe_receipts.py) | 按版本和名称关联回执并收窄偏移范围 |
+| 402 | [审查探测后的结论变化](lab402_audit_refinement.py) | 检查范围收窄是否违反极值与判定的单调性 |
 
 ## 故障演练
 
@@ -2046,6 +2047,8 @@
 | joint-probe-cut | 400 | 在预算内最小化最坏情况下剩余的偏移数 |
 | joint-probe-receipts-demo | 无 | 版本 6 与版本 7 的回答相反，哪些偏移还可信？ |
 | joint-probe-receipts | 401 | 按版本和名称关联回执并收窄偏移范围 |
+| joint-refinement-demo | 无 | 收窄偏移后，最短重叠增加但见证偏移变小，合理吗？ |
+| joint-refinement | 402 | 检查范围收窄是否违反极值与判定的单调性 |
 
 ### 让诊断报告遵循回答偏好
 
