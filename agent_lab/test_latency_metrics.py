@@ -6,6 +6,41 @@ from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_only_interior_target_spends_a_probe(self):
+        bands = (LatencyBand(100_000, 80), LatencyBand(500_000, 16),
+                 LatencyBand(1_000_000, 3), LatencyBand(None, 1))
+        interval = PercentileRange(95, 100_000, 500_000)
+        limits = []
+
+        def check(source, rows, target, limit, probe):
+            self.assertEqual((source, rows, target), (read_latency().source, bands, interval))
+            limits.append(limit)
+            if limit == 300_000:
+                self.assertEqual(probe(source, limit).count, 94)
+            return {100_000: "breach", 500_000: "met", 300_000: "breach"}[limit]
+
+        policy = Policies(normalize_latency=Mock(return_value=bands),
+                          locate_percentile=Mock(return_value=interval), check_latency_target=check)
+        self.assertIn("超过 300 ms", play(policy, "metrics-target-flow")[-1])
+        policy.locate_percentile.assert_called_once_with(bands, 9500)
+        self.assertEqual(limits, [100_000, 500_000, 300_000])
+        policy.check_latency_target = Mock(side_effect=["breach", "met", "breach"])
+        with self.assertRaisesRegex(ValueError, "补查一次"):
+            play(policy, "metrics-target-flow")
+
+    def test_threshold_count_must_match_window(self):
+        def stale(source, rows, interval, limit, probe):
+            reply = probe(source, limit)
+            self.assertNotEqual(reply.source, source)
+            self.assertEqual(reply.count, interval.rank)
+            return "review"
+
+        policy = Policies(check_latency_target=stale)
+        self.assertIn("window-8", play(policy, "metrics-target-stale")[0])
+        policy.check_latency_target = lambda s, b, i, t, p: "met" if p(s, t).count == 95 else "review"
+        with self.assertRaisesRegex(ValueError, "下一窗口"):
+            play(policy, "metrics-target-stale")
+
     def test_same_histogram_can_hide_different_percentiles(self):
         lines = play(Policies(), "metrics-rank-demo")
         for middle in (110, 490):

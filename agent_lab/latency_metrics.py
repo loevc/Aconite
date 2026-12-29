@@ -30,7 +30,16 @@ class PercentileRange:
     through_us: int | None
 
 
-CASES = {"metrics-bucket-demo": (), "metrics-bucket-mixed": (371,),
+@dataclass(frozen=True)
+class ThresholdCount:
+    source: str
+    limit_us: int
+    count: int
+
+
+CASES = {"metrics-target-demo": (), "metrics-target-stale": (373,),
+         "metrics-target-flow": (371, 372, 373),
+         "metrics-bucket-demo": (), "metrics-bucket-mixed": (371,),
          "metrics-bucket-conflict": (371,), "metrics-rank-demo": (),
          "metrics-rank-tail": (372,), "metrics-rank-flow": (371, 372)}
 
@@ -68,7 +77,54 @@ def rank_scene(policy, case):
             "这份直方图不能证明两个百分位耗时相等。")
 
 
+def target_scene(policy, case):
+    if case == "metrics-target-demo":
+        return ("100 次查询中，80 次不超过 100 ms，96 次不超过 500 ms。目标是 P95 ≤ 300 ms。",
+                "只允许补查一个累计计数。查哪个边界？返回 94 和 95 时，结论有何不同？")
+    check = policy.check_latency_target
+    if check is None:
+        raise ValueError("需要 LAB-373")
+    sample = read_latency()
+    stale = case == "metrics-target-stale"
+    if stale:
+        bands = (LatencyBand(100_000, 80), LatencyBand(500_000, 16),
+                 LatencyBand(1_000_000, 3), LatencyBand(None, 1))
+        interval = PercentileRange(95, 100_000, 500_000)
+    else:
+        if policy.normalize_latency is None or policy.locate_percentile is None:
+            raise ValueError("需要 LAB-371 和 372")
+        bands = policy.normalize_latency(sample)
+        interval = policy.locate_percentile(bands, 9500)
+        if interval != PercentileRange(95, 100_000, 500_000):
+            raise ValueError("先核对 P95 所在区间")
+    calls = []
+
+    def probe(source, limit_us):
+        calls.append((source, limit_us))
+        if stale:
+            return ThresholdCount("db-primary/window-8", 300_000, 95)
+        return ThresholdCount(sample.source, 300_000, 94)
+
+    if not stale:
+        for limit, expected in ((100_000, "breach"), (500_000, "met")):
+            if check(sample.source, bands, interval, limit, probe) != expected or calls:
+                raise ValueError("区间边界已足够裁决，不应消耗查询")
+    verdict = check(sample.source, bands, interval, 300_000, probe)
+    if calls != [(sample.source, 300_000)]:
+        raise ValueError("只应补查一次原窗口的 300 ms 累计计数")
+    if stale:
+        if verdict != "review":
+            raise ValueError("不能用下一窗口的数据确认本次达标")
+        return ("工具返回 window-8，无法用它判断 window-7 是否达标。",)
+    if verdict != "breach":
+        raise ValueError("只有 94 次不超过 300 ms，请重查目标名次")
+    return (f"{sample.source} 补查一次，100 次中有 94 次不超过 300 ms。",
+            "P95 超过 300 ms，具体耗时仍未知。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-target-"):
+        return target_scene(policy, case)
     if case.startswith("metrics-rank-"):
         return rank_scene(policy, case)
     sample = read_latency(case == "metrics-bucket-conflict")

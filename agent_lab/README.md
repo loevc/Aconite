@@ -397,6 +397,7 @@
 | 370 | [补查中断与恢复](lab370_run_receipt_batch.py) | 保存尝试编号和查询结果，恢复后接收迟到页 |
 | 371 | [数据库延迟直方图](lab371_normalize_latency.py) | 把乱序、混合单位的累计读数转换为互斥区间 |
 | 372 | [P95 的取值范围](lab372_locate_percentile.py) | 只报告累计桶能证明的百分位边界 |
+| 373 | [一次补查核验延迟目标](lab373_check_latency_target.py) | 按需查询阈值处的累计次数，拒绝跨窗口证据 |
 
 ## 故障演练
 
@@ -1938,6 +1939,9 @@
 | metrics-rank-demo | 无 | 对照两组直方图相同的查询，比较真实 P95 |
 | metrics-rank-tail | 372 | 判断 P99 落入无穷桶时还能给出什么结论 |
 | metrics-rank-flow | 371、372 | 从混合单位的工具读数定位 P95 和 P96 |
+| metrics-target-demo | 无 | 预测哪一次补查可以判断 P95 是否达标 |
+| metrics-target-stale | 373 | 计数恰好达到目标名次，但来自另一窗口 |
+| metrics-target-flow | 371、372、373 | 比较三个不同的延迟目标，检查实际调用次数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2698,6 +2702,17 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 用 `python -m agent_lab 372` 单练，再运行 `python -m agent_lab practice metrics-rank-tail`。
 完成 371 后运行 `python -m agent_lab practice metrics-rank-flow`，观察为什么
 第 96 个值仍在原来的桶中。本题约定使用最近秩法，不假设桶内样本均匀分布。
+
+### P95 有没有超过 300 毫秒
+
+运行 `python -m agent_lab practice metrics-target-demo`。把目标分别改成 100、
+300 和 500 毫秒，先预测哪些问题只靠上题的区间就能回答。用
+`python -m agent_lab 373` 单练，再运行 `python -m agent_lab practice metrics-target-stale`，
+检查工具返回另一个窗口的数据时会发生什么。
+
+完成 371–373 后运行 `python -m agent_lab practice metrics-target-flow`。
+只读工具用固定数据模拟同一窗口的累计计数查询。即使能确认超标，
+仍要区分“超过阈值”和“知道精确耗时”。
 
 ### 用户说“只改这一次”
 

@@ -393,6 +393,7 @@ class Policies:
     run_receipt_batch: Callable | None = None
     normalize_latency: Callable | None = None
     locate_percentile: Callable | None = None
+    check_latency_target: Callable | None = None
 
 
 class SelectionStopped(Exception):
