@@ -1062,7 +1062,14 @@ CASES.update({"trace-rebase-demo": (), "trace-rebase-reorder": (340,),
               "trace-rebase-reopen": (340,), "trace-rebase-flow": (339, 340)})
 
 
+CASES.update({"trace-sweep-demo": (), "trace-sweep-churn": (341,),
+              "trace-sweep-fair": (341,), "trace-sweep-flow": (339, 340, 341)})
+
+
 def play(policy, case):
+    if case.startswith("trace-sweep-"):
+        from .subscription_queue import sweep_scene
+        return sweep_scene(policy, case)
     if case.startswith("trace-rebase-"):
         from .subscription_queue import rebase_scene
         return rebase_scene(policy, case)

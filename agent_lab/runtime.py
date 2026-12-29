@@ -361,6 +361,7 @@ class Policies:
     poll_subscriptions: Callable | None = None
     rotate_subscriptions: Callable | None = None
     rebase_cursor: Callable | None = None
+    plan_sweep: Callable | None = None
 
 
 class SelectionStopped(Exception):

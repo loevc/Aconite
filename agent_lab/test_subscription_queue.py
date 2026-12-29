@@ -2,10 +2,55 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .subscription_queue import rebase_scene
+from .subscription_queue import rebase_scene, sweep_scene
 
 
 class SubscriptionQueueTests(unittest.TestCase):
+    def test_sweep_defers_newcomers_and_refreshes_progress(self):
+        def replay(pending, current, limit):
+            if current[0].token == "A":
+                return (0,), current[1:]
+            _, d, b, c = current
+            if pending is None:
+                return (0, 1), (b, c)
+            if not pending:
+                return (), ()
+            if limit == 1:
+                self.assertNotEqual(pending[0].sub.epoch, b.sub.epoch)
+                return (3,), (d,)
+            self.assertEqual(pending[0].sub.seen, 2)
+            return (1,), ()
+
+        self.assertTrue(sweep_scene(Policies(plan_sweep=replay), "trace-sweep-churn"))
+        def wrong(pending, current, limit):
+            return (0, 1), current[2:]
+
+        with self.assertRaisesRegex(ValueError, "剩余顺序"):
+            sweep_scene(Policies(plan_sweep=wrong), "trace-sweep-fair")
+
+    def test_sweep_replays_starvation_with_same_capacity(self):
+        starts = []
+
+        def rebase(old, cursor, new):
+            self.assertEqual(old[cursor], new[0])
+            starts.append(new[0].token)
+            return 0
+
+        def rotate(batch, cursor, budget, poll):
+            self.assertEqual((cursor, budget), (0, 1))
+            return 32, poll(batch[:32])
+
+        def plan(pending, current, limit):
+            self.assertEqual(limit, 32)
+            if pending is None:
+                return tuple(range(32)), current[32:]
+            self.assertEqual(pending, (current[0], current[33]))
+            return (0, 33), ()
+
+        policy = Policies(rotate_subscriptions=rotate, rebase_cursor=rebase, plan_sweep=plan)
+        self.assertIn("窗口 33", sweep_scene(policy, "trace-sweep-flow")[-1])
+        self.assertEqual(starts, ["32", "31", "32", "31"])
+
     def test_old_index_and_reused_token_are_rejected(self):
         for case, wrong, correct in (("trace-rebase-reorder", 2, 1), ("trace-rebase-reopen", 0, 2)):
             with self.subTest(case=case):

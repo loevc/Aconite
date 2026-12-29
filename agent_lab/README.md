@@ -365,6 +365,7 @@
 | 338 | [多工单订阅批量检查](lab338_poll_subscriptions.py) | 一条 SQL 检查多个窗口的授权与已见序号 |
 | 339 | [订阅轮转调度](lab339_rotate_subscriptions.py) | 限制每轮查询次数，跨队尾保留窗口身份 |
 | 340 | [重排后恢复游标](lab340_rebase_cursor.py) | 通过窗口身份和授权代次定位下一次查询 |
+| 341 | [防止订阅饥饿](lab341_plan_sweep.py) | 按本轮的待查顺序和最新快照分批巡检 |
 
 ## 故障演练
 
@@ -1783,6 +1784,10 @@
 | trace-rebase-reorder | 340 | 跳过已关闭窗口，保留阅读进度发生变化的窗口 |
 | trace-rebase-reopen | 340 | 旧标识重新授权后，沿旧队列绕回寻找下一位 |
 | trace-rebase-flow | 339、340 | 两轮之间更换队列，按新下标发送通知 |
+| trace-sweep-demo | 无 | 交替重排，让一个持续在线的窗口一直排在查询范围外 |
+| trace-sweep-fair | 341 | 每次查两个，重排后仍能覆盖四个窗口 |
+| trace-sweep-churn | 341 | 保留最新阅读进度，新增和重新授权的窗口等待下一轮 |
+| trace-sweep-flow | 339、340、341 | 对比两种调度策略发现 33 号窗口变化的时间 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2272,6 +2277,15 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 用 `python -m agent_lab 340` 独立验收。完成 339 后运行
 `python -m agent_lab practice trace-rebase-flow`，追踪 34 号窗口的通知。
 联练用内存快照模拟两轮之间的变更，每轮查询期间队列保持固定。
+
+### 每次都找回了下一位，为什么还有窗口一直等？
+
+运行 `python -m agent_lab practice trace-sweep-demo`，在纸上交替写出两种排列，
+圈出每次查到的窗口。再给每个窗口画一个复选框，看看记录本轮剩余名单能改变什么。
+用 `python -m agent_lab 341` 独立验收。完成 339、340 后运行
+`python -m agent_lab practice trace-sweep-flow`。联练在内存中模拟 34 个窗口，
+每次最多查询 32 个。只在查询成功后采用新名单，失败时保留旧名单供重试。
+思考为了让队尾窗口得到检查，新加入的窗口最多需要等多久。
 
 ### 用户说“只改这一次”
 
