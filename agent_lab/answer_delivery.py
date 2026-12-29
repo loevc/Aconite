@@ -441,3 +441,108 @@ def leader_scene(policy, case):
             raise ValueError("授权检查必须优先于命中缓存")
         verify([("甲", first)])
         return ("缓存就绪后停止等待，撤权后不再透露缓存状态",)
+
+
+@dataclass(frozen=True)
+class GenerationClaim:
+    who: Audience
+    epoch: int
+    version: int
+    lease: GenerationLease
+
+
+def seal_scene(policy, case):
+    if case == "trace-seal-demo":
+        return ("第 15 刻，同名执行者接管了生成任务。第 16 刻，两份不同草稿同时竞争空缓存。",
+                "如果只检查读者授权和缓存是否为空，哪一份草稿会被保留？")
+    race, fault = case == "trace-seal-race", case == "trace-seal-rollback"
+    if policy.seal_generation is None:
+        raise ValueError("需要 LAB-334")
+    if (race or fault) and policy.fill_answer is None:
+        raise ValueError("需要 LAB-332")
+    if race and policy.claim_generation is None:
+        raise ValueError("需要 LAB-333")
+    who = Audience("北", "甲", "T7")
+    old = GenerationClaim(who, 3, 7, GenerationLease("A", 1, 15))
+    current = GenerationClaim(who, 3, 7, GenerationLease("A", 2, 20))
+    draft = ("symptom", (8,))
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            create_audiences(db)
+            create_payloads(db)
+            create_generations(db)
+            db.execute("INSERT INTO answer_grants VALUES ('北','甲','T7',3,7,1)")
+            db.execute("INSERT INTO answer_generations VALUES ('北','甲','T7',3,7,'A',1,15)")
+            if not race:
+                db.execute("UPDATE answer_generations SET generation=2,expires=20")
+            if case == "trace-seal-stale":
+                db.execute("UPDATE answer_grants SET epoch=4")
+            if fault:
+                db.execute("""CREATE TRIGGER fail_seal BEFORE UPDATE ON answer_generations
+                              WHEN EXISTS(SELECT 1 FROM answer_payloads)
+                              BEGIN SELECT RAISE(ABORT,'seal interrupted'); END""")
+        if race:
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                if policy.claim_generation(db, who, 3, 7, "A", 15, 5) != current.lease:
+                    raise ValueError("接管没有生成新代次")
+
+        calls = []
+
+        def submit(claim, answer, barrier=None):
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA foreign_keys=ON")
+                if barrier is not None:
+                    barrier.wait(timeout=5)
+                db.execute("BEGIN IMMEDIATE")
+
+                def fill(conn, reader, epoch, version, verdict):
+                    if (conn is not db or not db.in_transaction or db.total_changes or calls
+                            or claim != current or (reader, epoch, version, verdict) != (who, 3, 7, draft)
+                            or case == "trace-seal-stale"):
+                        raise ValueError("失效或重复的草稿进入写入回调")
+                    calls.append(claim)
+                    if race or fault:
+                        return policy.fill_answer(db, reader, epoch, version, verdict)
+                    return "duplicate"
+
+                outcome = policy.seal_generation(db, claim, 16, answer, fill)
+                if not db.in_transaction or db.total_changes != {"stored": 3, "duplicate": 1}.get(outcome, 0):
+                    raise ValueError("写入范围或事务边界不符")
+                return outcome
+
+        if race:
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                late = pool.submit(submit, old, ("supported", (42, 71)), barrier)
+                fresh = pool.submit(submit, current, draft, barrier)
+                if (late.result(), fresh.result()) != ("fenced", "stored"):
+                    raise ValueError("只有当前代次能写入")
+            line = "两个同名执行者并发提交，只有第 2 代写入缓存"
+        elif fault:
+            try:
+                submit(current, draft)
+            except sqlite3.IntegrityError as exc:
+                if str(exc) != "seal interrupted":
+                    raise
+            else:
+                raise ValueError("租约结束时的异常必须传播")
+            line = "结束租约失败，缓存与租约一起回滚"
+        elif case == "trace-seal-stale":
+            if submit(current, draft) != "stale":
+                raise ValueError("授权已换代")
+            line = "租约仍在有效期内，授权换代后拒绝写入"
+        else:
+            if (submit(current, draft), submit(current, draft)) != ("duplicate", "fenced"):
+                raise ValueError("重复内容也应结束本次生成权")
+            line = "模拟命中相同内容，结束租约后拒绝重放"
+        with closing(sqlite3.connect(path)) as db:
+            expires = 20 if fault or case == "trace-seal-stale" else 16
+            if list(db.execute("SELECT * FROM answer_generations")) != [("北", "甲", "T7", 3, 7, "A", 2, expires)]:
+                raise ValueError("租约代次或结束时刻不符")
+            expected = [("北", "甲", "T7", 3, 7, "symptom", "[8]")] if race else []
+            saved = list(db.execute("""SELECT tenant,viewer,ticket,epoch,version,label,refs
+                                       FROM answer_index LEFT JOIN answer_payloads USING(entry)"""))
+            if saved != expected or len(calls) != int(case != "trace-seal-stale"):
+                raise ValueError("缓存或回调次数不符")
+        return (line,)

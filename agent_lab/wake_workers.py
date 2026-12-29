@@ -1034,7 +1034,14 @@ CASES.update({"trace-leader-demo": (), "trace-leader-race": (333,), "trace-leade
               "trace-leader-expiry": (333,), "trace-leader-flow": (332, 333)})
 
 
+CASES.update({"trace-seal-demo": (), "trace-seal-stale": (334,), "trace-seal-replay": (334,),
+              "trace-seal-race": (332, 333, 334), "trace-seal-rollback": (332, 334)})
+
+
 def play(policy, case):
+    if case.startswith("trace-seal-"):
+        from .answer_delivery import seal_scene
+        return seal_scene(policy, case)
     if case.startswith("trace-leader-"):
         from .answer_delivery import leader_scene
         return leader_scene(policy, case)

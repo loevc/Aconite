@@ -358,6 +358,7 @@
 | 331 | [按读者隔离回答缓存](lab331_audience_answer.py) | 联合核对租户、读者、工单、授权代次与证据版本 |
 | 332 | [按授权快照填充回答缓存](lab332_fill_answer.py) | 写入前复核授权，区分重复内容和竞争冲突 |
 | 333 | [并发领取回答生成权](lab333_claim_generation.py) | 合并同一读者的重复请求，处理租约到期与缓存就绪 |
+| 334 | [生成完成后的写入复核](lab334_seal_generation.py) | 拒绝迟到草稿，在同一事务写入缓存并结束租约 |
 
 ## 故障演练
 
@@ -1743,6 +1744,11 @@
 | trace-leader-split | 333 | 相同版本下不同读者各自领取 |
 | trace-leader-expiry | 333 | 同名执行者到期后换代接管 |
 | trace-leader-flow | 332–333 | 生成期间缓存就绪，随后撤权，核对状态优先级 |
+| trace-seal-demo | 无 | 同名执行者接管后，两份草稿同时到达 |
+| trace-seal-stale | 334 | 租约还没到期，读者授权已经换代 |
+| trace-seal-replay | 334 | 模拟相同缓存内容，结束租约后拒绝重放 |
+| trace-seal-race | 332–334 | 两个线程提交不同草稿，仅新一代可以写入 |
+| trace-seal-rollback | 332、334 | 写入正文后结束租约失败，验证整笔事务回滚 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2190,6 +2196,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 对比 `trace-leader-race` 与 `trace-leader-split`。LAB-47 在一个事件循环里共享任务，
 本题用两个线程和独立 SQLite 连接竞争生成权，不调用真实模型。领取只约束启动时刻，
 旧执行者是否仍能提交回答，需要在写入时另行核对租约。
+
+用 `python -m agent_lab practice trace-seal-demo` 预测两个同名执行者竞争时的结果。
+单练 `python -m agent_lab 334` 后，运行 `python -m agent_lab practice trace-seal-race`。
+再对比 `trace-seal-rollback`。写入时用逻辑时刻复核租约，数据库触发器模拟最后一步
+失败。重新连接后，检查回答索引、正文和租约是否保持一致。
 
 ### 用户说“只改这一次”
 

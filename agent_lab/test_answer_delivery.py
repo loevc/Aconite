@@ -6,12 +6,56 @@ from threading import get_ident
 from unittest.mock import Mock
 
 from .answer_delivery import (GenerationLease, audience_scene, display_scene, fill_scene, initialize,
-                              leader_scene, publish, read_view, refresh_scene)
+                              leader_scene, publish, read_view, refresh_scene, seal_scene)
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_seal_same_worker_race_and_transaction_fault(self):
+        workers, writes = set(), []
+
+        def take(db, who, epoch, version, worker, now, ttl):
+            db.execute("UPDATE answer_generations SET generation=2, expires=20")
+            return GenerationLease("A", 2, 20)
+
+        def write(db, who, epoch, version, verdict):
+            writes.append(verdict)
+            db.execute("INSERT INTO answer_index VALUES (23,'北','甲','T7',3,7)")
+            db.execute("INSERT INTO answer_payloads VALUES (23,'symptom','[8]')")
+            return "stored"
+
+        def script(db, claim, now, verdict, fill):
+            workers.add(get_ident())
+            if claim.lease.generation == 1:
+                return "fenced"
+            self.assertEqual(fill(db, claim.who, 3, 7, verdict), "stored")
+            db.execute("UPDATE answer_generations SET expires=16")
+            return "stored"
+
+        policy = Policies(claim_generation=take, fill_answer=write, seal_generation=script)
+        self.assertIn("第 2 代", seal_scene(policy, "trace-seal-race")[0])
+        self.assertEqual(len(workers), 2)
+        self.assertIn("回滚", seal_scene(policy, "trace-seal-rollback")[0])
+        self.assertEqual(writes, [("symptom", (8,)), ("symptom", (8,))])
+
+    def test_seal_denies_callback_after_regrant(self):
+        def wrong(db, claim, now, verdict, fill):
+            return fill(db, claim.who, 3, 7, verdict)
+
+        with self.assertRaisesRegex(ValueError, "失效"):
+            seal_scene(Policies(seal_generation=wrong), "trace-seal-stale")
+
+    def test_seal_duplicate_retires_claim(self):
+        def script(db, claim, now, verdict, fill):
+            if db.execute("SELECT expires FROM answer_generations").fetchone() == (16,):
+                return "fenced"
+            outcome = fill(db, claim.who, 3, 7, verdict)
+            db.execute("UPDATE answer_generations SET expires=16")
+            return outcome
+
+        self.assertIn("拒绝重放", seal_scene(Policies(seal_generation=script), "trace-seal-replay")[0])
+
     def test_leader_splits_only_distinct_readers(self):
         for scenario in ("race", "split"):
             threads = set()

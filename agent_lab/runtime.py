@@ -354,6 +354,7 @@ class Policies:
     audience_answer: Callable | None = None
     fill_answer: Callable | None = None
     claim_generation: Callable | None = None
+    seal_generation: Callable | None = None
 
 
 class SelectionStopped(Exception):
