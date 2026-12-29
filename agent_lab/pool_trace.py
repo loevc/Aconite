@@ -110,7 +110,9 @@ class WaitCitation:
     maximum_ms: int
 
 
-CASES = {"pool-cite-demo": (), "pool-cite-below": (389,), "pool-cite-flow": (387, 389),
+CASES = {"pool-report-demo": (), "pool-report-revoke": (390,),
+         "pool-report-flow": tuple(range(381, 391)),
+         "pool-cite-demo": (), "pool-cite-below": (389,), "pool-cite-flow": (387, 389),
          "pool-probe-demo": (), "pool-probe-timeout": (388,), "pool-probe-flow": (387, 388),
          "pool-coverage-demo": (), "pool-coverage-partial": (387,), "pool-coverage-flow": (386, 387),
          "pool-wait-demo": (), "pool-wait-conflict": (386,), "pool-wait-flow": (385, 386),
@@ -383,6 +385,9 @@ def citation_scene(policy, case):
 
 
 def play(policy, case):
+    if case.startswith("pool-report-"):
+        from .pool_report import report_scene
+        return report_scene(policy, case)
     if case.startswith("pool-cite-"):
         return citation_scene(policy, case)
     if case.startswith("pool-probe-"):

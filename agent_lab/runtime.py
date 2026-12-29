@@ -410,6 +410,7 @@ class Policies:
     bound_wait_coverage: Callable | None = None
     investigate_waits: Callable | None = None
     cite_wait_verdict: Callable | None = None
+    release_pool_report: Callable | None = None
 
 
 class SelectionStopped(Exception):
