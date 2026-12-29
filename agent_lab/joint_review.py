@@ -38,6 +38,10 @@ STEPS = (
          "模型给出的正反样本都能在原始窗口上复现吗？",
          (((-3, -1), (2, 3)), ((0, 4), (6, 8)), (2, 6), 7500, ((2, 2), (-2, 4))),
          True),
+    Step(400, "joint-probe-cut", "choose_probe_cut",
+         "一次二值探测最多能把五个偏移缩小到几个？",
+         (((-3, -1), (2, 3)), (("fast", -3, 1), ("mid", -1, 2), ("far", 3, 1)), 2),
+         ("mid", -1, 2)),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

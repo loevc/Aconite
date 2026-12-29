@@ -420,6 +420,7 @@ class Policies:
     bound_congestion: Callable | None = None
     classify_coverage: Callable | None = None
     verify_contrast: Callable | None = None
+    choose_probe_cut: Callable | None = None
 
 
 class SelectionStopped(Exception):

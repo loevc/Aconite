@@ -424,6 +424,7 @@
 | 397 | [计算拥堵重叠的上下界](lab397_bound_congestion.py) | 为最短和最长重叠各找一个可行偏移 |
 | 398 | [区分必然与可能覆盖](lab398_classify_coverage.py) | 用精确比例判断重叠时长是否达标 |
 | 399 | [独立复算相反样本](lab399_verify_contrast.py) | 验证模型提供的两条覆盖证据 |
+| 400 | [用一次探测减少不确定性](lab400_choose_probe_cut.py) | 在预算内最小化最坏情况下剩余的偏移数 |
 
 ## 故障演练
 
@@ -2040,6 +2041,8 @@
 | joint-coverage | 398 | 用精确比例判断重叠时长是否达标 |
 | joint-contrast-demo | 无 | 模型给出的正反样本都能在原始窗口上复现吗？ |
 | joint-contrast | 399 | 验证模型提供的两条覆盖证据 |
+| joint-probe-cut-demo | 无 | 一次二值探测最多能把五个偏移缩小到几个？ |
+| joint-probe-cut | 400 | 在预算内最小化最坏情况下剩余的偏移数 |
 
 ### 让诊断报告遵循回答偏好
 
