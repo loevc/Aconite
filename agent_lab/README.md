@@ -394,6 +394,7 @@
 | 367 | [并发争用最后一个名额](lab367_claim_receipt_batch.py) | 仅交出成功登记的批次，冲突后有界重试 |
 | 368 | [登记超时后的回读](lab368_reconcile_receipt_commit.py) | 区分仍待确认、已失效、已登记和历史异常 |
 | 369 | [发送前复核](lab369_select_receipt_dispatch.py) | 跳过已覆盖、已尝试或已过期的补查请求 |
+| 370 | [补查中断与恢复](lab370_run_receipt_batch.py) | 保存尝试编号和查询结果，恢复后接收迟到页 |
 
 ## 故障演练
 
@@ -1926,6 +1927,9 @@
 | trace-ackdispatch-demo | 无 | 根据迟到页和发送记录预测候选请求 |
 | trace-ackdispatch-late | 369 | 对比租期内和到期时的筛选结果 |
 | trace-ackdispatch-flow | 364、368、369 | 接收旧页、核对登记、筛选待发请求 |
+| trace-ackrun-demo | 无 | 预测第二页超时前需要保存哪些信息 |
+| trace-ackrun-timeout | 370 | 检查查询和保存的先后顺序 |
+| trace-ackrun-flow | 361–370 | 从规划两页到恢复后核对消息编号 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2656,6 +2660,17 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 租约和发送记录。用 `python -m agent_lab 369` 单练，再运行
 `python -m agent_lab practice trace-ackdispatch-flow` 联调。本题假设只有一个发送者，
 只返回候选请求。真实网关调用和多发送者之间的互斥均未模拟。
+
+### 综合演练 · 第二页查询超时
+
+运行 `python -m agent_lab practice trace-ackrun-demo`。画三列，分别记录已登记、
+已尝试和已返回的请求。每次保存时写下一行，比较 B 超时前后哪些列发生变化。
+用 `python -m agent_lab 370` 单练，完成后运行 `python -m agent_lab practice trace-ackrun-timeout`。
+
+用 `python -m agent_lab progress trace-ackrun-flow` 检查十题进度，完成后运行
+`python -m agent_lab practice trace-ackrun-flow`。观察 B 的迟到回执如何改变结论。
+演练只用内存检查点模拟重启，未验证磁盘持久性。发送前记录编号能避免盲目重发，
+也可能让尚未真正发出的请求等到租约到期。
 
 ### 用户说“只改这一次”
 

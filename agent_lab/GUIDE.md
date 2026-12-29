@@ -89,7 +89,7 @@
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
-| 共享报告投递 | 361–369 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
+| 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
 
 ## 从一次查询到多工单运行
 
@@ -252,6 +252,7 @@
 | [367](lab367_claim_receipt_batch.py) | trace-ackrace-demo、trace-ackrace-lost、trace-ackrace-flow | 两个线程争一个名额，版本冲突后重新计算 |
 | [368](lab368_reconcile_receipt_commit.py) | trace-ackwrite-demo、trace-ackwrite-fence、trace-ackwrite-flow | 写入超时后按版本与历史核对登记结果 |
 | [369](lab369_select_receipt_dispatch.py) | trace-ackdispatch-demo、trace-ackdispatch-late、trace-ackdispatch-flow | 登记后复核缺口、租期和发送记录 |
+| [370](lab370_run_receipt_batch.py) | trace-ackrun-demo、trace-ackrun-timeout、trace-ackrun-flow | 批量补查中断后恢复，依据迟到回执判断投递结果 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
