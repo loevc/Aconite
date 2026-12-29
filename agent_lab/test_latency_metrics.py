@@ -6,6 +6,28 @@ from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_shard_flow_uses_query_rank_after_deduplication(self):
+        left = (LatencyBand(100_000, 96), LatencyBand(500_000, 0), LatencyBand(None, 0))
+        right = (LatencyBand(100_000, 0), LatencyBand(1_000_000, 4), LatencyBand(None, 0))
+        merged = (LatencyBand(100_000, 96), LatencyBand(None, 4))
+        normalize = Mock(side_effect=[left, right])
+        merge = Mock(return_value=merged)
+        locate = Mock(return_value=PercentileRange(95, None, 100_000))
+        policy = Policies(normalize_latency=normalize, merge_latency_shards=merge, locate_percentile=locate)
+        lines = play(policy, "metrics-shard-flow")
+        self.assertIn("[0, 100 ms]", lines[-1])
+        self.assertEqual([c.args[0].total for c in normalize.call_args_list], [96, 4])
+        manifest, callbacks = merge.call_args.args
+        self.assertEqual(manifest, ("a/w7", "b/w7"))
+        self.assertEqual([row.bands for row in callbacks], [right, left, right])
+        locate.assert_called_once_with(merged, 9500)
+        self.assertEqual(play(policy, "metrics-shard-replay"), lines[:1])
+
+    def test_replayed_slow_shard_cannot_inflate_tail(self):
+        merge = Mock(return_value=(LatencyBand(100_000, 96), LatencyBand(None, 8)))
+        with self.assertRaisesRegex(ValueError, "重复回调"):
+            play(Policies(merge_latency_shards=merge), "metrics-shard-replay")
+
     def test_only_interior_target_spends_a_probe(self):
         bands = (LatencyBand(100_000, 80), LatencyBand(500_000, 16),
                  LatencyBand(1_000_000, 3), LatencyBand(None, 1))

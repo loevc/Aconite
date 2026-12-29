@@ -37,7 +37,15 @@ class ThresholdCount:
     count: int
 
 
-CASES = {"metrics-target-demo": (), "metrics-target-stale": (373,),
+@dataclass(frozen=True)
+class ShardHistogram:
+    source: str
+    bands: tuple[LatencyBand, ...]
+
+
+CASES = {"metrics-shard-demo": (), "metrics-shard-replay": (374,),
+         "metrics-shard-flow": (371, 372, 374),
+         "metrics-target-demo": (), "metrics-target-stale": (373,),
          "metrics-target-flow": (371, 372, 373),
          "metrics-bucket-demo": (), "metrics-bucket-mixed": (371,),
          "metrics-bucket-conflict": (371,), "metrics-rank-demo": (),
@@ -122,7 +130,41 @@ def target_scene(policy, case):
             "P95 超过 300 ms，具体耗时仍未知。")
 
 
+def shard_scene(policy, case):
+    if case == "metrics-shard-demo":
+        return ("同一窗口内，甲分片有 96 次查询，每次 80 ms。乙分片有 4 次，每次 900 ms。",
+                "模型把两个 P95 平均得到 490 ms。若按全部查询排序，第 95 次在哪里？")
+    if policy.merge_latency_shards is None:
+        raise ValueError("需要 LAB-374")
+    a = LatencySample("a/w7", 96, (Bucket(100, "ms", 96), Bucket(500, "ms", 96),
+                                   Bucket(None, "us", 96)))
+    b = LatencySample("b/w7", 4, (Bucket(100_000, "us", 0), Bucket(1, "s", 4),
+                                 Bucket(None, "us", 4)))
+    flow = case == "metrics-shard-flow"
+    if flow:
+        if policy.normalize_latency is None or policy.locate_percentile is None:
+            raise ValueError("需要 LAB-371 和 372")
+        left = ShardHistogram(a.source, policy.normalize_latency(a))
+        right = ShardHistogram(b.source, policy.normalize_latency(b))
+    else:
+        left = ShardHistogram(a.source, (LatencyBand(100_000, 96), LatencyBand(500_000, 0),
+                                         LatencyBand(None, 0)))
+        right = ShardHistogram(b.source, (LatencyBand(100_000, 0), LatencyBand(1_000_000, 4),
+                                          LatencyBand(None, 0)))
+    merged = policy.merge_latency_shards((a.source, b.source), (right, left, right))
+    if merged != (LatencyBand(100_000, 96), LatencyBand(None, 4)):
+        raise ValueError("检查公共边界及乙分片的重复回调")
+    lines = ("乙分片重复返回。去重后共 100 次，其中 96 次不超过 100 ms。",)
+    if not flow:
+        return lines
+    if policy.locate_percentile(merged, 9500) != PercentileRange(95, None, 100_000):
+        raise ValueError("应按全库查询总数确定名次")
+    return (*lines, "a/w7 与 b/w7 合并后，P95 在 [0, 100 ms] 内。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-shard-"):
+        return shard_scene(policy, case)
     if case.startswith("metrics-target-"):
         return target_scene(policy, case)
     if case.startswith("metrics-rank-"):

@@ -394,6 +394,7 @@ class Policies:
     normalize_latency: Callable | None = None
     locate_percentile: Callable | None = None
     check_latency_target: Callable | None = None
+    merge_latency_shards: Callable | None = None
 
 
 class SelectionStopped(Exception):

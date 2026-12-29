@@ -398,6 +398,7 @@
 | 371 | [数据库延迟直方图](lab371_normalize_latency.py) | 把乱序、混合单位的累计读数转换为互斥区间 |
 | 372 | [P95 的取值范围](lab372_locate_percentile.py) | 只报告累计桶能证明的百分位边界 |
 | 373 | [一次补查核验延迟目标](lab373_check_latency_target.py) | 按需查询阈值处的累计次数，拒绝跨窗口证据 |
+| 374 | [多分片延迟汇总](lab374_merge_latency_shards.py) | 去重后按公共边界合并分片直方图 |
 
 ## 故障演练
 
@@ -1942,6 +1943,9 @@
 | metrics-target-demo | 无 | 预测哪一次补查可以判断 P95 是否达标 |
 | metrics-target-stale | 373 | 计数恰好达到目标名次，但来自另一窗口 |
 | metrics-target-flow | 371、372、373 | 比较三个不同的延迟目标，检查实际调用次数 |
+| metrics-shard-demo | 无 | 比较分片 P95 的平均值与全库 P95 |
+| metrics-shard-replay | 374 | 检查慢分片重复返回对尾桶的影响 |
+| metrics-shard-flow | 371、372、374 | 统一单位、去重合并，再定位全库 P95 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2713,6 +2717,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 371–373 后运行 `python -m agent_lab practice metrics-target-flow`。
 只读工具用固定数据模拟同一窗口的累计计数查询。即使能确认超标，
 仍要区分“超过阈值”和“知道精确耗时”。
+
+### 可以直接平均两个分片的 P95 吗
+
+运行 `python -m agent_lab practice metrics-shard-demo`，先按原始耗时找出全库第 95 个值。
+再用 `python -m agent_lab 374` 单练，尝试合并上界不同的直方图。分片查询量
+相差很大时，多算一次慢分片可能让第 95 个值落进另一个桶。
+
+完成 371、372、374 后运行 `python -m agent_lab practice metrics-shard-flow`。
+这里工具只提供分桶数据。对照演示中的原始耗时，解释为什么 Agent 只能报告范围。
+本题假定采样窗口已经对齐，每次查询只归属于一个分片。
 
 ### 用户说“只改这一次”
 
