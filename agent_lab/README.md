@@ -449,6 +449,7 @@
 | 422 | [按目标补读归档](lab422_plan_prefix_fetch.py) | 合并间接依赖，避免读取无关后缀 |
 | 423 | [解释恢复失败的原因](lab423_explain_prefix_gap.py) | 用原始依赖下标给出最短阻断证据 |
 | 424 | [批量恢复的共享预算](lab424_select_recovery_targets.py) | 合并重叠读取，选择价值最高的目标组合 |
+| 425 | [分轮并行回放上下文](lab425_schedule_prefix_replay.py) | 按跨流依赖生成连续的回放区间 |
 
 ## 故障演练
 
@@ -2137,6 +2138,9 @@
 | checkpoint-batch-demo | 无 | 预测一次补读能满足哪些目标 |
 | checkpoint-batch-budget | 424 | 区分共享成本、免费预览和无法恢复的目标 |
 | checkpoint-batch-flow | 422、424 | 先按目标规划，再比较两档预算的选择 |
+| checkpoint-replay-demo | 无 | 预测首轮哪些流可以同时前进 |
+| checkpoint-replay-rounds | 425 | 检查同流连续执行与跨流轮末同步 |
+| checkpoint-replay-flow | 421、425 | 先隔离不完整的后缀，再安排回放轮次 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3254,6 +3258,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 和 `python -m agent_lab practice checkpoint-batch-budget`。完成 422 后再用
 `python -m agent_lab practice checkpoint-batch-flow` 比较两档预算。注意区分
 预算暂时不够、归档永久缺失和本地已经可读这三种情况。
+
+运行 `python -m agent_lab practice checkpoint-replay-demo`。补读完成后，
+先画一张表，每列是一条流，每行记录一轮结束时已经应用的位置。
+补完后运行 `python -m agent_lab 425` 和 `python -m agent_lab practice checkpoint-replay-rounds`。
+完成 421 后再用 `python -m agent_lab practice checkpoint-replay-flow` 核对可恢复边界。
+回放只读取已保存的事件，不会重新执行原工具调用。
 
 ### 用户说“只改这一次”
 

@@ -445,6 +445,7 @@ class Policies:
     plan_prefix_fetch: Callable | None = None
     explain_prefix_gap: Callable | None = None
     select_recovery_targets: Callable | None = None
+    schedule_prefix_replay: Callable | None = None
 
 
 class SelectionStopped(Exception):

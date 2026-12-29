@@ -17,7 +17,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-gap-demo": (), "checkpoint-gap-chain": (423,),
          "checkpoint-gap-flow": (422, 423),
          "checkpoint-batch-demo": (), "checkpoint-batch-budget": (424,),
-         "checkpoint-batch-flow": (422, 424)}
+         "checkpoint-batch-flow": (422, 424),
+         "checkpoint-replay-demo": (), "checkpoint-replay-rounds": (425,),
+         "checkpoint-replay-flow": (421, 425)}
 
 
 def checkpoint_edges():
@@ -115,7 +117,36 @@ def batch_scene(policy, case):
             "最新报告缺档，增加预算也无法补齐。")
 
 
+def replay_scene(policy, case):
+    if case == "checkpoint-replay-demo":
+        return ("已应用工具前 3 条、分析第 1 条。还需回放工具第 4 条、分析第 2 至 3 条、报告前 2 条。",
+                "分析第 2 条等工具第 4 条。报告前两条分别等工具第 1 条、分析第 3 条。",
+                "各流只在轮末共享进度。首轮能并行做哪些工作？分析两条能否放在同一轮？")
+    schedule = policy.schedule_prefix_replay
+    if schedule is None:
+        raise ValueError("需要 LAB-425")
+    edges = (*checkpoint_edges(), Dependency("report", 3, "tools", 8))
+    start = {"tools": 3, "analysis": 1, "report": 0}
+    end = {"tools": 4, "analysis": 3, "report": 2}
+    if case == "checkpoint-replay-flow":
+        recover = policy.consistent_prefixes
+        if recover is None:
+            raise ValueError("需要 LAB-421")
+        ready = recover({**end, "report": 3}, edges)
+        if ready != end:
+            raise ValueError("先隔离缺少工具第 8 条的报告后缀")
+        end = ready
+    rounds = schedule(start, end, edges)
+    if rounds != ((("report", 1, 1), ("tools", 4, 4)),
+                  (("analysis", 2, 3),), (("report", 2, 2),)):
+        raise ValueError("检查轮初可见进度，每条流应连续处理到首个阻塞点")
+    return ("首轮并行回放报告第 1 条和工具第 4 条。第二轮连续回放两条分析。",
+            "第三轮回放报告第 2 条。回放只重建上下文，不重新调用工具。")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-replay-"):
+        return replay_scene(policy, case)
     if case.startswith("checkpoint-batch-"):
         return batch_scene(policy, case)
     if case.startswith("checkpoint-gap-"):

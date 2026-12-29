@@ -6,6 +6,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_replay_rejects_same_round_visibility(self):
+        self.assertIn("轮末", play(Policies(), "checkpoint-replay-demo")[-1])
+        early = ((("analysis", 2, 3), ("report", 1, 1), ("tools", 4, 4)),
+                 (("report", 2, 2),))
+        policy = Policies(schedule_prefix_replay=Mock(return_value=early))
+        with self.assertRaisesRegex(ValueError, "轮初"):
+            play(policy, "checkpoint-replay-rounds")
+
+    def test_replay_flow_excludes_unsupported_tail(self):
+        ready = {"tools": 4, "analysis": 3, "report": 2}
+        recover = Mock(return_value=ready)
+        schedule = Mock(return_value=((("report", 1, 1), ("tools", 4, 4)),
+                                      (("analysis", 2, 3),), (("report", 2, 2),)))
+        policy = Policies(consistent_prefixes=recover, schedule_prefix_replay=schedule)
+        self.assertIn("不重新调用", play(policy, "checkpoint-replay-flow")[-1])
+        durable, edges = recover.call_args.args
+        self.assertEqual(durable, {**ready, "report": 3})
+        schedule.assert_called_once_with({"tools": 3, "analysis": 1, "report": 0}, ready, edges)
+
     def test_batch_rejects_double_charging_shared_records(self):
         self.assertIn("预算", play(Policies(), "checkpoint-batch-demo")[0])
         select = Mock(return_value=("preview", "report"))
