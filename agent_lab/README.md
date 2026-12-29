@@ -450,6 +450,7 @@
 | 423 | [解释恢复失败的原因](lab423_explain_prefix_gap.py) | 用原始依赖下标给出最短阻断证据 |
 | 424 | [批量恢复的共享预算](lab424_select_recovery_targets.py) | 合并重叠读取，选择价值最高的目标组合 |
 | 425 | [分轮并行回放上下文](lab425_schedule_prefix_replay.py) | 按跨流依赖生成连续的回放区间 |
+| 426 | [回放重试与整轮提交](lab426_seal_replay_round.py) | 核对尝试编号、回执覆盖与可见进度 |
 
 ## 故障演练
 
@@ -2141,6 +2142,9 @@
 | checkpoint-replay-demo | 无 | 预测首轮哪些流可以同时前进 |
 | checkpoint-replay-rounds | 425 | 检查同流连续执行与跨流轮末同步 |
 | checkpoint-replay-flow | 421、425 | 先隔离不完整的后缀，再安排回放轮次 |
+| checkpoint-seal-demo | 无 | 判断旧尝试的迟到回执能否推进进度 |
+| checkpoint-seal-retry | 426 | 对比当前尝试完成前后的可见位置 |
+| checkpoint-seal-flow | 425、426 | 用首轮计划复核重试回执并整体推进 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3264,6 +3268,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 补完后运行 `python -m agent_lab 425` 和 `python -m agent_lab practice checkpoint-replay-rounds`。
 完成 421 后再用 `python -m agent_lab practice checkpoint-replay-flow` 核对可恢复边界。
 回放只读取已保存的事件，不会重新执行原工具调用。
+
+运行 `python -m agent_lab practice checkpoint-seal-demo`。分别写下每条流已完成的
+区间和下一轮可见的位置，检查重试之前的回执是否还能使用。补完后运行
+`python -m agent_lab 426` 和 `python -m agent_lab practice checkpoint-seal-retry`。
+完成 425 后再用 `python -m agent_lab practice checkpoint-seal-flow` 验证首轮计划。
+演练仅在内存中计算新位置，不写入真实检查点。
 
 ### 用户说“只改这一次”
 

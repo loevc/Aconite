@@ -19,7 +19,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-batch-demo": (), "checkpoint-batch-budget": (424,),
          "checkpoint-batch-flow": (422, 424),
          "checkpoint-replay-demo": (), "checkpoint-replay-rounds": (425,),
-         "checkpoint-replay-flow": (421, 425)}
+         "checkpoint-replay-flow": (421, 425),
+         "checkpoint-seal-demo": (), "checkpoint-seal-retry": (426,),
+         "checkpoint-seal-flow": (425, 426)}
 
 
 def checkpoint_edges():
@@ -144,7 +146,37 @@ def replay_scene(policy, case):
             "第三轮回放报告第 2 条。回放只重建上下文，不重新调用工具。")
 
 
+def seal_scene(policy, case):
+    if case == "checkpoint-seal-demo":
+        return ("首轮需回放报告第 1 条和工具第 4 条。报告已完成，工具任务已从尝试 1 切到尝试 2。",
+                "尝试 1 的成功回执现在才到。能否推进任一条流的可见位置？")
+    seal = policy.seal_replay_round
+    if seal is None:
+        raise ValueError("需要 LAB-426")
+    start = {"tools": 3, "analysis": 1, "report": 0}
+    spans = (("report", 1, 1), ("tools", 4, 4))
+    if case == "checkpoint-seal-flow":
+        schedule = policy.schedule_prefix_replay
+        if schedule is None:
+            raise ValueError("需要 LAB-425")
+        end = {"tools": 4, "analysis": 3, "report": 2}
+        rounds = schedule(start.copy(), end, checkpoint_edges())
+        if not rounds or rounds[0] != spans:
+            raise ValueError("首轮应并行回放工具和报告")
+        spans = rounds[0]
+    attempts = {"report": 1, "tools": 2}
+    early = (("report", 1, 1, 1), ("tools", 1, 4, 4))
+    if seal(start.copy(), spans, attempts.copy(), early) != ("wait", start):
+        raise ValueError("旧尝试不能补位，等待期间所有流都应保留轮初位置")
+    complete = (*early, ("tools", 2, 4, 4))
+    if seal(start.copy(), spans, attempts.copy(), complete) != ("sealed", {**start, "tools": 4, "report": 1}):
+        raise ValueError("本轮回执齐全后，工具与报告应一起推进")
+    return ("迟到的旧回执未生效。工具尝试 2 完成后，报告和工具同时可见，分析位置不变。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-seal-"):
+        return seal_scene(policy, case)
     if case.startswith("checkpoint-replay-"):
         return replay_scene(policy, case)
     if case.startswith("checkpoint-batch-"):

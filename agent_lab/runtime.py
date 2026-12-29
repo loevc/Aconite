@@ -446,6 +446,7 @@ class Policies:
     explain_prefix_gap: Callable | None = None
     select_recovery_targets: Callable | None = None
     schedule_prefix_replay: Callable | None = None
+    seal_replay_round: Callable | None = None
 
 
 class SelectionStopped(Exception):

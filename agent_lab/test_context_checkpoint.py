@@ -6,6 +6,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_seal_rejects_partial_visibility(self):
+        self.assertIn("尝试 2", play(Policies(), "checkpoint-seal-demo")[0])
+        seal = Mock(return_value=("wait", {"tools": 3, "analysis": 1, "report": 1}))
+        with self.assertRaisesRegex(ValueError, "轮初位置"):
+            play(Policies(seal_replay_round=seal), "checkpoint-seal-retry")
+
+    def test_seal_flow_replaces_only_stale_attempt(self):
+        first = (("report", 1, 1), ("tools", 4, 4))
+        schedule = Mock(return_value=(first, (("analysis", 2, 3),), (("report", 2, 2),)))
+        seal = Mock(side_effect=[("wait", {"tools": 3, "analysis": 1, "report": 0}),
+                                 ("sealed", {"tools": 4, "analysis": 1, "report": 1})])
+        policy = Policies(schedule_prefix_replay=schedule, seal_replay_round=seal)
+        self.assertIn("同时可见", play(policy, "checkpoint-seal-flow")[0])
+        early, complete = [call.args for call in seal.call_args_list]
+        self.assertEqual(early[:3], (schedule.call_args.args[0], first, {"report": 1, "tools": 2}))
+        self.assertEqual(early[-1][-1], ("tools", 1, 4, 4))
+        self.assertEqual(complete, (*early[:3], (*early[-1], ("tools", 2, 4, 4))))
+
     def test_replay_rejects_same_round_visibility(self):
         self.assertIn("轮末", play(Policies(), "checkpoint-replay-demo")[-1])
         early = ((("analysis", 2, 3), ("report", 1, 1), ("tools", 4, 4)),
