@@ -444,6 +444,7 @@
 | 417 | [撤销后的引用修复](lab417_repair_witness_path.py) | 寻找最短替换路径，保留尽可能多的现有引用 |
 | 418 | [提交前复核引用修复方案](lab418_apply_witness_repair.py) | 模拟乐观锁与整批替换 |
 | 419 | [修复提交超时后的对账](lab419_reconcile_repair_timeout.py) | 从版本窗口与请求身份核验历史提交 |
+| 420 | [超时后的引用修复报告](lab420_summarize_witness_repair.py) | 核对历史提交、当前版本和引用可见性 |
 
 ## 故障演练
 
@@ -2117,6 +2118,9 @@
 | sampling-timeout-demo | 无 | 响应超时且日志落后时，能否重试 |
 | sampling-timeout-lag | 419 | 对比日志延迟、追平、过期和其他请求抢先提交 |
 | sampling-timeout-flow | 418、419 | 模拟提交成功但响应丢失，再对照不同日志快照 |
+| sampling-report-demo | 无 | 历史提交成功时还能否展示旧引用 |
+| sampling-report-redact | 420 | 独立回放版本变化与权限撤销 |
+| sampling-report-flow | 416–420 | 串联路径规划、原子替换、对账、证明与报告 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3196,6 +3200,16 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 和 `python -m agent_lab practice sampling-timeout-lag`。完成 418 后再用
 `python -m agent_lab practice sampling-timeout-flow` 回放响应丢失的场景。
 最后一组日志来自另一种可能的提交历史，用来检查同路径不同编号的情况。
+
+### LAB-420 引用修复综合验收
+
+运行 `python -m agent_lab practice sampling-report-demo`，分别记录提交时和准备
+报告时的版本与权限。补完后运行 `python -m agent_lab 420` 和
+`python -m agent_lab practice sampling-report-redact`，检查每个状态能展示哪些编号。
+
+用 `python -m agent_lab progress sampling-report-flow` 查看 416–420 的进度。
+全部补完后运行 `python -m agent_lab practice sampling-report-flow`，观察同一次
+修复在四种报告条件下的结果。模拟只在内存中进行，不写入或发送真实工单。
 
 ### 用户说“只改这一次”
 

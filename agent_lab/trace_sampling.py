@@ -47,7 +47,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-commit-demo": (), "sampling-commit-race": (418,),
          "sampling-commit-flow": (417, 418),
          "sampling-timeout-demo": (), "sampling-timeout-lag": (419,),
-         "sampling-timeout-flow": (418, 419)}
+         "sampling-timeout-flow": (418, 419),
+         "sampling-report-demo": (), "sampling-report-redact": (420,),
+         "sampling-report-flow": (416, 417, 418, 419, 420)}
 
 
 def order_samples():
@@ -437,7 +439,54 @@ def timeout_scene(policy, case):
             "若第 8 版已清理则结果未知。相同路径由其他请求写入时，旧计划已失效。")
 
 
+def report_scene(policy, case):
+    if case == "sampling-report-demo":
+        return ("日志证实版本 8 修复成功。此时工单已到版本 9，旧引用 b 的查看权限也被撤销。",
+                "能否说修复曾经成功？还能否列出旧引用，或声称当前证据已恢复？")
+    summarize = policy.summarize_witness_repair
+    if summarize is None:
+        raise ValueError("需要 LAB-420")
+    refs = ("a", "b", "keep")
+    revision, outcome, verified = 8, "applied", True
+    if case == "sampling-report-flow":
+        if None in (policy.repair_witness_path, policy.apply_witness_repair,
+                    policy.reconcile_repair_timeout, policy.verify_witness_certificate):
+            raise ValueError("需要 LAB-416 至 LAB-419")
+        domains = {"keep": ("north", "Z"), "busy": ("west", "Y"),
+                   "a": ("east", "Y"), "b": ("west", "X")}
+        live, chosen = tuple(domains), ("busy", "keep")
+        path = policy.repair_witness_path(live, domains, chosen)
+        if path != ("a", "busy", "b"):
+            raise ValueError("LAB-417 未找到预期替换路径")
+        result = policy.apply_witness_repair(7, 7, live, domains, chosen, path)
+        if result != ("applied", 8, refs):
+            raise ValueError("LAB-418 修复后的快照不一致")
+        _, revision, refs = result
+        request = ("op7", 7, path)
+        log = ((revision, "op7", path),)
+        outcome = policy.reconcile_repair_timeout(request, revision, revision, revision, log)
+        if outcome != "applied":
+            raise ValueError("LAB-419 尚未确认提交，暂停生成报告")
+        cover = tuple(("region", name) for name in ("north", "west", "east"))
+        verified = policy.verify_witness_certificate(live, domains, refs, cover)
+        if verified is not True:
+            raise ValueError("LAB-416 修复后的引用未通过核验")
+    visible = frozenset(refs)
+    for current, access, expected in (
+        (revision, visible, ("current", refs)),
+        (revision + 1, visible, ("historical", ())),
+        (revision, visible - {"b"}, ("redacted", ())),
+        (revision + 1, visible - {"b"}, ("redacted", ())),
+    ):
+        if summarize(outcome, revision, current, refs, verified, access) != expected:
+            raise ValueError("核对报告版本与查看权限，禁止泄露旧引用或部分引用")
+    return ("回放通过。只有当前版本且全部引用可见时，才能列出已核验的引用。",
+            "版本更新后只能说明历史结果。权限撤销时隐藏整组引用。未发送报告。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-report-"):
+        return report_scene(policy, case)
     if case.startswith("sampling-timeout-"):
         return timeout_scene(policy, case)
     if case.startswith("sampling-commit-"):

@@ -440,6 +440,7 @@ class Policies:
     repair_witness_path: Callable | None = None
     apply_witness_repair: Callable | None = None
     reconcile_repair_timeout: Callable | None = None
+    summarize_witness_repair: Callable | None = None
 
 
 class SelectionStopped(Exception):

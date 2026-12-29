@@ -7,6 +7,34 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_report_rechecks_access_after_repair(self):
+        refs = ("a", "b", "keep")
+        path = ("a", "busy", "b")
+        report = Mock(side_effect=[("current", refs), ("historical", ()),
+                                   ("redacted", ()), ("redacted", ())])
+        policy = Policies(repair_witness_path=Mock(return_value=path),
+                          apply_witness_repair=Mock(return_value=("applied", 8, refs)),
+                          reconcile_repair_timeout=Mock(return_value="applied"),
+                          verify_witness_certificate=Mock(return_value=True),
+                          summarize_witness_repair=report)
+        self.assertIn("未发送", play(policy, "sampling-report-flow")[-1])
+        policy.reconcile_repair_timeout.assert_called_once_with(
+            ("op7", 7, path), 8, 8, 8, ((8, "op7", path),))
+        self.assertEqual(policy.verify_witness_certificate.call_args.args[2], refs)
+        self.assertEqual([(c.args[2], "b" in c.args[-1]) for c in report.call_args_list],
+                         [(8, True), (9, True), (8, False), (9, False)])
+        policy.reconcile_repair_timeout.return_value = "gap"
+        with self.assertRaisesRegex(ValueError, "尚未确认"):
+            play(policy, "sampling-report-flow")
+        self.assertEqual(report.call_count, 4)
+
+    def test_report_rejects_partial_disclosure(self):
+        self.assertIn("版本 9", play(Policies(), "sampling-report-demo")[0])
+        report = Mock(side_effect=[("current", ("a", "b", "keep")), ("historical", ()),
+                                   ("redacted", ("a", "keep"))])
+        with self.assertRaisesRegex(ValueError, "部分引用"):
+            play(Policies(summarize_witness_repair=report), "sampling-report-redact")
+
     def test_timeout_replays_one_write_against_different_logs(self):
         apply = Mock(return_value=("applied", 8, ("a", "b")))
         recover = Mock(side_effect=["wait", "applied", "unknown", "superseded"])
