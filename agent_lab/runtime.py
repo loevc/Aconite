@@ -379,6 +379,7 @@ class Policies:
     reconcile_usage: Callable | None = None
     post_usage: Callable | None = None
     audit_usage: Callable | None = None
+    disclose_usage: Callable | None = None
 
 
 class SelectionStopped(Exception):

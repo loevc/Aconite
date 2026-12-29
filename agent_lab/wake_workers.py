@@ -1134,7 +1134,14 @@ CASES.update({"trace-balance-demo": (), "trace-balance-offset": (358,),
               "trace-balance-orphan": (358,), "trace-balance-flow": (357, 358)})
 
 
+CASES.update({"trace-disclose-demo": (), "trace-disclose-group": (359,),
+              "trace-disclose-hidden": (359,), "trace-disclose-flow": (358, 359)})
+
+
 def play(policy, case):
+    if case.startswith("trace-disclose-"):
+        from .usage_report import disclose_scene
+        return disclose_scene(policy, case)
     if case.startswith("trace-balance-"):
         from .usage_ledger import balance_scene
         return balance_scene(policy, case)
