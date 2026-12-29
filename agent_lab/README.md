@@ -362,6 +362,7 @@
 | 335 | [综合练习：从请求到展示](lab335_serve_answer.py) | 串联领取、生成、提交和重新授权读取，防止直接返回草稿 |
 | 336 | [等待回答与丢失唤醒](lab336_await_answer.py) | 记录变化序号，避免漏掉通知，在预算内重新查询 |
 | 337 | [跨进程补查通知](lab337_durable_wait.py) | 读取持久序号，识别已提交但没有本地广播的变化 |
+| 338 | [多工单订阅批量检查](lab338_poll_subscriptions.py) | 一条 SQL 检查多个窗口的授权与已见序号 |
 
 ## 故障演练
 
@@ -1767,6 +1768,11 @@
 | trace-signal-other | 337 | 其他读者写入不触发当前请求重查 |
 | trace-signal-revoke | 336–337 | 无广播的撤权仍会被下一轮查询发现 |
 | trace-signal-flow | 331、336–337 | 写入进程退出后，等待者用新连接核对授权并打开正文 |
+| trace-fanout-demo | 无 | 同一工单的两个窗口已见序号不同 |
+| trace-fanout-tabs | 338 | 同一批次按窗口分别通知，保留原始下标 |
+| trace-fanout-regrant | 338 | 同一读者旧会话失效，新会话收到变化 |
+| trace-fanout-reset | 338 | 持久序号缺失或倒退，要求重建进度 |
+| trace-fanout-flow | 331、338 | 通知后、读取前撤权，两个窗口均重新核对授权 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2235,6 +2241,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 推进对应读者的序号。子进程直接退出，父进程用零超时模拟等待结束。对照
 `trace-signal-flow` 与 `trace-signal-rollback`，检查为何必须在新的读事务中查询。
 这里只模拟同机进程与预设授权行，不包含跨机器消息服务。
+
+执行 `python -m agent_lab practice trace-fanout-demo`，画一张按窗口编号排列的表，
+记录每个窗口的授权代次和已见序号。用 `python -m agent_lab 338` 单练，
+再对照 `trace-fanout-tabs` 和 `trace-fanout-regrant`。框架用 SQLite 跟踪回调
+统计查询次数。内部调度事件不含正文，不能直接充当读取凭据。
 
 ### 用户说“只改这一次”
 

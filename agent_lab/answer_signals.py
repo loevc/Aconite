@@ -6,7 +6,7 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
-from dataclasses import astuple
+from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 
 from .answer_delivery import AnswerSignal, Audience, create_audiences, create_payloads
@@ -132,6 +132,85 @@ def signal_scene(policy, case):
         if events != ["本地", "磁盘", "等待", "磁盘"]:
             raise ValueError("本地超时后仍需重新读取持久序号")
         return (" → ".join(events), line)
+
+
+@dataclass(frozen=True)
+class Subscription:
+    who: Audience
+    epoch: int
+    version: int
+    seen: int
+
+
+def checked_poll(db, poll, subscriptions):
+    statements = []
+    db.set_trace_callback(statements.append)
+    try:
+        result = poll(db, subscriptions)
+    finally:
+        db.set_trace_callback(None)
+    if len(statements) != int(bool(subscriptions)) or not db.in_transaction or db.total_changes:
+        raise ValueError("非空批次只允许在原只读快照中执行一条查询")
+    return result
+
+
+def fanout_scene(policy, case):
+    if case == "trace-fanout-demo":
+        return ("甲的两个窗口订阅同一工单，分别见过序号 0 和 1。乙的另一份订阅停在序号 0。",
+                "只有甲的工单推进到 1。一次查询应通知哪些窗口？")
+    if policy.poll_subscriptions is None:
+        raise ValueError("需要 LAB-338")
+    base = Subscription(READER, 3, 7, 0)
+    bob = replace(base, who=replace(READER, viewer="乙"))
+    other = replace(base, who=replace(READER, ticket="T8"))
+    flow = case == "trace-fanout-flow"
+    with inbox() as path:
+        prepare(path)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("INSERT INTO answer_grants VALUES ('北','甲','T8',3,7,1)")
+            db.execute("INSERT INTO answer_changes VALUES ('北','甲','T8',0)")
+        if case == "trace-fanout-regrant":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE answer_grants SET enabled=0 WHERE viewer='甲' AND ticket='T7'")
+                db.execute("UPDATE answer_grants SET enabled=1,epoch=4 WHERE viewer='甲' AND ticket='T7'")
+            batch = (base, replace(base, epoch=4, seen=1), bob, other)
+            expected = ((0, "stale"), (1, "changed"))
+        elif case == "trace-fanout-reset":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("DELETE FROM answer_changes WHERE ticket='T8'")
+            batch = (other, bob, replace(base, seen=6))
+            expected = ((0, "reset"), (2, "reset"))
+        else:
+            run_writer(path, "flow")
+            batch = (bob, base, other, replace(base, seen=1), base)
+            expected = ((1, "changed"), (4, "changed"))
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            events = checked_poll(db, policy.poll_subscriptions, batch)
+            if events != expected:
+                raise ValueError("检查授权优先级、各窗口已见序号和原始下标")
+        if not flow:
+            return (f"一次查询检查 {len(batch)} 个订阅", f"调度事件 {events}",)
+        if policy.audience_answer is None:
+            raise ValueError("需要 LAB-331")
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE answer_grants SET enabled=0 WHERE viewer='甲' AND ticket='T7'")
+        opened = []
+
+        def forbidden(entry):
+            opened.append(entry)
+            raise ValueError("收到变化通知不代表仍有权读取")
+
+        for index, _ in events:
+            item = batch[index]
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                answer = policy.audience_answer(db, item.who, item.epoch, item.version, forbidden)
+                if answer is not None or opened:
+                    raise ValueError("撤权后不得打开正文")
+        return ("一次查询唤醒两个窗口，读取前撤权，两个窗口均未打开正文",)
 
 
 if __name__ == "__main__":

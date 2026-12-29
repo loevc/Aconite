@@ -358,6 +358,7 @@ class Policies:
     serve_answer: Callable | None = None
     await_answer: Callable | None = None
     durable_wait: Callable | None = None
+    poll_subscriptions: Callable | None = None
 
 
 class SelectionStopped(Exception):

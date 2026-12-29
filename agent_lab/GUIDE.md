@@ -86,7 +86,7 @@
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
-| 回答访问控制 | 331–337 | 如何隔离缓存、合并请求，并在通知丢失后重新核对权限？ |
+| 回答访问控制 | 331–338 | 如何隔离缓存、合并请求并批量检查不同窗口的通知和授权？ |
 
 ## 从一次查询到多工单运行
 
@@ -217,6 +217,7 @@
 | [335](lab335_serve_answer.py) | trace-serve-demo、trace-serve-wait、trace-serve-conflict、trace-serve-revoke、trace-serve-flow | 串联一次请求，比较首次生成、缓存命中和展示前撤权 |
 | [336](lab336_await_answer.py) | trace-notify-demo、trace-notify-gap、trace-notify-noise、trace-notify-revoke、trace-notify-flow | 处理提前到达的通知、等待预算和唤醒后的权限复核 |
 | [337](lab337_durable_wait.py) | trace-signal-demo、trace-signal-rollback、trace-signal-other、trace-signal-revoke、trace-signal-flow | 用持久序号发现进程退出前已提交的变化 |
+| [338](lab338_poll_subscriptions.py) | trace-fanout-demo、trace-fanout-tabs、trace-fanout-regrant、trace-fanout-reset、trace-fanout-flow | 用一次查询区分各个订阅的变化、失效和进度重置 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -4,12 +4,56 @@ from contextlib import closing
 from dataclasses import replace
 from unittest.mock import Mock
 
-from .answer_signals import READER, prepare, revision, run_writer, signal_scene
+from .answer_signals import READER, checked_poll, fanout_scene, prepare, revision, run_writer, signal_scene
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerSignalTests(unittest.TestCase):
+    def test_batch_guard_counts_queries(self):
+        def repeated(db, batch):
+            for _ in batch:
+                db.execute("SELECT 1")
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("BEGIN")
+            with self.assertRaisesRegex(ValueError, "一条查询"):
+                checked_poll(db, repeated, (1, 2))
+            self.assertEqual(checked_poll(db, lambda conn, items: (), ()), ())
+
+    def test_fanout_checks_per_window_progress_and_rechecks_access(self):
+        def scripted(db, batch):
+            self.assertEqual(batch[1], batch[4])
+            self.assertEqual(batch[3].seen, 1)
+            rows = db.execute("SELECT viewer,ticket,revision FROM answer_changes WHERE revision>0").fetchall()
+            self.assertEqual(rows, [("甲", "T7", 1)])
+            return ((1, "changed"), (4, "changed"))
+
+        checks = []
+
+        def recheck(db, who, epoch, version, load):
+            checks.append(who)
+            self.assertEqual(db.execute("SELECT enabled FROM answer_grants WHERE viewer='甲' AND ticket='T7'").fetchone(), (0,))
+
+        policy = Policies(poll_subscriptions=scripted, audience_answer=recheck)
+        self.assertIn("均未打开", fanout_scene(policy, "trace-fanout-flow")[0])
+        self.assertEqual(checks, [READER, READER])
+
+    def test_fanout_regrant_and_missing_revision(self):
+        def regrant(db, batch):
+            self.assertEqual([s.epoch for s in batch[:2]], [3, 4])
+            self.assertEqual(db.execute("SELECT MAX(revision) FROM answer_changes").fetchone(), (2,))
+            return ((0, "stale"), (1, "changed"))
+
+        def missing(db, batch):
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM answer_changes WHERE ticket='T8'").fetchone(), (0,))
+            self.assertEqual(batch[2].seen, 6)
+            return ((0, "reset"), (2, "reset"))
+
+        for case, script in (("regrant", regrant), ("reset", missing)):
+            lines = fanout_scene(Policies(poll_subscriptions=script), "trace-fanout-" + case)
+            self.assertIn("一次查询", lines[0])
+
     def test_child_exit_keeps_revision_atomic_and_reader_specific(self):
         with inbox() as path:
             prepare(path)

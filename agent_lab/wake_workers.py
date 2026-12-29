@@ -1050,7 +1050,14 @@ CASES.update({"trace-signal-demo": (), "trace-signal-rollback": (337,), "trace-s
               "trace-signal-flow": (331, 336, 337), "trace-signal-revoke": (336, 337)})
 
 
+CASES.update({"trace-fanout-demo": (), "trace-fanout-tabs": (338,), "trace-fanout-regrant": (338,),
+              "trace-fanout-reset": (338,), "trace-fanout-flow": (331, 338)})
+
+
 def play(policy, case):
+    if case.startswith("trace-fanout-"):
+        from .answer_signals import fanout_scene
+        return fanout_scene(policy, case)
     if case.startswith("trace-signal-"):
         from .answer_signals import signal_scene
         return signal_scene(policy, case)
