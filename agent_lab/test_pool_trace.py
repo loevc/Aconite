@@ -2,11 +2,36 @@ import unittest
 from unittest.mock import Mock
 
 from .pool_trace import (ActivitySlice, Checkout, HolderTime, PoolIncident, PoolSlice,
-                         PoolTiming, play, read_checkout)
+                         PoolTiming, WaitEvidence, play, read_checkout)
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_wait_flow_uses_activity_and_scopes_waits(self):
+        parts = (ActivitySlice(0, 1, ()), ActivitySlice(1, 3, ("x",)), ActivitySlice(3, 6, ("x", "y")),
+                 ActivitySlice(6, 8, ("x",)), ActivitySlice(8, 10, ()))
+        annotate = Mock(return_value=parts)
+        verify = Mock(return_value=WaitEvidence(3, 4, 3, 0))
+        policy = Policies(trace_holder_activity=annotate, verify_holder_waits=verify)
+        self.assertIn("3 ms 有同步等待证据", play(policy, "pool-wait-flow")[0])
+        request, actual, waits = verify.call_args.args
+        self.assertEqual(request, annotate.call_args.args[0].request_id)
+        self.assertEqual(actual, parts)
+        self.assertEqual(waits[0], waits[2])
+        self.assertNotEqual(waits[1].request_id, request)
+
+    def test_only_disputed_time_is_flagged(self):
+        clean = WaitEvidence(3, 4, 3, 0)
+        verify = Mock(side_effect=[clean, WaitEvidence(3, 3, 3, 1)])
+        policy = Policies(verify_holder_waits=verify)
+        self.assertIn("[4, 5)", play(policy, "pool-wait-conflict")[-1])
+        first, second = verify.call_args_list
+        self.assertEqual(first.args[2], second.args[2][:-1])
+        self.assertEqual(second.args[2][-1].span_id, "y")
+        verify.side_effect = [clean, WaitEvidence(4, 3, 3, 0)]
+        with self.assertRaisesRegex(ValueError, "两个等待目标"):
+            play(policy, "pool-wait-conflict")
+
     def test_parallel_activity_is_counted_once(self):
         parts = (ActivitySlice(1, 2, ()), ActivitySlice(2, 3, ("x",)), ActivitySlice(3, 4, ("x", "y")),
                  ActivitySlice(6, 7, ("x", "y")), ActivitySlice(7, 8, ("x",)), ActivitySlice(8, 10, ()))

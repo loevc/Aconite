@@ -68,7 +68,24 @@ class ActivitySlice:
     spans: tuple[str, ...]
 
 
-CASES = {"pool-activity-demo": (), "pool-activity-overlap": (385,), "pool-activity-flow": (384, 385),
+@dataclass(frozen=True)
+class SyncWait:
+    request_id: str
+    span_id: str
+    start: int
+    end: int
+
+
+@dataclass(frozen=True)
+class WaitEvidence:
+    confirmed_ms: int
+    overlap_only_ms: int
+    uncovered_ms: int
+    conflict_ms: int
+
+
+CASES = {"pool-wait-demo": (), "pool-wait-conflict": (386,), "pool-wait-flow": (385, 386),
+         "pool-activity-demo": (), "pool-activity-overlap": (385,), "pool-activity-flow": (384, 385),
          "pool-holder-demo": (), "pool-holder-gap": (384,), "pool-holder-flow": (382, 383, 384),
          "pool-alert-demo": (), "pool-alert-gap": (383,), "pool-alert-flow": (382, 383),
          "pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,),
@@ -211,7 +228,42 @@ def activity_scene(policy, case):
             f"其余 {holder.outside_query_ms - covered} ms 缺少记录。时间重叠不能证明调用阻塞了归还。")
 
 
+def wait_scene(policy, case):
+    if case == "pool-wait-demo":
+        return ("A 在 [0, 10) 持有连接且一直有人排队。外部调用 x 活跃于 [1, 8)，y 活跃于 [3, 6)。",
+                "持有连接的线程只在 [2, 5) 留下等待 x 的记录。",
+                "哪些时间可以确认在等待？若另有 [4, 6) 等待 y 的记录，如何处理重叠？")
+    verify = policy.verify_holder_waits
+    if verify is None:
+        raise ValueError("需要 LAB-386")
+    parts = (ActivitySlice(0, 1, ()), ActivitySlice(1, 3, ("x",)), ActivitySlice(3, 6, ("x", "y")),
+             ActivitySlice(6, 8, ("x",)), ActivitySlice(8, 10, ()))
+    if case == "pool-wait-flow":
+        if policy.trace_holder_activity is None:
+            raise ValueError("需要 LAB-385")
+        calls = (ExternalCall("A", "x", 1, 8), ExternalCall("A", "y", 3, 6))
+        actual = policy.trace_holder_activity(Checkout("A", 0, 0, 10), (PoolSlice(0, 10, 1, 1),),
+                                              1, PoolIncident(0, 10, 5, 10, 1, 10), calls)
+        if actual != parts:
+            raise ValueError("先核对并行调用覆盖的区间")
+        parts = actual
+    x = SyncWait("A", "x", 2, 5)
+    waits = (x, SyncWait("B", "x", 1, 8), x)
+    observed = verify("A", parts, waits)
+    if observed != WaitEvidence(3, 4, 3, 0):
+        raise ValueError("相同等待记录不可重复计时，其他请求的记录不能作为证据")
+    lines = ("外部调用覆盖 7 ms，其中 3 ms 有同步等待证据，4 ms 仅有时间重叠。",)
+    if case == "pool-wait-flow":
+        return lines
+    disputed = verify("A", parts, (*waits, SyncWait("A", "y", 4, 6)))
+    if disputed != WaitEvidence(3, 3, 3, 1):
+        raise ValueError("只有 [4, 5) 同时指向两个等待目标，不能把冲突扩大到整个调用")
+    return (*lines, "新增等待记录后，[4, 5) 的 1 ms 存在冲突，单独列出核对。")
+
+
 def play(policy, case):
+    if case.startswith("pool-wait-"):
+        return wait_scene(policy, case)
     if case.startswith("pool-activity-"):
         return activity_scene(policy, case)
     if case.startswith("pool-holder-"):

@@ -410,6 +410,7 @@
 | 383 | [连接池拥堵告警](lab383_pool_incidents.py) | 按累计拥堵时长告警，保留等待峰值和累计人时 |
 | 384 | [拥堵期间的连接持有者](lab384_rank_pool_holders.py) | 核对持有和查询区间，决定优先排查哪些请求 |
 | 385 | [非查询时段的外部调用](lab385_trace_holder_activity.py) | 隔离不同请求的追踪记录，避免并行调用重复计时 |
+| 386 | [同步等待证据](lab386_verify_holder_waits.py) | 对照外部调用与线程等待记录，区分可确认、仅重叠、空白与冲突 |
 
 ## 故障演练
 
@@ -1990,6 +1991,9 @@
 | pool-activity-demo | 无 | 预测并行外部调用能覆盖多少非查询时间 |
 | pool-activity-overlap | 385 | 排除其他请求的记录，标注并行与空白时段 |
 | pool-activity-flow | 384、385 | 从持有者排名追踪到具体外部调用 |
+| pool-wait-demo | 无 | 判断外部调用活跃时持有线程是否在等待 |
+| pool-wait-conflict | 386 | 核对同一时段出现两个等待目标的情况 |
+| pool-wait-flow | 385、386 | 从外部调用时间片核对同步等待证据 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2882,6 +2886,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 384 和 385 后运行 `python -m agent_lab practice pool-activity-flow`。
 本题使用同一进程的离线时钟。多条调用同时活跃时，保留每条记录的编号，
 计算覆盖时长时只计一次。要证实请求在等待调用完成，还需要同步等待的证据。
+
+### 外部调用还在运行，持有线程也在等吗
+
+运行 `python -m agent_lab practice pool-wait-demo`，分别画出外部调用和线程等待的
+区间。在两条等待记录重叠的地方，检查当前活跃的调用能否唯一确定等待目标。
+用 `python -m agent_lab 386` 单练，再运行 `python -m agent_lab practice pool-wait-conflict`。
+
+完成 385 和 386 后运行 `python -m agent_lab practice pool-wait-flow`。
+样本假设一条线程同一时刻只同步等待一个目标。将四类时长相加，与上一题
+非查询时间片的总长度比较。缺少等待记录时，仍不能断定线程一定在做其他工作。
 
 ### 用户说“只改这一次”
 
