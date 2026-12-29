@@ -423,6 +423,7 @@
 | 396 | [重建连接池拥堵窗口](lab396_find_congestion.py) | 从并发等待事件提取达到阈值的时段 |
 | 397 | [计算拥堵重叠的上下界](lab397_bound_congestion.py) | 为最短和最长重叠各找一个可行偏移 |
 | 398 | [区分必然与可能覆盖](lab398_classify_coverage.py) | 用精确比例判断重叠时长是否达标 |
+| 399 | [独立复算相反样本](lab399_verify_contrast.py) | 验证模型提供的两条覆盖证据 |
 
 ## 故障演练
 
@@ -2037,6 +2038,8 @@
 | joint-overlap-bounds | 397 | 为最短和最长重叠各找一个可行偏移 |
 | joint-coverage-demo | 无 | 执行 4 ms，要求至少 75% 落在拥堵期，能否断言达标？ |
 | joint-coverage | 398 | 用精确比例判断重叠时长是否达标 |
+| joint-contrast-demo | 无 | 模型给出的正反样本都能在原始窗口上复现吗？ |
+| joint-contrast | 399 | 验证模型提供的两条覆盖证据 |
 
 ### 让诊断报告遵循回答偏好
 

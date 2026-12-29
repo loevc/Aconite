@@ -419,6 +419,7 @@ class Policies:
     find_congestion: Callable | None = None
     bound_congestion: Callable | None = None
     classify_coverage: Callable | None = None
+    verify_contrast: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -34,6 +34,10 @@ STEPS = (
          "执行 4 ms，要求至少 75% 落在拥堵期，能否断言达标？",
          ((2, 2, 4, -2), 4, 7500),
          "mixed"),
+    Step(399, "joint-contrast", "verify_contrast",
+         "模型给出的正反样本都能在原始窗口上复现吗？",
+         (((-3, -1), (2, 3)), ((0, 4), (6, 8)), (2, 6), 7500, ((2, 2), (-2, 4))),
+         True),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})
