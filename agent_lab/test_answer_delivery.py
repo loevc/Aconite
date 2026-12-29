@@ -5,13 +5,52 @@ from contextlib import closing
 from threading import get_ident
 from unittest.mock import Mock
 
-from .answer_delivery import (GenerationLease, audience_scene, display_scene, fill_scene, initialize,
-                              leader_scene, publish, read_view, refresh_scene, seal_scene, serve_scene)
+from .answer_delivery import (AnswerSignal, GenerationLease, audience_scene, display_scene, fill_scene, initialize,
+                              leader_scene, notify_scene, publish, read_view, refresh_scene, seal_scene, serve_scene)
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_signal_preserves_early_broadcast_for_multiple_readers(self):
+        signal = AnswerSignal()
+        seen = signal.revision()
+        self.assertFalse(signal.wait_after(seen, 0))
+        signal.notify()
+        signal.notify()
+        self.assertTrue(signal.wait_after(seen, 0))
+        self.assertTrue(signal.wait_after(seen, 0))
+        self.assertEqual(signal.revision(), seen + 2)
+        self.assertFalse(signal.wait_after(signal.revision(), 0))
+
+    def test_notify_scene_rejects_late_subscription(self):
+        def late(budget, revision, probe, wait):
+            probe()
+            wait(revision())
+
+        with self.assertRaisesRegex(ValueError, "查询前"):
+            notify_scene(Policies(await_answer=late), "trace-notify-gap")
+
+    def test_notify_two_probe_script_checks_permissions_after_waking(self):
+        def script(budget, revision, probe, wait):
+            self.assertEqual(budget, 2)
+            self.assertEqual(revision(), 0)
+            self.assertEqual(probe(), ("pending", None))
+            self.assertTrue(wait(0))
+            self.assertEqual(revision(), 1)
+            return probe()
+
+        def serve(claim, generate, seal, read):
+            if claim() == "wait":
+                return "pending", None
+            result = read()
+            return ("answered", result) if result else ("unavailable", None)
+
+        policy = Policies(await_answer=script, serve_answer=serve)
+        for case, status in (("gap", "answered"), ("noise", "pending"),
+                             ("revoke", "unavailable"), ("flow", "answered")):
+            self.assertIn(status, notify_scene(policy, "trace-notify-" + case)[-1])
+
     def test_serve_rejects_exposing_drafts_after_conflict(self):
         def unsafe(claim, generate, seal, read):
             token = claim()

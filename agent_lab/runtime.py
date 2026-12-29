@@ -356,6 +356,7 @@ class Policies:
     claim_generation: Callable | None = None
     seal_generation: Callable | None = None
     serve_answer: Callable | None = None
+    await_answer: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -1042,7 +1042,14 @@ CASES.update({"trace-serve-demo": (), "trace-serve-wait": (335,), "trace-serve-c
               "trace-serve-revoke": (331, 332, 333, 334, 335), "trace-serve-flow": (331, 332, 333, 334, 335)})
 
 
+CASES.update({"trace-notify-demo": (), "trace-notify-gap": (336,), "trace-notify-noise": (336,),
+              "trace-notify-revoke": (335, 336), "trace-notify-flow": (335, 336)})
+
+
 def play(policy, case):
+    if case.startswith("trace-notify-"):
+        from .answer_delivery import notify_scene
+        return notify_scene(policy, case)
     if case.startswith("trace-serve-"):
         from .answer_delivery import serve_scene
         return serve_scene(policy, case)

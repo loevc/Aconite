@@ -360,6 +360,7 @@
 | 333 | [并发领取回答生成权](lab333_claim_generation.py) | 合并同一读者的重复请求，处理租约到期与缓存就绪 |
 | 334 | [生成完成后的写入复核](lab334_seal_generation.py) | 拒绝迟到草稿，在同一事务写入缓存并结束租约 |
 | 335 | [综合练习：从请求到展示](lab335_serve_answer.py) | 串联领取、生成、提交和重新授权读取，防止直接返回草稿 |
+| 336 | [等待回答与丢失唤醒](lab336_await_answer.py) | 记录变化序号，避免漏掉通知，在预算内重新查询 |
 
 ## 故障演练
 
@@ -1755,6 +1756,11 @@
 | trace-serve-conflict | 335 | 内容冲突时停止展示并请求复核 |
 | trace-serve-revoke | 331–335 | 提交后独立连接撤权，禁止读取缓存正文 |
 | trace-serve-flow | 331–335 | 同一请求两次打开，一次生成、两次复核 |
+| trace-notify-demo | 无 | 比较查询前后记录的变化序号 |
+| trace-notify-gap | 336 | 后台在查询结束与开始等待之间完成 |
+| trace-notify-noise | 336 | 收到通知后仍未就绪，次数耗尽后返回 |
+| trace-notify-revoke | 335–336 | 唤醒后重新读取，发现权限已撤销 |
+| trace-notify-flow | 335–336 | 等待者重新查询后取得回答，全程不触发生成 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2212,6 +2218,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 执行 `python -m agent_lab 335` 可单练编排，不依赖前四题。完成 LAB-331 至 LAB-335 后，
 对比 `trace-serve-flow` 和 `trace-serve-revoke` 的事件顺序。实验使用固定模型草稿，
 每次领取、提交和读取各用独立的 SQLite 连接。两个请求都要重新授权，只有首次需要生成。
+
+运行 `python -m agent_lab practice trace-notify-demo`，对比两次检查为何得到不同结果。
+用 `python -m agent_lab 336` 单练，再运行 `python -m agent_lab practice trace-notify-gap`。
+场景使用 Python 条件变量和独立线程，让通知先于等待到达。等待超时设为零以便稳定复现。
+联练用脚本模拟缓存与授权变化。通知只在进程内有效，不跨机器传递。
 
 ### 用户说“只改这一次”
 

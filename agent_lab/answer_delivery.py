@@ -5,7 +5,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
-from threading import Barrier
+from threading import Barrier, Condition
 
 from .page_inbox import inbox
 from .report_verdict import ANSWERS, DROP, PASS, RULE, TIMEOUT, Finding
@@ -657,3 +657,86 @@ def serve_scene(policy, case):
         if again != result or events[5:] != ["领取", "复核", "打开"]:
             raise ValueError("再次打开应命中缓存并重新授权，不得重做推理")
         return (" → ".join(events), "两次请求只生成一次，每次展示都重新复核权限")
+
+
+class AnswerSignal:
+    """一份请求范围内共享的进程内通知。只携带变化序号。"""
+
+    def __init__(self):
+        self._condition = Condition()
+        self._revision = 0
+
+    def revision(self):
+        with self._condition:
+            return self._revision
+
+    def notify(self):
+        with self._condition:
+            self._revision += 1
+            self._condition.notify_all()
+
+    def wait_after(self, seen, timeout):
+        with self._condition:
+            return self._condition.wait_for(lambda: self._revision != seen, timeout=timeout)
+
+
+def notify_scene(policy, case):
+    signal = AnswerSignal()
+    if case == "trace-notify-demo":
+        before = signal.revision()
+        signal.notify()
+        after = signal.revision()
+        return ("查询返回 pending。后台在查询结束和开始等待之间完成。",
+                f"以查询前序号 {before} 检查变化 {signal.wait_after(before, 0)}，"
+                f"以查询后序号 {after} 检查变化 {signal.wait_after(after, 0)}。")
+    if policy.await_answer is None:
+        raise ValueError("需要 LAB-336")
+    integrated = case in ("trace-notify-revoke", "trace-notify-flow")
+    if integrated and policy.serve_answer is None:
+        raise ValueError("需要 LAB-335")
+    revoked = case == "trace-notify-revoke"
+    noise = case == "trace-notify-noise"
+    pending = ("pending", None)
+    answer = ("answered", ("symptom", (8,)))
+    events = []
+    reads = []
+
+    def revision():
+        events.append("记序号")
+        return signal.revision()
+
+    def forbidden(*args):
+        raise ValueError("等待者不得重新生成或提交回答")
+
+    def probe():
+        events.append("查询")
+        if events.count("查询") > 2:
+            raise ValueError("检查次数超出预算")
+        ready = signal.revision() > 0 and not noise
+
+        def read():
+            reads.append("复核")
+            return None if revoked else answer[1]
+
+        if integrated:
+            result = policy.serve_answer(lambda: "ready" if ready else "wait", forbidden, forbidden, read)
+        else:
+            result = answer if ready else pending
+        if not ready:
+            # 旧查询已经完成，等待者尚未注册，刻意让后台线程在这个间隙发出通知。
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                executor.submit(signal.notify).result()
+        return result
+
+    def wait_after(seen):
+        events.append("等待")
+        if seen != 0 or events.count("等待") != 1:
+            raise ValueError("请使用查询前记录的变化序号，并检查剩余预算")
+        return signal.wait_after(seen, 0)
+
+    result = policy.await_answer(2, revision, probe, wait_after)
+    expected = pending if noise else (("unavailable", None) if revoked else answer)
+    if (result != expected or events != ["记序号", "查询", "等待", "记序号", "查询"]
+            or reads != (["复核"] if integrated else [])):
+        raise ValueError("核对通知、查询、读取顺序与最终状态")
+    return (" → ".join(events), f"本轮结束 {result[0]}，等待者未触发推理")
