@@ -418,6 +418,7 @@
 | 391 | [跨工具窗口对齐](lab391_bound_window_overlap.py) | 在时钟偏移不确定时核对告警与数据库采样是否重合 |
 | 392 | [客户端与数据库调用关联](lab392_match_query_span.py) | 核对重试编号和同步调用的时间约束 |
 | 393 | [多次调用的共同校正量](lab393_reconcile_query_shifts.py) | 检查批次一致性并定位冲突证据 |
+| 394 | [保留互斥的匹配候选](lab394_merge_candidates.py) | 合并同一调用的备选偏移，保留空洞 |
 
 ## 故障演练
 
@@ -2022,6 +2023,8 @@
 | joint-shift-demo | 无 | 判断三次查询能否共用同一校正量 |
 | joint-shift-edge | 393 | 区分仅在端点相交和无解 |
 | joint-shift-flow | 392、393 | 从原始调用记录追溯偏移冲突 |
+| joint-candidates-demo | 无 | 同一次调用有三个候选，偏移 0 ms 可能吗？ |
+| joint-candidates | 394 | 合并同一调用的备选偏移，保留空洞 |
 
 ### 让诊断报告遵循回答偏好
 

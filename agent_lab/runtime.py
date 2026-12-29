@@ -414,6 +414,7 @@ class Policies:
     bound_window_overlap: Callable | None = None
     match_query_span: Callable | None = None
     reconcile_query_shifts: Callable | None = None
+    merge_candidates: Callable | None = None
 
 
 class SelectionStopped(Exception):

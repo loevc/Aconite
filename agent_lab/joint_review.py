@@ -1,0 +1,41 @@
+"""订单工单的离线复核。单练按步骤注入已核验的上游数据。"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Step:
+    number: int
+    scene: str
+    hook: str
+    question: str
+    inputs: tuple
+    expected: object
+
+
+STEPS = (
+    Step(394, "joint-candidates", "merge_candidates",
+         "同一次调用有三个候选，偏移 0 ms 可能吗？",
+         (((2, 4), (-4, -2), (-2, -1)),),
+         ((-4, -1), (2, 4))),
+)
+CASES = {step.scene: (step.number,) for step in STEPS}
+CASES.update({step.scene + "-demo": () for step in STEPS})
+
+
+def evaluate(policy, step, inputs):
+    solve = getattr(policy, step.hook)
+    if solve is None:
+        raise ValueError(f"需要 LAB-{step.number}")
+    result = solve(*inputs)
+    if result != step.expected:
+        raise ValueError(f"LAB-{step.number} 请复核 {step.question} 当前结果 {result!r}")
+    return result
+
+
+def play(policy, case):
+    step = next(s for s in STEPS if s.scene == case.removesuffix("-demo"))
+    if case.endswith("-demo"):
+        return (step.question, f"输入 {step.inputs!r}")
+    result = evaluate(policy, step, step.inputs)
+    return (step.question, f"复核通过 {result!r}")
