@@ -1157,9 +1157,14 @@ CASES.update({"trace-ackgap-demo": (), "trace-ackgap-budget": (363,),
 
 CASES.update({"trace-acklease-demo": (), "trace-acklease-late": (364,),
               "trace-acklease-conflict": (364,), "trace-acklease-flow": (363, 364)})
+CASES.update({"trace-acktimer-demo": (), "trace-acktimer-overlap": (365,),
+              "trace-acktimer-flow": (363, 364, 365)})
 
 
 def play(policy, case):
+    if case.startswith("trace-acktimer-"):
+        from .report_receipts import timer_scene
+        return timer_scene(policy, case)
     if case.startswith("trace-acklease-"):
         from .report_receipts import lease_scene
         return lease_scene(policy, case)

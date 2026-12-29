@@ -56,6 +56,50 @@ class PageState:
     pages: tuple[ReceiptPage, ...]
 
 
+@dataclass(frozen=True)
+class ScanDecision:
+    action: str
+    wake_at: int | None = None
+    ranges: tuple[tuple[int, int], ...] = ()
+
+
+def timer_scene(policy, case):
+    if case == "trace-acktimer-demo":
+        return ("第 8 秒，位置 0 已收到。A 覆盖 [1, 3)，第 10 秒到期。"
+                "B 覆盖 [1, 4)，第 15 秒到期。",
+                "如果没有任何新响应，首次能补查是在第几秒？如果 B 在第 9 秒只返回位置 1 呢？")
+    if policy.schedule_receipt_scan is None:
+        raise ValueError("需要 LAB-365")
+    key = DeliveryAttempt("甲", "诊断组", "try-9", 7, "draft-3")
+    item = DeliveryReceipt(key, "pending")
+    a = PageRequest("A", PageLease("s", 1, 3, 10))
+    b = PageRequest("B", PageLease("s", 1, 4, 15))
+    head = ReceiptPage("s", 0, (item,))
+    state = PageState("s", (a, b), ("A", "B"), (head,))
+
+    def sample(snapshot, total, pages, leases, now, width, budget):
+        if (snapshot, total, pages, leases, width, budget) != (
+                "s", 4, (head,), (a.lease, b.lease), 2, 1):
+            raise ValueError("演示探针只接受原始场景参数")
+        return () if now < 15 else ((1, 3),)
+
+    flow = case == "trace-acktimer-flow"
+    if flow and (policy.plan_receipt_gaps is None or policy.accept_receipt_page is None):
+        raise ValueError("需要 LAB-363、364")
+    plan = policy.plan_receipt_gaps if flow else sample
+    if policy.schedule_receipt_scan(state, 4, 8, 2, 1, plan) != ScanDecision("wait", 15):
+        raise ValueError("第 10 秒仍有 B 覆盖，不能提前唤醒")
+    if not flow:
+        return ("第 15 秒首次出现可查缺口，跳过第 10 秒的空唤醒。",)
+    short = ReceiptPage("s", 1, (item,))
+    updated = policy.accept_receipt_page(state, "B", short)
+    if updated != replace(state, active=("A",), pages=(head, short)):
+        raise ValueError("B 的短页只结束 B")
+    if policy.schedule_receipt_scan(updated, 4, 9, 2, 1, plan) != ScanDecision("fetch", ranges=((3, 4),)):
+        raise ValueError("短页使原定时失效，第 9 秒应立即补查位置 3")
+    return ("原计划第 15 秒唤醒。第 9 秒 B 返回短页，改为立即查询 [3, 4)。",)
+
+
 def lease_scene(policy, case):
     if case == "trace-acklease-demo":
         return ("旧请求 R1 到期，R2 接手相同的 [2, 6)。R1 迟到，只带回位置 2 和 3。",

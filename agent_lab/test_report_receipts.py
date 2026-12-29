@@ -2,11 +2,42 @@ import unittest
 from dataclasses import replace
 from unittest.mock import Mock
 
-from .report_receipts import DeliveryResolution, gap_scene, lease_scene, page_scene, receipt_scene
+from .report_receipts import (DeliveryResolution, ScanDecision, gap_scene, lease_scene,
+                              page_scene, receipt_scene, timer_scene)
 from .runtime import Policies
 
 
 class ReceiptSceneTests(unittest.TestCase):
+    def test_overlap_blocks_first_timer(self):
+        def schedule(state, total, now, width, budget, plan):
+            leases = tuple(r.lease for r in state.issued)
+            self.assertEqual(plan("s", total, state.pages, leases, 10, width, budget), ())
+            self.assertEqual(plan("s", total, state.pages, leases, 15, width, budget), ((1, 3),))
+            return ScanDecision("wait", 15)
+
+        policy = Policies(schedule_receipt_scan=schedule)
+        self.assertIn("15", timer_scene(policy, "trace-acktimer-overlap")[0])
+        policy.schedule_receipt_scan = Mock(return_value=ScanDecision("wait", 10))
+        with self.assertRaisesRegex(ValueError, "提前唤醒"):
+            timer_scene(policy, "trace-acktimer-overlap")
+
+    def test_short_page_preempts_timer(self):
+        def accept(state, name, page):
+            self.assertEqual(name, "B")
+            return replace(state, active=("A",), pages=(*state.pages, page))
+
+        schedule = Mock(side_effect=[ScanDecision("wait", 15), ScanDecision("fetch", ranges=((3, 4),))])
+        plan = Mock()
+        policy = Policies(schedule_receipt_scan=schedule, plan_receipt_gaps=plan, accept_receipt_page=accept)
+        self.assertIn("立即", timer_scene(policy, "trace-acktimer-flow")[0])
+        before, after = schedule.call_args_list
+        self.assertEqual(before.args[1:], (4, 8, 2, 1, plan))
+        self.assertEqual(after.args[1:], (4, 9, 2, 1, plan))
+        self.assertEqual(after.args[0].active, ("A",))
+        schedule.side_effect = [ScanDecision("wait", 15)] * 2
+        with self.assertRaisesRegex(ValueError, "立即补查"):
+            timer_scene(policy, "trace-acktimer-flow")
+
     def test_late_and_duplicate_page_have_different_lease_effects(self):
         def replay(state, request_id, page):
             if request_id == "R1":

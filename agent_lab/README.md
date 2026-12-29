@@ -389,6 +389,7 @@
 | 362 | [并行回执分页组装](lab362_assemble_receipts.py) | 发现缺口、越界与重叠冲突，完整后才交给裁决器 |
 | 363 | [回执缺口补查计划](lab363_plan_receipt_gaps.py) | 跳过已收和在途范围，租约到期后重新安排 |
 | 364 | [迟到分页与租约交接](lab364_accept_receipt_page.py) | 按位置核对重复证据，按请求编号结束在途状态 |
+| 365 | [回执补查定时器](lab365_schedule_receipt_scan.py) | 多份租约重叠时找出最早可查时刻 |
 
 ## 故障演练
 
@@ -1906,6 +1907,9 @@
 | trace-acklease-late | 364 | 旧响应补入证据，接手者返回相同短页后结束 |
 | trace-acklease-conflict | 364 | 同一快照的同一位置内容冲突，阻止覆盖 |
 | trace-acklease-flow | 363、364 | 对比接手者返回前后需要补查的区间 |
+| trace-acktimer-demo | 无 | 预测两份租约先后到期时的唤醒时间 |
+| trace-acktimer-overlap | 365 | 用固定探针排除无效唤醒 |
+| trace-acktimer-flow | 363、364、365 | 短页提前到达，重新决定是否立即补查 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2599,6 +2603,14 @@ Agent 各自知道的事实。用 `python -m agent_lab 361` 独立验收，再�
 `trace-acklease-late` 和 `trace-acklease-conflict`。完成 363 后运行
 `python -m agent_lab practice trace-acklease-flow`。两次短页的内容相同，但它们
 来自不同的请求。观察为什么第二次接收后还要重新计算缺口。本题只回放内存事件。
+
+### 最早到期的租约值得设闹钟吗
+
+运行 `python -m agent_lab practice trace-acktimer-demo`。分别画出位置 1、2、3
+的覆盖时间线，先假设没有响应，再把 B 的结束时间提前到第 9 秒。用
+`python -m agent_lab 365` 单练，再运行 `python -m agent_lab practice trace-acktimer-flow`
+联调。这里用虚拟秒计算下一步，不启动真实定时器。即使分页已经完整，也要交给
+LAB-362 核对投递结果，不能直接把报告标为已送达。
 
 ### 用户说“只改这一次”
 

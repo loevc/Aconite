@@ -385,6 +385,7 @@ class Policies:
     assemble_receipts: Callable | None = None
     plan_receipt_gaps: Callable | None = None
     accept_receipt_page: Callable | None = None
+    schedule_receipt_scan: Callable | None = None
 
 
 class SelectionStopped(Exception):
