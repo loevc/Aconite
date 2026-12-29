@@ -5,12 +5,45 @@ from unittest.mock import Mock
 
 from .notice_effects import KEY
 from .notice_schedule import (NoticeSlot, NoticeTick, backoff_scene, checkpoint_fixture,
-                              read_checkpoint, restore_scene)
+                              read_checkpoint, restore_scene, save_scene, schedule_rows,
+                              write_checkpoint)
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class NoticeScheduleTests(unittest.TestCase):
+    def test_save_rollback_and_round_trip(self):
+        b, c, e = ((KEY[0], token) for token in "BCE")
+        pending = (NoticeSlot(b, 20, 2),)
+        initial = tuple(NoticeSlot((KEY[0], t), 12) for t in "FEAGH") + pending
+
+        def scripted_save(db, parked, tick):
+            self.assertEqual((parked, tick), ((c,), NoticeTick(pending, (e,))))
+            db.execute("DELETE FROM schedule")
+            db.executemany("INSERT INTO schedule VALUES (?,?,?,?,?)",
+                           [(1, *b, 20, 2), (2, *c, None, 4), (3, *e, None, 4)])
+
+        def scripted_tick(items, now, limit, execute):
+            self.assertEqual((items, now, limit), (initial, 12, 32))
+            self.assertEqual([execute(slot.key) for slot in items[:5]],
+                             ["applied", "retry", "applied", "applied", "applied"])
+            return NoticeTick(pending, (e,))
+
+        restore = Mock(side_effect=[NoticeTick(initial, (c,)), NoticeTick(pending, (c, e))])
+        policy = Policies(save_notices=scripted_save, tick_notices=scripted_tick, restore_notices=restore)
+        for case in ("rollback", "merge", "flow"):
+            self.assertTrue(save_scene(policy, "trace-save-" + case))
+        self.assertEqual(restore.call_count, 2)
+
+    def test_save_rejects_premature_commit_and_missing_rows(self):
+        with inbox() as path:
+            checkpoint_fixture(path)
+            with self.assertRaisesRegex(ValueError, "调用方"):
+                write_checkpoint(path, lambda db, old, tick: db.commit(), (), NoticeTick((), ()))
+            self.assertEqual(len(schedule_rows(path)), 7)
+        with self.assertRaisesRegex(ValueError, "旧隔离"):
+            save_scene(Policies(save_notices=Mock(return_value=None)), "trace-save-merge")
+
     def test_checkpoint_is_read_only_and_bounded(self):
         def multiple(db, now):
             db.execute("SELECT 1")

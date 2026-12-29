@@ -1090,7 +1090,14 @@ CASES.update({"trace-restore-demo": (), "trace-restore-order": (347,),
               "trace-restore-corrupt": (347,), "trace-restore-flow": (346, 347)})
 
 
+CASES.update({"trace-save-demo": (), "trace-save-merge": (348,),
+              "trace-save-rollback": (348,), "trace-save-flow": (346, 347, 348)})
+
+
 def play(policy, case):
+    if case.startswith("trace-save-"):
+        from .notice_schedule import save_scene
+        return save_scene(policy, case)
     if case.startswith("trace-restore-"):
         from .notice_schedule import restore_scene
         return restore_scene(policy, case)

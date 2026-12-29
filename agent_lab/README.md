@@ -372,6 +372,7 @@
 | 345 | [唤醒成功后的确认恢复](lab345_execute_notice.py) | 下游提交后进程退出，重试时保留幂等键并处理并发确认 |
 | 346 | [通知退避与失败隔离](lab346_tick_notices.py) | 限制每次执行数，优先处理更早到期的任务 |
 | 347 | [重启后恢复调度](lab347_restore_notices.py) | 合并最新收件箱与旧调度记录，保留退避时间和失败次数 |
+| 348 | [调度快照的事务保存](lab348_save_notices.py) | 合并新旧隔离名单，写入中断时回滚整份快照 |
 
 ## 故障演练
 
@@ -1818,6 +1819,10 @@
 | trace-restore-order | 347 | 恢复同一时刻的先后顺序，纳入新增通知 |
 | trace-restore-corrupt | 347 | 发现隔离记录损坏时中止恢复 |
 | trace-restore-flow | 346、347 | 重启后继续退避，累计第四次失败时隔离 |
+| trace-save-demo | 无 | 判断只保存本轮结果会遗漏哪个隔离窗口 |
+| trace-save-merge | 348 | 合并待查、旧隔离和新增隔离三段记录 |
+| trace-save-rollback | 348 | 第三行写入失败，用新连接核对旧快照 |
+| trace-save-flow | 346、347、348 | 恢复、执行、保存，再次恢复并核对两条隔离记录 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2366,6 +2371,14 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 完成 346 后运行 `python -m agent_lab practice trace-restore-flow`，观察重启前后
 失败次数如何衔接。练习用临时 SQLite 文件预置上次调度结果，再用新连接恢复。
 347 返回全部隔离键，346 只报告本次新增的隔离键，保存时要区分两者。
+
+### 保存到一半出错，下一次启动会读到什么？
+
+运行 `python -m agent_lab practice trace-save-demo`，把 347 的原隔离名单
+和 346 本轮新增的隔离名单分开写。用 `python -m agent_lab 348` 单练，再运行
+`python -m agent_lab practice trace-save-rollback`。SQLite 临时触发器会在第三行
+插入时中断语句，外层事务负责回滚前两行及清空操作。完成 346、347 后可联练
+`trace-save-flow`。这里假定只有一个调度器写入快照，多个写入者仍需要检查版本。
 
 ### 用户说“只改这一次”
 

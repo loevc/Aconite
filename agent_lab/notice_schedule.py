@@ -51,6 +51,73 @@ def read_checkpoint(path, restore, now):
                 raise AssertionError("恢复时最多使用一次查询，并保持原事务")
 
 
+def schedule_rows(path):
+    with closing(sqlite3.connect(path)) as db:
+        return db.execute("SELECT * FROM schedule ORDER BY position").fetchall()
+
+
+def write_checkpoint(path, save, parked, tick, *, interrupt=False):
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if interrupt:
+            db.execute("""CREATE TEMP TRIGGER fail_third BEFORE INSERT ON schedule
+                WHEN NEW.position=3 BEGIN SELECT RAISE(ABORT, 'checkpoint interrupted'); END""")
+        result = save(db, parked, tick)
+        if not db.in_transaction or result is not None:
+            raise ValueError("保存函数应返回 None，提交和回滚由调用方负责")
+
+
+def save_scene(policy, case):
+    if case == "trace-save-demo":
+        return ("旧名单中 C 已隔离。本次 E 第四次失败，B 还在退避。",
+                "若只保存本次返回的 B 和 E，重启后 C 会被当成什么？")
+    if policy.save_notices is None:
+        raise ValueError("需要 LAB-348")
+    flow = case == "trace-save-flow"
+    if flow and (policy.restore_notices is None or policy.tick_notices is None):
+        raise ValueError("需要 LAB-346、347")
+    b, c, e = ((KEY[0], token) for token in "BCE")
+    parked = (c,)
+    tick = NoticeTick((NoticeSlot(b, 20, 2),), (e,))
+    with inbox() as path:
+        checkpoint_fixture(path)
+        if flow:
+            restored = read_checkpoint(path, policy.restore_notices, 12)
+            calls = []
+
+            def execute(key):
+                calls.append(key[1])
+                return "retry" if key == e else "applied"
+
+            actual = policy.tick_notices(restored.pending, 12, 32, execute)
+            if calls != list("FEAGH") or actual != tick or restored.parked != parked:
+                raise ValueError("检查本轮执行顺序、待查项与新增隔离项")
+            parked, tick = restored.parked, actual
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE notices SET done=1 WHERE token IN ('F','A','G','H')")
+        original = rows(path)
+        if case == "trace-save-rollback":
+            before = schedule_rows(path)
+            try:
+                write_checkpoint(path, policy.save_notices, parked, tick, interrupt=True)
+            except sqlite3.IntegrityError as exc:
+                if str(exc) != "checkpoint interrupted":
+                    raise
+                if schedule_rows(path) != before or rows(path) != original:
+                    raise ValueError("回滚后必须保留完整旧快照")
+                return ("第三行插入失败，调用方回滚。新连接仍能读到原来的七行。",)
+            raise ValueError("写入错误应交给调用方回滚")
+        write_checkpoint(path, policy.save_notices, parked, tick)
+        expected = [(1, *b, 20, 2), (2, *c, None, 4), (3, *e, None, 4)]
+        if schedule_rows(path) != expected or rows(path) != original:
+            raise ValueError("仅替换调度表，按待查、旧隔离、新隔离的顺序编号")
+        if flow:
+            after = read_checkpoint(path, policy.restore_notices, 13)
+            if after != NoticeTick(tick.pending, (c, e)):
+                raise ValueError("新连接未恢复完整隔离名单")
+        return ("B 仍在退避，C 和 E 均已隔离。收件箱保持不变。",)
+
+
 def restore_scene(policy, case):
     if case == "trace-restore-demo":
         return ("第 12 秒重启。B 退避到第 20 秒，C 已隔离，D 已确认，G 刚入队。",
