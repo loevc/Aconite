@@ -417,6 +417,7 @@ class Policies:
     merge_candidates: Callable | None = None
     intersect_domains: Callable | None = None
     find_congestion: Callable | None = None
+    bound_congestion: Callable | None = None
 
 
 class SelectionStopped(Exception):

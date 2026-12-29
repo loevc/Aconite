@@ -421,6 +421,7 @@
 | 394 | [保留互斥的匹配候选](lab394_merge_candidates.py) | 合并同一调用的备选偏移，保留空洞 |
 | 395 | [跨调用筛选偏移](lab395_intersect_domains.py) | 求两次调用共同允许的离散范围 |
 | 396 | [重建连接池拥堵窗口](lab396_find_congestion.py) | 从并发等待事件提取达到阈值的时段 |
+| 397 | [计算拥堵重叠的上下界](lab397_bound_congestion.py) | 为最短和最长重叠各找一个可行偏移 |
 
 ## 故障演练
 
@@ -2031,6 +2032,8 @@
 | joint-domains | 395 | 求两次调用共同允许的离散范围 |
 | joint-congestion-demo | 无 | 两个请求恰好在 2 ms 交接，拥堵会中断吗？ |
 | joint-congestion | 396 | 从并发等待事件提取达到阈值的时段 |
+| joint-overlap-bounds-demo | 无 | 只检查允许偏移的端点，会漏掉最长重叠吗？ |
+| joint-overlap-bounds | 397 | 为最短和最长重叠各找一个可行偏移 |
 
 ### 让诊断报告遵循回答偏好
 

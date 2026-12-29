@@ -26,6 +26,10 @@ STEPS = (
          "两个请求恰好在 2 ms 交接，拥堵会中断吗？",
          (((0, 8), (2, 4), (0, 2), (6, 8)), 2),
          ((0, 4), (6, 8))),
+    Step(397, "joint-overlap-bounds", "bound_congestion",
+         "只检查允许偏移的端点，会漏掉最长重叠吗？",
+         (((-3, -1), (2, 3)), ((0, 4), (6, 8)), (2, 6)),
+         (2, 2, 4, -2)),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})
