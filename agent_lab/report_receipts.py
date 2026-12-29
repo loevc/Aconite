@@ -34,6 +34,54 @@ class ReceiptPage:
     items: tuple[DeliveryReceipt, ...]
 
 
+@dataclass(frozen=True)
+class PageLease:
+    snapshot: str
+    start: int
+    stop: int
+    expires: int
+
+
+def gap_scene(policy, case):
+    if case == "trace-ackgap-demo":
+        return ("快照共 12 个位置。已收到 0、1、6、7，在途请求覆盖 3、4、5。",
+                "一次最多取 3 条，本轮最多查两次。哪些位置还需要补查？")
+    if policy.plan_receipt_gaps is None:
+        raise ValueError("需要 LAB-363")
+    attempt = DeliveryAttempt("甲", "诊断组", "try-9", 7, "draft-3")
+    pending = DeliveryReceipt(attempt, "pending")
+    sent = DeliveryReceipt(attempt, "sent", "m-42")
+    source = (pending,) * 11 + (sent,)
+    pages = (ReceiptPage("v", 6, source[6:8]), ReceiptPage("v", 0, source[:2]))
+    leases = (PageLease("v", 3, 6, 10), PageLease("old", 8, 12, 99))
+
+    def plan(received, now, budget, expected):
+        result = policy.plan_receipt_gaps("v", 12, received, leases, now, 3, budget)
+        if result != expected:
+            raise ValueError("检查在途区间、租约到期边界和查询次数")
+        return result
+
+    first = plan(pages, 9, 2, ((2, 3), (8, 11)))
+    if case == "trace-ackgap-budget":
+        return ("先补位置 2，再补 8 到 10。本轮次数用尽，位置 11 留给下一轮。",)
+    received = pages + tuple(ReceiptPage("v", start, source[start:stop]) for start, stop in first)
+    plan(received, 9, 2, ((11, 12),))
+    second = plan(received, 10, 2, ((3, 6), (11, 12)))
+    if case == "trace-ackgap-expire":
+        return ("第 10 秒租约到期，位置 3 到 5 恢复可查，位置 11 也要补齐。",)
+    if policy.assemble_receipts is None or policy.resolve_delivery is None:
+        raise ValueError("需要 LAB-361、362")
+    tail, middle = (ReceiptPage("v", start, source[start:stop]) for start, stop in reversed(second))
+    partial = received + (tail,)
+    if policy.assemble_receipts(attempt, "v", 12, partial, policy.resolve_delivery) != DeliveryResolution("wait"):
+        raise ValueError("已看到送达，但中间仍缺页")
+    complete = partial + (middle,)
+    plan(complete, 10, 2, ())
+    if policy.assemble_receipts(attempt, "v", 12, complete, policy.resolve_delivery) != DeliveryResolution("sent", "m-42"):
+        raise ValueError("补齐后应由完整快照确认消息编号")
+    return ("末页先到，仍需等待中间页。补齐后确认送达 m-42，无需继续查询。",)
+
+
 def page_scene(policy, case):
     if case == "trace-ackpage-demo":
         return ("快照有 4 条回执。两页分别覆盖位置 0、1 和 1、2。位置 0 显示已送达。",

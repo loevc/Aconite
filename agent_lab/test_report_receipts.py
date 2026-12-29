@@ -1,11 +1,41 @@
 import unittest
 from unittest.mock import Mock
 
-from .report_receipts import DeliveryResolution, page_scene, receipt_scene
+from .report_receipts import DeliveryResolution, gap_scene, page_scene, receipt_scene
 from .runtime import Policies
 
 
 class ReceiptSceneTests(unittest.TestCase):
+    def test_gap_lease_expires_between_plans(self):
+        plan = Mock(side_effect=[((2, 3), (8, 11)), ((11, 12),), ((3, 6), (11, 12))])
+        self.assertTrue(gap_scene(Policies(plan_receipt_gaps=plan), "trace-ackgap-expire"))
+        first, before, after = plan.call_args_list
+        self.assertEqual([page.offset for page in first.args[2]], [6, 0])
+        self.assertEqual(before.args[2], after.args[2])
+        self.assertEqual((before.args[4], after.args[4]), (9, 10))
+        with self.assertRaisesRegex(ValueError, "在途区间"):
+            gap_scene(Policies(plan_receipt_gaps=Mock(return_value=((2, 5),))), "trace-ackgap-budget")
+
+    def test_gap_flow_tail_arrives_before_middle(self):
+        plan = Mock(side_effect=[((2, 3), (8, 11)), ((11, 12),), ((3, 6), (11, 12)), ()])
+        resolve = Mock(return_value=DeliveryResolution("sent", "m-42"))
+
+        def assemble(key, snapshot, total, pages, callback):
+            self.assertEqual((snapshot, total), ("v", 12))
+            self.assertIs(callback, resolve)
+            self.assertEqual(pages[4].items[0].state, "sent")
+            if len(pages) == 5:
+                return DeliveryResolution("wait")
+            self.assertEqual(pages[5].offset, 3)
+            items = tuple(item for i in (1, 2, 5, 0, 3, 4) for item in pages[i].items)
+            self.assertEqual(len(items), total)
+            return callback(key, items)
+
+        policy = Policies(plan_receipt_gaps=plan, assemble_receipts=assemble, resolve_delivery=resolve)
+        self.assertIn("m-42", gap_scene(policy, "trace-ackgap-flow")[0])
+        resolve.assert_called_once()
+        self.assertEqual(plan.call_count, 4)
+
     def test_gap_is_not_filled_by_old_snapshot(self):
         assemble = Mock(return_value=DeliveryResolution("wait"))
         self.assertTrue(page_scene(Policies(assemble_receipts=assemble), "trace-ackpage-gap"))

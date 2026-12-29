@@ -387,6 +387,7 @@
 | 360 | [共享摘要的交付复核](lab360_deliver_report.py) | 读者变化时丢弃旧稿，撤权或连续冲突时停止 |
 | 361 | [发送超时后的回执裁决](lab361_resolve_delivery.py) | 检查投递范围和草稿绑定，合并多个副本的乱序回执 |
 | 362 | [并行回执分页组装](lab362_assemble_receipts.py) | 发现缺口、越界与重叠冲突，完整后才交给裁决器 |
+| 363 | [回执缺口补查计划](lab363_plan_receipt_gaps.py) | 跳过已收和在途范围，租约到期后重新安排 |
 
 ## 故障演练
 
@@ -1896,6 +1897,10 @@
 | trace-ackpage-gap | 362 | 旧快照中的末页不能补齐新快照 |
 | trace-ackpage-overlap | 362 | 区分同位置冲突和不同位置内容相同 |
 | trace-ackpage-flow | 361、362 | 补齐后才发现末页的拒绝回执与送达记录冲突 |
+| trace-ackgap-demo | 无 | 在途请求尚未返回，本轮能查哪些位置 |
+| trace-ackgap-budget | 363 | 受单次宽度和查询次数限制，保留未查尾段 |
+| trace-ackgap-expire | 363 | 到期前后对比同一批已收页的补查计划 |
+| trace-ackgap-flow | 361–363 | 末页先到，等待中间页补齐后确认送达 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2573,6 +2578,14 @@ Agent 各自知道的事实。用 `python -m agent_lab 361` 独立验收，再�
 `trace-ackpage-gap` 和 `trace-ackpage-overlap`。完成 361 后运行
 `python -m agent_lab practice trace-ackpage-flow`。本题用离线样本模拟并行读取。
 先核对同一位置的内容是否一致，集齐后再检查不同位置的业务结论是否矛盾。
+
+### 没有补查计划，是否意味着回执已齐？
+
+运行 `python -m agent_lab practice trace-ackgap-demo`，给已收到、仍在途和可补查
+的位置分别做标记。用 `python -m agent_lab 363` 单练，再运行
+`python -m agent_lab practice trace-ackgap-expire`。观察租约刚好到期时，哪些位置
+从在途变为可补查。完成 361、362 后可联练 `trace-ackgap-flow`。这里用虚拟秒
+和离线分页模拟网络返回顺序，只有真正收到的页才能作为送达证据。
 
 ### 用户说“只改这一次”
 

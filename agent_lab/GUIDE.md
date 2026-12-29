@@ -89,7 +89,7 @@
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
-| 共享报告投递 | 361–362 | 发送超时后，如何检查回执完整性并决定是否允许重新生成？ |
+| 共享报告投递 | 361–363 | 发送超时后，如何按预算补齐回执并决定是否允许重新生成？ |
 
 ## 从一次查询到多工单运行
 
@@ -245,6 +245,7 @@
 | [360](lab360_deliver_report.py) | trace-share-check-demo、trace-share-check-join、trace-share-check-revoke、trace-share-check-busy、trace-share-check-flow | 按生成时的版本交付，读者变化后重新筛选并生成 |
 | [361](lab361_resolve_delivery.py) | trace-ackcheck-demo、trace-ackcheck-gap、trace-ackcheck-conflict、trace-ackcheck-flow | 合并乱序回执，区分送达、拒绝、未知与冲突 |
 | [362](lab362_assemble_receipts.py) | trace-ackpage-demo、trace-ackpage-gap、trace-ackpage-overlap、trace-ackpage-flow | 按位置核对重叠页，集齐同一快照后再裁决 |
+| [363](lab363_plan_receipt_gaps.py) | trace-ackgap-demo、trace-ackgap-budget、trace-ackgap-expire、trace-ackgap-flow | 合并已收页和在途范围，按查询预算补查缺口 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

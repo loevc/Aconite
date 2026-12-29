@@ -383,6 +383,7 @@ class Policies:
     deliver_report: Callable | None = None
     resolve_delivery: Callable | None = None
     assemble_receipts: Callable | None = None
+    plan_receipt_gaps: Callable | None = None
 
 
 class SelectionStopped(Exception):
