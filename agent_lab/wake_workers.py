@@ -1046,7 +1046,14 @@ CASES.update({"trace-notify-demo": (), "trace-notify-gap": (336,), "trace-notify
               "trace-notify-revoke": (335, 336), "trace-notify-flow": (335, 336)})
 
 
+CASES.update({"trace-signal-demo": (), "trace-signal-rollback": (337,), "trace-signal-other": (337,),
+              "trace-signal-flow": (331, 336, 337), "trace-signal-revoke": (336, 337)})
+
+
 def play(policy, case):
+    if case.startswith("trace-signal-"):
+        from .answer_signals import signal_scene
+        return signal_scene(policy, case)
     if case.startswith("trace-notify-"):
         from .answer_delivery import notify_scene
         return notify_scene(policy, case)

@@ -361,6 +361,7 @@
 | 334 | [生成完成后的写入复核](lab334_seal_generation.py) | 拒绝迟到草稿，在同一事务写入缓存并结束租约 |
 | 335 | [综合练习：从请求到展示](lab335_serve_answer.py) | 串联领取、生成、提交和重新授权读取，防止直接返回草稿 |
 | 336 | [等待回答与丢失唤醒](lab336_await_answer.py) | 记录变化序号，避免漏掉通知，在预算内重新查询 |
+| 337 | [跨进程补查通知](lab337_durable_wait.py) | 读取持久序号，识别已提交但没有本地广播的变化 |
 
 ## 故障演练
 
@@ -1761,6 +1762,11 @@
 | trace-notify-noise | 336 | 收到通知后仍未就绪，次数耗尽后返回 |
 | trace-notify-revoke | 335–336 | 唤醒后重新读取，发现权限已撤销 |
 | trace-notify-flow | 335–336 | 等待者重新查询后取得回答，全程不触发生成 |
+| trace-signal-demo | 无 | 写入进程提交后退出，比较本地与持久序号 |
+| trace-signal-rollback | 337 | 未提交就退出，正文和变化序号一同回滚 |
+| trace-signal-other | 337 | 其他读者写入不触发当前请求重查 |
+| trace-signal-revoke | 336–337 | 无广播的撤权仍会被下一轮查询发现 |
+| trace-signal-flow | 331、336–337 | 写入进程退出后，等待者用新连接核对授权并打开正文 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2223,6 +2229,12 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 用 `python -m agent_lab 336` 单练，再运行 `python -m agent_lab practice trace-notify-gap`。
 场景使用 Python 条件变量和独立线程，让通知先于等待到达。等待超时设为零以便稳定复现。
 联练用脚本模拟缓存与授权变化。通知只在进程内有效，不跨机器传递。
+
+运行 `python -m agent_lab practice trace-signal-demo` 后单练 `python -m agent_lab 337`。
+实验在临时 SQLite 库上启动独立 Python 写入进程，触发器在正文插入或授权更新的事务内
+推进对应读者的序号。子进程直接退出，父进程用零超时模拟等待结束。对照
+`trace-signal-flow` 与 `trace-signal-rollback`，检查为何必须在新的读事务中查询。
+这里只模拟同机进程与预设授权行，不包含跨机器消息服务。
 
 ### 用户说“只改这一次”
 
