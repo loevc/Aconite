@@ -3,12 +3,37 @@ from threading import Barrier
 import unittest
 from unittest.mock import Mock
 
-from .receipt_store import LostReplyStore, ReceiptStore, race_scene, write_scene
+from .receipt_store import LostReplyStore, ReceiptStore, dispatch_scene, race_scene, write_scene
 from .report_receipts import PageLease, PageRequest, PageState, ScanBatch
 from .runtime import Policies
 
 
 class ReceiptStoreTests(unittest.TestCase):
+    def test_dispatch_after_late_page(self):
+        def accept(state, name, page):
+            self.assertEqual(name, "old")
+            self.assertEqual(len(page.items), 3)
+            return PageState(state.snapshot, state.issued, state.active, (page,))
+
+        select = Mock(side_effect=[(PageRequest("B", PageLease("s", 2, 4, 15)),), ()])
+        reconcile = Mock(return_value="committed")
+        policy = Policies(accept_receipt_page=accept, reconcile_receipt_commit=reconcile,
+                          select_receipt_dispatch=select)
+        self.assertIn("完整", dispatch_scene(policy, "trace-ackdispatch-flow")[0])
+        base, batch, observed = reconcile.call_args.args
+        self.assertEqual(observed[1].issued, (*base[1].issued, *batch))
+        first, last = select.call_args_list
+        self.assertEqual(first.args, ("committed", batch, observed[1], 9, frozenset({"C"})))
+        self.assertEqual(last.args[3], 15)
+
+    def test_dispatch_rejects_repeated_and_expired_requests(self):
+        for index, reason in ((2, "仅 B"), (1, "到期")):
+            def stale(status, batch, current, now, attempted):
+                return (batch[index],)
+
+            with self.assertRaisesRegex(ValueError, reason):
+                dispatch_scene(Policies(select_receipt_dispatch=stale), "trace-ackdispatch-late")
+
     def test_timeout_leaves_committed_state_visible(self):
         initial = PageState("s", (), (), ())
         next_state = PageState("next", (), (), ())

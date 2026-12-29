@@ -3,7 +3,8 @@
 from dataclasses import replace
 from threading import Lock
 
-from .report_receipts import PageLease, PageRequest, PageState, ScanBatch, ScanDecision
+from .report_receipts import (DeliveryAttempt, DeliveryReceipt, PageLease, PageRequest,
+                              PageState, ReceiptPage, ScanBatch, ScanDecision)
 
 
 class ReceiptStore:
@@ -32,6 +33,39 @@ class LostReplyStore(ReceiptStore):
         if super().commit(version, state):
             raise TimeoutError("登记响应丢失")
         return False
+
+
+def dispatch_scene(policy, case):
+    if case == "trace-ackdispatch-demo":
+        return ("A、B、C 依次负责 [0, 2)、[2, 4)、[4, 6)。C 已尝试发送，结果未知。",
+                "旧请求迟到，补齐位置 0、1、2。A、B、C 均在租期内，哪些还能交给发送器？")
+    select = policy.select_receipt_dispatch
+    if select is None:
+        raise ValueError("需要 LAB-369")
+    flow = case == "trace-ackdispatch-flow"
+    if flow and (policy.accept_receipt_page is None or policy.reconcile_receipt_commit is None):
+        raise ValueError("需要 LAB-364 和 368")
+    old = PageRequest("old", PageLease("s", 0, 6, 5))
+    base = (3, PageState("s", (old,), (), ()))
+    batch = tuple(PageRequest(name, PageLease("s", i, i + 2, 15))
+                  for name, i in zip("ABC", (0, 2, 4)))
+    saved = PageState("s", (old, *batch), ("A", "B", "C"), ())
+    item = DeliveryReceipt(DeliveryAttempt("甲", "诊断组", "t", 1, "d"), "pending")
+    page = ReceiptPage("s", 0, (item,) * 3)
+    expected = replace(saved, pages=(page,))
+    current = policy.accept_receipt_page(saved, "old", page) if flow else expected
+    if current != expected:
+        raise ValueError("旧页应保留三个位置及全部新租约")
+    observed = (5, current)
+    status = policy.reconcile_receipt_commit(base, batch, observed) if flow else "committed"
+    if status != "committed":
+        raise ValueError("迟到页不改变登记历史")
+    attempted = frozenset({"C"})
+    if select(status, batch, current, 9, attempted) != (batch[1],):
+        raise ValueError("仅 B 仍缺位置且没有尝试发送，须保留原区间")
+    if select(status, batch, current, 15, attempted) != ():
+        raise ValueError("租约到期后不得继续交出旧请求")
+    return ("第 9 秒只交出完整的 B。第 15 秒若还没发，须重新规划。",)
 
 
 def write_scene(policy, case):

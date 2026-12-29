@@ -393,6 +393,7 @@
 | 366 | [补查总预算](lab366_reserve_receipt_batch.py) | 发起查询前登记整批租约，空页仍计费 |
 | 367 | [并发争用最后一个名额](lab367_claim_receipt_batch.py) | 仅交出成功登记的批次，冲突后有界重试 |
 | 368 | [登记超时后的回读](lab368_reconcile_receipt_commit.py) | 区分仍待确认、已失效、已登记和历史异常 |
+| 369 | [发送前复核](lab369_select_receipt_dispatch.py) | 跳过已覆盖、已尝试或已过期的补查请求 |
 
 ## 故障演练
 
@@ -1922,6 +1923,9 @@
 | trace-ackwrite-demo | 无 | 预测回读版本推进前后的结论 |
 | trace-ackwrite-fence | 368 | 其他请求推进版本，旧登记失效 |
 | trace-ackwrite-flow | 367、368 | 写入成功但确认丢失，回读核对已登记的批次 |
+| trace-ackdispatch-demo | 无 | 根据迟到页和发送记录预测候选请求 |
+| trace-ackdispatch-late | 369 | 对比租期内和到期时的筛选结果 |
+| trace-ackdispatch-flow | 364、368、369 | 接收旧页、核对登记、筛选待发请求 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2645,6 +2649,13 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 写入成功但响应丢失的时间线。用 `python -m agent_lab 368` 单练，完成 367 后
 运行 `python -m agent_lab practice trace-ackwrite-flow`。内存存储在更新后主动
 抛出超时异常，模拟确认丢失。核对时假设任务的登记历史一直保留，编号不复用。
+
+### 确认登记后，还要把整批请求发出去吗
+
+运行 `python -m agent_lab practice trace-ackdispatch-demo`，给每个请求标出缺失位置、
+租约和发送记录。用 `python -m agent_lab 369` 单练，再运行
+`python -m agent_lab practice trace-ackdispatch-flow` 联调。本题假设只有一个发送者，
+只返回候选请求。真实网关调用和多发送者之间的互斥均未模拟。
 
 ### 用户说“只改这一次”
 

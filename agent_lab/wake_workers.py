@@ -1165,9 +1165,14 @@ CASES.update({"trace-ackrace-demo": (), "trace-ackrace-lost": (367,),
               "trace-ackrace-flow": (366, 367)})
 CASES.update({"trace-ackwrite-demo": (), "trace-ackwrite-fence": (368,),
               "trace-ackwrite-flow": (367, 368)})
+CASES.update({"trace-ackdispatch-demo": (), "trace-ackdispatch-late": (369,),
+              "trace-ackdispatch-flow": (364, 368, 369)})
 
 
 def play(policy, case):
+    if case.startswith("trace-ackdispatch-"):
+        from .receipt_store import dispatch_scene as receipt_dispatch_scene
+        return receipt_dispatch_scene(policy, case)
     if case.startswith("trace-ackwrite-"):
         from .receipt_store import write_scene
         return write_scene(policy, case)
