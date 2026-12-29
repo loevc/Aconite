@@ -371,6 +371,7 @@ class Policies:
     save_notices: Callable | None = None
     publish_schedule: Callable | None = None
     schedule_cycle: Callable | None = None
+    select_prefix: Callable | None = None
 
 
 class SelectionStopped(Exception):

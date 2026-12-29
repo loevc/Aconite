@@ -1102,7 +1102,14 @@ CASES.update({"trace-cycle-demo": (), "trace-cycle-refresh": (350,),
               "trace-cycle-busy": (350,), "trace-cycle-flow": (345, 346, 347, 348, 349, 350)})
 
 
+CASES.update({"trace-prefix-demo": (), "trace-prefix-edit": (351,),
+              "trace-prefix-scope": (351,), "trace-prefix-expiry": (351,)})
+
+
 def play(policy, case):
+    if case.startswith("trace-prefix-"):
+        from .prompt_cache import prefix_scene
+        return prefix_scene(policy, case)
     if case.startswith("trace-cycle-"):
         from .schedule_cycle import cycle_scene
         return cycle_scene(policy, case)

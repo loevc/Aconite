@@ -88,6 +88,7 @@
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
+| 模型输入缓存 | 351 | 为什么后半段输入相同，前缀缓存仍可能完全失效？ |
 
 ## 从一次查询到多工单运行
 
@@ -231,6 +232,7 @@
 | [348](lab348_save_notices.py) | trace-save-demo、trace-save-merge、trace-save-rollback、trace-save-flow | 合并新旧隔离名单，在同一事务中替换调度快照 |
 | [349](lab349_publish_schedule.py) | trace-cas-demo、trace-cas-stale、trace-cas-rollback、trace-cas-flow | 用乐观锁拒绝过期计划，确保版本和快照一起提交 |
 | [350](lab350_schedule_cycle.py) | trace-cycle-demo、trace-cycle-refresh、trace-cycle-busy、trace-cycle-flow | 综合联练，版本冲突后重新加载并限制发布尝试次数 |
+| [351](lab351_select_prefix.py) | trace-prefix-demo、trace-prefix-edit、trace-prefix-scope、trace-prefix-expiry | 检查授权范围与有效期，按完整块选择可复用的输入前缀 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
