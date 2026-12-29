@@ -1066,7 +1066,14 @@ CASES.update({"trace-sweep-demo": (), "trace-sweep-churn": (341,),
               "trace-sweep-fair": (341,), "trace-sweep-flow": (339, 340, 341)})
 
 
+CASES.update({"trace-step-demo": (), "trace-step-timeout": (342,),
+              "trace-step-quiet": (342,), "trace-step-flow": (341, 342)})
+
+
 def play(policy, case):
+    if case.startswith("trace-step-"):
+        from .subscription_queue import step_scene
+        return step_scene(policy, case)
     if case.startswith("trace-sweep-"):
         from .subscription_queue import sweep_scene
         return sweep_scene(policy, case)

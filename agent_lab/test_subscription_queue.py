@@ -2,10 +2,43 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .subscription_queue import rebase_scene, sweep_scene
+from .subscription_queue import SweepResult, rebase_scene, step_scene, sweep_scene
 
 
 class SubscriptionQueueTests(unittest.TestCase):
+    def test_step_retries_with_fresh_snapshot(self):
+        def replay(pending, current, limit, plan, poll):
+            self.assertEqual(limit, 2)
+            if pending is None:
+                with self.assertRaises(TimeoutError):
+                    poll((current[0].sub, current[1].sub))
+                return SweepResult(current, (), True)
+            self.assertEqual([w.token for w in pending], list("ABC"))
+            x, c, b, a = current
+            self.assertEqual((x.token, b.sub.epoch, a.sub.seen), ("X", 4, 2))
+            self.assertEqual(poll((a.sub, c.sub)), ((1, "changed"),))
+            return SweepResult((), ((next(tokens), "changed"),), False)
+
+        tokens = iter(("B", "C"))
+        policy = Policies(sweep_step=replay, plan_sweep=Mock())
+        with self.assertRaisesRegex(ValueError, "事件归属"):
+            step_scene(policy, "trace-step-flow")
+        self.assertEqual(len(step_scene(policy, "trace-step-flow")), 2)
+
+    def test_step_quiet_result_cannot_replace_timeout(self):
+        def assume_success(pending, current, limit, plan, poll):
+            indices, rest = plan(pending, current, limit)
+            try:
+                poll(tuple(current[i].sub for i in indices))
+            except TimeoutError:
+                pass
+            return SweepResult(rest, (), False)
+
+        policy = Policies(sweep_step=assume_success)
+        self.assertTrue(step_scene(policy, "trace-step-quiet"))
+        with self.assertRaisesRegex(ValueError, "完整名单"):
+            step_scene(policy, "trace-step-timeout")
+
     def test_sweep_defers_newcomers_and_refreshes_progress(self):
         def replay(pending, current, limit):
             if current[0].token == "A":

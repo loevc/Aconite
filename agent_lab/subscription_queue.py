@@ -11,6 +11,61 @@ class SubscriptionWindow:
     sub: Subscription
 
 
+@dataclass(frozen=True)
+class SweepResult:
+    pending: tuple[SubscriptionWindow, ...]
+    events: tuple[tuple[str, str], ...]
+    retry: bool
+
+
+def step_scene(policy, case):
+    if case == "trace-step-demo":
+        return ("首次巡检 A B C，查询 A B 超时。重试时列表变成 X C B A。",
+                "如果重新开启巡检，先查的是谁？如果直接采用成功后的剩余名单，又漏掉了谁？")
+    if policy.sweep_step is None:
+        raise ValueError("需要 LAB-342")
+    flow = case == "trace-step-flow"
+    if flow and policy.plan_sweep is None:
+        raise ValueError("需要 LAB-341")
+    a, b, c, x = (SubscriptionWindow(t, Subscription(replace(READER, ticket=t), 3, 7, 0))
+                  for t in "ABCX")
+    initial = (a, b, c)
+    quiet = case == "trace-step-quiet"
+    calls = []
+
+    def first_plan(pending, current, limit):
+        return (0, 1), (c,)
+
+    def poll(group):
+        calls.append(group)
+        if quiet:
+            return ()
+        if len(calls) == 1:
+            raise TimeoutError("首次查询超时")
+        return ((1, "changed"),)
+
+    plan = policy.plan_sweep if flow else first_plan
+    result = policy.sweep_step(None, initial, 2, plan, poll)
+    if calls != [(a.sub, b.sub)]:
+        raise ValueError("每次调度只允许查询一次，按计划传入订阅")
+    if quiet:
+        if result != SweepResult((c,), (), False):
+            raise ValueError("无变化也是成功，应推进本轮进度")
+        return ("A B 均无变化，下一次检查 C。",)
+    if result != SweepResult(initial, (), True):
+        raise ValueError("首次超时应保留开轮时的完整名单")
+    if not flow:
+        return ("首次查询超时，保留 A B C，等待下一次调度。",)
+    read = replace(a, sub=replace(a.sub, seen=2))
+    renewed = replace(b, sub=replace(b.sub, epoch=4))
+    current = (x, c, renewed, read)
+    result = policy.sweep_step(result.pending, current, 2, plan, poll)
+    if calls[1:] != [(read.sub, c.sub)] or result != SweepResult((), (("C", "changed"),), False):
+        raise ValueError("重试须重新核对窗口身份、阅读进度及事件归属")
+    return ("首次超时保留 A B C。B 重新授权，X 新加入。",
+            "重试按最新进度检查 A C，C 收到变化通知，本轮结束。")
+
+
 def sweep_scene(policy, case):
     if case == "trace-sweep-demo":
         return ("每次查两个窗口。按游标从 A 开始，A B C D 查了 A B，下一位是 C。",

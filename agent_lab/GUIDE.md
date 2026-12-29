@@ -87,7 +87,7 @@
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
-| 订阅调度 | 341 | 队列反复重排时，如何让一次巡检覆盖所有持续在线的窗口？ |
+| 订阅调度 | 341–342 | 队列重排、查询超时时，如何保留巡检范围和进度？ |
 
 ## 从一次查询到多工单运行
 
@@ -222,6 +222,7 @@
 | [339](lab339_rotate_subscriptions.py) | trace-rotate-demo、trace-rotate-wrap、trace-rotate-fair、trace-rotate-flow | 限制查询次数，让队尾窗口也能被检查 |
 | [340](lab340_rebase_cursor.py) | trace-rebase-demo、trace-rebase-reorder、trace-rebase-reopen、trace-rebase-flow | 窗口增删或重新授权后，在新队列找回轮转位置 |
 | [341](lab341_plan_sweep.py) | trace-sweep-demo、trace-sweep-fair、trace-sweep-churn、trace-sweep-flow | 固定本轮待查顺序，防止持续重排导致饥饿 |
+| [342](lab342_sweep_step.py) | trace-step-demo、trace-step-timeout、trace-step-quiet、trace-step-flow | 区分查询超时与无变化，重试时按新快照检查原名单 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
