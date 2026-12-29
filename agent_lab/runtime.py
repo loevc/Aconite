@@ -431,6 +431,7 @@ class Policies:
     bound_slow_share: Callable | None = None
     classify_shared_sampling: Callable | None = None
     flip_sampling_alert: Callable | None = None
+    audit_sampling_flip: Callable | None = None
 
 
 class SelectionStopped(Exception):

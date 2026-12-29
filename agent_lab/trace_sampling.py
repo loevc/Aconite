@@ -29,7 +29,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-shared-demo": (), "sampling-shared-alert": (409,),
          "sampling-shared-flow": (408, 409),
          "sampling-flip-demo": (), "sampling-flip-edge": (410,),
-         "sampling-flip-flow": (409, 410)}
+         "sampling-flip-flow": (409, 410),
+         "sampling-audit-demo": (), "sampling-audit-drop": (411,),
+         "sampling-audit-flow": (410, 411)}
 
 
 def order_samples():
@@ -164,7 +166,37 @@ def flip_scene(policy, case):
             "这是配置敏感性分析，未修改采集器。")
 
 
+def audit_scene(policy, case):
+    if case == "sampling-audit-demo":
+        return ("三个慢请求 A、B、C 当前权重各为 1，普通请求 D 权重固定为 5。达到一半就告警。",
+                "方案一把 A、B 权重各调到 2，方案二只把 C 调到 3。方案一能删掉其中一项吗？")
+    audit = policy.audit_sampling_flip
+    if audit is None:
+        raise ValueError("需要 LAB-411")
+    one, half, third, fifth = map(Fraction, ("1", "1/2", "1/3", "1/5"))
+    rows = (("A", SamplingRange("s1", True, half, one)),
+            ("B", SamplingRange("s2", True, half, one)),
+            ("C", SamplingRange("s3", True, third, one)),
+            ("D", SamplingRange("f1", False, fifth, fifth)))
+    base = {"A": one, "B": one, "C": one, "D": fifth}
+    pair = (("A", half), ("B", half))
+    if audit(rows, half, base.copy(), pair) != "irreducible":
+        raise ValueError("单独撤销 A 或 B 后，请重新判断是否仍然告警")
+    if audit(rows, half, base.copy(), (*pair, ("C", third))) != "redundant":
+        raise ValueError("检查三项变更中是否有可以撤销的项")
+    if case == "sampling-audit-flow":
+        if policy.flip_sampling_alert is None:
+            raise ValueError("需要 LAB-410")
+        best = policy.flip_sampling_alert(rows, half, base.copy())
+        if best != (("C", third),) or audit(rows, half, base.copy(), best) != "irreducible":
+            raise ValueError("请复核只改变 C 的方案")
+        return ("两个方案都无法再删减。只改 C 用了一个实例，比同时改 A、B 更少。",)
+    return ("A、B 两项缺一不可。若再加上 C，方案就有冗余。",)
+
+
 def play(policy, case):
+    if case.startswith("sampling-audit-"):
+        return audit_scene(policy, case)
     if case.startswith("sampling-flip-"):
         return flip_scene(policy, case)
     if case.startswith("sampling-shared-"):

@@ -93,7 +93,7 @@
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
-| 轨迹采样 | 405–410 | 慢请求更容易入样时，权重分布和采样配置怎样影响估计？ |
+| 轨迹采样 | 405–411 | 慢请求更容易入样时，权重分布和采样配置怎样影响估计？ |
 
 ## 从一次查询到多工单运行
 
@@ -298,6 +298,7 @@
 | [408](lab408_bound_slow_share.py) | sampling-range-demo、sampling-range-alert、sampling-range-flow | 计算采样概率不确定时的估计范围，复核告警阈值 |
 | [409](lab409_classify_shared_sampling.py) | sampling-shared-demo、sampling-shared-alert、sampling-shared-flow | 按实例合并采样约束，判断告警是否必然触发 |
 | [410](lab410_flip_sampling_alert.py) | sampling-flip-demo、sampling-flip-edge、sampling-flip-flow | 找出能翻转告警判断的最少实例，复核反向变化 |
+| [411](lab411_audit_sampling_flip.py) | sampling-audit-demo、sampling-audit-drop、sampling-audit-flow | 逐项撤销提案，区分不可删减与全局最少 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

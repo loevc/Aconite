@@ -7,6 +7,24 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_audit_distinguishes_irreducible_from_shortest(self):
+        best = (("C", Fraction(1, 3)),)
+        flip = Mock(return_value=best)
+        audit = Mock(side_effect=["irreducible", "redundant", "irreducible"])
+        policy = Policies(flip_sampling_alert=flip, audit_sampling_flip=audit)
+        self.assertIn("一个实例", play(policy, "sampling-audit-flow")[0])
+        pair, extended, shortest = audit.call_args_list
+        self.assertEqual(extended.args[-1], pair.args[-1] + best)
+        self.assertEqual(shortest.args, (*flip.call_args.args, best))
+        self.assertEqual(pair.args[:-1], shortest.args[:-1])
+
+    def test_audit_can_reject_redundancy_without_planner(self):
+        self.assertIn("方案一", play(Policies(), "sampling-audit-demo")[-1])
+        audit = Mock(return_value="irreducible")
+        with self.assertRaisesRegex(ValueError, "撤销"):
+            play(Policies(audit_sampling_flip=audit), "sampling-audit-drop")
+        self.assertEqual(audit.call_count, 2)
+
     def test_flip_replays_first_plan_from_threshold(self):
         half, one = Fraction(1, 2), Fraction(1)
         flip = Mock(side_effect=[(("A", half), ("B", half)), (("A", one),)])
