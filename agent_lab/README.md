@@ -357,6 +357,7 @@
 | 330 | [历史回答读取校验](lab330_display_answer.py) | 在只读快照中检查当前版本、引用格式和实际归因 |
 | 331 | [按读者隔离回答缓存](lab331_audience_answer.py) | 联合核对租户、读者、工单、授权代次与证据版本 |
 | 332 | [按授权快照填充回答缓存](lab332_fill_answer.py) | 写入前复核授权，区分重复内容和竞争冲突 |
+| 333 | [并发领取回答生成权](lab333_claim_generation.py) | 合并同一读者的重复请求，处理租约到期与缓存就绪 |
 
 ## 故障演练
 
@@ -1737,6 +1738,11 @@
 | trace-fill-race | 332 | 双线程提交不同回答，首份写入保留，重放不重复写入 |
 | trace-fill-rollback | 332 | 内容写入时注入故障，检查索引与内容是否一起回滚 |
 | trace-fill-flow | 331–332 | 写入后重新连接，用当前身份打开自己的条目 |
+| trace-leader-demo | 无 | 同一工单三个请求，哪些可以共享回答生成？ |
+| trace-leader-race | 333 | 同一读者两个窗口争抢生成权 |
+| trace-leader-split | 333 | 相同版本下不同读者各自领取 |
+| trace-leader-expiry | 333 | 同名执行者到期后换代接管 |
+| trace-leader-flow | 332–333 | 生成期间缓存就绪，随后撤权，核对状态优先级 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2179,6 +2185,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 再运行 `python -m agent_lab 332` 单练。对比 `trace-fill-race` 和 `trace-fill-rollback`，
 检查竞争失败和数据库异常各自留下几条记录。这里用预置草稿模拟生成结果，
 将索引和正文保存在同一临时 SQLite 库中，提交后再由 LAB-331 按读者打开。
+
+运行 `python -m agent_lab practice trace-leader-demo`，再单练 `python -m agent_lab 333`。
+对比 `trace-leader-race` 与 `trace-leader-split`。LAB-47 在一个事件循环里共享任务，
+本题用两个线程和独立 SQLite 连接竞争生成权，不调用真实模型。领取只约束启动时刻，
+旧执行者是否仍能提交回答，需要在写入时另行核对租约。
 
 ### 用户说“只改这一次”
 

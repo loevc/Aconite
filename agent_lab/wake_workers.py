@@ -1030,7 +1030,14 @@ CASES.update({"trace-fill-demo": (), "trace-fill-race": (332,), "trace-fill-regr
               "trace-fill-rollback": (332,), "trace-fill-flow": (331, 332)})
 
 
+CASES.update({"trace-leader-demo": (), "trace-leader-race": (333,), "trace-leader-split": (333,),
+              "trace-leader-expiry": (333,), "trace-leader-flow": (332, 333)})
+
+
 def play(policy, case):
+    if case.startswith("trace-leader-"):
+        from .answer_delivery import leader_scene
+        return leader_scene(policy, case)
     if case.startswith("trace-fill-"):
         from .answer_delivery import fill_scene
         return fill_scene(policy, case)

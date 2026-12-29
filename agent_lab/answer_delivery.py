@@ -352,3 +352,92 @@ def fill_scene(policy, case):
                     if policy.audience_answer(db, who, 3, 7, load) != expected or opened != [entry]:
                         raise ValueError("读取结果与写入内容不符")
         return (line,)
+
+
+@dataclass(frozen=True)
+class GenerationLease:
+    worker: str
+    generation: int
+    expires: int
+
+
+def create_generations(db):
+    db.execute("""CREATE TABLE answer_generations(
+        tenant TEXT NOT NULL, viewer TEXT NOT NULL, ticket TEXT NOT NULL,
+        epoch INTEGER NOT NULL, version INTEGER NOT NULL, worker TEXT NOT NULL,
+        generation INTEGER NOT NULL, expires INTEGER NOT NULL,
+        PRIMARY KEY(tenant, viewer, ticket, epoch, version))""")
+
+
+def leader_scene(policy, case):
+    if case == "trace-leader-demo":
+        return ("甲的两个窗口同时打开工单，乙也打开同一工单。三个请求都未命中缓存。",
+                "若三个窗口的证据版本相同，哪些请求可以等同一份回答？")
+    if policy.claim_generation is None:
+        raise ValueError("需要 LAB-333")
+    alice, bob = Audience("北", "甲", "T7"), Audience("北", "乙", "T7")
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            create_audiences(db)
+            create_payloads(db)
+            create_generations(db)
+            db.executemany("INSERT INTO answer_grants VALUES ('北',?,'T7',3,7,1)", [("甲",), ("乙",)])
+
+        def claim(who, worker, now, barrier=None):
+            with closing(sqlite3.connect(path)) as db, db:
+                if barrier is not None:
+                    barrier.wait(timeout=5)
+                db.execute("BEGIN IMMEDIATE")
+                result = policy.claim_generation(db, who, 3, 7, worker, now, 5)
+                if not db.in_transaction or db.total_changes != int(isinstance(result, GenerationLease)):
+                    raise ValueError("只有获得生成权时才能改动一行")
+                return result
+
+        def verify(rows):
+            with closing(sqlite3.connect(path)) as db:
+                actual = set(db.execute("SELECT * FROM answer_generations"))
+                if actual != {("北", viewer, "T7", 3, 7, lease.worker, lease.generation, lease.expires)
+                              for viewer, lease in rows}:
+                    raise ValueError("数据库租约与返回的生成权不一致")
+
+        if case in ("trace-leader-race", "trace-leader-split"):
+            split = case == "trace-leader-split"
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(claim, alice, "A", 10, barrier),
+                        pool.submit(claim, bob if split else alice, "B", 10, barrier)]
+                results = [job.result() for job in jobs]
+            a, b = GenerationLease("A", 1, 15), GenerationLease("B", 1, 15)
+            if split:
+                if results != [a, b]:
+                    raise ValueError("不同读者不能共享生成租约")
+                verify([("甲", a), ("乙", b)])
+                return ("相同工单与版本，两个读者分别获得生成权",)
+            if results not in ([a, "wait"], ["wait", b]):
+                raise ValueError("相同范围只能有一个生成者")
+            verify([("甲", a if results[0] == a else b)])
+            return ("同一读者两个并发请求，一方生成，另一方等待",)
+
+        first = GenerationLease("A", 1, 15)
+        if claim(alice, "A", 10) != first:
+            raise ValueError("首次领取失败")
+        if case == "trace-leader-expiry":
+            fresh = GenerationLease("A", 2, 20)
+            if claim(alice, "A", 14) != "wait" or claim(alice, "A", 15) != fresh:
+                raise ValueError("同名执行者必须等到到期并更换代次")
+            verify([("甲", fresh)])
+            return ("第 14 刻仍等待，第 15 刻同名执行者以第 2 代接管",)
+        if policy.fill_answer is None:
+            raise ValueError("需要 LAB-332")
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if policy.fill_answer(db, alice, 3, 7, ("symptom", (8,))) != "stored":
+                raise ValueError("模拟生成后未成功写入缓存")
+        if claim(alice, "B", 12) != "ready":
+            raise ValueError("已有完整缓存时不应继续等待")
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("UPDATE answer_grants SET enabled=0 WHERE viewer='甲'")
+        if claim(alice, "B", 13) != "stale":
+            raise ValueError("授权检查必须优先于命中缓存")
+        verify([("甲", first)])
+        return ("缓存就绪后停止等待，撤权后不再透露缓存状态",)

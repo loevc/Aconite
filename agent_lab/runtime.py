@@ -353,6 +353,7 @@ class Policies:
     display_answer: Callable | None = None
     audience_answer: Callable | None = None
     fill_answer: Callable | None = None
+    claim_generation: Callable | None = None
 
 
 class SelectionStopped(Exception):

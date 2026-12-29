@@ -5,12 +5,57 @@ from contextlib import closing
 from threading import get_ident
 from unittest.mock import Mock
 
-from .answer_delivery import audience_scene, display_scene, fill_scene, initialize, publish, read_view, refresh_scene
+from .answer_delivery import (GenerationLease, audience_scene, display_scene, fill_scene, initialize,
+                              leader_scene, publish, read_view, refresh_scene)
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_leader_splits_only_distinct_readers(self):
+        for scenario in ("race", "split"):
+            threads = set()
+
+            def claim(db, who, epoch, version, worker, now, ttl):
+                threads.add(get_ident())
+                if scenario == "race" and len(threads) == 2:
+                    return "wait"
+                db.execute("INSERT INTO answer_generations VALUES ('北',?,'T7',3,7,?,1,15)", (who.viewer, worker))
+                return GenerationLease(worker, 1, 15)
+
+            lines = leader_scene(Policies(claim_generation=claim), "trace-leader-" + scenario)
+            self.assertEqual(len(threads), 2)
+            self.assertIn("等待" if scenario == "race" else "分别", lines[0])
+
+    def test_leader_rejects_reused_generation(self):
+        def broken(db, who, epoch, version, worker, now, ttl):
+            if now == 14:
+                return "wait"
+            db.execute("INSERT OR REPLACE INTO answer_generations VALUES ('北','甲','T7',3,7,'A',1,?)", (now + ttl,))
+            return GenerationLease("A", 1, now + ttl)
+
+        with self.assertRaisesRegex(ValueError, "更换代次"):
+            leader_scene(Policies(claim_generation=broken), "trace-leader-expiry")
+
+    def test_leader_sees_cache_and_later_revocation(self):
+        seen = []
+
+        def claim(db, who, epoch, version, worker, now, ttl):
+            seen.append((db.execute("SELECT enabled FROM answer_grants WHERE viewer='甲'").fetchone()[0],
+                         db.execute("SELECT COUNT(*) FROM answer_payloads").fetchone()[0]))
+            if now == 10:
+                db.execute("INSERT INTO answer_generations VALUES ('北','甲','T7',3,7,'A',1,15)")
+                return GenerationLease("A", 1, 15)
+            return {12: "ready", 13: "stale"}[now]
+
+        def fill(db, who, epoch, version, draft):
+            db.execute("INSERT INTO answer_index VALUES (12,'北','甲','T7',3,7)")
+            db.execute("INSERT INTO answer_payloads VALUES (12,'symptom','[8]')")
+            return "stored"
+
+        leader_scene(Policies(claim_generation=claim, fill_answer=fill), "trace-leader-flow")
+        self.assertEqual(seen, [(1, 0), (1, 1), (0, 1)])
+
     def test_fill_serializes_race_and_replays_winner(self):
         workers, drafts = set(), []
         script = iter(["stored", "conflict", "duplicate"])

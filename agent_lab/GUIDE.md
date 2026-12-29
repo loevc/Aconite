@@ -86,7 +86,7 @@
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
-| 回答访问控制 | 331–332 | 如何按读者隔离回答，并在读写缓存时核对授权？ |
+| 回答访问控制 | 331–333 | 如何按读者隔离缓存、核对授权并合并并发生成请求？ |
 
 ## 从一次查询到多工单运行
 
@@ -212,6 +212,7 @@
 | [330](lab330_display_answer.py) | trace-display-demo、trace-display-revoke、trace-display-invalid、trace-display-drift、trace-display-flow | 打开历史工单时复核版本、可见性与诊断结论 |
 | [331](lab331_audience_answer.py) | trace-audience-demo、trace-audience-split、trace-audience-regrant、trace-audience-flow | 在打开缓存前核对身份范围、授权代次和证据版本 |
 | [332](lab332_fill_answer.py) | trace-fill-demo、trace-fill-regrant、trace-fill-race、trace-fill-rollback、trace-fill-flow | 写入时复核授权，处理竞争、幂等与回滚 |
+| [333](lab333_claim_generation.py) | trace-leader-demo、trace-leader-race、trace-leader-split、trace-leader-expiry、trace-leader-flow | 按读者和版本领取生成权，比较并发竞争及到期接管 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
