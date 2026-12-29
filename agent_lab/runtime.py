@@ -387,6 +387,7 @@ class Policies:
     accept_receipt_page: Callable | None = None
     schedule_receipt_scan: Callable | None = None
     reserve_receipt_batch: Callable | None = None
+    claim_receipt_batch: Callable | None = None
 
 
 class SelectionStopped(Exception):

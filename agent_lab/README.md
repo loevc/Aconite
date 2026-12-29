@@ -391,6 +391,7 @@
 | 364 | [迟到分页与租约交接](lab364_accept_receipt_page.py) | 按位置核对重复证据，按请求编号结束在途状态 |
 | 365 | [回执补查定时器](lab365_schedule_receipt_scan.py) | 多份租约重叠时找出最早可查时刻 |
 | 366 | [补查总预算](lab366_reserve_receipt_batch.py) | 发起查询前登记整批租约，空页仍计费 |
+| 367 | [并发争用最后一个名额](lab367_claim_receipt_batch.py) | 仅交出成功登记的批次，冲突后有界重试 |
 
 ## 故障演练
 
@@ -1914,6 +1915,9 @@
 | trace-ackcap-demo | 无 | 预测连续空页后的剩余额度 |
 | trace-ackcap-empty | 366 | 使用固定计划检查总预算 |
 | trace-ackcap-flow | 363、364、365、366 | 串起缺口规划、调度、登记和空页接收 |
+| trace-ackrace-demo | 无 | 预测两个线程读取相同版本后的结果 |
+| trace-ackrace-lost | 367 | 固定乙先登记，甲重读后放弃旧批次 |
+| trace-ackrace-flow | 366、367 | 让预算策略在版本冲突后重新计费 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2622,6 +2626,14 @@ LAB-362 核对投递结果，不能直接把报告标为已送达。
 issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成前面三题后，
 运行 `python -m agent_lab practice trace-ackcap-flow`，观察两次空页之后的决定。
 本题用内存状态模拟登记，未接入持久化存储或真实网关。
+
+### 两个线程同时看到最后一个名额
+
+运行 `python -m agent_lab practice trace-ackrace-demo`，按时间写下两次读取、
+乙的登记和甲的尝试。甲查 [0, 1)，乙查 [1, 2)，两者共用一次查询额度。
+读 [ReceiptStore](receipt_store.py) 后用 `python -m agent_lab 367` 单练。
+完成 366 后运行 `python -m agent_lab practice trace-ackrace-flow`。演练固定交错顺序，
+存储只在单进程内生效。登记后崩溃、网关是否实际收到请求仍需单独处理。
 
 ### 用户说“只改这一次”
 
