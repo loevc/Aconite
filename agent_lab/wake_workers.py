@@ -1110,7 +1110,14 @@ CASES.update({"trace-prefill-demo": (), "trace-prefill-window": (352,),
               "trace-prefill-points": (352,), "trace-prefill-flow": (351, 352)})
 
 
+CASES.update({"trace-pin-demo": (), "trace-pin-evict": (353,), "trace-pin-revoke": (353,),
+              "trace-pin-error": (353,), "trace-pin-flow": (351, 352, 353)})
+
+
 def play(policy, case):
+    if case.startswith("trace-pin-"):
+        from .prompt_cache import pin_scene
+        return pin_scene(policy, case)
     if case.startswith("trace-prefill-"):
         from .prompt_cache import prefill_scene
         return prefill_scene(policy, case)

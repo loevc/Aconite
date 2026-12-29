@@ -373,6 +373,7 @@ class Policies:
     schedule_cycle: Callable | None = None
     select_prefix: Callable | None = None
     budget_prefill: Callable | None = None
+    launch_prefill: Callable | None = None
 
 
 class SelectionStopped(Exception):

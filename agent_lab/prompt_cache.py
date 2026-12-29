@@ -1,5 +1,6 @@
 """教学模型的输入前缀缓存。只比较离线 token ID，不加载模型或 KV 张量。"""
 
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 
@@ -45,6 +46,77 @@ class PrefillPlan:
     fresh: int
     output: int
     reserved: int
+
+
+def pin_scene(policy, case):
+    if case == "trace-pin-demo":
+        return ("第 19 秒预计命中 8 个 token。排队到第 20 秒，缓存过期。",
+                "如果授权仍有效，38 点够不够启动？如果授权已撤回，增加点数还有用吗？")
+    if policy.launch_prefill is None:
+        raise ValueError("需要 LAB-353")
+    flow = case == "trace-pin-flow"
+    if flow and (policy.select_prefix is None or policy.budget_prefill is None):
+        raise ValueError("需要 LAB-351、352")
+    entries = (PrefixEntry("tools", SCOPE, PROMPT[:8], 20),
+               PrefixEntry("system", SCOPE, PROMPT[:4], 30))
+    hint = PrefixHit("tools", 8)
+    limits = PrefillBudget(16, 3, 6, 43 if flow else 38)
+    events = []
+    failure = TimeoutError("模型超时")
+    actual = {"trace-pin-revoke": None, "trace-pin-evict": PrefixHit(None, 0),
+              "trace-pin-error": hint, "trace-pin-flow": PrefixHit("system", 4)}[case]
+    if flow and policy.select_prefix(SCOPE, PROMPT, entries, 19, 4) != hint:
+        raise ValueError("检查排队前的前缀估计")
+
+    @contextmanager
+    def pin(scope, tokens, estimate):
+        if (scope, tokens, estimate) != (SCOPE, PROMPT, hint):
+            raise ValueError("锁定时传递原请求和估计值")
+        events.append("enter")
+        try:
+            if flow:
+                current = policy.select_prefix(scope, tokens, entries, 20, 4)
+                if current != actual:
+                    raise ValueError("长前缀已过期，短前缀仍有效")
+                yield current
+            else:
+                yield actual
+        finally:
+            events.append("exit")
+
+    def budget(size, hit, bound):
+        events.append("budget")
+        if actual is None or (size, hit, bound) != (12, actual, limits):
+            raise ValueError("只能按授权有效的实际命中量核算")
+        if flow:
+            return policy.budget_prefill(size, hit, bound)
+        return PrefillPlan("budget", 12, 0, 0) if not hit.reused else PrefillPlan("admit", 4, 3, 35)
+
+    def generate(tokens, hit, plan):
+        events.append("generate")
+        expected = PrefillPlan("admit", 8, 3, 43) if flow else PrefillPlan("admit", 4, 3, 35)
+        if (tokens, hit, plan) != (PROMPT, actual, expected):
+            raise ValueError("生成时必须沿用锁定的命中和最新预算")
+        if case == "trace-pin-error":
+            raise failure
+        return "模拟回答"
+
+    try:
+        result = policy.launch_prefill(SCOPE, PROMPT, hint, limits, pin, budget, generate)
+    except TimeoutError as exc:
+        if exc is failure and events == ["enter", "budget", "generate", "exit"]:
+            return ("模型超时，缓存已释放，原异常交还上层。",)
+        raise
+    if case == "trace-pin-error":
+        raise ValueError("模型异常不能吞掉或偷偷重试")
+    expected, steps, line = {
+        "trace-pin-revoke": (("revoked", None), [], "授权已撤回，未估价也未生成。"),
+        "trace-pin-evict": (("budget", None), ["budget"], "缓存被淘汰，重新核算后点数不足。"),
+        "trace-pin-flow": (("admit", "模拟回答"), ["budget", "generate"], "实际复用 4 个 token，预留 43 点。"),
+    }[case]
+    if result != expected or events != ["enter", *steps, "exit"]:
+        raise ValueError("检查授权、预算、生成和释放的顺序")
+    return (line,)
 
 
 def prefill_scene(policy, case):

@@ -2,11 +2,56 @@ import unittest
 from unittest.mock import Mock
 
 from .prompt_cache import (PROMPT, SCOPE, PrefixHit, PrefillBudget, PrefillPlan,
-                           prefill_scene, prefix_scene)
+                           pin_scene, prefill_scene, prefix_scene)
 from .runtime import Policies
 
 
 class PrefixSceneTests(unittest.TestCase):
+    def test_pin_flow_reprices_shorter_hit(self):
+        def replay(scope, tokens, hint, limits, pin, budget, generate):
+            with pin(scope, tokens, hint) as actual:
+                self.assertEqual(actual, PrefixHit("system", 4))
+                plan = budget(12, actual, limits)
+                self.assertEqual(generate(tokens, actual, plan), "模拟回答")
+            return "admit", "模拟回答"
+
+        select = Mock(side_effect=[PrefixHit("tools", 8), PrefixHit("system", 4)])
+        budget = Mock(return_value=PrefillPlan("admit", 8, 3, 43))
+        policy = Policies(select_prefix=select, budget_prefill=budget, launch_prefill=replay)
+        self.assertIn("43", pin_scene(policy, "trace-pin-flow")[0])
+        self.assertEqual([item.args[3] for item in select.call_args_list], [19, 20])
+        budget.assert_called_once_with(12, PrefixHit("system", 4), PrefillBudget(16, 3, 6, 43))
+
+    def test_pin_guards_revoke_and_eviction(self):
+        def revoked(scope, tokens, hint, limits, pin, budget, generate):
+            with pin(scope, tokens, hint) as actual:
+                self.assertIsNone(actual)
+            return "revoked", None
+
+        def evicted(scope, tokens, hint, limits, pin, budget, generate):
+            with pin(scope, tokens, hint) as actual:
+                self.assertEqual(actual, PrefixHit(None, 0))
+                self.assertEqual(budget(len(tokens), actual, limits).decision, "budget")
+            return "budget", None
+
+        self.assertTrue(pin_scene(Policies(launch_prefill=revoked), "trace-pin-revoke"))
+        self.assertTrue(pin_scene(Policies(launch_prefill=evicted), "trace-pin-evict"))
+
+    def test_pin_cannot_release_before_generation(self):
+        def timely(scope, tokens, hint, limits, pin, budget, generate):
+            with pin(scope, tokens, hint) as actual:
+                generate(tokens, actual, budget(len(tokens), actual, limits))
+
+        self.assertIn("原异常", pin_scene(Policies(launch_prefill=timely), "trace-pin-error")[0])
+
+        def early(scope, tokens, hint, limits, pin, budget, generate):
+            with pin(scope, tokens, hint) as actual:
+                plan = budget(len(tokens), actual, limits)
+            generate(tokens, actual, plan)
+
+        with self.assertRaises(TimeoutError):
+            pin_scene(Policies(launch_prefill=early), "trace-pin-error")
+
     def test_prefill_limits_are_independent(self):
         budget = Mock(side_effect=[PrefillPlan("admit", 0, 4, 32), PrefillPlan("context", 0, 0, 0),
                                    PrefillPlan("admit", 4, 3, 35), PrefillPlan("budget", 4, 0, 0)])

@@ -377,6 +377,7 @@
 | 350 | [调度综合练习](lab350_schedule_cycle.py) | 版本冲突后重读、重算并限制发布次数 |
 | 351 | [选择模型输入前缀缓存](lab351_select_prefix.py) | 核对模型版本和授权范围，按完整块计算可复用 token 数 |
 | 352 | [缓存命中后的输出预算](lab352_budget_prefill.py) | 独立核算上下文窗口和教学点数，保留最低输出空间 |
+| 353 | [生成前复核缓存和授权](lab353_launch_prefill.py) | 处理缓存淘汰、授权撤回与生成异常，确保按时释放资源 |
 
 ## 故障演练
 
@@ -1843,6 +1844,11 @@
 | trace-prefill-window | 352 | 即使输入全部命中，窗口仍要容纳完整输入 |
 | trace-prefill-points | 352 | 点数少于最低要求时拒绝请求，不预留点数 |
 | trace-prefill-flow | 351、352 | 缓存到期后重新估算，排除其他读者的缓存 |
+| trace-pin-demo | 无 | 预测排队期间缓存过期和授权撤回各有什么后果 |
+| trace-pin-evict | 353 | 未命中时按完整输入核算，点数不足则停止 |
+| trace-pin-revoke | 353 | 已撤权的请求不能继续估价或生成 |
+| trace-pin-error | 353 | 生成超时后释放缓存，向上层传播异常 |
+| trace-pin-flow | 351–353 | 长前缀过期，改用短前缀重新核算并模拟生成 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2439,6 +2445,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 `trace-prefill-points`。完成 351 后运行 `python -m agent_lab practice trace-prefill-flow`，
 观察第 19 秒和第 20 秒的请求能否预留相同长度的输出。点数是离线练习参数，
 预留值表示允许使用的上限，实际生成长度可能更短。
+
+### 从排队到执行，缓存还能用吗？
+
+运行 `python -m agent_lab practice trace-pin-demo`，区分授权撤回和缓存被淘汰。
+用 `python -m agent_lab 353` 单练，再运行 `python -m agent_lab practice trace-pin-error`。
+把上下文管理器的进入和退出标在时间线上，检查异常发生时谁负责释放资源。
+完成 351、352 后运行 `python -m agent_lab practice trace-pin-flow`。联练提供 43 点，
+排队后只能复用较短的前缀。环境用同步回调模拟缓存锁定和模型生成，未连接外部服务。
 
 ### 用户说“只改这一次”
 
