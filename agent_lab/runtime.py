@@ -429,6 +429,7 @@ class Policies:
     most_influential_call: Callable | None = None
     effective_sample_size: Callable | None = None
     bound_slow_share: Callable | None = None
+    classify_shared_sampling: Callable | None = None
 
 
 class SelectionStopped(Exception):

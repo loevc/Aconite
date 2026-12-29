@@ -433,6 +433,7 @@
 | 406 | [识别影响最大的轨迹](lab406_most_influential_call.py) | 逐个移除独立请求，比较加权占比的变化 |
 | 407 | [比较有效样本量](lab407_effective_sample_size.py) | 用权重分布解释相同估计背后的差异 |
 | 408 | [采样配置不确定时的占比范围](lab408_bound_slow_share.py) | 找到可达到的上下界 |
+| 409 | [实例共享采样配置](lab409_classify_shared_sampling.py) | 判断共享约束下告警是否触发 |
 
 ## 故障演练
 
@@ -2073,6 +2074,9 @@
 | sampling-range-demo | 无 | 入样概率只剩范围时能否确认触发告警 |
 | sampling-range-alert | 408 | 检查加权慢请求占比的范围是否跨过阈值 |
 | sampling-range-flow | 405、408 | 用两组具体配置复算上下界 |
+| sampling-shared-demo | 无 | 识别同一实例上无法同时生效的配置 |
+| sampling-shared-alert | 409 | 区分必然、可能和无法触发的告警 |
+| sampling-shared-flow | 408、409 | 固定轨迹，对比独立与共享配置的判断 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3086,6 +3090,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-range-alert` 看告警能否确定。
 完成 405 后，用 `python -m agent_lab practice sampling-range-flow` 复算两端。
 固定样本后改变配置得到的范围并不提供总体慢请求占比的置信水平。
+
+运行 `python -m agent_lab practice sampling-shared-demo`，把实例 A 的开关
+分别拨到两个端点，观察同一实例上两条轨迹的权重怎样一起变化。补完后运行
+`python -m agent_lab 409` 和 `python -m agent_lab practice sampling-shared-alert`。
+完成 408 后再运行 `python -m agent_lab practice sampling-shared-flow`。
+复盘时指出独立配置允许、共享配置却无法实现的一组概率。
 
 ### 用户说“只改这一次”
 

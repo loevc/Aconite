@@ -25,7 +25,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-size-demo": (), "sampling-size-compare": (407,),
          "sampling-size-flow": (405, 407),
          "sampling-range-demo": (), "sampling-range-alert": (408,),
-         "sampling-range-flow": (405, 408)}
+         "sampling-range-flow": (405, 408),
+         "sampling-shared-demo": (), "sampling-shared-alert": (409,),
+         "sampling-shared-flow": (408, 409)}
 
 
 def order_samples():
@@ -109,7 +111,34 @@ def range_scene(policy, case):
             "请先核实采样配置。这个范围只反映配置变化，未计入抽样误差。")
 
 
+def shared_scene(policy, case):
+    if case == "sampling-shared-demo":
+        return ("实例 A 有一慢一快，共用入样概率 [1/4, 1]。实例 B 有一条普通请求，必定入样。",
+                "加权慢请求占比达到 1/3 就告警。能让 A 的两条轨迹分别取不同的概率吗？")
+    classify = policy.classify_shared_sampling
+    if classify is None:
+        raise ValueError("需要 LAB-409")
+    rows = (("A", SamplingRange("s1", True, Fraction(1, 4), Fraction(1))),
+            ("A", SamplingRange("f1", False, Fraction(1, 4), Fraction(1))),
+            ("B", SamplingRange("f2", False, Fraction(1), Fraction(1))))
+    lines = []
+    if case == "sampling-shared-flow":
+        if policy.bound_slow_share is None:
+            raise ValueError("需要 LAB-408")
+        independent = policy.bound_slow_share(tuple(row for _, row in rows))
+        if independent != (Fraction(1, 6), Fraction(2, 3)):
+            raise ValueError("先复核假设各轨迹独立选取概率时的范围")
+        lines.append("允许各轨迹独立选取概率时，估计范围为 [1/6, 2/3]，跨过 1/3。")
+    for threshold, expected in ((Fraction(1, 3), "always"), (Fraction(4, 9), "mixed"),
+                                (Fraction(1, 2), "never")):
+        if classify(rows, threshold) != expected:
+            raise ValueError(f"请检查共享概率约束与阈值 {threshold} 的等号归属")
+    return (*lines, "同实例共用概率时，估计必达 1/3，可能达到 4/9，无法达到 1/2。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-shared-"):
+        return shared_scene(policy, case)
     if case.startswith("sampling-range-"):
         return range_scene(policy, case)
     if case.startswith("sampling-size-"):

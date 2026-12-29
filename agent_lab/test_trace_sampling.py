@@ -7,6 +7,26 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_shared_thresholds_without_prior_labs(self):
+        self.assertIn("共用", play(Policies(), "sampling-shared-demo")[0])
+        classify = Mock(side_effect=["always", "mixed", "never"])
+        policy = Policies(classify_shared_sampling=classify)
+        self.assertIn("必达", play(policy, "sampling-shared-alert")[0])
+        self.assertEqual([c.args[1] for c in classify.call_args_list],
+                         [Fraction(1, 3), Fraction(4, 9), Fraction(1, 2)])
+
+    def test_shared_flow_changes_only_grouping_assumption(self):
+        bound = Mock(return_value=(Fraction(1, 6), Fraction(2, 3)))
+        classify = Mock(return_value="mixed")
+        policy = Policies(bound_slow_share=bound, classify_shared_sampling=classify)
+        with self.assertRaisesRegex(ValueError, "1/3"):
+            play(policy, "sampling-shared-flow")
+        grouped = classify.call_args.args[0]
+        self.assertEqual([key for key, _ in grouped], ["A", "A", "B"])
+        bound.assert_called_once_with(tuple(row for _, row in grouped))
+        classify.side_effect = ["always", "mixed", "never"]
+        self.assertIn("独立", play(policy, "sampling-shared-flow")[0])
+
     def test_range_alert_needs_only_bounds(self):
         self.assertIn("1/3", play(Policies(), "sampling-range-demo")[-1])
         bound = Mock(return_value=(Fraction(1, 5), Fraction(3, 7)))
