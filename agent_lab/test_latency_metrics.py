@@ -1,11 +1,32 @@
 import unittest
 from unittest.mock import Mock
 
-from .latency_metrics import LatencyBand, PercentileRange, TargetBounds, play, read_latency
+from .latency_metrics import LatencyBand, PercentileRange, ProbePlan, TargetBounds, play, read_latency
 from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_probe_plan_rechecks_after_both_replies(self):
+        before = TargetBounds("unknown", 95, 79, 100, ("a", "b", "c"))
+        after = TargetBounds("breach", 95, 85, 94, ("a",))
+        assess = Mock(side_effect=[before, after])
+        plan = Mock(side_effect=[ProbePlan(("b", "c"), 6, 12), ProbePlan()])
+        policy = Policies(bound_latency_target=assess, plan_latency_probes=plan)
+        self.assertIn("停止补查", play(policy, "metrics-plan-flow")[-1])
+        first, last = assess.call_args_list
+        self.assertEqual(first.args[1:], (9500, 300_000))
+        self.assertEqual(first.args[0][0], last.args[0][0])
+        self.assertEqual([r.bands for r in first.args[0][1:]], [None, None])
+        self.assertEqual([r.bands[0].count for r in last.args[0][1:]], [6, 0])
+        costs = {"a": 4, "b": 3, "c": 3}
+        self.assertEqual(plan.call_args_list[0].args, (first.args[0], before, 300_000, costs, 6))
+        self.assertEqual(plan.call_args_list[1].args, (last.args[0], after, 300_000, costs, 4))
+
+    def test_probe_plan_rejects_greedy_choice(self):
+        plan = Mock(return_value=ProbePlan(("a",), 4, 9))
+        with self.assertRaisesRegex(ValueError, "区间宽度"):
+            play(Policies(plan_latency_probes=plan), "metrics-plan-budget")
+
     def test_late_shard_changes_verdict_without_resolving_every_band(self):
         a = (LatencyBand(100_000, 94), LatencyBand(500_000, 2), LatencyBand(None, 0))
         b = (LatencyBand(300_000, 1), LatencyBand(None, 3))

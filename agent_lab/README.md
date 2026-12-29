@@ -400,6 +400,7 @@
 | 373 | [一次补查核验延迟目标](lab373_check_latency_target.py) | 按需查询阈值处的累计次数，拒绝跨窗口证据 |
 | 374 | [多分片延迟汇总](lab374_merge_latency_shards.py) | 去重后按公共边界合并分片直方图 |
 | 375 | [分片缺报时的 P95](lab375_bound_latency_target.py) | 保留缺报查询量，判断现有证据能否确定结论 |
+| 376 | [分片补查预算](lab376_plan_latency_probes.py) | 用 0/1 背包选择补查组合，结论确定后停止 |
 
 ## 故障演练
 
@@ -1950,6 +1951,9 @@
 | metrics-missing-demo | 无 | 预测缺失的四次查询怎样影响 P95 |
 | metrics-missing-edge | 375 | 对照必定达标、必定超标和证据不足三种情况 |
 | metrics-missing-flow | 371、375 | 对比分片回报前后达标次数的范围 |
+| metrics-plan-demo | 无 | 比较单位收益优先与组合选择 |
+| metrics-plan-budget | 376 | 在 6 点预算内挑选查询分片 |
+| metrics-plan-flow | 375、376 | 收到两份计数后重新判断是否值得补查 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2741,6 +2745,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 371 和 375 后运行 `python -m agent_lab practice metrics-missing-flow`。
 留意甲分片从 100 到 500 毫秒的区间跨过目标阈值。即使乙已返回，仍要在
 回答中区分能够确认的全库结论和无法精确计算的查询次数。
+
+### 预算只够查部分分片
+
+运行 `python -m agent_lab practice metrics-plan-demo`，列出所有不超预算的组合，
+比较每种组合能让达标次数的上下界之差缩小多少。用 `python -m agent_lab 376`
+单练，注意同一分片只能计入一次。
+
+完成 375 和 376 后运行 `python -m agent_lab practice metrics-plan-flow`。
+演练假设选中的工具都能返回可信计数。试着把丙的结果从 0 次改成 1 次，
+在纸上推演第二轮是否还要继续。这一处变化为什么会影响调用决策？
 
 ### 用户说“只改这一次”
 

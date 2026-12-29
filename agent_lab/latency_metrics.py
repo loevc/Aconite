@@ -59,7 +59,16 @@ class TargetBounds:
     uncertain: tuple[str, ...] = ()
 
 
-CASES = {"metrics-missing-demo": (), "metrics-missing-edge": (375,),
+@dataclass(frozen=True)
+class ProbePlan:
+    sources: tuple[str, ...] = ()
+    cost: int = 0
+    reduction: int = 0
+
+
+CASES = {"metrics-plan-demo": (), "metrics-plan-budget": (376,),
+         "metrics-plan-flow": (375, 376),
+         "metrics-missing-demo": (), "metrics-missing-edge": (375,),
          "metrics-missing-flow": (371, 375),
          "metrics-shard-demo": (), "metrics-shard-replay": (374,),
          "metrics-shard-flow": (371, 372, 374),
@@ -212,7 +221,44 @@ def missing_scene(policy, case):
             "乙返回后范围缩至 95 至 97 次，已能确认 P95 达标。")
 
 
+def probe_plan_scene(policy, case):
+    if case == "metrics-plan-demo":
+        return ("有 6 点预算，查甲花 4 点可消除 9 次查询的不确定性，查乙、丙各花 3 点各消除 6 次。",
+                "若先选每点收益最高的分片，还能让达标次数的范围缩到最小吗？")
+    if policy.plan_latency_probes is None:
+        raise ValueError("需要 LAB-376")
+    a = ShardWindow("a", 88, (LatencyBand(100_000, 79), LatencyBand(500_000, 9), LatencyBand(None, 0)))
+    b, c = ShardWindow("b", 6), ShardWindow("c", 6)
+    rows = (a, b, c)
+    expected = TargetBounds("unknown", 95, 79, 100, ("a", "b", "c"))
+    flow = case == "metrics-plan-flow"
+    if flow and policy.bound_latency_target is None:
+        raise ValueError("需要 LAB-375")
+    bounds = policy.bound_latency_target(rows, 9500, 300_000) if flow else expected
+    if bounds != expected:
+        raise ValueError("请核对跨界桶和两份缺报的总量")
+    costs = {"a": 4, "b": 3, "c": 3}
+    plan = policy.plan_latency_probes(rows, bounds, 300_000, costs, 6)
+    if plan != ProbePlan(("b", "c"), 6, 12):
+        raise ValueError("比较查甲与同时查乙、丙能消除的区间宽度")
+    lines = ("6 点预算选乙、丙。若都返回，计数范围的宽度从 21 降到 9。",)
+    if not flow:
+        return lines
+    replies = {"b": 6, "c": 0}
+    updated = tuple(replace(row, bands=(LatencyBand(300_000, replies[row.source]),
+                                        LatencyBand(None, row.total - replies[row.source])))
+                    if row.source in plan.sources else row for row in rows)
+    after = policy.bound_latency_target(updated, 9500, 300_000)
+    if after != TargetBounds("breach", 95, 85, 94, ("a",)):
+        raise ValueError("乙全部达标、丙全部超标时，最多 94 次达标")
+    if policy.plan_latency_probes(updated, after, 300_000, costs, 4) != ProbePlan():
+        raise ValueError("下一轮即使有新预算，也不应继续补查已确定的结论")
+    return (*lines, "乙有 6 次达标，丙有 0 次。全库最多 94 次达标，停止补查。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-plan-"):
+        return probe_plan_scene(policy, case)
     if case.startswith("metrics-missing-"):
         return missing_scene(policy, case)
     if case.startswith("metrics-shard-"):

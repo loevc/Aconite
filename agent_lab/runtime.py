@@ -396,6 +396,7 @@ class Policies:
     check_latency_target: Callable | None = None
     merge_latency_shards: Callable | None = None
     bound_latency_target: Callable | None = None
+    plan_latency_probes: Callable | None = None
 
 
 class SelectionStopped(Exception):
