@@ -1078,7 +1078,14 @@ CASES.update({"trace-receipt-demo": (), "trace-receipt-before": (344,),
               "trace-receipt-after": (344,), "trace-receipt-flow": (343, 344)})
 
 
+CASES.update({"trace-effect-demo": (), "trace-effect-crash": (345,),
+              "trace-effect-race": (345,), "trace-effect-flow": (344, 345)})
+
+
 def play(policy, case):
+    if case.startswith("trace-effect-"):
+        from .notice_effects import effect_scene
+        return effect_scene(policy, case)
     if case.startswith("trace-receipt-"):
         from .notice_inbox import receipt_scene
         return receipt_scene(policy, case)

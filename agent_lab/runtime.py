@@ -365,6 +365,7 @@ class Policies:
     sweep_step: Callable | None = None
     deliver_notices: Callable | None = None
     accept_notice: Callable | None = None
+    execute_notice: Callable | None = None
 
 
 class SelectionStopped(Exception):
