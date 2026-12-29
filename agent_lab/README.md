@@ -364,6 +364,7 @@
 | 337 | [跨进程补查通知](lab337_durable_wait.py) | 读取持久序号，识别已提交但没有本地广播的变化 |
 | 338 | [多工单订阅批量检查](lab338_poll_subscriptions.py) | 一条 SQL 检查多个窗口的授权与已见序号 |
 | 339 | [订阅轮转调度](lab339_rotate_subscriptions.py) | 限制每轮查询次数，跨队尾保留窗口身份 |
+| 340 | [重排后恢复游标](lab340_rebase_cursor.py) | 通过窗口身份和授权代次定位下一次查询 |
 
 ## 故障演练
 
@@ -1778,6 +1779,10 @@
 | trace-rotate-wrap | 339 | 两批跨队尾，按扫描顺序返回原始下标 |
 | trace-rotate-fair | 339 | 连续两轮无变化，第三轮仍能查到队尾 |
 | trace-rotate-flow | 338、339 | 同一 SQLite 快照中只查两批，保留预算外的通知到下一轮 |
+| trace-rebase-demo | 无 | 比较按旧下标和按窗口身份恢复的差别 |
+| trace-rebase-reorder | 340 | 跳过已关闭窗口，保留阅读进度发生变化的窗口 |
+| trace-rebase-reopen | 340 | 旧标识重新授权后，沿旧队列绕回寻找下一位 |
+| trace-rebase-flow | 339、340 | 两轮之间更换队列，按新下标发送通知 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2259,6 +2264,14 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 后者由窗口确认。用 `python -m agent_lab 339` 单练，再跑
 `python -m agent_lab practice trace-rotate-fair`。完成 338 后可联练
 `trace-rotate-flow`。本题假设队列顺序固定，思考插入新窗口后旧下标还能否复用。
+
+### 原定下一个检查的窗口关闭了
+
+运行 `python -m agent_lab practice trace-rebase-demo`，在两行队列之间画线，
+连接变更前后仍属于同一次订阅的窗口。先看旧队列决定轮次，再看新队列确认位置。
+用 `python -m agent_lab 340` 独立验收。完成 339 后运行
+`python -m agent_lab practice trace-rebase-flow`，追踪 34 号窗口的通知。
+联练用内存快照模拟两轮之间的变更，每轮查询期间队列保持固定。
 
 ### 用户说“只改这一次”
 

@@ -1058,7 +1058,14 @@ CASES.update({"trace-rotate-demo": (), "trace-rotate-wrap": (339,),
               "trace-rotate-fair": (339,), "trace-rotate-flow": (338, 339)})
 
 
+CASES.update({"trace-rebase-demo": (), "trace-rebase-reorder": (340,),
+              "trace-rebase-reopen": (340,), "trace-rebase-flow": (339, 340)})
+
+
 def play(policy, case):
+    if case.startswith("trace-rebase-"):
+        from .subscription_queue import rebase_scene
+        return rebase_scene(policy, case)
     if case.startswith("trace-rotate-"):
         from .answer_signals import rotate_scene
         return rotate_scene(policy, case)
