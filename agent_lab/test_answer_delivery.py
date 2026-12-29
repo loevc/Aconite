@@ -3,12 +3,60 @@ import unittest
 from contextlib import closing
 from unittest.mock import Mock
 
-from .answer_delivery import initialize, publish, read_view, refresh_scene
+from .answer_delivery import display_scene, initialize, publish, read_view, refresh_scene
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_display_demo_exposes_version_gap(self):
+        self.assertIn("版本 7，当前证据版本 8", display_scene(Policies(), "trace-display-demo")[0])
+
+    def test_display_blocks_history_and_invalid_storage(self):
+        def fallback(db, view, verify):
+            self.assertEqual(view.version, 8)
+            self.assertEqual(db.execute("SELECT MIN(version) FROM answers").fetchone(), (7,))
+            return "supported", (42, 71)
+
+        with self.assertRaisesRegex(ValueError, "不得展示"):
+            display_scene(Policies(display_answer=fallback), "trace-display-revoke")
+
+        def premature(db, view, verify):
+            self.assertEqual(db.execute("SELECT refs FROM answers WHERE version=8").fetchone(), ("[8.0]",))
+            verify(view)
+
+        with self.assertRaisesRegex(ValueError, "重算次数"):
+            display_scene(Policies(display_answer=premature), "trace-display-invalid")
+
+    def test_display_rechecks_semantics(self):
+        def inspect(db, view, verify):
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            self.assertEqual(verify(view), ("symptom", (8,)))
+            self.assertEqual(db.execute("SELECT label FROM answers WHERE version=8").fetchone(), ("insufficient",))
+
+        lines = display_scene(Policies(display_answer=inspect), "trace-display-drift")
+        self.assertIn("未回退", lines[0])
+
+    def test_display_flow_checks_three_separate_reads(self):
+        seen = []
+
+        def inspect(db, view, verify):
+            seen.append((view.version, db.execute("SELECT COUNT(*) FROM answers").fetchone()[0]))
+            if len(seen) == 2:
+                return verify(view)
+
+        def refresh(budget, read, draft, submit):
+            current = read()
+            self.assertTrue(submit(8, draft(current)))
+            return "published"
+
+        remap = Mock(return_value=("symptom", (8,)))
+        policy = Policies(display_answer=inspect, refresh_answer=refresh, remap_verdict=remap, weigh_reports=Mock())
+        lines = display_scene(policy, "trace-display-flow")
+        self.assertEqual(seen, [(8, 1), (8, 2), (9, 2)])
+        self.assertEqual(remap.call_count, 2)
+        self.assertEqual(lines[2], "引用 #8")
+
     def test_revoke_and_restore_invalidates_even_identical_view(self):
         with inbox() as path:
             initialize(path)

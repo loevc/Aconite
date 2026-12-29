@@ -354,6 +354,7 @@
 | 327 | [裁决后的诊断证据](lab327_project_ruling.py) | 核对目录权限与结算，向诊断流程只交付已采纳的观察 |
 | 328 | [还原工单引用](lab328_remap_verdict.py) | 过滤撤权与跨请求记录，按原工单编号引用诊断证据 |
 | 329 | [展示前重新核对证据](lab329_refresh_answer.py) | 发布时检查版本，遇到撤权或新增反证就重新归因 |
+| 330 | [历史回答读取校验](lab330_display_answer.py) | 在只读快照中检查当前版本、引用格式和实际归因 |
 
 ## 故障演练
 
@@ -1720,6 +1721,11 @@
 | trace-refresh-revoke | 329 | 丢包记录撤权，改为仅报告超时症状 |
 | trace-refresh-churn | 329 | 两轮都遇到变化，耗尽预算后暂缓发布 |
 | trace-refresh-flow | 300、328–329 | 原引用仍可见，新增反证后改为冲突结论 |
+| trace-display-demo | 无 | 旧回答尚在，当前证据版本已经改变 |
+| trace-display-revoke | 330 | 撤权后没有当前回答，禁止回退 |
+| trace-display-invalid | 330 | 拒绝用浮点数冒充工单编号 |
+| trace-display-drift | 330 | 引用格式合法，结论与当前证据不符 |
+| trace-display-flow | 300、328–330 | 撤权、重新发布、读取和恢复授权后再次检查 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2147,6 +2153,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 单练。对照 `trace-refresh-revoke` 和 `trace-refresh-flow`，确认两次归因分别看到了哪些记录。
 本题用独立 SQLite 连接切换可见性，版本检查与写入同一条 SQL 完成。发布仅指写入
 本地临时回答表，未发送消息。若发布后权限再次变化，后续读取还需单独核验。
+
+运行 `python -m agent_lab practice trace-display-demo`，再用 `python -m agent_lab 330`
+单练。对比 `trace-display-invalid` 与 `trace-display-drift`，说明哪一种需要调用归因器。
+联练 `trace-display-flow` 会保留历史记录并在每次打开工单时建立新的 SQLite 只读快照。
+此处的可见性以快照建立时为准，已经展示给用户的内容不会被事后撤回。
 
 ### 用户说“只改这一次”
 

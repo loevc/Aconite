@@ -1018,7 +1018,14 @@ CASES.update({"trace-refresh-demo": (), "trace-refresh-revoke": (329,), "trace-r
               "trace-refresh-flow": (300, 328, 329)})
 
 
+CASES.update({"trace-display-demo": (), "trace-display-revoke": (330,), "trace-display-invalid": (330,),
+              "trace-display-drift": (330,), "trace-display-flow": (300, 328, 329, 330)})
+
+
 def play(policy, case):
+    if case.startswith("trace-display-"):
+        from .answer_delivery import display_scene
+        return display_scene(policy, case)
     if case.startswith("trace-refresh-"):
         from .answer_delivery import refresh_scene
         return refresh_scene(policy, case)
