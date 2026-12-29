@@ -377,6 +377,7 @@ class Policies:
     drain_tokens: Callable | None = None
     meter_stream: Callable | None = None
     reconcile_usage: Callable | None = None
+    post_usage: Callable | None = None
 
 
 class SelectionStopped(Exception):

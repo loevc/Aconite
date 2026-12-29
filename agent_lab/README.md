@@ -381,6 +381,7 @@
 | 354 | [按需消费模型输出流](lab354_drain_tokens.py) | 停止时不多读，关闭输出流后再释放缓存 |
 | 355 | [流中断后的用量核对](lab355_meter_stream.py) | 区分已生成、已拉取和已确认，核对冻结和释放的点数 |
 | 356 | [累计用量与本次划账](lab356_reconcile_usage.py) | 迟到预估不能撤销最终状态，重复回执不再划账 |
+| 357 | [请求用量与账户同步入账](lab357_post_usage.py) | 核对同名请求的账户归属，让两张表一起提交或回滚 |
 
 ## 故障演练
 
@@ -1865,6 +1866,10 @@
 | trace-ledger-delta-replay | 356 | 先接收重复回执，再收到旧预估 |
 | trace-ledger-delta-conflict | 356 | 同一请求的两份最终回执数值矛盾 |
 | trace-ledger-delta-flow | 355、356 | 从流中断和最终生成量推算两次划账的增量 |
+| trace-post-demo | 无 | 同一账户有两笔预留，另一账户有同名请求 |
+| trace-post-replay | 357 | 最终回执重投后再收到迟到预估，账户余额不变 |
+| trace-post-rollback | 357 | 账户写入成功后用量写入失败，验证外层事务回滚 |
+| trace-post-flow | 356、357 | 每次在事务中重读记录并计算增量，只划账一次 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2494,6 +2499,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 观察 `trace-ledger-delta-replay` 和 `trace-ledger-delta-conflict` 中最后一条消息的区别。
 完成 355 后运行 `python -m agent_lab practice trace-ledger-delta-flow`。本题只计算
 内存中的状态变化，真正保存账目还需保证状态和增量一起生效。
+
+### 账户余额和请求记录如何保持一致？
+
+运行 `python -m agent_lab practice trace-post-demo`，分别列出甲的两笔冻结额和乙的
+同名请求。用 `python -m agent_lab 357` 单练，再运行
+`python -m agent_lab practice trace-post-rollback`。临时 SQLite 触发器会在更新账户后
+中断用量写入，新连接检查两张表是否都已回滚。完成 356 后联练 `trace-post-flow`，
+观察回执重投时读取的是哪一版记录。练习使用本地点数，不连接支付服务。
 
 ### 用户说“只改这一次”
 

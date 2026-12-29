@@ -1126,7 +1126,14 @@ CASES.update({"trace-ledger-delta-demo": (), "trace-ledger-delta-replay": (356,)
               "trace-ledger-delta-conflict": (356,), "trace-ledger-delta-flow": (355, 356)})
 
 
+CASES.update({"trace-post-demo": (), "trace-post-replay": (357,),
+              "trace-post-rollback": (357,), "trace-post-flow": (356, 357)})
+
+
 def play(policy, case):
+    if case.startswith("trace-post-"):
+        from .usage_ledger import post_scene
+        return post_scene(policy, case)
     if case.startswith("trace-ledger-delta-"):
         from .token_stream import delta_scene
         return delta_scene(policy, case)
