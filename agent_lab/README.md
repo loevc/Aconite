@@ -367,6 +367,7 @@
 | 340 | [重排后恢复游标](lab340_rebase_cursor.py) | 通过窗口身份和授权代次定位下一次查询 |
 | 341 | [防止订阅饥饿](lab341_plan_sweep.py) | 按本轮的待查顺序和最新快照分批巡检 |
 | 342 | [查询超时与巡检进度](lab342_sweep_step.py) | 首次超时保留整轮名单，查询成功后再确认进度 |
+| 343 | [通知部分确认与重试](lab343_deliver_notices.py) | 回执丢失时保留原标识，避免重新唤醒已处理的窗口 |
 
 ## 故障演练
 
@@ -1793,6 +1794,10 @@
 | trace-step-timeout | 342 | 保留全部待查窗口，等待下一次调度 |
 | trace-step-quiet | 342 | 检查成功且没有变化，继续处理余下窗口 |
 | trace-step-flow | 341、342 | 超时后重排并重新授权，按最新进度检查原名单 |
+| trace-redeliver-demo | 无 | 对比发送方和接收方各自知道的投递结果 |
+| trace-redeliver-partial | 343 | 逐条确认，模拟接收端按批次和窗口去重 |
+| trace-redeliver-reopen | 343 | 重试前更换授权代次，跳过旧通知 |
+| trace-redeliver-flow | 342、343 | 将查询事件绑定到原窗口，分开记录查询进度与通知回执 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2299,6 +2304,14 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 完成 341 后运行 `python -m agent_lab practice trace-step-flow`，检查第二次调度
 使用了哪些窗口的阅读进度。这里用内存回调模拟超时，调用方负责保存返回的名单
 并安排下次调用。练习只确认查询进度，通知投递需要单独确认。
+
+### 接收方已经处理了通知，发送方却等不到回执
+
+运行 `python -m agent_lab practice trace-redeliver-demo`，画两列，分别记下发送方
+看见的回执和接收方实际执行的唤醒。用 `python -m agent_lab 343` 独立验收，
+再运行 `python -m agent_lab practice trace-redeliver-partial` 比较尝试次数和唤醒次数。
+完成 342 后可联练 `trace-redeliver-flow`。接收端在内存中按批次和窗口记录
+已处理的通知，模拟回执丢失。进程重启会清空这份记录，跨重启去重仍需持久化。
 
 ### 用户说“只改这一次”
 

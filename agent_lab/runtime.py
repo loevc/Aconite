@@ -363,6 +363,7 @@ class Policies:
     rebase_cursor: Callable | None = None
     plan_sweep: Callable | None = None
     sweep_step: Callable | None = None
+    deliver_notices: Callable | None = None
 
 
 class SelectionStopped(Exception):

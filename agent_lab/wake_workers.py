@@ -1070,7 +1070,14 @@ CASES.update({"trace-step-demo": (), "trace-step-timeout": (342,),
               "trace-step-quiet": (342,), "trace-step-flow": (341, 342)})
 
 
+CASES.update({"trace-redeliver-demo": (), "trace-redeliver-partial": (343,),
+              "trace-redeliver-reopen": (343,), "trace-redeliver-flow": (342, 343)})
+
+
 def play(policy, case):
+    if case.startswith("trace-redeliver-"):
+        from .subscription_queue import redeliver_scene
+        return redeliver_scene(policy, case)
     if case.startswith("trace-step-"):
         from .subscription_queue import step_scene
         return step_scene(policy, case)

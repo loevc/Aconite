@@ -18,6 +18,72 @@ class SweepResult:
     retry: bool
 
 
+@dataclass(frozen=True)
+class SweepNotice:
+    batch_id: str
+    window: SubscriptionWindow
+    status: str
+
+
+def redeliver_scene(policy, case):
+    if case == "trace-redeliver-demo":
+        return ("A 已确认，B 已处理但回执丢失，C 暂时拒收。",
+                "发送方只知道 B 超时。下一次应该重试谁？怎样避免 B 被唤醒两次？")
+    if policy.deliver_notices is None:
+        raise ValueError("需要 LAB-343")
+    a, b, c, d = (SubscriptionWindow(t, Subscription(replace(READER, ticket=t), 3, 7, 0))
+                  for t in "ABCD")
+    current = (a, b, c, d)
+    events = (("A", "changed"), ("B", "reset"), ("C", "stale"))
+    if case == "trace-redeliver-flow":
+        if policy.sweep_step is None:
+            raise ValueError("需要 LAB-342")
+
+        def poll(group):
+            if group != (b.sub, a.sub, c.sub):
+                raise ValueError("查询顺序应为 B A C")
+            return ((0, "reset"), (1, "changed"), (2, "stale"))
+
+        result = policy.sweep_step((b, a, c, d), current, 3,
+                                   lambda *_: ((1, 0, 2), (d,)), poll)
+        if result != SweepResult((d,), (events[1], events[0], events[2]), False):
+            raise ValueError("检查 LAB-342 的巡检进度和窗口事件")
+        events = result.events
+    windows = {w.token: w for w in current}
+    batch = tuple(SweepNotice("round-7/1", windows[t], status) for t, status in events)
+    attempts = []
+    received = set()
+    effects = []
+
+    def send(notice):
+        token = notice.window.token
+        key = (notice.batch_id, token)
+        first = notice not in attempts
+        attempts.append(notice)
+        if first and token == "C":
+            return False
+        if key not in received:
+            received.add(key)
+            effects.append(token)
+        if first and token == "B":
+            raise TimeoutError("回执丢失")
+        return True
+
+    retry = policy.deliver_notices(batch, current, send)
+    expected = tuple(n for n in batch if n.window.token != "A")
+    if tuple(attempts) != batch or retry != expected:
+        raise ValueError("超时后继续投递，只保留未确认的原通知")
+    reopen = case == "trace-redeliver-reopen"
+    live = (c, replace(b, sub=replace(b.sub, epoch=4)) if reopen else b, d)
+    remaining = policy.deliver_notices(retry, live, send)
+    second = expected[1:] if reopen else expected
+    if remaining != () or tuple(attempts) != batch + second or sorted(effects) != ["A", "B", "C"]:
+        raise ValueError("重试应保留通知标识并跳过已更换身份的窗口")
+    return ("首次 A 确认，B 回执丢失，C 暂拒。",
+            "B 已重新授权，只重试 C。" if reopen else "重试 B C，接收端按批次和窗口去重。",
+            f"共尝试 {len(attempts)} 次，实际唤醒 {len(effects)} 次。")
+
+
 def step_scene(policy, case):
     if case == "trace-step-demo":
         return ("首次巡检 A B C，查询 A B 超时。重试时列表变成 X C B A。",

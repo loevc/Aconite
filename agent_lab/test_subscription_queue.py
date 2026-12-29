@@ -2,10 +2,42 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .subscription_queue import SweepResult, rebase_scene, step_scene, sweep_scene
+from .subscription_queue import SweepResult, rebase_scene, redeliver_scene, step_scene, sweep_scene
 
 
 class SubscriptionQueueTests(unittest.TestCase):
+    def test_lost_receipt_is_deduplicated_and_reopen_invalidates_retry(self):
+        def step(pending, current, limit, plan, poll):
+            self.assertEqual(poll(tuple(w.sub for w in pending[:3])),
+                             ((0, "reset"), (1, "changed"), (2, "stale")))
+            return SweepResult(pending[3:], (("B", "reset"), ("A", "changed"), ("C", "stale")), False)
+
+        def replay(batch, current, send):
+            if len(batch) == 3:
+                a, b, c = sorted(batch, key=lambda n: n.window.token)
+                for item in batch:
+                    if item == b:
+                        with self.assertRaises(TimeoutError):
+                            send(b)
+                    else:
+                        self.assertEqual(send(item), item == a)
+                return b, c
+            b, c = batch
+            if current[1].sub.epoch == 3:
+                self.assertTrue(send(b))
+            self.assertTrue(send(c))
+            return ()
+
+        policy = Policies(sweep_step=step, deliver_notices=replay)
+        for case, count in (("partial", 5), ("reopen", 4), ("flow", 5)):
+            with self.subTest(case=case):
+                lines = redeliver_scene(policy, "trace-redeliver-" + case)
+                self.assertIn(f"{count} 次，实际唤醒 3 次", lines[-1])
+
+    def test_dropping_unconfirmed_notices_fails(self):
+        with self.assertRaisesRegex(ValueError, "未确认"):
+            redeliver_scene(Policies(deliver_notices=Mock(return_value=())), "trace-redeliver-partial")
+
     def test_step_retries_with_fresh_snapshot(self):
         def replay(pending, current, limit, plan, poll):
             self.assertEqual(limit, 2)
