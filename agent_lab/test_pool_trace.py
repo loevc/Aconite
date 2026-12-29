@@ -1,11 +1,34 @@
 import unittest
 from unittest.mock import Mock
 
-from .pool_trace import Checkout, PoolSlice, PoolTiming, play, read_checkout
+from .pool_trace import Checkout, PoolIncident, PoolSlice, PoolTiming, play, read_checkout
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_alert_reuses_timeline_for_grace_comparison(self):
+        slices = (PoolSlice(0, 1, 1, 0), PoolSlice(1, 4, 1, 1), PoolSlice(4, 5, 1, 0),
+                  PoolSlice(5, 6, 1, 1), PoolSlice(6, 8, 1, 2), PoolSlice(8, 9, 1, 1),
+                  PoolSlice(9, 12, 1, 0))
+        timeline = Mock(return_value=slices)
+        detect = Mock(side_effect=[(), (PoolIncident(1, 9, 7, 7, 2, 9),)])
+        policy = Policies(pool_timeline=timeline, pool_incidents=detect)
+        lines = play(policy, "pool-alert-flow")
+        self.assertIn("第 7 ms", lines[0])
+        self.assertIn("9 人·毫秒", lines[1])
+        rows, capacity, start, end = timeline.call_args.args
+        self.assertEqual((capacity, start, end), (1, 0, 12))
+        self.assertEqual([(r.requested, r.finished) for r in rows if r.acquired is None],
+                         [(1, 4), (5, 9), (6, 8)])
+        self.assertEqual([c.args for c in detect.call_args_list], [(slices, 1, 5, 0), (slices, 1, 5, 1)])
+
+    def test_alert_rejects_early_trigger_and_ignored_gap(self):
+        wrong = (PoolIncident(1, 9, 6, 7, 2, 9),)
+        for answers, message in (([wrong], "不足"), ([(), wrong], "提前")):
+            policy = Policies(pool_incidents=Mock(side_effect=answers))
+            with self.assertRaisesRegex(ValueError, message):
+                play(policy, "pool-alert-gap")
+
     def test_waiting_area_and_congestion_are_distinct(self):
         slices = (PoolSlice(0, 4, 2, 0), PoolSlice(4, 6, 2, 1), PoolSlice(6, 8, 2, 2),
                   PoolSlice(8, 9, 2, 1), PoolSlice(9, 10, 2, 0), PoolSlice(10, 11, 1, 0),

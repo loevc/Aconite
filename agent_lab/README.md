@@ -407,6 +407,7 @@
 | 380 | [延迟诊断与报告修订](lab380_revise_latency_claim.py) | 限制模型修订次数，识别循环并复用工具证据 |
 | 381 | [连接池等待与持有](lab381_measure_checkout.py) | 核对调用时间线，避免把排队和持有时间全部归因于 SQL |
 | 382 | [整池并发时间线](lab382_pool_timeline.py) | 用分段计数区分满池拥堵和未满池等待 |
+| 383 | [连接池拥堵告警](lab383_pool_incidents.py) | 按累计拥堵时长告警，保留等待峰值和累计人时 |
 
 ## 故障演练
 
@@ -1978,6 +1979,9 @@
 | pool-load-demo | 无 | 根据五次申请画出连接池占用情况 |
 | pool-load-overlap | 382 | 核对同时交接、超时和未满池等待 |
 | pool-load-flow | 381、382 | 比较等待人数曲线下的面积和逐请求统计 |
+| pool-alert-demo | 无 | 预测短暂恢复后再次排队的触发时刻 |
+| pool-alert-gap | 383 | 在同一时间线上比较两种宽限值 |
+| pool-alert-flow | 382、383 | 从原始申请记录重建时间线并生成拥堵事件 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2841,6 +2845,15 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 381 和 382 后运行 `python -m agent_lab practice pool-load-flow`。逐请求求和
 时同一毫秒可能被多次计入。只有回放覆盖完整请求周期时，才能直接和整段等待人数
 曲线下的面积比较。轨迹能显示未满池时有人等待，具体原因还要另查。
+
+### 短暂恢复后又开始排队，何时告警
+
+运行 `python -m agent_lab practice pool-alert-demo`，画出每段拥堵，分别记录
+事件跨度、实际拥堵时长和累计等待人时。把宽限值从 1 毫秒改成 0 毫秒，
+预测哪些事件仍能达到触发阈值。用 `python -m agent_lab 383` 单练。
+
+完成 382 和 383 后运行 `python -m agent_lab practice pool-alert-flow`。
+演练只回放已结束的观察窗口，触发时刻按窗口内证据推算，不发送真实告警。
 
 ### 用户说“只改这一次”
 

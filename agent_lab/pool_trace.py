@@ -35,7 +35,18 @@ class PoolSlice:
     waiting: int
 
 
-CASES = {"pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,),
+@dataclass(frozen=True)
+class PoolIncident:
+    start: int
+    end: int
+    triggered_at: int
+    busy_ms: int
+    peak_waiting: int
+    waiter_ms: int
+
+
+CASES = {"pool-alert-demo": (), "pool-alert-gap": (383,), "pool-alert-flow": (382, 383),
+         "pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,),
          "pool-load-demo": (), "pool-load-overlap": (382,), "pool-load-flow": (381, 382)}
 
 
@@ -79,7 +90,39 @@ def load_scene(policy, case):
     return (*lines, f"逐请求累计等待 {elapsed} ms，其中包含多人同时等待和未满池时的等待。")
 
 
+def alert_scene(policy, case):
+    if case == "pool-alert-demo":
+        return ("池容量 1，连接在 [0, 12) 一直被占用。三个请求分别等待 [1, 4)、[5, 9)、[6, 8) ms。",
+                "允许合并间隔不超过 1 ms 的拥堵段，累计拥堵 5 ms 才告警。",
+                "最早何时告警？间隔和多人重叠分别影响哪些统计量？")
+    if policy.pool_incidents is None:
+        raise ValueError("需要 LAB-383")
+    slices = (PoolSlice(0, 1, 1, 0), PoolSlice(1, 4, 1, 1), PoolSlice(4, 5, 1, 0),
+              PoolSlice(5, 6, 1, 1), PoolSlice(6, 8, 1, 2), PoolSlice(8, 9, 1, 1),
+              PoolSlice(9, 12, 1, 0))
+    if case == "pool-alert-flow":
+        if policy.pool_timeline is None:
+            raise ValueError("需要 LAB-382")
+        rows = (Checkout("A", 0, 0, 12), Checkout("B", 1, None, 4),
+                Checkout("C", 5, None, 9), Checkout("D", 6, None, 8))
+        actual = policy.pool_timeline(rows, 1, 0, 12)
+        if actual != slices:
+            raise ValueError("先检查三次超时的等待区间")
+        slices = actual
+    if policy.pool_incidents(slices, 1, 5, 0) != ():
+        raise ValueError("间隔不合并时，两段都不足 5 ms")
+    alerts = policy.pool_incidents(slices, 1, 5, 1)
+    if alerts != (PoolIncident(1, 9, 7, 7, 2, 9),):
+        raise ValueError("间隔只连接事件，不累计拥堵时间。多人等待也不能让告警提前")
+    alert = alerts[0]
+    return (f"第 {alert.triggered_at} ms 触发，事件跨度 {alert.end - alert.start} ms，"
+            f"实际拥堵 {alert.busy_ms} ms。",
+            f"等待峰值 {alert.peak_waiting} 人，拥堵期间累计等待 {alert.waiter_ms} 人·毫秒。")
+
+
 def play(policy, case):
+    if case.startswith("pool-alert-"):
+        return alert_scene(policy, case)
     if case.startswith("pool-load-"):
         return load_scene(policy, case)
     sample = read_checkout()

@@ -91,7 +91,7 @@
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
 | 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
-| 连接池诊断 | 381–382 | 怎样区分单次查询耗时、累计等待时间和连接池拥堵时长？ |
+| 连接池诊断 | 381–383 | 怎样区分单次查询耗时、累计等待时间和连接池拥堵时长，并判断告警时机？ |
 
 ## 从一次查询到多工单运行
 
@@ -267,6 +267,7 @@
 | [380](lab380_revise_latency_claim.py) | metrics-report-demo、metrics-report-loop、metrics-report-flow | 综合诊断与有限次修订，识别循环并扣留未通过稿 |
 | [381](lab381_measure_checkout.py) | pool-time-demo、pool-time-replay、pool-time-invalid | 拆分等待与持有时间，核对串行连接上的查询记录 |
 | [382](lab382_pool_timeline.py) | pool-load-demo、pool-load-overlap、pool-load-flow | 按事件重建整池时间线，核对并发等待和满池时长 |
+| [383](lab383_pool_incidents.py) | pool-alert-demo、pool-alert-gap、pool-alert-flow | 合并短暂中断的拥堵段，计算触发时刻与等待峰值 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
