@@ -415,6 +415,7 @@
 | 388 | [等待证据补查](lab388_investigate_waits.py) | 按单位成本选择请求，核对超时计费和停止条件 |
 | 389 | [覆盖率结论的最少引用](lab389_cite_wait_verdict.py) | 保留完整分母，只用选中的证据复核结论 |
 | 390 | [连接池诊断与报告交付](lab390_release_pool_report.py) | 交付前按最新引用权限重建证明 |
+| 391 | [跨工具窗口对齐](lab391_bound_window_overlap.py) | 在时钟偏移不确定时核对告警与数据库采样是否重合 |
 
 ## 故障演练
 
@@ -2010,6 +2011,9 @@
 | pool-report-demo | 无 | 预测撤回关键回执引用权后的交付决定 |
 | pool-report-revoke | 390 | 比较同一份报告在两次授权快照下的可交付性 |
 | pool-report-flow | 381–390 | 从原始申请、告警、补查到交付前的证据重选 |
+| joint-time-demo | 无 | 预测两个本地时钟的偏移如何改变观测重叠 |
+| joint-time-shared | 391 | 同一个时钟下的两份记录一起平移 |
+| joint-time-independent | 391 | 两个时钟独立偏移，核对可能的重叠范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2953,6 +2957,18 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 `python -m agent_lab practice pool-report-flow`，沿着[工单回放](pool_report.py)
 追踪 B 和 A 的查询顺序、每次调用的价格与最终引用。演练仅模拟权限快照，
 完整排名供内部核验，交付函数只返回证明或空值，不对外发送。
+
+### 联合工单 · 数据库采样覆盖了告警吗
+
+运行 `python -m agent_lab practice joint-time-demo`，画出订单服务的连接池告警和
+数据库采样窗口。先让两个窗口一起移动，再固定一个窗口、移动另一个窗口。
+LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏移范围。
+
+用 `python -m agent_lab 391` 单练，完成后对比
+`python -m agent_lab practice joint-time-shared` 和
+`python -m agent_lab practice joint-time-independent`。
+[离线样本](joint_diagnosis.py) 假定观察期内时钟偏移恒定。时间重叠只能支持
+进一步核查，还需要请求标识等证据才能关联具体调用。
 
 ### 用户说“只改这一次”
 
