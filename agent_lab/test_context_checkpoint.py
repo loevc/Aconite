@@ -6,6 +6,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_batch_rejects_double_charging_shared_records(self):
+        self.assertIn("预算", play(Policies(), "checkpoint-batch-demo")[0])
+        select = Mock(return_value=("preview", "report"))
+        with self.assertRaisesRegex(ValueError, "只占一次"):
+            play(Policies(select_recovery_targets=select), "checkpoint-batch-budget")
+
+    def test_batch_flow_keeps_missing_and_free_targets_distinct(self):
+        plan = Mock(side_effect=[(("analysis", 2, 3), ("tools", 4, 4)),
+                                 (("analysis", 2, 2), ("tools", 4, 4)), None, ()])
+        select = Mock(side_effect=[("analysis", "preview", "report"), ("analysis", "preview")])
+        policy = Policies(plan_prefix_fetch=plan, select_recovery_targets=select)
+        self.assertIn("缺档", play(policy, "checkpoint-batch-flow")[-1])
+        self.assertEqual([c.args[2] for c in plan.call_args_list],
+                         [{"report": 2}, {"analysis": 2}, {"report": 3}, {"report": 1}])
+        first, second = select.call_args_list
+        self.assertIsNone(first.args[0]["latest"])
+        self.assertEqual(first.args[0]["preview"], ())
+        self.assertEqual(first.args[:2], second.args[:2])
+        self.assertEqual((first.args[2], second.args[2]), (3, 2))
+
     def test_gap_flow_explains_failed_plan_then_changes_one_bound(self):
         plan = Mock(return_value=None)
         explain = Mock(side_effect=[(0, 1), (3,), None])

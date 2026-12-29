@@ -448,6 +448,7 @@
 | 421 | [并行会话的恢复边界](lab421_consistent_prefixes.py) | 处理跨流依赖与级联回退 |
 | 422 | [按目标补读归档](lab422_plan_prefix_fetch.py) | 合并间接依赖，避免读取无关后缀 |
 | 423 | [解释恢复失败的原因](lab423_explain_prefix_gap.py) | 用原始依赖下标给出最短阻断证据 |
+| 424 | [批量恢复的共享预算](lab424_select_recovery_targets.py) | 合并重叠读取，选择价值最高的目标组合 |
 
 ## 故障演练
 
@@ -2133,6 +2134,9 @@
 | checkpoint-gap-demo | 无 | 区分目标内与目标外的缺失证据 |
 | checkpoint-gap-chain | 423 | 比较扩大目标和补齐归档对最短依赖链的影响 |
 | checkpoint-gap-flow | 422、423 | 沿失败计划的原始依赖追溯归档缺口 |
+| checkpoint-batch-demo | 无 | 预测一次补读能满足哪些目标 |
+| checkpoint-batch-budget | 424 | 区分共享成本、免费预览和无法恢复的目标 |
+| checkpoint-batch-flow | 422、424 | 先按目标规划，再比较两档预算的选择 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3244,6 +3248,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice checkpoint-gap-chain`。完成 422 后再用
 `python -m agent_lab practice checkpoint-gap-flow` 对照两题的返回约定。
 无法补读时，422 返回空值 None，423 则给出可核对的失败原因。
+
+运行 `python -m agent_lab practice checkpoint-batch-demo`。把每个目标所需的记录
+写成“流名和位置”，圈出不同目标共用的部分。补完后运行 `python -m agent_lab 424`
+和 `python -m agent_lab practice checkpoint-batch-budget`。完成 422 后再用
+`python -m agent_lab practice checkpoint-batch-flow` 比较两档预算。注意区分
+预算暂时不够、归档永久缺失和本地已经可读这三种情况。
 
 ### 用户说“只改这一次”
 

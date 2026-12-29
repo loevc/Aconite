@@ -15,7 +15,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-fetch-demo": (), "checkpoint-fetch-limit": (422,),
          "checkpoint-fetch-flow": (421, 422),
          "checkpoint-gap-demo": (), "checkpoint-gap-chain": (423,),
-         "checkpoint-gap-flow": (422, 423)}
+         "checkpoint-gap-flow": (422, 423),
+         "checkpoint-batch-demo": (), "checkpoint-batch-budget": (424,),
+         "checkpoint-batch-flow": (422, 424)}
 
 
 def checkpoint_edges():
@@ -80,7 +82,42 @@ def gap_scene(policy, case):
             "扩大目标到第 3 条后，可直接指出它需要工具第 8 条。")
 
 
+def batch_scene(policy, case):
+    if case == "checkpoint-batch-demo":
+        return ("预算最多补读 3 条。恢复报告前两条需分析第 2、3 条和工具第 4 条。",
+                "恢复分析前两条需分析第 2 条和工具第 4 条。报告第 3 条缺档。",
+                "哪些目标能一起完成？若预算减到 2 条呢？")
+    select = policy.select_recovery_targets
+    if select is None:
+        raise ValueError("需要 LAB-424")
+    plans = {"report": (("analysis", 2, 3), ("tools", 4, 4)),
+             "analysis": (("analysis", 2, 2), ("tools", 4, 4)),
+             "latest": None, "preview": ()}
+    if case == "checkpoint-batch-flow":
+        plan = policy.plan_prefix_fetch
+        if plan is None:
+            raise ValueError("需要 LAB-422")
+        local = {"tools": 3, "analysis": 1, "report": 3}
+        cap = {"tools": 4, "analysis": 4, "report": 3}
+        edges = (*checkpoint_edges(), Dependency("report", 3, "tools", 8))
+        targets = {"report": {"report": 2}, "analysis": {"analysis": 2},
+                   "latest": {"report": 3}, "preview": {"report": 1}}
+        computed = {key: plan(local.copy(), cap.copy(), goal, edges) for key, goal in targets.items()}
+        if computed != plans:
+            raise ValueError("请先核对各目标的补读计划，区分缺档和本地可读")
+        plans = computed
+    values = {"report": 5, "analysis": 3, "latest": 20, "preview": 1}
+    if select(plans.copy(), values.copy(), 3) != ("analysis", "preview", "report"):
+        raise ValueError("同一条记录可以服务多个目标，只占一次预算")
+    if select(plans.copy(), values.copy(), 2) != ("analysis", "preview"):
+        raise ValueError("预算缩减后仍可保留本地预览和分析")
+    return ("补读 3 条可同时恢复报告、分析和预览。预算减到 2 条仍能恢复分析和预览。",
+            "最新报告缺档，增加预算也无法补齐。")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-batch-"):
+        return batch_scene(policy, case)
     if case.startswith("checkpoint-gap-"):
         return gap_scene(policy, case)
     if case.startswith("checkpoint-fetch-"):

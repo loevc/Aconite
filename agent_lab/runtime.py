@@ -444,6 +444,7 @@ class Policies:
     consistent_prefixes: Callable | None = None
     plan_prefix_fetch: Callable | None = None
     explain_prefix_gap: Callable | None = None
+    select_recovery_targets: Callable | None = None
 
 
 class SelectionStopped(Exception):
