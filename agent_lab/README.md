@@ -409,6 +409,7 @@
 | 382 | [整池并发时间线](lab382_pool_timeline.py) | 用分段计数区分满池拥堵和未满池等待 |
 | 383 | [连接池拥堵告警](lab383_pool_incidents.py) | 按累计拥堵时长告警，保留等待峰值和累计人时 |
 | 384 | [拥堵期间的连接持有者](lab384_rank_pool_holders.py) | 核对持有和查询区间，决定优先排查哪些请求 |
+| 385 | [非查询时段的外部调用](lab385_trace_holder_activity.py) | 隔离不同请求的追踪记录，避免并行调用重复计时 |
 
 ## 故障演练
 
@@ -1986,6 +1987,9 @@
 | pool-holder-demo | 无 | 画出拥堵时段内的连接交接与查询区间 |
 | pool-holder-gap | 384 | 排除恢复间隔和重复上报，比较非查询持有时长 |
 | pool-holder-flow | 382、383、384 | 从原始记录重建告警并排列持有者 |
+| pool-activity-demo | 无 | 预测并行外部调用能覆盖多少非查询时间 |
+| pool-activity-overlap | 385 | 排除其他请求的记录，标注并行与空白时段 |
+| pool-activity-flow | 384、385 | 从持有者排名追踪到具体外部调用 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2868,6 +2872,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 382–384 后运行 `python -m agent_lab practice pool-holder-flow`。比较连接占用
 总量与等待人时。前者按并发持有数计算，后者按等待人数计算。非查询时段可能
 涉及业务处理或外部调用，仍需追踪证据才能解释连接为何没有归还。
+
+### 外部调用是否占用了全部非查询时间
+
+运行 `python -m agent_lab practice pool-activity-demo`，分别画出连接持有、查询和
+两条外部调用的时间线。先遮住查询区间，再标出每段还剩哪些调用。用
+`python -m agent_lab 385` 单练，完成后运行 `python -m agent_lab practice pool-activity-overlap`。
+
+完成 384 和 385 后运行 `python -m agent_lab practice pool-activity-flow`。
+本题使用同一进程的离线时钟。多条调用同时活跃时，保留每条记录的编号，
+计算覆盖时长时只计一次。要证实请求在等待调用完成，还需要同步等待的证据。
 
 ### 用户说“只改这一次”
 

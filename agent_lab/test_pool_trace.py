@@ -1,11 +1,32 @@
 import unittest
 from unittest.mock import Mock
 
-from .pool_trace import Checkout, HolderTime, PoolIncident, PoolSlice, PoolTiming, play, read_checkout
+from .pool_trace import (ActivitySlice, Checkout, HolderTime, PoolIncident, PoolSlice,
+                         PoolTiming, play, read_checkout)
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_parallel_activity_is_counted_once(self):
+        parts = (ActivitySlice(1, 2, ()), ActivitySlice(2, 3, ("x",)), ActivitySlice(3, 4, ("x", "y")),
+                 ActivitySlice(6, 7, ("x", "y")), ActivitySlice(7, 8, ("x",)), ActivitySlice(8, 10, ()))
+        annotate = Mock(return_value=parts)
+        rank = Mock(return_value=(HolderTime("A", 9, 2, 7),))
+        policy = Policies(trace_holder_activity=annotate, rank_pool_holders=rank)
+        lines = play(policy, "pool-activity-flow")
+        self.assertIn("有 4 ms", lines[0])
+        self.assertIn("3 ms 缺少记录", lines[1])
+        trace, slices, capacity, event, calls = annotate.call_args.args
+        self.assertEqual(rank.call_args.args[0][0], trace)
+        self.assertEqual(rank.call_args.args[1:], (slices, capacity, event))
+        self.assertEqual(calls[1].span_id, calls[2].span_id)
+        self.assertNotEqual(calls[1].request_id, calls[2].request_id)
+
+    def test_unobserved_time_cannot_be_discarded(self):
+        annotate = Mock(return_value=(ActivitySlice(2, 4, ("x",)), ActivitySlice(6, 8, ("x",))))
+        with self.assertRaisesRegex(ValueError, "无记录"):
+            play(Policies(trace_holder_activity=annotate), "pool-activity-overlap")
+
     def test_holder_flow_excludes_recovery_gap(self):
         holders = (HolderTime("A", 7, 4, 3), HolderTime("C", 3, 0, 3), HolderTime("B", 4, 4, 0))
         rank = Mock(return_value=holders)

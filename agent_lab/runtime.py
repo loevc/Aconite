@@ -405,6 +405,7 @@ class Policies:
     pool_timeline: Callable | None = None
     pool_incidents: Callable | None = None
     rank_pool_holders: Callable | None = None
+    trace_holder_activity: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -53,7 +53,23 @@ class HolderTime:
     outside_query_ms: int
 
 
-CASES = {"pool-holder-demo": (), "pool-holder-gap": (384,), "pool-holder-flow": (382, 383, 384),
+@dataclass(frozen=True)
+class ExternalCall:
+    request_id: str
+    span_id: str
+    start: int
+    end: int
+
+
+@dataclass(frozen=True)
+class ActivitySlice:
+    start: int
+    end: int
+    spans: tuple[str, ...]
+
+
+CASES = {"pool-activity-demo": (), "pool-activity-overlap": (385,), "pool-activity-flow": (384, 385),
+         "pool-holder-demo": (), "pool-holder-gap": (384,), "pool-holder-flow": (382, 383, 384),
          "pool-alert-demo": (), "pool-alert-gap": (383,), "pool-alert-flow": (382, 383),
          "pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,),
          "pool-load-demo": (), "pool-load-overlap": (382,), "pool-load-flow": (381, 382)}
@@ -164,7 +180,40 @@ def holder_scene(policy, case):
             "A 和 C 各有 3 ms 的持有时间未被查询调用覆盖。仅凭这些记录不能确认泄漏。")
 
 
+def activity_scene(policy, case):
+    if case == "pool-activity-demo":
+        return ("A 在 [0, 12) 持有连接，拥堵区间为 [1, 10)，查询区间为 [4, 6)。",
+                "A 的两个外部调用分别覆盖 [2, 8) 和 [3, 7)，B 的外部调用覆盖 [0, 12)。",
+                "A 的非查询持有时间中，有多少与外部调用重叠？哪些时段仍缺少记录？")
+    if policy.trace_holder_activity is None:
+        raise ValueError("需要 LAB-385")
+    a = Checkout("A", 0, 0, 12, (QueryCall("q", 4, 6),))
+    b = Checkout("B", 1, None, 10)
+    slices = (PoolSlice(0, 1, 1, 0), PoolSlice(1, 10, 1, 1), PoolSlice(10, 12, 1, 0))
+    event = PoolIncident(1, 10, 6, 9, 1, 9)
+    calls = (ExternalCall("A", "y", 3, 7), ExternalCall("A", "x", 2, 8),
+             ExternalCall("B", "x", 0, 12))
+    holder = HolderTime("A", 9, 2, 7)
+    if case == "pool-activity-flow":
+        if policy.rank_pool_holders is None:
+            raise ValueError("需要 LAB-384")
+        ranked = policy.rank_pool_holders((a, b), slices, 1, event)
+        if ranked != (holder,):
+            raise ValueError("只有 A 在拥堵期间持有连接")
+        holder = ranked[0]
+    parts = policy.trace_holder_activity(a, slices, 1, event, calls)
+    expected = (ActivitySlice(1, 2, ()), ActivitySlice(2, 3, ("x",)), ActivitySlice(3, 4, ("x", "y")),
+                ActivitySlice(6, 7, ("x", "y")), ActivitySlice(7, 8, ("x",)), ActivitySlice(8, 10, ()))
+    if parts != expected:
+        raise ValueError("仅保留 A 的非查询时段，保留无记录区间和并行调用编号")
+    covered = sum(p.end - p.start for p in parts if p.spans)
+    return (f"A 的 {holder.outside_query_ms} ms 非查询持有时间中，有 {covered} ms 与外部调用重叠。",
+            f"其余 {holder.outside_query_ms - covered} ms 缺少记录。时间重叠不能证明调用阻塞了归还。")
+
+
 def play(policy, case):
+    if case.startswith("pool-activity-"):
+        return activity_scene(policy, case)
     if case.startswith("pool-holder-"):
         return holder_scene(policy, case)
     if case.startswith("pool-alert-"):
