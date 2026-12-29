@@ -350,6 +350,7 @@
 | 323 | [恢复后的原子结算](lab323_promote_staged.py) | 写锁内重查暂存，保证结算、凭据与清理一起提交 |
 | 324 | [首次暂存与冲突隔离](lab324_stage_reply.py) | 去重相同投递，保存矛盾证据，阻止未经复核的结算 |
 | 325 | [记录人工裁决](lab325_record_ruling.py) | 核对证据快照，区分请求重放和并发改判 |
+| 326 | [应用裁决与局部回滚](lab326_apply_ruling.py) | 结算失败时恢复冲突，保留外层事务中的其他工作 |
 
 ## 故障演练
 
@@ -1698,6 +1699,10 @@
 | trace-ruling-stale | 325 | 页面打开后证据发生变化，拒绝旧决定 |
 | trace-ruling-race | 325 | 两个线程做出相反决定，重放先提交的请求 |
 | trace-ruling-flow | 324–325 | 从矛盾投递到保存裁决，验证原证据与结算限制 |
+| trace-verdict-demo | 无 | 清除冲突后遇到结算拒绝，哪些写入应该保留？ |
+| trace-verdict-stale | 326 | 审核后证据发生变化，不再应用旧决定 |
+| trace-verdict-rollback | 326 | 结算返回 stale，恢复两份证据并提交外层记录 |
+| trace-verdict-flow | 309、313、323、325–326 | 应用第二份证据并结算，保留审核记录，拒绝重复写入 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2105,6 +2110,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 `python -m agent_lab practice trace-ruling-race` 验证不同提交顺序。实验用固定身份模拟
 已认证的审核人，SQLite 触发器禁止直接修改、删除或替换决定。记录决定后仍保留冲突，
 应用裁决并恢复结算是独立步骤。
+
+运行 `python -m agent_lab practice trace-verdict-demo`。在纸上标出外层事务开始、
+保存点、结算回调和最终提交。用 `python -m agent_lab 326` 单练，再对比
+`trace-verdict-rollback` 与 `trace-verdict-flow`。检查失败后原始证据仍在哪里，
+成功后又能从哪份记录还原审核人看到的两个结果。
 
 ### 用户说“只改这一次”
 

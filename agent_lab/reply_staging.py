@@ -203,3 +203,86 @@ def ruling_scene(policy, case):
         if stale:
             return ("证据已变化，旧页面未写入决定",)
         return (f"{winner.reviewer} 的决定已记录，重放未重复写入", "两份证据仍在，结算继续受限")
+
+
+def verdict_scene(policy, case):
+    if case == "trace-verdict-demo":
+        return ("审核人选中第二份回执 drop。执行者清除冲突、替换暂存后，结算返回 stale。",
+                "外层还要提交一条处理记录。如何让未完成的裁决不随外层事务一起提交？")
+    if policy.apply_ruling is None:
+        raise ValueError("需要 LAB-326")
+    flow = case == "trace-verdict-flow"
+    if flow and any(h is None for h in (policy.record_ruling, policy.fence_wakeup,
+                                        policy.promote_staged, policy.settle_evidence)):
+        raise ValueError("需要 LAB-309、313、323、325")
+    t = PROBE_INTENT
+    ruling = Ruling(t, 26, "pass", 27, "drop", "甲", "rival", "已复核后续采样")
+    selected = replace(PROBE_RESULT, ended=27, kind="drop")
+    original = (*astuple(t), 26, "pass")
+    chosen = (*astuple(t), 27, "drop")
+    lease = WakeLease(t, "乙", 2, 42)
+
+    def snapshot(db):
+        return ledger(db), evidence(db), wakeups(db), leases(db), tuple(db.execute("SELECT * FROM reply_rulings"))
+
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            for create in (create_intents, create_staged, create_receipts, create_conflicts,
+                           create_rulings, create_wakeups, create_leases):
+                create(db)
+            db.execute("CREATE TABLE attempts(note TEXT)")
+            db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(t))
+            db.execute("INSERT INTO wakeups VALUES ('run-7','p-1',32)")
+            db.execute("INSERT INTO wake_leases VALUES ('run-7','p-1','乙',2,42)")
+            db.execute("INSERT INTO staged_replies VALUES (?,?,?,?,?,?,?,?)", original)
+            db.execute("INSERT INTO reply_conflicts VALUES (?,?,?,?,?,?,?,?)", chosen)
+            if flow:
+                if policy.record_ruling(db, ruling) != "recorded":
+                    raise ValueError("裁决记录失败")
+            else:
+                db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", ruling.fields())
+            if case == "trace-verdict-stale":
+                db.execute("UPDATE staged_replies SET ended=25")
+            before = snapshot(db)
+
+        calls = []
+
+        def apply(db, ticket):
+            def promote(conn, current, reply):
+                if (conn is not db or current != ticket or reply != selected or calls
+                        or evidence(db) != ((chosen,), (), ()) or not db.in_transaction):
+                    raise ValueError("应在原事务中仅提交一次审核选中的证据")
+                calls.append(reply)
+                if flow:
+                    return policy.promote_staged(db, ticket, reply, policy.settle_evidence)
+                db.execute("INSERT INTO attempts VALUES ('inner')")
+                return "stale"
+
+            return policy.apply_ruling(db, ruling, promote)
+
+        if flow:
+            guarded_commit(path, policy.fence_wakeup, lease, 38, apply, "settled")
+            guarded_commit(path, policy.fence_wakeup, lease, 39, apply, "fenced")
+            with closing(sqlite3.connect(path)) as db:
+                row = (t.run_id, t.seq, t.tool, 1, 27, "ok", "drop")
+                rows = tuple(sorted((*before[0][1], row)))
+                expected = (((), rows), ((), (), (chosen,)), (), (), (ruling.fields(),))
+                if snapshot(db) != expected or calls != [selected]:
+                    raise ValueError("结算、清理或审核快照不完整")
+            return ("第二份回执已结算，重复写入被拒绝，两份原始证据仍在审核记录中",)
+
+        stale = case == "trace-verdict-stale"
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("INSERT INTO attempts VALUES ('outer')")
+            changes = db.total_changes
+            status = apply(db, t)
+            if not db.in_transaction or status != ("review" if stale else "stale"):
+                raise ValueError("核对返回状态和外层事务边界")
+            if calls != ([] if stale else [selected]) or (stale and db.total_changes != changes):
+                raise ValueError("证据变化时不得修改或提交")
+        with closing(sqlite3.connect(path)) as db:
+            if snapshot(db) != before or list(db.execute("SELECT * FROM attempts")) != [("outer",)]:
+                raise ValueError("恢复原始冲突并保留外层写入")
+        return ("证据变化，拒绝应用旧裁决" if stale else "局部回滚完成，外层记录已提交",)

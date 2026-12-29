@@ -346,6 +346,7 @@ class Policies:
     promote_staged: Callable | None = None
     stage_reply: Callable | None = None
     record_ruling: Callable | None = None
+    apply_ruling: Callable | None = None
 
 
 class SelectionStopped(Exception):

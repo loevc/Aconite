@@ -14,6 +14,43 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_verdict_stale_requires_unchanged_evidence(self):
+        def reject(db, request, promote):
+            self.assertEqual(request.first_ended, 26)
+            self.assertEqual(db.execute("SELECT ended FROM staged_replies").fetchone(), (25,))
+            return "review"
+
+        self.assertIn("证据变化", play(Policies(apply_ruling=reject), "trace-verdict-stale")[0])
+
+    def test_verdict_detects_partial_commit_and_checks_final_audit(self):
+        from dataclasses import replace
+
+        def script(db, request, promote):
+            db.execute("DELETE FROM reply_conflicts")
+            db.execute("UPDATE staged_replies SET ended=27, kind='drop'")
+            return promote(db, PROBE_INTENT, replace(PROBE_RESULT, ended=27, kind="drop"))
+
+        with self.assertRaisesRegex(ValueError, "保留外层"):
+            play(Policies(apply_ruling=script), "trace-verdict-rollback")
+
+        def record(db, request):
+            db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", request.fields())
+            return "recorded"
+
+        def fence(db, lease, now, apply):
+            return apply(db, lease.ticket) if now == 38 else "fenced"
+
+        def persist(db, ticket, reply, settle):
+            db.execute("INSERT INTO settlements VALUES ('run-7',2,'probe-log',1,27,'ok','drop')")
+            db.execute("INSERT INTO receipts SELECT * FROM staged_replies")
+            db.execute("DELETE FROM staged_replies")
+            db.execute("DELETE FROM intents")
+            return "settled"
+
+        policy = Policies(record_ruling=record, fence_wakeup=fence, promote_staged=persist,
+                          settle_evidence=Mock(), apply_ruling=script)
+        self.assertIn("重复写入被拒绝", play(policy, "trace-verdict-flow")[0])
+
     def test_ruling_race_replays_winning_request(self):
         requests = []
         workers = set()

@@ -1002,7 +1002,14 @@ CASES.update({"trace-ruling-demo": (), "trace-ruling-stale": (325,),
               "trace-ruling-race": (325,), "trace-ruling-flow": (324, 325)})
 
 
+CASES.update({"trace-verdict-demo": (), "trace-verdict-stale": (326,), "trace-verdict-rollback": (326,),
+              "trace-verdict-flow": (309, 313, 323, 325, 326)})
+
+
 def play(policy, case):
+    if case.startswith("trace-verdict-"):
+        from .reply_staging import verdict_scene
+        return verdict_scene(policy, case)
     if case.startswith("trace-ruling-"):
         from .reply_staging import ruling_scene
         return ruling_scene(policy, case)
