@@ -66,7 +66,9 @@ class ProbePlan:
     reduction: int = 0
 
 
-CASES = {"metrics-plan-demo": (), "metrics-plan-budget": (376,),
+CASES = {"metrics-refine-demo": (), "metrics-refine-conflict": (377,),
+         "metrics-refine-flow": (375, 376, 377),
+         "metrics-plan-demo": (), "metrics-plan-budget": (376,),
          "metrics-plan-flow": (375, 376),
          "metrics-missing-demo": (), "metrics-missing-edge": (375,),
          "metrics-missing-flow": (371, 375),
@@ -256,7 +258,47 @@ def probe_plan_scene(policy, case):
     return (*lines, "乙有 6 次达标，丙有 0 次。全库最多 94 次达标，停止补查。")
 
 
+def refine_scene(policy, case):
+    if case == "metrics-refine-demo":
+        return ("甲有 96 次查询，89 次不超过 100 ms，96 次不超过 500 ms。",
+                "补查得到 300 ms 以内有 95 次。如何保留原来的两个边界？",
+                "如果随后又收到 400 ms 以内只有 94 次的回执，能一起采用吗？")
+    refine = policy.refine_latency_window
+    if refine is None:
+        raise ValueError("需要 LAB-377")
+    a = ShardWindow("a/w7", 96, (LatencyBand(100_000, 89), LatencyBand(500_000, 7),
+                                   LatencyBand(None, 0)))
+    reply = ThresholdCount(a.source, 300_000, 95)
+    if case == "metrics-refine-conflict":
+        try:
+            refine(a, (reply, ThresholdCount(a.source, 400_000, 94)))
+        except ValueError:
+            return ("两份回执单独看都在旧桶允许的范围内，合在一起却违反累计计数的单调性。",)
+        raise ValueError("不能接受随阈值增大而减少的累计次数")
+    assess, plan = policy.bound_latency_target, policy.plan_latency_probes
+    if assess is None or plan is None:
+        raise ValueError("需要 LAB-375 和 376")
+    b = ShardWindow("b/w7", 4)
+    before = assess((a, b), 9500, 300_000)
+    if before != TargetBounds("unknown", 95, 89, 100, (a.source, b.source)):
+        raise ValueError("补查前应保留甲的跨界桶和乙的缺报")
+    chosen = plan((a, b), before, 300_000, {a.source: 4, b.source: 3}, 4)
+    if chosen != ProbePlan((a.source,), 4, 7):
+        raise ValueError("本轮只够查询一个分片，甲能缩小更多")
+    updated = refine(a, (reply, reply))
+    if updated != replace(a, bands=(a.bands[0], LatencyBand(300_000, 6),
+                                    LatencyBand(500_000, 1), a.bands[-1])):
+        raise ValueError("重复响应只用一次，保留 100 ms 和 500 ms 两个边界")
+    after = assess((updated, b), 9500, 300_000)
+    if after != TargetBounds("met", 95, 95, 99, (b.source,)):
+        raise ValueError("更新后仍需纳入乙的四次查询")
+    return ("甲的补查结果重复到达。全库有 95 至 99 次不超过 300 ms，P95 达标。",
+            "追问甲分片时，仍能确认 (300 ms, 500 ms] 内有 1 次查询。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-refine-"):
+        return refine_scene(policy, case)
     if case.startswith("metrics-plan-"):
         return probe_plan_scene(policy, case)
     if case.startswith("metrics-missing-"):

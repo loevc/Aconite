@@ -1,11 +1,43 @@
 import unittest
 from unittest.mock import Mock
 
-from .latency_metrics import LatencyBand, PercentileRange, ProbePlan, TargetBounds, play, read_latency
+from .latency_metrics import (LatencyBand, PercentileRange, ProbePlan, ShardWindow,
+                              TargetBounds, play, read_latency)
 from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_refinement_checks_replies_against_each_other(self):
+        refine = Mock(side_effect=ValueError("冲突"))
+        policy = Policies(refine_latency_window=refine)
+        self.assertIn("单调性", play(policy, "metrics-refine-conflict")[0])
+        window, replies = refine.call_args.args
+        self.assertEqual([r.limit_us for r in replies], [300_000, 400_000])
+        self.assertEqual([r.count for r in replies], [95, 94])
+        self.assertTrue(all(window.bands[0].count <= r.count <= window.total for r in replies))
+        refine.side_effect = None
+        with self.assertRaisesRegex(ValueError, "减少"):
+            play(policy, "metrics-refine-conflict")
+
+    def test_refinement_feeds_new_bands_back_to_assessment(self):
+        before = TargetBounds("unknown", 95, 89, 100, ("a/w7", "b/w7"))
+        after = TargetBounds("met", 95, 95, 99, ("b/w7",))
+        assess = Mock(side_effect=[before, after])
+        plan = Mock(return_value=ProbePlan(("a/w7",), 4, 7))
+        updated = ShardWindow("a/w7", 96, (LatencyBand(100_000, 89), LatencyBand(300_000, 6),
+                                           LatencyBand(500_000, 1), LatencyBand(None, 0)))
+        refine = Mock(return_value=updated)
+        policy = Policies(bound_latency_target=assess, plan_latency_probes=plan,
+                          refine_latency_window=refine)
+        self.assertIn("95 至 99", play(policy, "metrics-refine-flow")[0])
+        original, replies = refine.call_args.args
+        self.assertEqual(replies[0], replies[1])
+        self.assertEqual(replies[0].source, original.source)
+        first, second = assess.call_args_list
+        self.assertEqual(plan.call_args.args[:2], (first.args[0], before))
+        self.assertEqual(first.args[0][0], original)
+        self.assertEqual(second.args[0], (updated, first.args[0][1]))
+
     def test_probe_plan_rechecks_after_both_replies(self):
         before = TargetBounds("unknown", 95, 79, 100, ("a", "b", "c"))
         after = TargetBounds("breach", 95, 85, 94, ("a",))
