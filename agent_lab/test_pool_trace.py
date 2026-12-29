@@ -2,11 +2,30 @@ import unittest
 from unittest.mock import Mock
 
 from .pool_trace import (ActivitySlice, Checkout, HolderTime, PoolIncident, PoolSlice,
-                         PoolTiming, WaitEvidence, play, read_checkout)
+                         PoolTiming, WaitCoverage, WaitEvidence, play, read_checkout)
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_partial_wait_reports_keep_the_same_denominator(self):
+        assess = Mock(side_effect=[WaitCoverage("unknown", 10, 4, 8, ("B",)),
+                                   WaitCoverage("met", 10, 5, 5)])
+        verify = Mock(return_value=WaitEvidence(1, 1, 2, 0))
+        policy = Policies(bound_wait_coverage=assess, verify_holder_waits=verify)
+        self.assertIn("5/10", play(policy, "pool-coverage-flow")[-1])
+        before, after = assess.call_args_list
+        self.assertEqual(before.args[0], after.args[0])
+        self.assertEqual(sum(row.outside_query_ms for row in before.args[0]), 10)
+        self.assertEqual(before.args[1][0], before.args[1][1])
+        self.assertEqual(after.args[1], (*before.args[1], ("B", verify.return_value)))
+        self.assertEqual(verify.call_args.args[0], "B")
+        self.assertEqual(after.args[2], 5000)
+
+    def test_observed_subset_cannot_stand_for_the_whole_pool(self):
+        assess = Mock(return_value=WaitCoverage("met", 6, 4, 4))
+        with self.assertRaisesRegex(ValueError, "分母"):
+            play(Policies(bound_wait_coverage=assess), "pool-coverage-partial")
+
     def test_wait_flow_uses_activity_and_scopes_waits(self):
         parts = (ActivitySlice(0, 1, ()), ActivitySlice(1, 3, ("x",)), ActivitySlice(3, 6, ("x", "y")),
                  ActivitySlice(6, 8, ("x",)), ActivitySlice(8, 10, ()))

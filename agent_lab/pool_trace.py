@@ -84,7 +84,17 @@ class WaitEvidence:
     conflict_ms: int
 
 
-CASES = {"pool-wait-demo": (), "pool-wait-conflict": (386,), "pool-wait-flow": (385, 386),
+@dataclass(frozen=True)
+class WaitCoverage:
+    verdict: str
+    total_ms: int
+    minimum_ms: int
+    maximum_ms: int
+    missing: tuple[str, ...] = ()
+
+
+CASES = {"pool-coverage-demo": (), "pool-coverage-partial": (387,), "pool-coverage-flow": (386, 387),
+         "pool-wait-demo": (), "pool-wait-conflict": (386,), "pool-wait-flow": (385, 386),
          "pool-activity-demo": (), "pool-activity-overlap": (385,), "pool-activity-flow": (384, 385),
          "pool-holder-demo": (), "pool-holder-gap": (384,), "pool-holder-flow": (382, 383, 384),
          "pool-alert-demo": (), "pool-alert-gap": (383,), "pool-alert-flow": (382, 383),
@@ -261,7 +271,35 @@ def wait_scene(policy, case):
     return (*lines, "新增等待记录后，[4, 5) 的 1 ms 存在冲突，单独列出核对。")
 
 
+def coverage_scene(policy, case):
+    if case == "pool-coverage-demo":
+        return ("拥堵期间 A、B 分别有 6、4 ms 非查询持有时间。只核对了 A，确认其中 4 ms 在同步等待。",
+                "模型按 4/6 宣称全池至少一半有等待证据。若 B 的记录尚未返回，能支持这一结论吗？")
+    assess = policy.bound_wait_coverage
+    if assess is None:
+        raise ValueError("需要 LAB-387")
+    holders = (HolderTime("A", 8, 2, 6), HolderTime("B", 8, 4, 4))
+    a = WaitEvidence(4, 2, 0, 0)
+    first = (("A", a), ("A", a))
+    if assess(holders, first, 5000) != WaitCoverage("unknown", 10, 4, 8, ("B",)):
+        raise ValueError("重复回执不能增加覆盖量，缺报请求仍在分母中")
+    lines = ("全池非查询持有时间为 10 连接·毫秒，最终可确认 4 至 8，暂无法判断是否达到一半。",)
+    if case == "pool-coverage-partial":
+        return lines
+    if policy.verify_holder_waits is None:
+        raise ValueError("需要 LAB-386")
+    parts = (ActivitySlice(0, 2, ("x",)), ActivitySlice(2, 4, ()))
+    b = policy.verify_holder_waits("B", parts, (SyncWait("B", "x", 0, 1),))
+    if b != WaitEvidence(1, 1, 2, 0):
+        raise ValueError("B 只有 1 ms 获得同步等待证据")
+    if assess(holders, (*first, ("B", b)), 5000) != WaitCoverage("met", 10, 5, 5):
+        raise ValueError("恰好一半也达到目标")
+    return (*lines, "B 的记录返回后可确认 5/10，达到一半。仍不能断言外部调用是拥堵的根因。")
+
+
 def play(policy, case):
+    if case.startswith("pool-coverage-"):
+        return coverage_scene(policy, case)
     if case.startswith("pool-wait-"):
         return wait_scene(policy, case)
     if case.startswith("pool-activity-"):

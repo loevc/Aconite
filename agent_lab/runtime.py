@@ -407,6 +407,7 @@ class Policies:
     rank_pool_holders: Callable | None = None
     trace_holder_activity: Callable | None = None
     verify_holder_waits: Callable | None = None
+    bound_wait_coverage: Callable | None = None
 
 
 class SelectionStopped(Exception):

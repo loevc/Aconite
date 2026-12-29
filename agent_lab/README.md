@@ -411,6 +411,7 @@
 | 384 | [拥堵期间的连接持有者](lab384_rank_pool_holders.py) | 核对持有和查询区间，决定优先排查哪些请求 |
 | 385 | [非查询时段的外部调用](lab385_trace_holder_activity.py) | 隔离不同请求的追踪记录，避免并行调用重复计时 |
 | 386 | [同步等待证据](lab386_verify_holder_waits.py) | 对照外部调用与线程等待记录，区分可确认、仅重叠、空白与冲突 |
+| 387 | [全池等待证据覆盖率](lab387_bound_wait_coverage.py) | 处理重复与缺失回执，判断全池覆盖率能否达到目标 |
 
 ## 故障演练
 
@@ -1994,6 +1995,9 @@
 | pool-wait-demo | 无 | 判断外部调用活跃时持有线程是否在等待 |
 | pool-wait-conflict | 386 | 核对同一时段出现两个等待目标的情况 |
 | pool-wait-flow | 385、386 | 从外部调用时间片核对同步等待证据 |
+| pool-coverage-demo | 无 | 检查模型是否把已追踪请求当成了全池 |
+| pool-coverage-partial | 387 | 回执重复且另一请求缺报时保留上下界 |
+| pool-coverage-flow | 386、387 | 用新返回的等待记录核对恰好达到一半的情形 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2896,6 +2900,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 385 和 386 后运行 `python -m agent_lab practice pool-wait-flow`。
 样本假设一条线程同一时刻只同步等待一个目标。将四类时长相加，与上一题
 非查询时间片的总长度比较。缺少等待记录时，仍不能断定线程一定在做其他工作。
+
+### 已追踪请求的等待比例能代表全池吗
+
+运行 `python -m agent_lab practice pool-coverage-demo`，分别假设 B 的非查询时段
+全部有同步等待证据、全部没有证据。比较两种情况下的分子和分母，再用
+`python -m agent_lab 387` 单练。
+
+完成 386、387 后运行 `python -m agent_lab practice pool-coverage-flow`。
+这里固定已返回的分类，只考虑缺失回执带来的变化。比例按连接占用时长计算，
+两条连接同时被持有一毫秒会贡献两连接·毫秒。
 
 ### 用户说“只改这一次”
 
