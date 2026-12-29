@@ -404,6 +404,7 @@ class Policies:
     measure_checkout: Callable | None = None
     pool_timeline: Callable | None = None
     pool_incidents: Callable | None = None
+    rank_pool_holders: Callable | None = None
 
 
 class SelectionStopped(Exception):

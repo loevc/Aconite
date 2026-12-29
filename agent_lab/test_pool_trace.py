@@ -1,11 +1,33 @@
 import unittest
 from unittest.mock import Mock
 
-from .pool_trace import Checkout, PoolIncident, PoolSlice, PoolTiming, play, read_checkout
+from .pool_trace import Checkout, HolderTime, PoolIncident, PoolSlice, PoolTiming, play, read_checkout
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_holder_flow_excludes_recovery_gap(self):
+        holders = (HolderTime("A", 7, 4, 3), HolderTime("C", 3, 0, 3), HolderTime("B", 4, 4, 0))
+        rank = Mock(return_value=holders)
+        policy = Policies(rank_pool_holders=rank)
+        lines = play(policy, "pool-holder-gap")
+        rows, slices, capacity, event = rank.call_args.args
+        self.assertEqual(rows[1], rows[-1])
+        self.assertEqual(rows[1].calls[0], rows[1].calls[1])
+        self.assertEqual(rows[1].calls[0].call_id, rows[2].calls[0].call_id)
+        self.assertEqual(sum(h.held_ms for h in holders), capacity * event.busy_ms)
+        self.assertIn("14 连接", lines[0])
+        policy.pool_timeline = Mock(return_value=slices)
+        policy.pool_incidents = Mock(return_value=(event,))
+        self.assertEqual(play(policy, "pool-holder-flow"), lines)
+        policy.pool_timeline.assert_called_once_with(rows, 2, 0, 12)
+        policy.pool_incidents.assert_called_once_with(slices, 2, 5, 1)
+
+    def test_holder_ranking_rejects_counting_the_whole_event(self):
+        policy = Policies(rank_pool_holders=Mock(return_value=(HolderTime("A", 8, 5, 3),)))
+        with self.assertRaisesRegex(ValueError, "宽限间隔"):
+            play(policy, "pool-holder-gap")
+
     def test_alert_reuses_timeline_for_grace_comparison(self):
         slices = (PoolSlice(0, 1, 1, 0), PoolSlice(1, 4, 1, 1), PoolSlice(4, 5, 1, 0),
                   PoolSlice(5, 6, 1, 1), PoolSlice(6, 8, 1, 2), PoolSlice(8, 9, 1, 1),

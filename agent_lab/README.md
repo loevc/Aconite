@@ -408,6 +408,7 @@
 | 381 | [连接池等待与持有](lab381_measure_checkout.py) | 核对调用时间线，避免把排队和持有时间全部归因于 SQL |
 | 382 | [整池并发时间线](lab382_pool_timeline.py) | 用分段计数区分满池拥堵和未满池等待 |
 | 383 | [连接池拥堵告警](lab383_pool_incidents.py) | 按累计拥堵时长告警，保留等待峰值和累计人时 |
+| 384 | [拥堵期间的连接持有者](lab384_rank_pool_holders.py) | 核对持有和查询区间，决定优先排查哪些请求 |
 
 ## 故障演练
 
@@ -1982,6 +1983,9 @@
 | pool-alert-demo | 无 | 预测短暂恢复后再次排队的触发时刻 |
 | pool-alert-gap | 383 | 在同一时间线上比较两种宽限值 |
 | pool-alert-flow | 382、383 | 从原始申请记录重建时间线并生成拥堵事件 |
+| pool-holder-demo | 无 | 画出拥堵时段内的连接交接与查询区间 |
+| pool-holder-gap | 384 | 排除恢复间隔和重复上报，比较非查询持有时长 |
+| pool-holder-flow | 382、383、384 | 从原始记录重建告警并排列持有者 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2854,6 +2858,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 
 完成 382 和 383 后运行 `python -m agent_lab practice pool-alert-flow`。
 演练只回放已结束的观察窗口，触发时刻按窗口内证据推算，不发送真实告警。
+
+### 告警后先排查哪个请求
+
+运行 `python -m agent_lab practice pool-holder-demo`，给每个请求画一条持有时间线，
+再标出查询调用。把告警中的恢复间隔划掉，观察横跨间隔的查询还剩多长时间。
+用 `python -m agent_lab 384` 单练，再运行 `python -m agent_lab practice pool-holder-gap`。
+
+完成 382–384 后运行 `python -m agent_lab practice pool-holder-flow`。比较连接占用
+总量与等待人时。前者按并发持有数计算，后者按等待人数计算。非查询时段可能
+涉及业务处理或外部调用，仍需追踪证据才能解释连接为何没有归还。
 
 ### 用户说“只改这一次”
 

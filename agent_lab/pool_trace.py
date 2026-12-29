@@ -45,7 +45,16 @@ class PoolIncident:
     waiter_ms: int
 
 
-CASES = {"pool-alert-demo": (), "pool-alert-gap": (383,), "pool-alert-flow": (382, 383),
+@dataclass(frozen=True)
+class HolderTime:
+    request_id: str
+    held_ms: int
+    query_ms: int
+    outside_query_ms: int
+
+
+CASES = {"pool-holder-demo": (), "pool-holder-gap": (384,), "pool-holder-flow": (382, 383, 384),
+         "pool-alert-demo": (), "pool-alert-gap": (383,), "pool-alert-flow": (382, 383),
          "pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,),
          "pool-load-demo": (), "pool-load-overlap": (382,), "pool-load-flow": (381, 382)}
 
@@ -120,7 +129,44 @@ def alert_scene(policy, case):
             f"等待峰值 {alert.peak_waiting} 人，拥堵期间累计等待 {alert.waiter_ms} 人·毫秒。")
 
 
+def holder_scene(policy, case):
+    if case == "pool-holder-demo":
+        return ("容量 2，实际拥堵为 [1, 4) 和 [5, 9) ms，合并为一条告警。",
+                "A 全程持有，查询 [2, 7)。B 持有到第 6 ms，全程查询。C 接替 B 后没有查询。",
+                "哪些请求在拥堵期间持有连接却未调用查询？第 4 至 5 ms 算不算？")
+    if policy.rank_pool_holders is None:
+        raise ValueError("需要 LAB-384")
+    q = QueryCall("q", 2, 7)
+    a = Checkout("A", 0, 0, 12, (q, q))
+    b = Checkout("B", 0, 0, 6, (QueryCall("q", 0, 6),))
+    c = Checkout("C", 6, 6, 12)
+    rows = (c, a, b, Checkout("D", 1, None, 4), Checkout("E", 5, None, 9),
+            Checkout("F", 6, None, 8), a)
+    slices = (PoolSlice(0, 1, 2, 0), PoolSlice(1, 4, 2, 1), PoolSlice(4, 5, 2, 0),
+              PoolSlice(5, 6, 2, 1), PoolSlice(6, 8, 2, 2), PoolSlice(8, 9, 2, 1),
+              PoolSlice(9, 12, 2, 0))
+    event = PoolIncident(1, 9, 7, 7, 2, 9)
+    if case == "pool-holder-flow":
+        if policy.pool_timeline is None or policy.pool_incidents is None:
+            raise ValueError("需要 LAB-382 和 383")
+        actual = policy.pool_timeline(rows, 2, 0, 12)
+        if actual != slices:
+            raise ValueError("B 和 C 同时交接，持有数应保持为 2")
+        events = policy.pool_incidents(actual, 2, 5, 1)
+        if events != (event,):
+            raise ValueError("告警跨度为 8 ms，实际拥堵为 7 ms")
+        slices, event = actual, events[0]
+    holders = policy.rank_pool_holders(rows, slices, 2, event)
+    if holders != (HolderTime("A", 7, 4, 3), HolderTime("C", 3, 0, 3), HolderTime("B", 4, 4, 0)):
+        raise ValueError("检查宽限间隔和请求内去重，非查询时间相同时优先列出持有更久的请求")
+    total = sum(h.held_ms for h in holders)
+    return (f"实际拥堵 {event.busy_ms} ms，两条连接合计占用 {total} 连接·毫秒。",
+            "A 和 C 各有 3 ms 的持有时间未被查询调用覆盖。仅凭这些记录不能确认泄漏。")
+
+
 def play(policy, case):
+    if case.startswith("pool-holder-"):
+        return holder_scene(policy, case)
     if case.startswith("pool-alert-"):
         return alert_scene(policy, case)
     if case.startswith("pool-load-"):
