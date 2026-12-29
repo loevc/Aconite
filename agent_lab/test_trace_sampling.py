@@ -7,6 +7,26 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_repair_rechecks_live_set_after_whole_path(self):
+        repair = Mock(side_effect=[None, ("a", "busy", "b")])
+        verify = Mock(return_value=True)
+        policy = Policies(repair_witness_path=repair, verify_witness_certificate=verify)
+        self.assertIn("恢复三份", play(policy, "sampling-repair-flow")[0])
+        first, second = repair.call_args_list
+        self.assertEqual(first.args[0] + ("b",), second.args[0])
+        live, domains, restored, cover = verify.call_args.args
+        self.assertEqual((live, domains), second.args[:2])
+        self.assertIn("old", domains)
+        self.assertNotIn("old", live)
+        self.assertEqual(restored, ("a", "b", "keep"))
+        self.assertEqual(len(cover), 3)
+
+    def test_repair_rejects_revoked_shortcut(self):
+        self.assertIn("撤销", play(Policies(), "sampling-repair-demo")[0])
+        policy = Policies(repair_witness_path=Mock(return_value=("old",)))
+        with self.assertRaisesRegex(ValueError, "撤销"):
+            play(policy, "sampling-repair-chain")
+
     def test_proof_checks_unselected_replica(self):
         self.assertIn("第三条", play(Policies(), "sampling-proof-demo")[1])
         verify = Mock(side_effect=[False, True])

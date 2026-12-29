@@ -41,7 +41,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-domain-demo": (), "sampling-domain-rematch": (415,),
          "sampling-domain-flow": (414, 415),
          "sampling-proof-demo": (), "sampling-proof-gap": (416,),
-         "sampling-proof-flow": (415, 416)}
+         "sampling-proof-flow": (415, 416),
+         "sampling-repair-demo": (), "sampling-repair-chain": (417,),
+         "sampling-repair-flow": (416, 417)}
 
 
 def order_samples():
@@ -345,7 +347,36 @@ def proof_scene(policy, case):
             "两条引用可行，三条无法同时独立。")
 
 
+def repair_scene(policy, case):
+    if case == "sampling-repair-demo":
+        return ("引用 east-X 已撤销，仍引用 west-Y 和 north-Z。可替补的只有 east-Y 和 west-X。",
+                "没有可直接加入的副本。怎样重新安排引用，恢复三份独立证据？")
+    repair = policy.repair_witness_path
+    if repair is None:
+        raise ValueError("需要 LAB-417")
+    domains = {"old": ("east", "X"), "keep": ("north", "Z"), "busy": ("west", "Y"),
+               "a": ("east", "Y"), "b": ("west", "X")}
+    live = ("keep", "busy", "a", "b")
+    chosen = ("keep", "busy")
+    if repair(live[:-1], domains, chosen) is not None:
+        raise ValueError("尚缺 west-X，登记表中的 old 已经撤销")
+    path = repair(live, domains, chosen)
+    if path != ("a", "busy", "b"):
+        raise ValueError("从空闲区域出发，交替使用替补和当前引用")
+    if case == "sampling-repair-flow":
+        verify = policy.verify_witness_certificate
+        if verify is None:
+            raise ValueError("需要 LAB-416")
+        restored = tuple(sorted(set(chosen).symmetric_difference(path)))
+        cover = tuple(("region", region) for region in ("east", "west", "north"))
+        if verify(live, domains, restored, cover) is not True:
+            raise ValueError("复核替换后的独立引用和区域覆盖")
+    return ("保留 north-Z，将 west-Y 替换为 east-Y 和 west-X。恢复三份独立证据。",)
+
+
 def play(policy, case):
+    if case.startswith("sampling-repair-"):
+        return repair_scene(policy, case)
     if case.startswith("sampling-proof-"):
         return proof_scene(policy, case)
     if case.startswith("sampling-domain-"):

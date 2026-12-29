@@ -441,6 +441,7 @@
 | 414 | [核验整份采样快照](lab414_witness_sampling_snapshot.py) | 跨实例核对同版本的共同支持者 |
 | 415 | [核对副本的共同依赖](lab415_independent_witness_count.py) | 计算区域和采集器均不重复的最大引用数 |
 | 416 | [核验最大独立引用数的证明](lab416_verify_witness_certificate.py) | 验证可行引用与覆盖全部候选的上界 |
+| 417 | [撤销后的引用修复](lab417_repair_witness_path.py) | 寻找最短替换路径，保留尽可能多的现有引用 |
 
 ## 故障演练
 
@@ -2105,6 +2106,9 @@
 | sampling-proof-demo | 无 | 两条引用可行，第三条为什么不可行 |
 | sampling-proof-gap | 416 | 排查只覆盖已选引用的错误证明 |
 | sampling-proof-flow | 415、416 | 对照最大匹配结果与独立验证的证明 |
+| sampling-repair-demo | 无 | 没有直接替补时能否恢复引用数量 |
+| sampling-repair-chain | 417 | 比较补到新证据前后的可行路径 |
+| sampling-repair-flow | 416、417 | 整体应用替换路径后重新核验证明 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3166,6 +3170,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-proof-gap`。若已完成 415，再运行
 `python -m agent_lab practice sampling-proof-flow`。试着向值班同事分别说明
 为什么能选出这么多条引用，以及为什么无法再多选一条。
+
+运行 `python -m agent_lab practice sampling-repair-demo`，先划掉已撤销的边，
+标出现有引用占用的区域和采集器。补完后运行 `python -m agent_lab 417` 和
+`python -m agent_lab practice sampling-repair-chain`。完成 416 后再用
+`python -m agent_lab practice sampling-repair-flow` 核验修复后的整组引用。
+注意登记表仍保留历史条目，只有当前有效的副本才能参与替换。
 
 ### 用户说“只改这一次”
 
