@@ -424,6 +424,7 @@ class Policies:
     apply_probe_receipts: Callable | None = None
     audit_refinement: Callable | None = None
     compile_joint_claim: Callable | None = None
+    gate_release: Callable | None = None
 
 
 class SelectionStopped(Exception):

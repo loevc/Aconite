@@ -428,6 +428,7 @@
 | 401 | [过滤过期探测回执](lab401_apply_probe_receipts.py) | 按版本和名称关联回执并收窄偏移范围 |
 | 402 | [审查探测后的结论变化](lab402_audit_refinement.py) | 检查范围收窄是否违反极值与判定的单调性 |
 | 403 | [编译可追溯的覆盖结论](lab403_compile_joint_claim.py) | 拒绝因果推断及缺失、重复或多余引用 |
+| 404 | [联合诊断发布前复核](lab404_gate_release.py) | 按权限、快照版本和证据审核结果决定是否放行 |
 
 ## 故障演练
 
@@ -2050,8 +2051,12 @@
 | joint-probe-receipts | 401 | 按版本和名称关联回执并收窄偏移范围 |
 | joint-refinement-demo | 无 | 收窄偏移后，最短重叠增加但见证偏移变小，合理吗？ |
 | joint-refinement | 402 | 检查范围收窄是否违反极值与判定的单调性 |
-| joint-joint-claim-demo | 无 | 探测后覆盖达标，哪些证据必须跟随结论？ |
-| joint-joint-claim | 403 | 拒绝因果推断及缺失、重复或多余引用 |
+| joint-claim-demo | 无 | 探测后覆盖达标，哪些证据必须跟随结论？ |
+| joint-claim | 403 | 拒绝因果推断及缺失、重复或多余引用 |
+| joint-release-demo | 无 | 工单已更新且数据库引用权限撤销，应优先处理什么？ |
+| joint-release | 404 | 按权限、快照版本和证据审核结果决定是否放行 |
+| joint-review-demo | 无 | 预览订单查询联合诊断工单 |
+| joint-review-flow | 394–404 | 按同一工单回放探测、证据复核和发布决策 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3024,6 +3029,19 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 补完 393 后运行 `python -m agent_lab 393` 和 `python -m agent_lab practice joint-shift-edge`。
 再用 `python -m agent_lab practice joint-shift-flow` 串联 392，检查返回的证据编号
 能否定位原始调用。复盘时分别考虑时钟漂移和调用关联错误。
+
+### LAB-394 至 LAB-404 联合验收
+
+运行 `python -m agent_lab practice joint-review-demo` 预览工单。每题的演示命令见
+[学习导航](GUIDE.md)。可以直接选题，单练会提供所需的上游输入。
+
+1. 394–397 先画出偏移集合，再叠加连接池拥堵时段。注意整数闭区间和时间半开区间的区别。
+2. 398–401 判断 75% 覆盖要求是否成立。若答案随偏移变化，先核对反例，再花预算探测一次。
+3. 402–404 复算、审核引用并决定是否放行。把版本变化与权限撤销分开分析。
+
+用 `python -m agent_lab progress joint-review-flow` 找到未完成的题。
+全部补完后运行 `python -m agent_lab practice joint-review-flow`。同一份工单会经过
+三种模拟发布条件。复盘时解释为什么证据足以证明覆盖比例，却不足以证明故障原因。
 
 ### 用户说“只改这一次”
 

@@ -50,14 +50,21 @@ STEPS = (
          "收窄偏移后，最短重叠增加但见证偏移变小，合理吗？",
          ((2, 2, 4, -2), (3, -3, 4, -2), "mixed", "always"),
          "ok"),
-    Step(403, "joint-joint-claim", "compile_joint_claim",
+    Step(403, "joint-claim", "compile_joint_claim",
          "探测后覆盖达标，哪些证据必须跟随结论？",
          ("always", ("pool", "db", "mid", "q1", "q2"),
           ("meets", ("q1", "q2", "db", "pool", "mid"))),
          ("meets", ("db", "mid", "pool", "q1", "q2"))),
+    Step(404, "joint-release", "gate_release",
+         "工单已更新且数据库引用权限撤销，应优先处理什么？",
+         (7, 8, "ok", ("meets", ("db", "mid", "pool", "q1", "q2")),
+          frozenset(("pool", "mid", "q1", "q2"))),
+         "deny"),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})
+CASES["joint-review-demo"] = ()
+CASES["joint-review-flow"] = tuple(step.number for step in STEPS)
 
 
 def evaluate(policy, step, inputs):
@@ -70,7 +77,45 @@ def evaluate(policy, step, inputs):
     return result
 
 
+def review(policy):
+    """回放固定工单。每一步都检查上游结果，再交给下一步。"""
+    candidates, intersect, congestion, bounds, classify, contrast, choose, apply, audit, compile_claim, gate = STEPS
+    first = evaluate(policy, candidates, candidates.inputs)
+    domain = evaluate(policy, intersect, (first, intersect.inputs[1]))
+    busy = evaluate(policy, congestion, congestion.inputs)
+    query = bounds.inputs[2]
+    duration, bp = query[1] - query[0], classify.inputs[2]
+    before = evaluate(policy, bounds, (domain, busy, query))
+    old = evaluate(policy, classify, (before, duration, bp))
+    samples = ((before[1], before[0]), (before[3], before[2]))
+    evaluate(policy, contrast, (domain, busy, query, bp, samples))
+    probe = evaluate(policy, choose, (domain, *choose.inputs[1:]))
+    revision, receipts = apply.inputs[2:]
+    narrowed = evaluate(policy, apply, (domain, probe, revision, receipts))
+    after = policy.bound_congestion(narrowed, busy, query)
+    if after != audit.inputs[1]:
+        raise ValueError("LAB-397 请用探测后的偏移重新计算")
+    new = policy.classify_coverage(after, duration, bp)
+    if new != audit.inputs[3]:
+        raise ValueError("LAB-398 请检查恰好达到阈值的情况")
+    checked = evaluate(policy, audit, (before, after, old, new))
+    claim = evaluate(policy, compile_claim, (new, *compile_claim.inputs[1:]))
+    visible = frozenset(compile_claim.inputs[1])
+    for current, expected in ((revision, "release"), (revision + 1, "refresh")):
+        if policy.gate_release is None or policy.gate_release(revision, current, checked, claim, visible) != expected:
+            raise ValueError("LAB-404 请区分当前快照和过期快照")
+    evaluate(policy, gate, (revision, revision + 1, checked, claim, visible - {"db"}))
+    return (f"探测前 {old}，探测后 {new}。重叠 {after[0]} 至 {after[2]} ms，不能推断因果。",
+            "模拟三种发布条件：原快照可放行，版本变化须重算，权限撤销则拒绝。未发送报告。")
+
+
 def play(policy, case):
+    if case == "joint-review-demo":
+        return ("订单查询执行 4 ms，目标是至少 3 ms 落在连接池拥堵期。",
+                "两个时钟间有五个可行偏移，只能再做一次只读探测。",
+                "即使证据达标，工单更新或权限撤销时还可以发布吗？")
+    if case == "joint-review-flow":
+        return review(policy)
     step = next(s for s in STEPS if s.scene == case.removesuffix("-demo"))
     if case.endswith("-demo"):
         return (step.question, f"输入 {step.inputs!r}")
