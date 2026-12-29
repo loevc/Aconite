@@ -7,6 +7,23 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_impact_single_needs_no_estimator(self):
+        self.assertIn("投递", play(Policies(), "sampling-impact-demo")[0])
+        impact = Mock(return_value=("f1", Fraction(1), Fraction(4, 5)))
+        lines = play(Policies(most_influential_call=impact), "sampling-impact-single")
+        self.assertIn("4/5", lines[0])
+
+    def test_impact_flow_excludes_every_copy_and_checks_both_estimates(self):
+        rows = order_samples()
+        impact = Mock(return_value=("f1", Fraction(1), Fraction(4, 5)))
+        estimate = Mock(side_effect=[Fraction(1, 5), Fraction(1), Fraction(1, 5), Fraction(0)])
+        policy = Policies(most_influential_call=impact, estimate_slow_share=estimate)
+        self.assertIn("保留原始证据", play(policy, "sampling-impact-flow")[-1])
+        impact.assert_called_once_with((*rows, rows[-1]))
+        self.assertEqual([c.args[0] for c in estimate.call_args_list], [(*rows, rows[-1]), rows[:2]])
+        with self.assertRaisesRegex(ValueError, "复算"):
+            play(policy, "sampling-impact-flow")
+
     def test_demo_without_student_policy(self):
         self.assertIn("1/8", play(Policies(), "sampling-demo")[0])
         with self.assertRaisesRegex(ValueError, "LAB-405"):

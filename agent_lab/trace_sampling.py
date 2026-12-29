@@ -11,7 +11,9 @@ class SampledCall:
     inclusion: Fraction
 
 
-CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)}
+CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,),
+         "sampling-impact-demo": (), "sampling-impact-single": (406,),
+         "sampling-impact-flow": (405, 406)}
 
 
 def order_samples():
@@ -20,7 +22,33 @@ def order_samples():
             SampledCall("f1", False, Fraction(1, 8)))
 
 
+def impact_scene(policy, case):
+    if case == "sampling-impact-demo":
+        return ("两个慢请求 s1、s2 各权重 1，普通请求 f1 权重 8，f1 又投递了一次。",
+                "如果一条独立轨迹失效，移除哪个编号会让加权慢请求占比变化最大？")
+    if policy.most_influential_call is None:
+        raise ValueError("需要 LAB-406")
+    rows = order_samples()
+    replay = (*rows, rows[-1])
+    result = policy.most_influential_call(replay)
+    if result != ("f1", Fraction(1), Fraction(4, 5)):
+        raise ValueError("请按独立请求移除全部副本，再比较占比的绝对变化")
+    key, revised, change = result
+    if case == "sampling-impact-flow":
+        estimate = policy.estimate_slow_share
+        if estimate is None:
+            raise ValueError("需要 LAB-405")
+        original = estimate(replay)
+        remaining = estimate(tuple(row for row in replay if row.trace_id != key))
+        if original != Fraction(1, 5) or remaining != revised:
+            raise ValueError("LAB-405 复算与敏感性分析不一致")
+    return (f"假设移除 {key}，估计从 1/5 变为 {revised}，绝对变化为 {change}。",
+            "结果对单条轨迹敏感。先核验采样记录，保留原始证据。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-impact-"):
+        return impact_scene(policy, case)
     rows = order_samples()
     if case == "sampling-demo":
         return ("订单服务保留全部慢请求，每个普通请求以 1/8 的概率入样。",

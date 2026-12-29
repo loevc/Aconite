@@ -430,6 +430,7 @@
 | 403 | [编译可追溯的覆盖结论](lab403_compile_joint_claim.py) | 拒绝因果推断及缺失、重复或多余引用 |
 | 404 | [联合诊断发布前复核](lab404_gate_release.py) | 按权限、快照版本和证据审核结果决定是否放行 |
 | 405 | [校正慢请求采样偏差](lab405_estimate_slow_share.py) | 逆概率加权与重复投递 |
+| 406 | [识别影响最大的轨迹](lab406_most_influential_call.py) | 逐个移除独立请求，比较加权占比的变化 |
 
 ## 故障演练
 
@@ -2061,6 +2062,9 @@
 | sampling-demo | 无 | 讨论优先保留慢请求带来的偏差 |
 | sampling-tail | 405 | 比较样本占比和加权估计 |
 | sampling-replay | 405 | 验证重复投递不改变估计 |
+| sampling-impact-demo | 无 | 预测缺失一条轨迹会怎样影响估计 |
+| sampling-impact-single | 406 | 同一请求的副本需要一起移除 |
+| sampling-impact-flow | 405、406 | 复算移除前后的占比，交叉检查敏感性分析 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3055,6 +3059,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 再对比 `python -m agent_lab practice sampling-tail` 和
 `python -m agent_lab practice sampling-replay`。两次收到的消息条数不同，
 独立请求相同。即便校正了采样偏差，小样本仍会带来不确定性。
+
+运行 `python -m agent_lab practice sampling-impact-demo`，先预测哪条轨迹失效
+会让结论变化最大。补完后运行 `python -m agent_lab 406`，再用
+`python -m agent_lab practice sampling-impact-single` 检查重复投递。
+完成 405 后可运行 `python -m agent_lab practice sampling-impact-flow` 复算。
+这里仅在内存中模拟缺失，影响大的记录值得核验，不能据此剔除。
 
 ### 用户说“只改这一次”
 

@@ -426,6 +426,7 @@ class Policies:
     compile_joint_claim: Callable | None = None
     gate_release: Callable | None = None
     estimate_slow_share: Callable | None = None
+    most_influential_call: Callable | None = None
 
 
 class SelectionStopped(Exception):
