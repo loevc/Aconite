@@ -1,11 +1,33 @@
 import unittest
 from unittest.mock import Mock
 
-from .pool_trace import Checkout, PoolTiming, play, read_checkout
+from .pool_trace import Checkout, PoolSlice, PoolTiming, play, read_checkout
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_waiting_area_and_congestion_are_distinct(self):
+        slices = (PoolSlice(0, 4, 2, 0), PoolSlice(4, 6, 2, 1), PoolSlice(6, 8, 2, 2),
+                  PoolSlice(8, 9, 2, 1), PoolSlice(9, 10, 2, 0), PoolSlice(10, 11, 1, 0),
+                  PoolSlice(11, 12, 1, 1), PoolSlice(12, 13, 0, 1), PoolSlice(13, 14, 0, 0))
+        timeline = Mock(return_value=slices)
+        timings = [PoolTiming(0, 8, 0, 8), PoolTiming(0, 10, 0, 10), PoolTiming(4, 4, 0, 4),
+                   PoolTiming(3, 0, 0, 0), PoolTiming(2, 0, 0, 0)]
+        measure = Mock(side_effect=timings)
+        policy = Policies(measure_checkout=measure, pool_timeline=timeline)
+        lines = play(policy, "pool-load-flow")
+        self.assertIn("5 ms", lines[0])
+        self.assertIn("9 ms", lines[1])
+        traces = tuple(c.args[0] for c in measure.call_args_list)
+        timeline.assert_called_once_with(traces, 2, 0, 14)
+        self.assertEqual(traces[0].finished, traces[2].acquired)
+        self.assertEqual(play(policy, "pool-load-overlap"), lines[:1])
+
+    def test_pressure_replay_rejects_missing_idle_periods(self):
+        timeline = Mock(return_value=(PoolSlice(4, 9, 2, 1),))
+        with self.assertRaisesRegex(ValueError, "交接"):
+            play(Policies(pool_timeline=timeline), "pool-load-overlap")
+
     def test_demo_preserves_duplicate_observations(self):
         lines = play(Policies(), "pool-time-demo")
         self.assertEqual(lines[1], lines[3])

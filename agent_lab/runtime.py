@@ -402,6 +402,7 @@ class Policies:
     audit_latency_claim: Callable | None = None
     revise_latency_claim: Callable | None = None
     measure_checkout: Callable | None = None
+    pool_timeline: Callable | None = None
 
 
 class SelectionStopped(Exception):

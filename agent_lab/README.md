@@ -406,6 +406,7 @@
 | 379 | [延迟报告发布前审查](lab379_audit_latency_claim.py) | 核对达标范围、调用成本与证据标注，一次列出所有问题 |
 | 380 | [延迟诊断与报告修订](lab380_revise_latency_claim.py) | 限制模型修订次数，识别循环并复用工具证据 |
 | 381 | [连接池等待与持有](lab381_measure_checkout.py) | 核对调用时间线，避免把排队和持有时间全部归因于 SQL |
+| 382 | [整池并发时间线](lab382_pool_timeline.py) | 用分段计数区分满池拥堵和未满池等待 |
 
 ## 故障演练
 
@@ -1974,6 +1975,9 @@
 | pool-time-demo | 无 | 查看发生重复上报的单次连接申请 |
 | pool-time-replay | 381 | 比较成功取得连接和申请超时两种轨迹 |
 | pool-time-invalid | 381 | 拒绝串行连接上相互重叠的查询调用 |
+| pool-load-demo | 无 | 根据五次申请画出连接池占用情况 |
+| pool-load-overlap | 382 | 核对同时交接、超时和未满池等待 |
+| pool-load-flow | 381、382 | 比较等待人数曲线下的面积和逐请求统计 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2827,6 +2831,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 `python -m agent_lab practice pool-time-replay` 与
 `python -m agent_lab practice pool-time-invalid`。本组使用[离线轨迹](pool_trace.py)，
 只观测客户端调用。要区分网络等待与数据库内部执行时间，还需要其他证据。
+
+### 排队累计时长等于连接池拥堵时长吗
+
+运行 `python -m agent_lab practice pool-load-demo`，画出持有数和等待数两条阶梯线。
+在第 8 毫秒同时标出归还与取得事件，再看第 11 毫秒发生了什么。用
+`python -m agent_lab 382` 单练，再运行 `python -m agent_lab practice pool-load-overlap`。
+
+完成 381 和 382 后运行 `python -m agent_lab practice pool-load-flow`。逐请求求和
+时同一毫秒可能被多次计入。只有回放覆盖完整请求周期时，才能直接和整段等待人数
+曲线下的面积比较。轨迹能显示未满池时有人等待，具体原因还要另查。
 
 ### 用户说“只改这一次”
 

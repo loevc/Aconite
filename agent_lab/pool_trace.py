@@ -27,7 +27,16 @@ class PoolTiming:
     outside_query_ms: int
 
 
-CASES = {"pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,)}
+@dataclass(frozen=True)
+class PoolSlice:
+    start: int
+    end: int
+    held: int
+    waiting: int
+
+
+CASES = {"pool-time-demo": (), "pool-time-replay": (381,), "pool-time-invalid": (381,),
+         "pool-load-demo": (), "pool-load-overlap": (382,), "pool-load-flow": (381, 382)}
 
 
 def read_checkout():
@@ -36,7 +45,43 @@ def read_checkout():
     return Checkout("req-7", 0, 800, 1000, (second, first, second))
 
 
+def load_scene(policy, case):
+    traces = (Checkout("A", 0, 0, 8), Checkout("B", 0, 0, 10), Checkout("C", 4, 8, 12),
+              Checkout("D", 6, None, 9), Checkout("E", 11, None, 13))
+    if case == "pool-load-demo":
+        lines = ["容量 2，观察窗口 [0, 14) ms。"]
+        for row in traces:
+            event = f"{row.acquired} 取得，{row.finished} 归还" if row.acquired is not None else f"{row.finished} 超时"
+            lines.append(f"{row.request_id} 在 {row.requested} 申请，{event}。")
+        return (*lines, "哪些时段满池且有人等待？各请求等待时长之和与这些时段的总长度相同吗？")
+    if policy.pool_timeline is None:
+        raise ValueError("需要 LAB-382")
+    flow = case == "pool-load-flow"
+    if flow:
+        if policy.measure_checkout is None:
+            raise ValueError("需要 LAB-381")
+        elapsed = sum(policy.measure_checkout(row).wait_ms for row in traces)
+        if elapsed != 9:
+            raise ValueError("超时请求也有等待时间")
+    slices = policy.pool_timeline(traces, 2, 0, 14)
+    expected = (PoolSlice(0, 4, 2, 0), PoolSlice(4, 6, 2, 1), PoolSlice(6, 8, 2, 2),
+                PoolSlice(8, 9, 2, 1), PoolSlice(9, 10, 2, 0), PoolSlice(10, 11, 1, 0),
+                PoolSlice(11, 12, 1, 1), PoolSlice(12, 13, 0, 1), PoolSlice(13, 14, 0, 0))
+    if slices != expected:
+        raise ValueError("核对第 8 毫秒的同时交接，以及 E 等待时的空闲容量")
+    busy = sum(s.end - s.start for s in slices if s.held == 2 and s.waiting)
+    lines = (f"满池且有人等待共 {busy} ms。E 等待时持有数始终低于容量。",)
+    if not flow:
+        return lines
+    weighted = sum((s.end - s.start) * s.waiting for s in slices)
+    if weighted != elapsed:
+        raise ValueError("等待人数对时间的积分应等于各请求等待时长之和")
+    return (*lines, f"逐请求累计等待 {elapsed} ms，其中包含多人同时等待和未满池时的等待。")
+
+
 def play(policy, case):
+    if case.startswith("pool-load-"):
+        return load_scene(policy, case)
     sample = read_checkout()
     if case == "pool-time-demo":
         lines = ["req-7 在 0 ms 申请连接，800 ms 拿到，1000 ms 归还。"]
