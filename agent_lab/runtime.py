@@ -428,6 +428,7 @@ class Policies:
     estimate_slow_share: Callable | None = None
     most_influential_call: Callable | None = None
     effective_sample_size: Callable | None = None
+    bound_slow_share: Callable | None = None
 
 
 class SelectionStopped(Exception):

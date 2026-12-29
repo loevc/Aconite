@@ -432,6 +432,7 @@
 | 405 | [校正慢请求采样偏差](lab405_estimate_slow_share.py) | 逆概率加权与重复投递 |
 | 406 | [识别影响最大的轨迹](lab406_most_influential_call.py) | 逐个移除独立请求，比较加权占比的变化 |
 | 407 | [比较有效样本量](lab407_effective_sample_size.py) | 用权重分布解释相同估计背后的差异 |
+| 408 | [采样配置不确定时的占比范围](lab408_bound_slow_share.py) | 找到可达到的上下界 |
 
 ## 故障演练
 
@@ -2069,6 +2070,9 @@
 | sampling-size-demo | 无 | 预测两批订单中哪批权重更集中 |
 | sampling-size-compare | 407 | 去重后比较两批请求的有效样本量 |
 | sampling-size-flow | 405、407 | 复核相同加权占比下的权重差异 |
+| sampling-range-demo | 无 | 入样概率只剩范围时能否确认触发告警 |
+| sampling-range-alert | 408 | 检查加权慢请求占比的范围是否跨过阈值 |
+| sampling-range-flow | 405、408 | 用两组具体配置复算上下界 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3075,6 +3079,13 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 和 `python -m agent_lab practice sampling-size-compare`。若已完成 405，
 再用 `python -m agent_lab practice sampling-size-flow` 对照加权占比与有效样本量。
 有效样本量描述权重集中程度，不能单凭这个数判断估计误差。
+
+运行 `python -m agent_lab practice sampling-range-demo`。假设订单轨迹都在，
+但配置快照只保留了每条轨迹入样概率的上下限。先手画两组可能的配置，
+再补完 `python -m agent_lab 408` 对应的题目。运行
+`python -m agent_lab practice sampling-range-alert` 看告警能否确定。
+完成 405 后，用 `python -m agent_lab practice sampling-range-flow` 复算两端。
+固定样本后改变配置得到的范围并不提供总体慢请求占比的置信水平。
 
 ### 用户说“只改这一次”
 

@@ -11,11 +11,21 @@ class SampledCall:
     inclusion: Fraction
 
 
+@dataclass(frozen=True)
+class SamplingRange:
+    trace_id: str
+    slow: bool
+    low: Fraction
+    high: Fraction
+
+
 CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,),
          "sampling-impact-demo": (), "sampling-impact-single": (406,),
          "sampling-impact-flow": (405, 406),
          "sampling-size-demo": (), "sampling-size-compare": (407,),
-         "sampling-size-flow": (405, 407)}
+         "sampling-size-flow": (405, 407),
+         "sampling-range-demo": (), "sampling-range-alert": (408,),
+         "sampling-range-flow": (405, 408)}
 
 
 def order_samples():
@@ -73,7 +83,35 @@ def size_scene(policy, case):
             "两批加权慢请求占比均为 1/5。仅凭权重分布无法断定哪批更接近真实占比。")
 
 
+def range_scene(policy, case):
+    if case == "sampling-range-demo":
+        return ("慢请求 s1 的入样概率在 [1/2, 1]，慢请求 s2 为 1，普通请求 f1 在 [1/8, 1/4]。",
+                "配置可独立变化。加权慢请求占比是否一定达到告警阈值 1/3？")
+    if policy.bound_slow_share is None:
+        raise ValueError("需要 LAB-408")
+    rows = (SamplingRange("s1", True, Fraction(1, 2), Fraction(1)),
+            SamplingRange("s2", True, Fraction(1), Fraction(1)),
+            SamplingRange("f1", False, Fraction(1, 8), Fraction(1, 4)))
+    bounds = policy.bound_slow_share(rows)
+    if bounds != (Fraction(1, 5), Fraction(3, 7)):
+        raise ValueError("请检查慢请求权重变化时，分子与分母是否同步变化")
+    if case == "sampling-range-flow":
+        estimate = policy.estimate_slow_share
+        if estimate is None:
+            raise ValueError("需要 LAB-405")
+        other = (SampledCall("s1", True, Fraction(1, 2)),
+                 SampledCall("s2", True, Fraction(1)),
+                 SampledCall("f1", False, Fraction(1, 4)))
+        if (estimate(order_samples()), estimate(other)) != bounds:
+            raise ValueError("LAB-405 的两组配置未能复现上下界")
+    low, high = bounds
+    return (f"加权估计从 {low} 到 {high}，跨过告警阈值 1/3。",
+            "请先核实采样配置。这个范围只反映配置变化，未计入抽样误差。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-range-"):
+        return range_scene(policy, case)
     if case.startswith("sampling-size-"):
         return size_scene(policy, case)
     if case.startswith("sampling-impact-"):

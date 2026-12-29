@@ -7,6 +7,30 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_range_alert_needs_only_bounds(self):
+        self.assertIn("1/3", play(Policies(), "sampling-range-demo")[-1])
+        bound = Mock(return_value=(Fraction(1, 5), Fraction(3, 7)))
+        policy = Policies(bound_slow_share=bound)
+        self.assertIn("跨过", play(policy, "sampling-range-alert")[0])
+        bound.return_value = (Fraction(1, 5), Fraction(1, 2))
+        with self.assertRaisesRegex(ValueError, "分母"):
+            play(policy, "sampling-range-alert")
+
+    def test_range_flow_replays_two_feasible_configurations(self):
+        bound = Mock(return_value=(Fraction(1, 5), Fraction(3, 7)))
+        estimate = Mock(side_effect=[Fraction(1, 5), Fraction(3, 7), Fraction(1, 5), Fraction(1, 5)])
+        policy = Policies(bound_slow_share=bound, estimate_slow_share=estimate)
+        play(policy, "sampling-range-flow")
+        ranges = bound.call_args.args[0]
+        self.assertEqual(estimate.call_count, 2)
+        for call in estimate.call_args_list:
+            for row, interval in zip(call.args[0], ranges, strict=True):
+                self.assertEqual((row.trace_id, row.slow), (interval.trace_id, interval.slow))
+                self.assertLessEqual(interval.low, row.inclusion)
+                self.assertLessEqual(row.inclusion, interval.high)
+        with self.assertRaisesRegex(ValueError, "复现"):
+            play(policy, "sampling-range-flow")
+
     def test_size_comparison_is_independent(self):
         self.assertIn("权重", play(Policies(), "sampling-size-demo")[0])
         size = Mock(side_effect=[Fraction(50, 33), Fraction(25, 9)])
