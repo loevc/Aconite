@@ -380,6 +380,7 @@
 | 353 | [生成前复核缓存和授权](lab353_launch_prefill.py) | 处理缓存淘汰、授权撤回与生成异常，确保按时释放资源 |
 | 354 | [按需消费模型输出流](lab354_drain_tokens.py) | 停止时不多读，关闭输出流后再释放缓存 |
 | 355 | [流中断后的用量核对](lab355_meter_stream.py) | 区分已生成、已拉取和已确认，核对冻结和释放的点数 |
+| 356 | [累计用量与本次划账](lab356_reconcile_usage.py) | 迟到预估不能撤销最终状态，重复回执不再划账 |
 
 ## 故障演练
 
@@ -1860,6 +1861,10 @@
 | trace-meter-cancel | 355 | 读者主动停止后仍有在途输出，按最终回执释放余量 |
 | trace-meter-late | 355 | 拒绝用其他请求的迟到回执结算 |
 | trace-meter-flow | 354、355 | 第二次交付断线，关闭流后对照回执核算 |
+| trace-ledger-delta-demo | 无 | 判断同一最终回执到达两次时的新增计入和释放点数 |
+| trace-ledger-delta-replay | 356 | 先接收重复回执，再收到旧预估 |
+| trace-ledger-delta-conflict | 356 | 同一请求的两份最终回执数值矛盾 |
+| trace-ledger-delta-flow | 355、356 | 从流中断和最终生成量推算两次划账的增量 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2481,6 +2486,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 `trace-meter-cancel` 和 `trace-meter-late`。完成 354 后运行
 `python -m agent_lab practice trace-meter-flow`，检查回执到达前后，已计、冻结和
 释放三项之和是否始终等于预留总额。这里使用离线回执和教学点数，未接真实计费系统。
+
+### 回执写着总共 35 点，本次要扣多少？
+
+运行 `python -m agent_lab practice trace-ledger-delta-demo`。给每条消息写下处理前、
+处理后的完整快照，再单独记录本次增量。用 `python -m agent_lab 356` 独立验收。
+观察 `trace-ledger-delta-replay` 和 `trace-ledger-delta-conflict` 中最后一条消息的区别。
+完成 355 后运行 `python -m agent_lab practice trace-ledger-delta-flow`。本题只计算
+内存中的状态变化，真正保存账目还需保证状态和增量一起生效。
 
 ### 用户说“只改这一次”
 

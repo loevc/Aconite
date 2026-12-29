@@ -1122,7 +1122,14 @@ CASES.update({"trace-meter-demo": (), "trace-meter-cancel": (355,),
               "trace-meter-late": (355,), "trace-meter-flow": (354, 355)})
 
 
+CASES.update({"trace-ledger-delta-demo": (), "trace-ledger-delta-replay": (356,),
+              "trace-ledger-delta-conflict": (356,), "trace-ledger-delta-flow": (355, 356)})
+
+
 def play(policy, case):
+    if case.startswith("trace-ledger-delta-"):
+        from .token_stream import delta_scene
+        return delta_scene(policy, case)
     if case.startswith("trace-meter-"):
         from .token_stream import meter_scene
         return meter_scene(policy, case)

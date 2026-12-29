@@ -47,6 +47,57 @@ class StreamUsage:
     released: int
 
 
+@dataclass(frozen=True)
+class UsageRecord:
+    request: str
+    usage: StreamUsage
+    final: bool
+
+
+@dataclass(frozen=True)
+class UsageUpdate:
+    record: UsageRecord
+    charge: int
+    release: int
+
+
+def delta_scene(policy, case):
+    if case == "trace-ledger-delta-demo":
+        return ("请求已计 30 点，另有 10 点冻结。最终回执显示总共应计 35 点、释放 5 点。",
+                "同一回执连续到达两次。每次分别应从冻结额划走多少？")
+    if policy.reconcile_usage is None:
+        raise ValueError("需要 LAB-356")
+    request = "gen-7"
+    pending, settled = StreamUsage(30, 10, 0), StreamUsage(35, 0, 5)
+    if case == "trace-ledger-delta-flow":
+        if policy.meter_stream is None:
+            raise ValueError("需要 LAB-355")
+        plan = PrefillPlan("admit", 4, 4, 40)
+        obs = StreamObservation(request, "error", 2, 1)
+        pending = policy.meter_stream(plan, obs, None)
+        settled = policy.meter_stream(plan, obs, GenerationReceipt(request, 3))
+        if (pending, settled) != (StreamUsage(30, 10, 0), StreamUsage(35, 0, 5)):
+            raise ValueError("先核对断线时的预估和最终生成量")
+    estimate = UsageRecord(request, pending, False)
+    final = UsageRecord(request, settled, True)
+    current = UsageRecord(request, StreamUsage(0, 40, 0), False)
+    for incoming, expected in ((estimate, UsageUpdate(estimate, 30, 0)),
+                               (final, UsageUpdate(final, 5, 5)),
+                               (final, UsageUpdate(final, 0, 0)),
+                               (estimate, UsageUpdate(final, 0, 0))):
+        update = policy.reconcile_usage(current, incoming)
+        if update != expected:
+            raise ValueError("核对增量与最终状态，重复回执和迟到预估都不能重复划账")
+        current = update.record
+    if case == "trace-ledger-delta-conflict":
+        try:
+            policy.reconcile_usage(current, UsageRecord(request, StreamUsage(40, 0, 0), True))
+        except ValueError:
+            return ("同一请求的两份最终回执相互矛盾，保留原记录并报告冲突。",)
+        raise ValueError("冲突回执不能当作重复消息跳过")
+    return ("首次计入 30 点，最终补计 5 点并释放 5 点。", "重复回执和迟到预估均未改变账目。")
+
+
 def meter_scene(policy, case):
     if case == "trace-meter-demo":
         return ("输入已花 20 点，输出最多 4 个 token，每个 5 点。共预留 40 点。",

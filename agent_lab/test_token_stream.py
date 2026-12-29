@@ -2,11 +2,33 @@ import unittest
 from unittest.mock import Mock
 
 from .runtime import Policies
-from .token_stream import (GenerationReceipt, StreamObservation, StreamUsage, drain_scene,
-                           meter_scene, scripted_stream)
+from .token_stream import (GenerationReceipt, StreamObservation, StreamUsage, UsageRecord,
+                           UsageUpdate, delta_scene, drain_scene, meter_scene, scripted_stream)
 
 
 class TokenStreamTests(unittest.TestCase):
+    def test_delta_replay_keeps_final_record(self):
+        estimate = UsageRecord("gen-7", StreamUsage(30, 10, 0), False)
+        final = UsageRecord("gen-7", StreamUsage(35, 0, 5), True)
+        unchanged = UsageUpdate(final, 0, 0)
+        for case in ("replay", "flow", "conflict"):
+            with self.subTest(case=case):
+                reconcile = Mock(side_effect=[UsageUpdate(estimate, 30, 0), UsageUpdate(final, 5, 5),
+                                              unchanged, unchanged, ValueError()])
+                meter = Mock(side_effect=[estimate.usage, final.usage])
+                policy = Policies(reconcile_usage=reconcile, meter_stream=meter)
+                self.assertTrue(delta_scene(policy, "trace-ledger-delta-" + case))
+                self.assertEqual(reconcile.call_args_list[3].args, (final, estimate))
+                self.assertEqual(reconcile.call_count, 5 if case == "conflict" else 4)
+                self.assertEqual(meter.call_count, 2 if case == "flow" else 0)
+
+    def test_full_amount_is_not_a_delta(self):
+        def gross(current, incoming):
+            return UsageUpdate(incoming, incoming.usage.charged, incoming.usage.released)
+
+        with self.assertRaisesRegex(ValueError, "增量"):
+            delta_scene(Policies(reconcile_usage=gross), "trace-ledger-delta-replay")
+
     def test_meter_distinguishes_delivery_failure_and_cancel(self):
         def disconnect(stream, limit, emit):
             with stream as source:
