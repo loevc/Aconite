@@ -404,6 +404,7 @@
 | 377 | [补查证据合并](lab377_refine_latency_window.py) | 保留原直方图的边界，核对多条累计计数是否相容 |
 | 378 | [补查执行与计费](lab378_execute_latency_plan.py) | 单个工具超时后继续执行，保留其他分片的有效结果 |
 | 379 | [延迟报告发布前审查](lab379_audit_latency_claim.py) | 核对达标范围、调用成本与证据标注，一次列出所有问题 |
+| 380 | [延迟诊断与报告修订](lab380_revise_latency_claim.py) | 限制模型修订次数，识别循环并复用工具证据 |
 
 ## 故障演练
 
@@ -1966,6 +1967,9 @@
 | metrics-audit-demo | 无 | 识别正确结论中夹杂的错误细节 |
 | metrics-audit-overclaim | 379 | 对照原稿和修订稿，核对计数与超时标注 |
 | metrics-audit-flow | 375、379 | 根据实际分片范围审查模型草稿 |
+| metrics-report-demo | 无 | 预测模型在两份错误草稿间循环时的停止点 |
+| metrics-report-loop | 380 | 保留重复稿的问题代码，拒绝交出未通过稿 |
+| metrics-report-flow | 371–380 | 从原始分片观测到补查、交叉核验和报告修订 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2797,6 +2801,17 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 375 和 379 后运行 `python -m agent_lab practice metrics-audit-flow`。
 这里用固定的结构化草稿模拟模型输出。审查只返回问题代码，便于上层决定
 是否请求修订。本题不解析自由文本，也不向外发布报告。
+
+### 综合演练 · 一次补查后如何修订报告
+
+运行 `python -m agent_lab practice metrics-report-demo`，分别记录每份草稿的错误、
+模型调用次数和剩余修订次数。用 `python -m agent_lab 380` 单练，再运行
+`python -m agent_lab practice metrics-report-loop`。检查停止时是否还暴露了错误草稿。
+
+用 `python -m agent_lab progress metrics-report-flow` 查看十题进度。全部补齐后运行
+`python -m agent_lab practice metrics-report-flow`。这张工单只允许花 3 点补查乙分片，
+再从分片计数和合并直方图两个角度核对 P95。模型漏记费用时只能复用原证据修订。
+[离线工单](latency_report.py) 使用固定工具响应和草稿，不连接数据库或模型服务。
 
 ### 用户说“只改这一次”
 

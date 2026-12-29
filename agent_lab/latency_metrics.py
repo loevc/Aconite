@@ -86,7 +86,9 @@ class LatencyClaim:
     evidence: tuple[tuple[str, str], ...]
 
 
-CASES = {"metrics-audit-demo": (), "metrics-audit-overclaim": (379,),
+CASES = {"metrics-report-demo": (), "metrics-report-loop": (380,),
+         "metrics-report-flow": tuple(range(371, 381)),
+         "metrics-audit-demo": (), "metrics-audit-overclaim": (379,),
          "metrics-audit-flow": (375, 379),
          "metrics-run-demo": (), "metrics-run-timeout": (378,),
          "metrics-run-flow": (375, 376, 377, 378),
@@ -407,6 +409,9 @@ def audit_scene(policy, case):
 
 
 def play(policy, case):
+    if case.startswith("metrics-report-"):
+        from .latency_report import report_scene
+        return report_scene(policy, case)
     if case.startswith("metrics-audit-"):
         return audit_scene(policy, case)
     if case.startswith("metrics-run-"):

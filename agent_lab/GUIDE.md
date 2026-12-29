@@ -90,7 +90,7 @@
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
 | 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
-| 数据库查询延迟 | 371–379 | 怎样汇总分片、按预算补查 P95，并审查模型的诊断报告？ |
+| 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 
 ## 从一次查询到多工单运行
 
@@ -263,6 +263,7 @@
 | [377](lab377_refine_latency_window.py) | metrics-refine-demo、metrics-refine-conflict、metrics-refine-flow | 核对乱序回执，细分原桶并保留追问依据 |
 | [378](lab378_execute_latency_plan.py) | metrics-run-demo、metrics-run-timeout、metrics-run-flow | 预检报价，隔离超时和无效回执，核算实际花费 |
 | [379](lab379_audit_latency_claim.py) | metrics-audit-demo、metrics-audit-overclaim、metrics-audit-flow | 审查模型草稿的目标、次数、费用与逐分片证据 |
+| [380](lab380_revise_latency_claim.py) | metrics-report-demo、metrics-report-loop、metrics-report-flow | 综合诊断与有限次修订，识别循环并扣留未通过稿 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -400,6 +400,7 @@ class Policies:
     refine_latency_window: Callable | None = None
     execute_latency_plan: Callable | None = None
     audit_latency_claim: Callable | None = None
+    revise_latency_claim: Callable | None = None
 
 
 class SelectionStopped(Exception):
