@@ -1,11 +1,48 @@
 import unittest
+from dataclasses import replace
 from unittest.mock import Mock
 
-from .report_receipts import DeliveryResolution, gap_scene, page_scene, receipt_scene
+from .report_receipts import DeliveryResolution, gap_scene, lease_scene, page_scene, receipt_scene
 from .runtime import Policies
 
 
 class ReceiptSceneTests(unittest.TestCase):
+    def test_late_and_duplicate_page_have_different_lease_effects(self):
+        def replay(state, request_id, page):
+            if request_id == "R1":
+                self.assertEqual(state.active, ("R2",))
+                return replace(state, pages=(*state.pages, page))
+            self.assertEqual(request_id, "R2")
+            self.assertEqual(state.pages[1], page)
+            return replace(state, active=())
+
+        plan = Mock(side_effect=[(), ((4, 6),)])
+        policy = Policies(accept_receipt_page=replay, plan_receipt_gaps=plan)
+        self.assertTrue(lease_scene(policy, "trace-acklease-flow"))
+        before, after = plan.call_args_list
+        self.assertEqual(before.args[2], after.args[2])
+        self.assertEqual(before.args[3][0].expires, 20)
+        self.assertEqual(after.args[3], ())
+        self.assertTrue(lease_scene(policy, "trace-acklease-late"))
+
+    def test_late_page_cannot_cancel_replacement(self):
+        def wrong(state, request_id, page):
+            return replace(state, pages=(*state.pages, page), active=())
+
+        with self.assertRaisesRegex(ValueError, "接手者"):
+            lease_scene(Policies(accept_receipt_page=wrong), "trace-acklease-late")
+
+    def test_overlap_disagreement_is_detected(self):
+        def conflict(state, request_id, page):
+            if request_id == "R1":
+                return replace(state, pages=(*state.pages, page))
+            self.assertEqual(state.pages[1].offset, page.offset)
+            self.assertNotEqual(state.pages[1].items[1], page.items[1])
+            raise ValueError("冲突")
+
+        lines = lease_scene(Policies(accept_receipt_page=conflict), "trace-acklease-conflict")
+        self.assertIn("位置 3", lines[0])
+
     def test_gap_lease_expires_between_plans(self):
         plan = Mock(side_effect=[((2, 3), (8, 11)), ((11, 12),), ((3, 6), (11, 12))])
         self.assertTrue(gap_scene(Policies(plan_receipt_gaps=plan), "trace-ackgap-expire"))

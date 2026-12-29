@@ -1155,7 +1155,14 @@ CASES.update({"trace-ackgap-demo": (), "trace-ackgap-budget": (363,),
               "trace-ackgap-expire": (363,), "trace-ackgap-flow": (361, 362, 363)})
 
 
+CASES.update({"trace-acklease-demo": (), "trace-acklease-late": (364,),
+              "trace-acklease-conflict": (364,), "trace-acklease-flow": (363, 364)})
+
+
 def play(policy, case):
+    if case.startswith("trace-acklease-"):
+        from .report_receipts import lease_scene
+        return lease_scene(policy, case)
     if case.startswith("trace-ackgap-"):
         from .report_receipts import gap_scene
         return gap_scene(policy, case)

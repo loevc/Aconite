@@ -388,6 +388,7 @@
 | 361 | [发送超时后的回执裁决](lab361_resolve_delivery.py) | 检查投递范围和草稿绑定，合并多个副本的乱序回执 |
 | 362 | [并行回执分页组装](lab362_assemble_receipts.py) | 发现缺口、越界与重叠冲突，完整后才交给裁决器 |
 | 363 | [回执缺口补查计划](lab363_plan_receipt_gaps.py) | 跳过已收和在途范围，租约到期后重新安排 |
+| 364 | [迟到分页与租约交接](lab364_accept_receipt_page.py) | 按位置核对重复证据，按请求编号结束在途状态 |
 
 ## 故障演练
 
@@ -1901,6 +1902,10 @@
 | trace-ackgap-budget | 363 | 受单次宽度和查询次数限制，保留未查尾段 |
 | trace-ackgap-expire | 363 | 到期前后对比同一批已收页的补查计划 |
 | trace-ackgap-flow | 361–363 | 末页先到，等待中间页补齐后确认送达 |
+| trace-acklease-demo | 无 | 旧请求返回短页，新请求仍在途 |
+| trace-acklease-late | 364 | 旧响应补入证据，接手者返回相同短页后结束 |
+| trace-acklease-conflict | 364 | 同一快照的同一位置内容冲突，阻止覆盖 |
+| trace-acklease-flow | 363、364 | 对比接手者返回前后需要补查的区间 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2586,6 +2591,14 @@ Agent 各自知道的事实。用 `python -m agent_lab 361` 独立验收，再�
 `python -m agent_lab practice trace-ackgap-expire`。观察租约刚好到期时，哪些位置
 从在途变为可补查。完成 361、362 后可联练 `trace-ackgap-flow`。这里用虚拟秒
 和离线分页模拟网络返回顺序，只有真正收到的页才能作为送达证据。
+
+### 旧请求迟到，能否结束接手者的租约？
+
+运行 `python -m agent_lab practice trace-acklease-demo`，画两行时间线，一行记录
+已收位置，一行记录在途请求编号。用 `python -m agent_lab 364` 单练，再比较
+`trace-acklease-late` 和 `trace-acklease-conflict`。完成 363 后运行
+`python -m agent_lab practice trace-acklease-flow`。两次短页的内容相同，但它们
+来自不同的请求。观察为什么第二次接收后还要重新计算缺口。本题只回放内存事件。
 
 ### 用户说“只改这一次”
 

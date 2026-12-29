@@ -42,6 +42,62 @@ class PageLease:
     expires: int
 
 
+@dataclass(frozen=True)
+class PageRequest:
+    request_id: str
+    lease: PageLease
+
+
+@dataclass(frozen=True)
+class PageState:
+    snapshot: str
+    issued: tuple[PageRequest, ...]
+    active: tuple[str, ...]
+    pages: tuple[ReceiptPage, ...]
+
+
+def lease_scene(policy, case):
+    if case == "trace-acklease-demo":
+        return ("旧请求 R1 到期，R2 接手相同的 [2, 6)。R1 迟到，只带回位置 2 和 3。",
+                "能保留这两条证据吗？此时是否应该再发一个请求去查位置 4 和 5？")
+    if policy.accept_receipt_page is None:
+        raise ValueError("需要 LAB-364")
+    key = DeliveryAttempt("甲", "诊断组", "try-9", 7, "draft-3")
+    pending = DeliveryReceipt(key, "pending")
+    head = ReceiptPage("s", 0, (pending, pending))
+    old = PageRequest("R1", PageLease("s", 2, 6, 10))
+    new = PageRequest("R2", PageLease("s", 2, 6, 20))
+    initial = PageState("s", (old, new), ("R2",), (head,))
+    late = ReceiptPage("s", 2, (pending, pending))
+    state = policy.accept_receipt_page(initial, "R1", late)
+    if state != replace(initial, pages=(head, late)):
+        raise ValueError("迟到页可补证，但不能释放接手者的租约")
+    if case == "trace-acklease-conflict":
+        conflict = replace(late, items=(pending, DeliveryReceipt(key, "rejected")))
+        try:
+            policy.accept_receipt_page(state, "R2", conflict)
+        except ValueError:
+            return ("位置 3 的两份记录不一致，保留原证据，交由人工核对。",)
+        raise ValueError("同一快照的同一位置不能静默覆盖")
+    flow = case == "trace-acklease-flow"
+    if flow:
+        if policy.plan_receipt_gaps is None:
+            raise ValueError("需要 LAB-363")
+
+        def gaps(current):
+            leases = tuple(r.lease for r in current.issued if r.request_id in current.active)
+            return policy.plan_receipt_gaps(current.snapshot, 6, current.pages, leases, 12, 4, 2)
+
+        if gaps(state) != ():
+            raise ValueError("R2 仍在途，不能重复补查")
+    finished = policy.accept_receipt_page(state, "R2", late)
+    if finished != replace(state, active=()):
+        raise ValueError("相同证据不重复追加，但应结束响应方自己的请求")
+    if flow and gaps(finished) != ((4, 6),):
+        raise ValueError("短页结束后仅补查未覆盖的尾段")
+    return ("R1 的迟到页已保留，R2 返回相同短页后结束。仍缺位置 4 和 5。",)
+
+
 def gap_scene(policy, case):
     if case == "trace-ackgap-demo":
         return ("快照共 12 个位置。已收到 0、1、6、7，在途请求覆盖 3、4、5。",
