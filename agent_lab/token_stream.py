@@ -1,6 +1,7 @@
 """用同步迭代器记录模型拉取、交付、关闭与前缀释放的实际顺序。"""
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 from .prompt_cache import PROMPT, SCOPE, PrefixHit, PrefillBudget, PrefillPlan
 
@@ -23,6 +24,79 @@ def scripted_stream(events, script):
     finally:
         source.close()
         events.append("close")
+
+
+@dataclass(frozen=True)
+class StreamObservation:
+    request: str
+    reason: str
+    pulled: int
+    acknowledged: int
+
+
+@dataclass(frozen=True)
+class GenerationReceipt:
+    request: str
+    generated: int
+
+
+@dataclass(frozen=True)
+class StreamUsage:
+    charged: int
+    held: int
+    released: int
+
+
+def meter_scene(policy, case):
+    if case == "trace-meter-demo":
+        return ("输入已花 20 点，输出最多 4 个 token，每个 5 点。共预留 40 点。",
+                "客户端拉取两个，第二个交付时断线。读者只确认一个，模型可能已生成更多。",
+                "回执到达前能释放多少点？若最终生成三个呢？")
+    if policy.meter_stream is None:
+        raise ValueError("需要 LAB-355")
+    plan = PrefillPlan("admit", 4, 4, 40)
+    request = "gen-7"
+    observation = StreamObservation(request, "error", 2, 1)
+    if case == "trace-meter-flow":
+        if policy.drain_tokens is None:
+            raise ValueError("需要 LAB-354")
+        events, received = [], []
+        failure = BrokenPipeError("交付失败")
+
+        def emit(token):
+            if received:
+                raise failure
+            received.append(token)
+            return True
+
+        try:
+            policy.drain_tokens(scripted_stream(events, ("磁", "盘", "满")), plan.output, emit)
+        except BrokenPipeError as exc:
+            if exc is not failure:
+                raise
+        else:
+            raise ValueError("交付断线必须上抛")
+        if events != ["open", "pull", "pull", "close"] or received != ["磁"]:
+            raise ValueError("断线后停止拉取并关闭流")
+        observation = StreamObservation(request, "error", events.count("pull"), len(received))
+    if case == "trace-meter-cancel":
+        observation = StreamObservation(request, "cancel", 2, 2)
+    lines = []
+    for receipt, expected in ((None, StreamUsage(30, 10, 0)),
+                              (GenerationReceipt(request, 3), StreamUsage(35, 0, 5))):
+        usage = policy.meter_stream(plan, observation, receipt)
+        if usage != expected:
+            raise ValueError("区分读者确认量、已拉取量和模型最终生成量")
+        phase = "等待回执" if receipt is None else "最终回执"
+        lines.append(f"{phase}，已计 {usage.charged} 点，冻结 {usage.held} 点，释放 {usage.released} 点。")
+    if case == "trace-meter-late":
+        try:
+            policy.meter_stream(plan, observation, GenerationReceipt("gen-6", 2))
+        except ValueError:
+            lines.append("上一请求的迟到回执被拒绝。")
+        else:
+            raise ValueError("不能用其他请求的回执结算")
+    return tuple(lines)
 
 
 def drain_scene(policy, case):

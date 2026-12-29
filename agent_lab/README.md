@@ -379,6 +379,7 @@
 | 352 | [缓存命中后的输出预算](lab352_budget_prefill.py) | 独立核算上下文窗口和教学点数，保留最低输出空间 |
 | 353 | [生成前复核缓存和授权](lab353_launch_prefill.py) | 处理缓存淘汰、授权撤回与生成异常，确保按时释放资源 |
 | 354 | [按需消费模型输出流](lab354_drain_tokens.py) | 停止时不多读，关闭输出流后再释放缓存 |
+| 355 | [流中断后的用量核对](lab355_meter_stream.py) | 区分已生成、已拉取和已确认，核对冻结和释放的点数 |
 
 ## 故障演练
 
@@ -1855,6 +1856,10 @@
 | trace-drain-limit | 354 | 达到输出上限，不再额外探测流的结束标记 |
 | trace-drain-error | 354 | 第三次拉取超时，关闭流并传播原异常 |
 | trace-drain-flow | 353、354 | 在持有缓存期间消费模型流，按顺序释放两个资源 |
+| trace-meter-demo | 无 | 预测第二次交付断线后的用量范围 |
+| trace-meter-cancel | 355 | 读者主动停止后仍有在途输出，按最终回执释放余量 |
+| trace-meter-late | 355 | 拒绝用其他请求的迟到回执结算 |
+| trace-meter-flow | 354、355 | 第二次交付断线，关闭流后对照回执核算 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2468,6 +2473,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 `python -m agent_lab practice trace-drain-flow`，检查关闭流和释放缓存的顺序。
 本题用同步迭代器模拟逐个 token 拉取。真实网络传输可能已有缓冲，停止本地读取
 并不能证明远端同时停止生成。
+
+### 读者只看到一个 token，为什么不能按一个结算？
+
+运行 `python -m agent_lab practice trace-meter-demo`，分别给模型、客户端、读者画一列，
+把各自能确认的数量填进去。用 `python -m agent_lab 355` 单练，再对比
+`trace-meter-cancel` 和 `trace-meter-late`。完成 354 后运行
+`python -m agent_lab practice trace-meter-flow`，检查回执到达前后，已计、冻结和
+释放三项之和是否始终等于预留总额。这里使用离线回执和教学点数，未接真实计费系统。
 
 ### 用户说“只改这一次”
 

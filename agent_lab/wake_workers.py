@@ -1118,7 +1118,14 @@ CASES.update({"trace-drain-demo": (), "trace-drain-stop": (354,), "trace-drain-l
               "trace-drain-error": (354,), "trace-drain-flow": (353, 354)})
 
 
+CASES.update({"trace-meter-demo": (), "trace-meter-cancel": (355,),
+              "trace-meter-late": (355,), "trace-meter-flow": (354, 355)})
+
+
 def play(policy, case):
+    if case.startswith("trace-meter-"):
+        from .token_stream import meter_scene
+        return meter_scene(policy, case)
     if case.startswith("trace-drain-"):
         from .token_stream import drain_scene
         return drain_scene(policy, case)

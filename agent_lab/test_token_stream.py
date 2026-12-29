@@ -1,10 +1,36 @@
 import unittest
+from unittest.mock import Mock
 
 from .runtime import Policies
-from .token_stream import drain_scene, scripted_stream
+from .token_stream import (GenerationReceipt, StreamObservation, StreamUsage, drain_scene,
+                           meter_scene, scripted_stream)
 
 
 class TokenStreamTests(unittest.TestCase):
+    def test_meter_distinguishes_delivery_failure_and_cancel(self):
+        def disconnect(stream, limit, emit):
+            with stream as source:
+                self.assertTrue(emit(next(source)))
+                emit(next(source))
+
+        for case, reason, ack in (("flow", "error", 1), ("cancel", "cancel", 2)):
+            with self.subTest(case=case):
+                meter = Mock(side_effect=[StreamUsage(30, 10, 0), StreamUsage(35, 0, 5)])
+                policy = Policies(meter_stream=meter, drain_tokens=disconnect)
+                self.assertEqual(len(meter_scene(policy, "trace-meter-" + case)), 2)
+                first, second = meter.call_args_list
+                self.assertEqual(first.args[1:], (StreamObservation("gen-7", reason, 2, ack), None))
+                self.assertEqual(second.args[:2], first.args[:2])
+                self.assertEqual(second.args[2], GenerationReceipt("gen-7", 3))
+
+    def test_meter_rejects_wrong_request_and_premature_release(self):
+        meter = Mock(side_effect=[StreamUsage(30, 10, 0), StreamUsage(35, 0, 5), ValueError()])
+        self.assertIn("拒绝", meter_scene(Policies(meter_stream=meter), "trace-meter-late")[-1])
+        self.assertEqual(meter.call_args.args[2].request, "gen-6")
+        refund = Mock(return_value=StreamUsage(25, 0, 15))
+        with self.assertRaisesRegex(ValueError, "确认量"):
+            meter_scene(Policies(meter_stream=refund), "trace-meter-cancel")
+
     def test_stream_closes_on_consumer_error(self):
         events = []
         with self.assertRaises(BrokenPipeError):

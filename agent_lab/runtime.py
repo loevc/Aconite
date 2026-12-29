@@ -375,6 +375,7 @@ class Policies:
     budget_prefill: Callable | None = None
     launch_prefill: Callable | None = None
     drain_tokens: Callable | None = None
+    meter_stream: Callable | None = None
 
 
 class SelectionStopped(Exception):
