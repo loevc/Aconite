@@ -370,6 +370,7 @@
 | 343 | [通知部分确认与重试](lab343_deliver_notices.py) | 回执丢失时保留原标识，避免重新唤醒已处理的窗口 |
 | 344 | [接收端重启与持久化去重](lab344_accept_notice.py) | 提交后确认，重投时保留原任务和完成状态 |
 | 345 | [唤醒成功后的确认恢复](lab345_execute_notice.py) | 下游提交后进程退出，重试时保留幂等键并处理并发确认 |
+| 346 | [通知退避与失败隔离](lab346_tick_notices.py) | 限制每次执行数，优先处理更早到期的任务 |
 
 ## 故障演练
 
@@ -1808,6 +1809,10 @@
 | trace-effect-crash | 345 | 子进程提交下游记录后退出，本地仍待确认 |
 | trace-effect-race | 345 | 两个连接交错执行，后返回者发现任务已完成 |
 | trace-effect-flow | 344、345 | 入队、崩溃、恢复确认后再重投原通知 |
+| trace-backoff-demo | 无 | 预测单个名额下三条通知的执行顺序 |
+| trace-backoff-fair | 346 | A 超时后，B 和 C 先获得执行机会 |
+| trace-backoff-park | 346 | 连续失败四次，将原键交给人工核对 |
+| trace-backoff-flow | 345、346 | 下游已写入但回执丢失，延迟重试后确认三条通知 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2340,6 +2345,14 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 后者在第一次回调返回前用第二个连接完成确认。完成 344 后可联练
 `python -m agent_lab practice trace-effect-flow`。下游模拟服务依靠唯一键持久化去重，
 只登记内部信号。若换成没有幂等保证的外部接口，需要重新评估重试的后果。
+
+### 每次只能执行一条，超时任务什么时候再试？
+
+运行 `python -m agent_lab practice trace-backoff-demo`，为每条通知分别记下到期时间、
+实际执行时间和连续失败次数。用 `python -m agent_lab 346` 单练，再运行
+`python -m agent_lab practice trace-backoff-park` 观察隔离时机。完成 345 后可联练
+`trace-backoff-flow`。本题用虚拟秒推进时间，重试名单和隔离名单保存在内存中。
+退避间隔与次数上限是本题的练习参数。隔离仅表示停止自动重试，下游可能已执行。
 
 ### 用户说“只改这一次”
 

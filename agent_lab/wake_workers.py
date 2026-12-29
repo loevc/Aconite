@@ -1082,7 +1082,14 @@ CASES.update({"trace-effect-demo": (), "trace-effect-crash": (345,),
               "trace-effect-race": (345,), "trace-effect-flow": (344, 345)})
 
 
+CASES.update({"trace-backoff-demo": (), "trace-backoff-fair": (346,),
+              "trace-backoff-park": (346,), "trace-backoff-flow": (345, 346)})
+
+
 def play(policy, case):
+    if case.startswith("trace-backoff-"):
+        from .notice_schedule import backoff_scene
+        return backoff_scene(policy, case)
     if case.startswith("trace-effect-"):
         from .notice_effects import effect_scene
         return effect_scene(policy, case)
