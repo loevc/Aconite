@@ -427,6 +427,7 @@
 | 400 | [用一次探测减少不确定性](lab400_choose_probe_cut.py) | 在预算内最小化最坏情况下剩余的偏移数 |
 | 401 | [过滤过期探测回执](lab401_apply_probe_receipts.py) | 按版本和名称关联回执并收窄偏移范围 |
 | 402 | [审查探测后的结论变化](lab402_audit_refinement.py) | 检查范围收窄是否违反极值与判定的单调性 |
+| 403 | [编译可追溯的覆盖结论](lab403_compile_joint_claim.py) | 拒绝因果推断及缺失、重复或多余引用 |
 
 ## 故障演练
 
@@ -2049,6 +2050,8 @@
 | joint-probe-receipts | 401 | 按版本和名称关联回执并收窄偏移范围 |
 | joint-refinement-demo | 无 | 收窄偏移后，最短重叠增加但见证偏移变小，合理吗？ |
 | joint-refinement | 402 | 检查范围收窄是否违反极值与判定的单调性 |
+| joint-joint-claim-demo | 无 | 探测后覆盖达标，哪些证据必须跟随结论？ |
+| joint-joint-claim | 403 | 拒绝因果推断及缺失、重复或多余引用 |
 
 ### 让诊断报告遵循回答偏好
 

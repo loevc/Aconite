@@ -50,6 +50,11 @@ STEPS = (
          "收窄偏移后，最短重叠增加但见证偏移变小，合理吗？",
          ((2, 2, 4, -2), (3, -3, 4, -2), "mixed", "always"),
          "ok"),
+    Step(403, "joint-joint-claim", "compile_joint_claim",
+         "探测后覆盖达标，哪些证据必须跟随结论？",
+         ("always", ("pool", "db", "mid", "q1", "q2"),
+          ("meets", ("q1", "q2", "db", "pool", "mid"))),
+         ("meets", ("db", "mid", "pool", "q1", "q2"))),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

@@ -423,6 +423,7 @@ class Policies:
     choose_probe_cut: Callable | None = None
     apply_probe_receipts: Callable | None = None
     audit_refinement: Callable | None = None
+    compile_joint_claim: Callable | None = None
 
 
 class SelectionStopped(Exception):
