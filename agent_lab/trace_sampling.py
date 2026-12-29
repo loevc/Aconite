@@ -33,7 +33,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-audit-demo": (), "sampling-audit-drop": (411,),
          "sampling-audit-flow": (410, 411),
          "sampling-budget-demo": (), "sampling-budget-plan": (412,),
-         "sampling-budget-flow": (409, 412)}
+         "sampling-budget-flow": (409, 412),
+         "sampling-support-demo": (), "sampling-support-gap": (413,),
+         "sampling-support-flow": (409, 413)}
 
 
 def order_samples():
@@ -224,7 +226,39 @@ def budget_scene(policy, case):
     return lines
 
 
+def support_scene(policy, case):
+    if case == "sampling-support-demo":
+        return ("实例 C 的概率在 [1/6, 1]。副本 r1 支持整个范围，r2 只支持 1/6，r3 只支持 1。",
+                "至少两个副本支持才采信。r1 重发一次后，能采信 1/2 吗？")
+    support = policy.supported_sampling_ranges
+    if support is None:
+        raise ValueError("需要 LAB-413")
+    one, sixth = Fraction(1), Fraction(1, 6)
+    reports = (("r1", sixth, one), ("r2", sixth, sixth), ("r3", one, one))
+    ranges = support((sixth, one), (*reports, reports[0]), 2)
+    if ranges != ((sixth, sixth), (one, one)):
+        raise ValueError("检查副本去重和孤立端点，不要填平中间的空档")
+    lines = ("C 只有 1/6 和 1 得到足够支持，1/2 仅有一个副本支持。",)
+    if case == "sampling-support-flow":
+        classify = policy.classify_shared_sampling
+        if classify is None:
+            raise ValueError("需要 LAB-409")
+        fixed = (("A", SamplingRange("s1", True, Fraction(1, 9), one)),
+                 ("B", SamplingRange("s2", True, sixth, sixth)),
+                 ("D", SamplingRange("f2", False, Fraction(1, 4), Fraction(1, 4))))
+        decisions = []
+        for low, high in ranges:
+            rows = (*fixed, ("C", SamplingRange("f1", False, low, high)))
+            decisions.append(classify(rows, Fraction(1, 2)))
+        if decisions != ["mixed", "always"]:
+            raise ValueError("请分别复核两个候选下的告警，A 的采样配置仍然未知")
+        return (*lines, "C 为 1 时必然告警，为 1/6 时还取决于 A。暂时不能断言必然告警。")
+    return lines
+
+
 def play(policy, case):
+    if case.startswith("sampling-support-"):
+        return support_scene(policy, case)
     if case.startswith("sampling-budget-"):
         return budget_scene(policy, case)
     if case.startswith("sampling-audit-"):

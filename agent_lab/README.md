@@ -437,6 +437,7 @@
 | 410 | [翻转告警判断的最小变更](lab410_flip_sampling_alert.py) | 给出可复现的假设配置，比较触发与解除 |
 | 411 | [独立核验告警翻转提案](lab411_audit_sampling_flip.py) | 检查配置是否合法、有效及是否有冗余 |
 | 412 | [预算内核实采样配置](lab412_plan_sampling_reads.py) | 规划只读查询组合，最大化告警差额范围的缩减量 |
+| 413 | [核验采样配置的副本回执](lab413_supported_sampling_ranges.py) | 按副本去重，保留不连续的概率范围 |
 
 ## 故障演练
 
@@ -2089,6 +2090,9 @@
 | sampling-budget-demo | 无 | 检查按单位成本收益排序会不会错过更好的组合 |
 | sampling-budget-plan | 412 | 选择预算内最有价值的实例组合 |
 | sampling-budget-flow | 409、412 | 仅收窄已查询实例的概率范围，再次判断告警 |
+| sampling-support-demo | 无 | 重发的回执能否提供额外支持 |
+| sampling-support-gap | 413 | 识别孤立端点与证据不足的空档 |
+| sampling-support-flow | 409、413 | 分别回放每段候选概率下的告警判断 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3126,6 +3130,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-budget-plan`。完成 409 后再运行
 `python -m agent_lab practice sampling-budget-flow`，观察模拟回执如何改变判断。
 规划阶段只能使用查询成本与已有概率范围，不能提前查看回执。
+
+如果 B 的配置已经确认，C 的副本却给出了不同范围，先运行
+`python -m agent_lab practice sampling-support-demo`。在数轴上标出每个副本
+支持的点，检查重发会不会改变结论。补完后运行 `python -m agent_lab 413` 和
+`python -m agent_lab practice sampling-support-gap`。完成 409 后再用
+`python -m agent_lab practice sampling-support-flow` 回放不同候选，判断能否确认告警。
 
 ### 用户说“只改这一次”
 

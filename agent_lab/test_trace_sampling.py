@@ -7,6 +7,29 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_support_gap_survives_duplicate_delivery(self):
+        self.assertIn("重发", play(Policies(), "sampling-support-demo")[1])
+        solve = Mock(return_value=((Fraction(1, 6), Fraction(1)),))
+        with self.assertRaisesRegex(ValueError, "空档"):
+            play(Policies(supported_sampling_ranges=solve), "sampling-support-gap")
+        allowed, reports, required = solve.call_args.args
+        self.assertEqual((allowed, required), ((Fraction(1, 6), Fraction(1)), 2))
+        self.assertEqual(reports[0], reports[-1])
+
+    def test_support_flow_replays_each_component(self):
+        a, b = Fraction(1, 6), Fraction(1)
+        solve = Mock(return_value=((a, a), (b, b)))
+        classify = Mock(side_effect=["mixed", "always"])
+        policy = Policies(supported_sampling_ranges=solve, classify_shared_sampling=classify)
+        self.assertIn("不能断言", play(policy, "sampling-support-flow")[-1])
+        first, second = classify.call_args_list
+        self.assertEqual(first.args[0][:-1], second.args[0][:-1])
+        for call, value in ((first, a), (second, b)):
+            rows, threshold = call.args
+            self.assertEqual(threshold, Fraction(1, 2))
+            row = dict(rows)["C"]
+            self.assertEqual((row.low, row.high), (value, value))
+
     def test_sampling_budget_rejects_greedy_plan_before_reading(self):
         self.assertIn("预算", play(Policies(), "sampling-budget-demo")[0])
         classify = Mock()

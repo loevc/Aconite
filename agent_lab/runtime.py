@@ -433,6 +433,7 @@ class Policies:
     flip_sampling_alert: Callable | None = None
     audit_sampling_flip: Callable | None = None
     plan_sampling_reads: Callable | None = None
+    supported_sampling_ranges: Callable | None = None
 
 
 class SelectionStopped(Exception):
