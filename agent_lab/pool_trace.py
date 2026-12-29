@@ -102,7 +102,16 @@ class WaitInvestigation:
     reports: tuple[tuple[str, WaitEvidence], ...]
 
 
-CASES = {"pool-probe-demo": (), "pool-probe-timeout": (388,), "pool-probe-flow": (387, 388),
+@dataclass(frozen=True)
+class WaitCitation:
+    verdict: str
+    sources: tuple[str, ...]
+    minimum_ms: int
+    maximum_ms: int
+
+
+CASES = {"pool-cite-demo": (), "pool-cite-below": (389,), "pool-cite-flow": (387, 389),
+         "pool-probe-demo": (), "pool-probe-timeout": (388,), "pool-probe-flow": (387, 388),
          "pool-coverage-demo": (), "pool-coverage-partial": (387,), "pool-coverage-flow": (386, 387),
          "pool-wait-demo": (), "pool-wait-conflict": (386,), "pool-wait-flow": (385, 386),
          "pool-activity-demo": (), "pool-activity-overlap": (385,), "pool-activity-flow": (384, 385),
@@ -344,7 +353,38 @@ def investigate_scene(policy, case):
             "已达到一半，花费 4 点，保留 1 点。B 和 C 仍缺报。")
 
 
+def citation_scene(policy, case):
+    if case == "pool-cite-demo":
+        return ("A、B、C 的非查询持有时长分别为 5、3、2 ms，可确认同步等待分别为 1、1、2 ms。",
+                "目标为至少一半有等待证据。若报告只能引用两份回执，哪两份足以证明未达标？",
+                "只保留引用后，还能声称恰好确认了 4 ms 吗？")
+    cite = policy.cite_wait_verdict
+    if cite is None:
+        raise ValueError("需要 LAB-389")
+    rows = (HolderTime("A", 5, 0, 5), HolderTime("B", 3, 0, 3), HolderTime("C", 2, 0, 2))
+    reports = (("C", WaitEvidence(2, 0, 0, 0)), ("B", WaitEvidence(1, 2, 0, 0)),
+               ("A", WaitEvidence(1, 0, 4, 0)))
+    proof = cite(rows, reports, 5000)
+    if proof != WaitCitation("below", ("A", "B"), 2, 4):
+        raise ValueError("只引用 A 和 B 后，C 的两毫秒必须按未知处理")
+    if case == "pool-cite-flow":
+        assess = policy.bound_wait_coverage
+        if assess is None:
+            raise ValueError("需要 LAB-387")
+        selected = tuple(pair for pair in reports if pair[0] in proof.sources)
+        if assess(rows, selected, 5000) != WaitCoverage("below", 10, 2, 4, ("C",)):
+            raise ValueError("用引用回放时应保留完整分母")
+        for key in proof.sources:
+            reduced = tuple(pair for pair in selected if pair[0] != key)
+            if assess(rows, reduced, 5000).verdict != "unknown":
+                raise ValueError("删除任一必要引用后，结论应变为未知")
+    return ("仅凭 A、B 可确认的范围为 2 至 4 连接·毫秒，低于全池 10 连接·毫秒的一半。",
+            "这只能证明证据覆盖率不足，无法据此排除实际发生过同步等待。")
+
+
 def play(policy, case):
+    if case.startswith("pool-cite-"):
+        return citation_scene(policy, case)
     if case.startswith("pool-probe-"):
         return investigate_scene(policy, case)
     if case.startswith("pool-coverage-"):

@@ -413,6 +413,7 @@
 | 386 | [同步等待证据](lab386_verify_holder_waits.py) | 对照外部调用与线程等待记录，区分可确认、仅重叠、空白与冲突 |
 | 387 | [全池等待证据覆盖率](lab387_bound_wait_coverage.py) | 处理重复与缺失回执，判断全池覆盖率能否达到目标 |
 | 388 | [等待证据补查](lab388_investigate_waits.py) | 按单位成本选择请求，核对超时计费和停止条件 |
+| 389 | [覆盖率结论的最少引用](lab389_cite_wait_verdict.py) | 保留完整分母，只用选中的证据复核结论 |
 
 ## 故障演练
 
@@ -2002,6 +2003,9 @@
 | pool-probe-demo | 无 | 预测五点预算的调用顺序和停止时机 |
 | pool-probe-timeout | 388 | 首次查询超时，下一份证据足以判断达标 |
 | pool-probe-flow | 387、388 | 每次成功后重新评估覆盖率，保留未用额度 |
+| pool-cite-demo | 无 | 判断两份回执可以支撑哪些报告陈述 |
+| pool-cite-below | 389 | 检查未引用请求带来的计数不确定性 |
+| pool-cite-flow | 387、389 | 用精简后的回执重算范围，再逐条删除引用验证必要性 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2924,6 +2928,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 387 和 388 后运行 `python -m agent_lab practice pool-probe-flow`。
 本题用固定响应模拟逐次只读查询。对比 LAB-376 的整批选择，想想为什么
 逐次查询可以提前停止，又为什么按单位成本排序未必能找到最省钱的组合。
+
+### 删掉一份引用后，还能保留原来的数字吗
+
+运行 `python -m agent_lab practice pool-cite-demo`。把第三份回执遮住，
+只根据完整持有者清单与可见的两份回执，写出可确认时长的范围。
+用 `python -m agent_lab 389` 单练，再运行 `python -m agent_lab practice pool-cite-below`。
+
+完成 387 和 389 后运行 `python -m agent_lab practice pool-cite-flow`。
+场景逐一删除选中的回执进行复核。删除后结论改变能证明这条引用在当前组合里
+不可缺少。要证明引用数量最少，还要说明任何更小的组合都不足以支撑该结论。
 
 ### 用户说“只改这一次”
 

@@ -2,11 +2,32 @@ import unittest
 from unittest.mock import Mock
 
 from .pool_trace import (ActivitySlice, Checkout, HolderTime, PoolIncident, PoolSlice,
-                         PoolTiming, WaitCoverage, WaitEvidence, WaitInvestigation, play, read_checkout)
+                         PoolTiming, WaitCitation, WaitCoverage, WaitEvidence, WaitInvestigation,
+                         play, read_checkout)
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_cited_wait_verdict_survives_only_with_both_sources(self):
+        cite = Mock(return_value=WaitCitation("below", ("A", "B"), 2, 4))
+        assess = Mock(side_effect=[WaitCoverage("below", 10, 2, 4, ("C",)),
+                                   WaitCoverage("unknown", 10, 1, 8, ("A", "C")),
+                                   WaitCoverage("unknown", 10, 1, 6, ("B", "C"))])
+        policy = Policies(cite_wait_verdict=cite, bound_wait_coverage=assess)
+        self.assertIn("2 至 4", play(policy, "pool-cite-flow")[0])
+        rows, reports, target = cite.call_args.args
+        self.assertEqual(len(reports), 3)
+        self.assertEqual(target, 5000)
+        for attempt, names in zip(assess.call_args_list, (("B", "A"), ("B",), ("A",)), strict=True):
+            self.assertEqual(attempt.args[0], rows)
+            self.assertEqual(tuple(key for key, _ in attempt.args[1]), names)
+            self.assertEqual(attempt.args[2], target)
+
+    def test_reject_exact_count_using_uncited_request(self):
+        cite = Mock(return_value=WaitCitation("below", ("A", "B"), 4, 4))
+        with self.assertRaisesRegex(ValueError, "未知"):
+            play(Policies(cite_wait_verdict=cite), "pool-cite-below")
+
     def test_probe_flow_preserves_timeout_uncertainty(self):
         def replay(rows, known, target, prices, budget, assess, fetch):
             self.assertEqual((prices, budget), ({"A": 3, "B": 1, "C": 1}, 5))

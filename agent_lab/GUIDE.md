@@ -91,7 +91,7 @@
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
 | 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
-| 连接池诊断 | 381–388 | 怎样定位连接持有者、核对同步等待，并按预算补查全池覆盖率？ |
+| 连接池诊断 | 381–389 | 怎样定位连接持有者、核对同步等待，并用最少的回执证明覆盖率结论？ |
 
 ## 从一次查询到多工单运行
 
@@ -273,6 +273,7 @@
 | [386](lab386_verify_holder_waits.py) | pool-wait-demo、pool-wait-conflict、pool-wait-flow | 核对同步等待目标，单独统计证据冲突的时长 |
 | [387](lab387_bound_wait_coverage.py) | pool-coverage-demo、pool-coverage-partial、pool-coverage-flow | 用全池非查询持有时长核对证据覆盖率的上下界 |
 | [388](lab388_investigate_waits.py) | pool-probe-demo、pool-probe-timeout、pool-probe-flow | 逐次选择补查请求，超时后保留不确定性，结论确定即停止 |
+| [389](lab389_cite_wait_verdict.py) | pool-cite-demo、pool-cite-below、pool-cite-flow | 精简引用后重新核对全池覆盖率上下界 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
