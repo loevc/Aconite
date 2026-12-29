@@ -11,7 +11,9 @@ class Dependency:
     required: int
 
 
-CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchup": (421,)}
+CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchup": (421,),
+         "checkpoint-fetch-demo": (), "checkpoint-fetch-limit": (422,),
+         "checkpoint-fetch-flow": (421, 422)}
 
 
 def checkpoint_edges():
@@ -20,7 +22,37 @@ def checkpoint_edges():
             Dependency("report", 1, "tools", 1))
 
 
+def fetch_scene(policy, case):
+    if case == "checkpoint-fetch-demo":
+        return ("报告已落盘到第 3 条，只需恢复到第 2 条。它依赖分析第 3 条，分析只落盘了 1 条。",
+                "分析第 2 条依赖工具第 4 条，工具已落盘 3 条。报告第 3 条另需工具第 8 条。",
+                "归档只有工具前 4 条和分析前 4 条。能否恢复目标？最少要读取哪些记录？")
+    plan = policy.plan_prefix_fetch
+    if plan is None:
+        raise ValueError("需要 LAB-422")
+    durable = {"tools": 3, "analysis": 1, "report": 3}
+    ceiling = {"tools": 4, "analysis": 4, "report": 3}
+    edges = (*checkpoint_edges(), Dependency("report", 3, "tools", 8))
+    if plan(durable.copy(), ceiling.copy(), {"report": 3}, edges) is not None:
+        raise ValueError("报告第 3 条所需的工具记录已超出归档范围")
+    spans = plan(durable.copy(), ceiling.copy(), {"report": 2}, edges)
+    if spans != (("analysis", 2, 3), ("tools", 4, 4)):
+        raise ValueError("请检查分析前缀的间接依赖，避免多读无关后缀")
+    lines = ("只需补读分析第 2 至 3 条和工具第 4 条。",)
+    if case == "checkpoint-fetch-flow":
+        if policy.consistent_prefixes is None:
+            raise ValueError("需要 LAB-421")
+        for stream, _, end in spans:
+            durable[stream] = end
+        if policy.consistent_prefixes(durable, edges) != {"tools": 4, "analysis": 3, "report": 2}:
+            raise ValueError("补读后仍须隔离报告第 3 条")
+        return (*lines, "目标报告已可恢复。第 3 条虽然在本地，仍缺少上游证据。")
+    return lines
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-fetch-"):
+        return fetch_scene(policy, case)
     if case == "checkpoint-demo":
         return ("工具、分析、报告三条流分别落盘到第 3、4、3 条。",
                 "分析第 2 条依赖工具第 4 条，报告第 2 条依赖分析第 3 条。",

@@ -442,6 +442,7 @@ class Policies:
     reconcile_repair_timeout: Callable | None = None
     summarize_witness_repair: Callable | None = None
     consistent_prefixes: Callable | None = None
+    plan_prefix_fetch: Callable | None = None
 
 
 class SelectionStopped(Exception):

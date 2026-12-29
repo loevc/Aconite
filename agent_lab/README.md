@@ -446,6 +446,7 @@
 | 419 | [修复提交超时后的对账](lab419_reconcile_repair_timeout.py) | 从版本窗口与请求身份核验历史提交 |
 | 420 | [超时后的引用修复报告](lab420_summarize_witness_repair.py) | 核对历史提交、当前版本和引用可见性 |
 | 421 | [并行会话的恢复边界](lab421_consistent_prefixes.py) | 处理跨流依赖与级联回退 |
+| 422 | [按目标补读归档](lab422_plan_prefix_fetch.py) | 合并间接依赖，避免读取无关后缀 |
 
 ## 故障演练
 
@@ -2125,6 +2126,9 @@
 | checkpoint-demo | 无 | 预测重启时哪些分析与报告可以恢复 |
 | checkpoint-cascade | 421 | 检查上游缺失引起的多级回退 |
 | checkpoint-catchup | 421 | 工具日志补齐后从原始落盘位置重新恢复 |
+| checkpoint-fetch-demo | 无 | 预测只恢复报告前两条需要补读哪些事件 |
+| checkpoint-fetch-limit | 422 | 区分无法恢复与无需补读 |
+| checkpoint-fetch-flow | 421、422 | 应用补读计划后复核恢复边界 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3224,6 +3228,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 补完后运行 `python -m agent_lab 421` 和 `python -m agent_lab practice checkpoint-cascade`。
 再用 `python -m agent_lab practice checkpoint-catchup` 对照工具日志补齐后的结果。
 演练只计算内存中的可读范围，不会删除历史记录。
+
+运行 `python -m agent_lab practice checkpoint-fetch-demo`，给每条流分别标出
+本地位置、归档上限和目标所需位置。先尝试恢复报告第 3 条，再改成第 2 条。
+补完后运行 `python -m agent_lab 422` 和 `python -m agent_lab practice checkpoint-fetch-limit`。
+完成 421 后再用 `python -m agent_lab practice checkpoint-fetch-flow` 复核计划，
+观察补读成功后为什么仍有本地记录暂不可见。
 
 ### 用户说“只改这一次”
 
