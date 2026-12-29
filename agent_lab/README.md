@@ -396,6 +396,7 @@
 | 369 | [发送前复核](lab369_select_receipt_dispatch.py) | 跳过已覆盖、已尝试或已过期的补查请求 |
 | 370 | [补查中断与恢复](lab370_run_receipt_batch.py) | 保存尝试编号和查询结果，恢复后接收迟到页 |
 | 371 | [数据库延迟直方图](lab371_normalize_latency.py) | 把乱序、混合单位的累计读数转换为互斥区间 |
+| 372 | [P95 的取值范围](lab372_locate_percentile.py) | 只报告累计桶能证明的百分位边界 |
 
 ## 故障演练
 
@@ -1934,6 +1935,9 @@
 | metrics-bucket-demo | 无 | 查看模型对一次查询延迟采样的解释 |
 | metrics-bucket-mixed | 371 | 核对区间内的查询次数与超过一秒的尾部 |
 | metrics-bucket-conflict | 371 | 拒绝同一边界上的冲突计数 |
+| metrics-rank-demo | 无 | 对照两组直方图相同的查询，比较真实 P95 |
+| metrics-rank-tail | 372 | 判断 P99 落入无穷桶时还能给出什么结论 |
+| metrics-rank-flow | 371、372 | 从混合单位的工具读数定位 P95 和 P96 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2686,6 +2690,14 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 `python -m agent_lab practice metrics-bucket-mixed` 和
 `python -m agent_lab practice metrics-bucket-conflict`。第二次只改一个累计值，
 观察为什么不能再把这份样本作为回答依据。
+
+### 用户问 P95 到底是多少
+
+运行 `python -m agent_lab practice metrics-rank-demo`，先分别找出两组从小到大
+排列的第 95 个值，再把原始数值遮住，只看累计桶。试着写一句对两组都成立的回答。
+用 `python -m agent_lab 372` 单练，再运行 `python -m agent_lab practice metrics-rank-tail`。
+完成 371 后运行 `python -m agent_lab practice metrics-rank-flow`，观察为什么
+第 96 个值仍在原来的桶中。本题约定使用最近秩法，不假设桶内样本均匀分布。
 
 ### 用户说“只改这一次”
 

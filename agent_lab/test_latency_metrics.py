@@ -1,11 +1,40 @@
 import unittest
 from unittest.mock import Mock
 
-from .latency_metrics import LatencyBand, play, read_latency
+from .latency_metrics import LatencyBand, PercentileRange, play, read_latency
 from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_same_histogram_can_hide_different_percentiles(self):
+        lines = play(Policies(), "metrics-rank-demo")
+        for middle in (110, 490):
+            values = [90] * 80 + [middle] * 16 + [900] * 3 + [2000]
+            self.assertIn(f"{values[94]} ms", lines[1])
+            self.assertEqual([sum(x <= bound for x in values) for bound in (100, 500, 1000)],
+                             [80, 96, 99])
+
+    def test_rank_flow_checks_exact_bucket_edge(self):
+        bands = (LatencyBand(100_000, 80), LatencyBand(500_000, 16),
+                 LatencyBand(1_000_000, 3), LatencyBand(None, 1))
+        p95 = PercentileRange(95, 100_000, 500_000)
+        p96 = PercentileRange(96, 100_000, 500_000)
+        locate = Mock(side_effect=[p95, p96])
+        policy = Policies(normalize_latency=Mock(return_value=bands), locate_percentile=locate)
+        self.assertIn(read_latency().source, play(policy, "metrics-rank-flow")[0])
+        policy.normalize_latency.assert_called_once_with(read_latency())
+        self.assertEqual([c.args for c in locate.call_args_list], [(bands, 9500), (bands, 9600)])
+        locate.side_effect = [p95, PercentileRange(96, 500_000, 1_000_000)]
+        with self.assertRaisesRegex(ValueError, "目标名次"):
+            play(policy, "metrics-rank-flow")
+
+    def test_empty_band_still_bounds_tail(self):
+        policy = Policies(locate_percentile=Mock(return_value=PercentileRange(99, 500_000, None)))
+        self.assertIn("超过 500 ms", play(policy, "metrics-rank-tail")[0])
+        policy.locate_percentile.return_value = PercentileRange(99, 100_000, None)
+        with self.assertRaisesRegex(ValueError, "空桶"):
+            play(policy, "metrics-rank-tail")
+
     def test_demo_exposes_raw_readings(self):
         lines = play(Policies(), "metrics-bucket-demo")
         self.assertIn("db-primary/window-7", lines[0])
