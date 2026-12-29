@@ -1022,7 +1022,14 @@ CASES.update({"trace-display-demo": (), "trace-display-revoke": (330,), "trace-d
               "trace-display-drift": (330,), "trace-display-flow": (300, 328, 329, 330)})
 
 
+CASES.update({"trace-audience-demo": (), "trace-audience-split": (331,),
+              "trace-audience-regrant": (331,), "trace-audience-flow": (300, 328, 331)})
+
+
 def play(policy, case):
+    if case.startswith("trace-audience-"):
+        from .answer_delivery import audience_scene
+        return audience_scene(policy, case)
     if case.startswith("trace-display-"):
         from .answer_delivery import display_scene
         return display_scene(policy, case)

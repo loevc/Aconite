@@ -86,6 +86,7 @@
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
+| 回答访问控制 | 331 | 同一诊断工单的不同读者如何安全地复用各自的回答？ |
 
 ## 从一次查询到多工单运行
 
@@ -209,6 +210,7 @@
 | [328](lab328_remap_verdict.py) | trace-remap-demo、trace-remap-gaps、trace-remap-invalid、trace-remap-flow、trace-remap-conflict | 将归因器引用的位置转换为工单编号，拒绝非法引用 |
 | [329](lab329_refresh_answer.py) | trace-refresh-demo、trace-refresh-revoke、trace-refresh-churn、trace-refresh-flow | 证据变化时重新生成结论与引用，限制重试轮数 |
 | [330](lab330_display_answer.py) | trace-display-demo、trace-display-revoke、trace-display-invalid、trace-display-drift、trace-display-flow | 打开历史工单时复核版本、可见性与诊断结论 |
+| [331](lab331_audience_answer.py) | trace-audience-demo、trace-audience-split、trace-audience-regrant、trace-audience-flow | 在打开缓存前核对身份范围、授权代次和证据版本 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

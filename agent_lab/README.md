@@ -355,6 +355,7 @@
 | 328 | [还原工单引用](lab328_remap_verdict.py) | 过滤撤权与跨请求记录，按原工单编号引用诊断证据 |
 | 329 | [展示前重新核对证据](lab329_refresh_answer.py) | 发布时检查版本，遇到撤权或新增反证就重新归因 |
 | 330 | [历史回答读取校验](lab330_display_answer.py) | 在只读快照中检查当前版本、引用格式和实际归因 |
+| 331 | [按读者隔离回答缓存](lab331_audience_answer.py) | 联合核对租户、读者、工单、授权代次与证据版本 |
 
 ## 故障演练
 
@@ -1726,6 +1727,10 @@
 | trace-display-invalid | 330 | 拒绝用浮点数冒充工单编号 |
 | trace-display-drift | 330 | 引用格式合法，结论与当前证据不符 |
 | trace-display-flow | 300、328–330 | 撤权、重新发布、读取和恢复授权后再次检查 |
+| trace-audience-demo | 无 | 两人读取同一工单，版本号相同，证据范围不同 |
+| trace-audience-split | 331 | 隔离不同租户、读者和工单的同版本条目 |
+| trace-audience-regrant | 331 | 重新授权后旧会话与旧缓存都不能复用 |
+| trace-audience-flow | 300、328、331 | 同一工单分别归因，比较两人的可见证据 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2158,6 +2163,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 单练。对比 `trace-display-invalid` 与 `trace-display-drift`，说明哪一种需要调用归因器。
 联练 `trace-display-flow` 会保留历史记录并在每次打开工单时建立新的 SQLite 只读快照。
 此处的可见性以快照建立时为准，已经展示给用户的内容不会被事后撤回。
+
+运行 `python -m agent_lab practice trace-audience-demo`，预测甲、乙各自可以打开哪一条缓存。
+用 `python -m agent_lab 331` 单练，再运行 `python -m agent_lab practice trace-audience-regrant`。
+记录四次读取时的会话代次、授权代次和证据版本。身份由实验预置，读取回调模拟载入内容。
+联练同时打印两个模拟视图供学习者比较，实际用户接口只能返回当前读者的结果。
 
 ### 用户说“只改这一次”
 

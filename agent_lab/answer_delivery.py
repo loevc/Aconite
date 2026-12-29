@@ -165,3 +165,83 @@ def display_scene(policy, case):
         if inspect(0) is not None:
             raise ValueError("恢复授权也不能复用历史回答")
         return ("撤权后隐藏旧回答", ANSWERS["symptom"], "引用 #8", "恢复授权后等待新版本")
+
+
+@dataclass(frozen=True)
+class Audience:
+    tenant: str
+    viewer: str
+    ticket: str
+
+
+def create_audiences(db):
+    db.execute("""CREATE TABLE answer_grants(
+        tenant TEXT NOT NULL, viewer TEXT NOT NULL, ticket TEXT NOT NULL,
+        epoch INTEGER NOT NULL, version INTEGER NOT NULL, enabled INTEGER NOT NULL,
+        PRIMARY KEY(tenant, viewer, ticket))""")
+    db.execute("""CREATE TABLE answer_index(
+        entry INTEGER PRIMARY KEY, tenant TEXT NOT NULL, viewer TEXT NOT NULL, ticket TEXT NOT NULL,
+        epoch INTEGER NOT NULL, version INTEGER NOT NULL,
+        UNIQUE(tenant, viewer, ticket, epoch, version))""")
+
+
+def audience_scene(policy, case):
+    if case == "trace-audience-demo":
+        return ("同一工单，甲和乙的证据版本都是 7。甲能看到丢包和规则，乙只能看到超时。",
+                "如果缓存只用工单号和版本号，乙会读到谁的回答？重新授权后还能复用旧条目吗？")
+    if policy.audience_answer is None:
+        raise ValueError("需要 LAB-331")
+    flow = case == "trace-audience-flow"
+    if flow and (policy.weigh_reports is None or policy.remap_verdict is None):
+        raise ValueError("需要 LAB-300 和 LAB-328")
+    alice = Audience("北", "甲", "T7")
+    bob = Audience("北", "乙", "T7")
+    records = [(91, "南", "乙", "T7"), (52, "北", "乙", "T8"),
+               (37, "北", "甲", "T7"), (86, "北", "乙", "T7")]
+    private = ("supported", (42, 71))
+    limited = ("symptom", (8,))
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            create_audiences(db)
+            for entry, tenant, viewer, ticket in records:
+                db.execute("INSERT INTO answer_grants VALUES (?,?,?,3,7,1)", (tenant, viewer, ticket))
+                db.execute("INSERT INTO answer_index VALUES (?,?,?,?,3,7)", (entry, tenant, viewer, ticket))
+
+        def read(who, epoch, expected_entry, expected_result):
+            calls = []
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+
+                def open_entry(entry):
+                    if calls or expected_entry is None or entry != expected_entry:
+                        raise ValueError("禁止打开其他用户、其他工单或过期授权的缓存")
+                    calls.append(entry)
+                    slots = ((8, TIMEOUT.finding), (71, RULE.finding if entry == 37 else None),
+                             (42, DROP.finding if entry == 37 else None))
+                    if flow:
+                        return policy.remap_verdict("t7", slots, policy.weigh_reports)
+                    return private if entry == 37 else limited
+
+                result = policy.audience_answer(db, who, epoch, 7, open_entry)
+                if not db.in_transaction or db.total_changes or calls != ([] if expected_entry is None else [expected_entry]):
+                    raise ValueError("检查只读快照与打开次数")
+                if result != expected_result:
+                    raise ValueError("不得修改或复用其他用户的回答")
+                return result
+
+        if case == "trace-audience-regrant":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE answer_grants SET enabled=0 WHERE tenant='北' AND viewer='乙' AND ticket='T7'")
+            read(bob, 3, None, None)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE answer_grants SET enabled=1, epoch=4 WHERE tenant='北' AND viewer='乙' AND ticket='T7'")
+            read(bob, 3, None, None)
+            read(bob, 4, None, None)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("INSERT INTO answer_index VALUES (99,'北','乙','T7',4,7)")
+            read(bob, 4, 99, limited)
+            return ("撤权、旧会话、新授权未填充均未打开缓存，新条目到达后才恢复读取",)
+        one = read(alice, 3, 37, private)
+        two = read(bob, 3, 86, limited)
+        return ("甲的模拟视图 " + ANSWERS[one[0]], "乙的模拟视图 " + ANSWERS[two[0]])

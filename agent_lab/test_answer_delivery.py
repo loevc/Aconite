@@ -3,12 +3,48 @@ import unittest
 from contextlib import closing
 from unittest.mock import Mock
 
-from .answer_delivery import display_scene, initialize, publish, read_view, refresh_scene
+from .answer_delivery import audience_scene, display_scene, initialize, publish, read_view, refresh_scene
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_audience_refuses_wrong_entry_before_open(self):
+        def leak(db, who, epoch, version, open_entry):
+            return open_entry(91)
+
+        with self.assertRaisesRegex(ValueError, "禁止打开"):
+            audience_scene(Policies(audience_answer=leak), "trace-audience-split")
+
+    def test_audience_regrant_keeps_old_rows_inaccessible(self):
+        states = []
+
+        def script(db, who, epoch, version, open_entry):
+            self.assertTrue(db.in_transaction)
+            state = db.execute("SELECT enabled, epoch FROM answer_grants WHERE tenant='北' AND viewer='乙' AND ticket='T7'").fetchone()
+            count = db.execute("SELECT COUNT(*) FROM answer_index").fetchone()[0]
+            states.append((epoch, *state, count))
+            if len(states) == 4:
+                return open_entry(99)
+
+        lines = audience_scene(Policies(audience_answer=script), "trace-audience-regrant")
+        self.assertEqual(states, [(3, 0, 3, 4), (3, 1, 4, 4), (4, 1, 4, 4), (4, 1, 4, 5)])
+        self.assertIn("才恢复读取", lines[0])
+
+    def test_audience_flow_uses_distinct_visible_findings(self):
+        def script(db, who, epoch, version, open_entry):
+            self.assertEqual((epoch, version), (3, 7))
+            return open_entry({"甲": 37, "乙": 86}[who.viewer])
+
+        remap = Mock(side_effect=[("supported", (42, 71)), ("symptom", (8,))])
+        policy = Policies(audience_answer=script, remap_verdict=remap, weigh_reports=Mock())
+        lines = audience_scene(policy, "trace-audience-flow")
+        self.assertNotEqual(lines[0].split()[-1], lines[1].split()[-1])
+        a, b = [item.args[1] for item in remap.call_args_list]
+        self.assertEqual(a[0], b[0])
+        self.assertEqual([item[1].kind for item in a], ["timeout", "rule", "drop"])
+        self.assertEqual(b[1:], ((71, None), (42, None)))
+
     def test_display_demo_exposes_version_gap(self):
         self.assertIn("版本 7，当前证据版本 8", display_scene(Policies(), "trace-display-demo")[0])
 
