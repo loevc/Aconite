@@ -416,6 +416,7 @@
 | 389 | [覆盖率结论的最少引用](lab389_cite_wait_verdict.py) | 保留完整分母，只用选中的证据复核结论 |
 | 390 | [连接池诊断与报告交付](lab390_release_pool_report.py) | 交付前按最新引用权限重建证明 |
 | 391 | [跨工具窗口对齐](lab391_bound_window_overlap.py) | 在时钟偏移不确定时核对告警与数据库采样是否重合 |
+| 392 | [客户端与数据库调用关联](lab392_match_query_span.py) | 核对重试编号和同步调用的时间约束 |
 
 ## 故障演练
 
@@ -2014,6 +2015,9 @@
 | joint-time-demo | 无 | 预测两个本地时钟的偏移如何改变观测重叠 |
 | joint-time-shared | 391 | 同一个时钟下的两份记录一起平移 |
 | joint-time-independent | 391 | 两个时钟独立偏移，核对可能的重叠范围 |
+| joint-match-demo | 无 | 判断数据库记录是否可能属于第二次调用 |
+| joint-match-retry | 392 | 排除旧尝试，核对当前尝试所需的相对校正量 |
+| joint-match-flow | 391、392 | 对比窗口重叠与执行区间完整包含 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2969,6 +2973,15 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice joint-time-independent`。
 [离线样本](joint_diagnosis.py) 假定观察期内时钟偏移恒定。时间重叠只能支持
 进一步核查，还需要请求标识等证据才能关联具体调用。
+
+### 同一查询重试两次，哪次对应这条执行记录
+
+运行 `python -m agent_lab practice joint-match-demo`。把客户端调用固定，移动数据库
+执行窗口，找出最早和最晚能放入的位置。用 `python -m agent_lab 392` 单练，再运行
+`python -m agent_lab practice joint-match-retry` 比较两次尝试。
+
+完成 391 和 392 后运行 `python -m agent_lab practice joint-match-flow`。本题只分析
+成功同步返回的调用。对客户端已超时、服务端仍在执行的记录，需要重新定义时间约束。
 
 ### 用户说“只改这一次”
 

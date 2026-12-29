@@ -412,6 +412,7 @@ class Policies:
     cite_wait_verdict: Callable | None = None
     release_pool_report: Callable | None = None
     bound_window_overlap: Callable | None = None
+    match_query_span: Callable | None = None
 
 
 class SelectionStopped(Exception):

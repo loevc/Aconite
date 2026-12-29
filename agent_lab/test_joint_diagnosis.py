@@ -1,11 +1,30 @@
 import unittest
 from unittest.mock import Mock
 
-from .joint_diagnosis import Overlap, play, read_windows
+from .joint_diagnosis import Overlap, QueryMatch, play, read_windows
 from .runtime import Policies
 
 
 class JointDiagnosisTests(unittest.TestCase):
+    def test_guaranteed_overlap_does_not_prove_containment(self):
+        overlap = Mock(return_value=Overlap(1, 10))
+        match = Mock(side_effect=[QueryMatch("unrelated"), QueryMatch("possible", -8, -4),
+                                  QueryMatch("impossible")])
+        policy = Policies(bound_window_overlap=overlap, match_query_span=match)
+        self.assertIn("执行过长", play(policy, "joint-match-flow")[-1])
+        previous, current, long = match.call_args_list
+        self.assertEqual(previous.args[1].attempt, 1)
+        self.assertEqual(current.args[1].attempt, 2)
+        self.assertEqual(previous.args[1].window, current.args[1].window)
+        app, db = long.args
+        overlap.assert_called_once_with(app.window, db.window)
+        self.assertGreater(db.window.end - db.window.start, app.window.end - app.window.start)
+
+    def test_same_logical_query_cannot_override_attempt(self):
+        policy = Policies(match_query_span=Mock(return_value=QueryMatch("possible", -8, -4)))
+        with self.assertRaisesRegex(ValueError, "重试"):
+            play(policy, "joint-match-retry")
+
     def test_demo_needs_no_solution(self):
         lines = play(Policies(), "joint-time-demo")
         self.assertIn("[100, 110)", lines[0])

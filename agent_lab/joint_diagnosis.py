@@ -19,7 +19,23 @@ class Overlap:
     maximum_ms: int
 
 
-CASES = {"joint-time-demo": (), "joint-time-shared": (391,), "joint-time-independent": (391,)}
+@dataclass(frozen=True)
+class QuerySpan:
+    request_id: str
+    call_id: str
+    attempt: int
+    window: ObservationWindow
+
+
+@dataclass(frozen=True)
+class QueryMatch:
+    status: str
+    shift_min: int | None = None
+    shift_max: int | None = None
+
+
+CASES = {"joint-match-demo": (), "joint-match-retry": (392,), "joint-match-flow": (391, 392),
+         "joint-time-demo": (), "joint-time-shared": (391,), "joint-time-independent": (391,)}
 
 
 def read_windows():
@@ -28,7 +44,37 @@ def read_windows():
     return pool, database
 
 
+def match_scene(policy, case):
+    if case == "joint-match-demo":
+        return ("客户端订单请求 R 的查询 Q 第 2 次尝试在 [100, 110) ms 成功返回。",
+                "数据库同次执行为 [108, 114) ms，两台机器各允许 ±5 ms 偏移。",
+                "执行能完整落在客户端调用内吗？若记录属于第 1 次尝试呢？")
+    match = policy.match_query_span
+    if match is None:
+        raise ValueError("需要 LAB-392")
+    app, db = read_windows()
+    client = QuerySpan("R", "Q", 2, app)
+    server = QuerySpan("R", "Q", 2, replace(db, end=114))
+    if match(client, replace(server, attempt=1)) != QueryMatch("unrelated"):
+        raise ValueError("同一逻辑调用的重试必须分开核对")
+    if match(client, server) != QueryMatch("possible", -8, -4):
+        raise ValueError("检查偏移方向和完整包含的两个端点")
+    lines = ("仅第 2 次尝试可关联，数据库相对客户端的校正量须在 [-8, -4] ms。",)
+    if case == "joint-match-flow":
+        if policy.bound_window_overlap is None:
+            raise ValueError("需要 LAB-391")
+        long = replace(server, window=replace(db, start=99, end=111))
+        if policy.bound_window_overlap(app, long.window) != Overlap(1, 10):
+            raise ValueError("复核两个时钟允许的最小与最大重叠")
+        if match(client, long) != QueryMatch("impossible"):
+            raise ValueError("有重叠也不能把 12 ms 的执行放进 10 ms 的调用")
+        return (*lines, "另一份记录必然与调用重叠，但执行过长，应暂停关联并核对记录。")
+    return lines
+
+
 def play(policy, case):
+    if case.startswith("joint-match-"):
+        return match_scene(policy, case)
     pool, database = read_windows()
     if case == "joint-time-demo":
         return ("订单服务的连接池告警在 [100, 110) ms，数据库采样在 [108, 118) ms。",
