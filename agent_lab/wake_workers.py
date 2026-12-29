@@ -1010,7 +1010,14 @@ CASES.update({"trace-project-demo": (), "trace-project-pending": (327,), "trace-
               "trace-project-pass": (300, 327), "trace-project-drop": (300, 327)})
 
 
+CASES.update({"trace-remap-demo": (), "trace-remap-gaps": (328,), "trace-remap-invalid": (328,),
+              "trace-remap-flow": (300, 327, 328), "trace-remap-conflict": (300, 327, 328)})
+
+
 def play(policy, case):
+    if case.startswith("trace-remap-"):
+        from .reply_staging import remap_scene
+        return remap_scene(policy, case)
     if case.startswith("trace-project-"):
         from .reply_staging import projection_scene
         return projection_scene(policy, case)

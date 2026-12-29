@@ -352,6 +352,7 @@
 | 325 | [记录人工裁决](lab325_record_ruling.py) | 核对证据快照，区分请求重放和并发改判 |
 | 326 | [应用裁决与局部回滚](lab326_apply_ruling.py) | 结算失败时恢复冲突，保留外层事务中的其他工作 |
 | 327 | [裁决后的诊断证据](lab327_project_ruling.py) | 核对目录权限与结算，向诊断流程只交付已采纳的观察 |
+| 328 | [还原工单引用](lab328_remap_verdict.py) | 过滤撤权与跨请求记录，按原工单编号引用诊断证据 |
 
 ## 故障演练
 
@@ -1709,6 +1710,11 @@
 | trace-project-drift | 327 | 最终凭据和结算结果不一致 |
 | trace-project-pass | 300、327 | 采纳通过记录，只能引用超时症状 |
 | trace-project-drop | 300、327 | 采纳丢包记录，与独立规则记录交叉验证 |
+| trace-remap-demo | 无 | 比较工单编号与归因器看到的位置 |
+| trace-remap-gaps | 328 | 跳过撤权和其他请求，保留原始展示顺序 |
+| trace-remap-invalid | 328 | 拒绝含序号 0 的引用，避免误取末项 |
+| trace-remap-flow | 300、327–328 | 从多份 SQLite 裁决还原丢包与规则记录的工单编号 |
+| trace-remap-conflict | 300、327–328 | 新增通过回执后改用冲突结论和对应引用 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2126,6 +2132,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 对比 `trace-project-pass` 与 `trace-project-drop`。相同的客户端超时和规则记录，
 配上不同的探针结果，结论和引用都会变化。场景使用预置的裁决快照和 LAB-300 的
 离线归因规则，审核备注只保存在数据库中。尝试解释为什么这里不应将整行裁决拼入提示词。
+
+执行 `python -m agent_lab practice trace-remap-demo`，画出工单编号、可见位置和引用顺序。
+用 `python -m agent_lab 328` 单练，再运行 `python -m agent_lab practice trace-remap-gaps`。
+联练 `trace-remap-flow` 和 `trace-remap-conflict` 使用同一个只读快照中的多份裁决。
+对比回答引用了哪些原始条目。结论只覆盖当前可见证据，无法据此推断撤权内容。
 
 ### 用户说“只改这一次”
 

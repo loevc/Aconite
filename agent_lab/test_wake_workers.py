@@ -14,6 +14,46 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_remap_keeps_ticket_ids_after_authorization_filter(self):
+        from .report_verdict import Finding
+
+        def project(db, ticket, trace, options):
+            kind, = db.execute("SELECT kind FROM receipts WHERE seq=?", (ticket.seq,)).fetchone()
+            return {1: Finding(trace, "audit", kind), 2: None, 3: Finding(trace, "gateway", kind),
+                    4: Finding(trace, "probe", kind)}[ticket.seq]
+
+        def script(trace, slots, weigh):
+            self.assertEqual(slots[1], (14, None))
+            self.assertEqual([item[0] for item in slots[:3]], [71, 14, 42])
+            if len(slots) == 4:
+                weigh(trace, (slots[0][1], slots[2][1], slots[3][1]))
+                return "conflict", (42, 63)
+            weigh(trace, (slots[0][1], slots[2][1]))
+            return "supported", (42, 71)
+
+        weigh = Mock(side_effect=[("supported", (2, 1)), ("conflict", (2, 3))])
+        policy = Policies(project_ruling=project, weigh_reports=weigh, remap_verdict=script)
+        self.assertEqual(play(policy, "trace-remap-flow")[-1], "工单引用 #42、#71")
+        self.assertEqual(play(policy, "trace-remap-conflict")[-1], "工单引用 #42、#63")
+        self.assertEqual(weigh.call_count, 2)
+
+    def test_remap_refuses_raw_indices_and_premature_rejection(self):
+        def raw(trace, slots, weigh):
+            return weigh(trace, (slots[0][1], slots[3][1]))
+
+        for case in ("trace-remap-gaps", "trace-remap-invalid"):
+            with self.assertRaisesRegex(ValueError, "原工单编号"):
+                play(Policies(remap_verdict=raw), case)
+        with self.assertRaisesRegex(ValueError, "提前退出"):
+            play(Policies(remap_verdict=Mock(side_effect=ValueError("提前退出"))), "trace-remap-invalid")
+
+    def test_remap_invalid_scene_supplies_zero(self):
+        def reject(trace, slots, weigh):
+            self.assertEqual(weigh(trace, (slots[0][1], slots[3][1])), ("supported", (2, 0)))
+            raise ValueError("非法序号")
+
+        self.assertIn("已拒绝", play(Policies(remap_verdict=reject), "trace-remap-invalid")[0])
+
     def test_project_accepted_result_changes_diagnosis(self):
         from .report_verdict import ANSWERS, Finding, RULE, TIMEOUT
 

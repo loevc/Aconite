@@ -8,7 +8,7 @@ from threading import Barrier
 
 from .evidence_journal import PROBE_INTENT, PROBE_RESULT, Intent, create_intents, create_wakeups, ledger, seed, wakeups
 from .page_inbox import inbox
-from .report_verdict import ANSWERS, OPTIONS, PROBE, RULE, TIMEOUT, Finding
+from .report_verdict import ANSWERS, AUDIT, GATEWAY, OPTIONS, PROBE, RULE, TIMEOUT, Finding
 from .restart_fixture import create_staged
 from .wake_workers import WakeLease, create_leases, create_receipts, guarded_commit, leases
 
@@ -336,3 +336,78 @@ def projection_scene(policy, case):
         raise ValueError("请核对实际回执与原始证据序号")
     label, citations = verdict
     return (ANSWERS[label], "引用 " + "、".join(map(str, citations)))
+
+
+def reviewed_slots(policy, conflict):
+    """同一只读快照内读取多条裁决。展示编号来自工单，独立于结算序号。"""
+    restricted = next(opt for opt in OPTIONS if opt.name == "restricted")
+    sources = [(71, AUDIT, "rule"), (14, restricted, "pass"), (42, GATEWAY, "drop")]
+    if conflict:
+        sources.append((63, PROBE, "pass"))
+    tickets = []
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            from .evidence_journal import create_journal
+
+            for create in (create_journal, create_intents, create_staged, create_receipts, create_conflicts, create_rulings):
+                create(db)
+            for seq, (number, option, kind) in enumerate(sources, 1):
+                ticket = Intent("batch", seq, f"private-{seq}", option.name, option.cost, seq * 10)
+                ended = ticket.opened + 3
+                ruling = Ruling(ticket, ended, kind, ended + 1, "timeout", "甲", "first", "内部复核")
+                db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", ruling.fields())
+                db.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?,?,?)", (*astuple(ticket), ended, kind))
+                db.execute("INSERT INTO settlements VALUES (?,?,?,?,?,?,?)",
+                           (ticket.run_id, seq, ticket.tool, 1, ended, "ok", kind))
+                tickets.append((number, ticket))
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            slots = tuple((n, policy.project_ruling(db, t, "t7", OPTIONS)) for n, t in tickets)
+            if not db.in_transaction or db.total_changes:
+                raise ValueError("必须使用同一只读快照")
+    expected = ((71, RULE.finding), (14, None), (42, GATEWAY.target))
+    if conflict:
+        expected += ((63, replace(PROBE.target, kind="pass")),)
+    if slots != expected:
+        raise ValueError("核对每份裁决的授权与实际采纳结果")
+    return slots
+
+
+def remap_scene(policy, case):
+    if case == "trace-remap-demo":
+        return ("原工单按顺序展示 #71 规则、#14 已撤权、#42 丢包。",
+                "归因器只看到两条观察，依次引用第 2、1 条。最终回答应标注哪些工单编号？")
+    if policy.remap_verdict is None:
+        raise ValueError("需要 LAB-328")
+    conflict = case == "trace-remap-conflict"
+    integrated = conflict or case == "trace-remap-flow"
+    invalid = case == "trace-remap-invalid"
+    if integrated:
+        if policy.weigh_reports is None or policy.project_ruling is None:
+            raise ValueError("需要 LAB-300 和 LAB-327")
+        slots = reviewed_slots(policy, conflict)
+    else:
+        slots = ((71, RULE.finding), (14, None), (99, replace(TIMEOUT.finding, trace="old")), (42, GATEWAY.target))
+    calls = []
+    visible = (RULE.finding, GATEWAY.target)
+    if conflict:
+        visible += (replace(PROBE.target, kind="pass"),)
+
+    def weigh(trace, findings):
+        calls.append((trace, findings))
+        if integrated:
+            return policy.weigh_reports(trace, findings)
+        return "supported", (2, 0 if invalid else 1)
+
+    try:
+        result = policy.remap_verdict("t7", slots, weigh)
+    except ValueError:
+        if not invalid or calls != [("t7", visible)]:
+            raise
+        return ("已拒绝序号 0，没有输出诊断",)
+    expected = ("conflict", (42, 63)) if conflict else ("supported", (42, 71))
+    if invalid or calls != [("t7", visible)] or result != expected:
+        raise ValueError("检查可见观察、引用边界与原工单编号")
+    label, refs = result
+    return (ANSWERS[label], "工单引用 " + "、".join(f"#{n}" for n in refs))

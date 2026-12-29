@@ -348,6 +348,7 @@ class Policies:
     record_ruling: Callable | None = None
     apply_ruling: Callable | None = None
     project_ruling: Callable | None = None
+    remap_verdict: Callable | None = None
 
 
 class SelectionStopped(Exception):

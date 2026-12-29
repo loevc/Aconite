@@ -85,7 +85,7 @@
 | 续读发件箱与接收端 | 294–298 | 重启后怎样补发，发送、收录和打开时分别怎样检查授权？ |
 | 回答前核验引用和归因 | 299–300 | 原文是否准确，证据能否支持故障归因？ |
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
-| 补查恢复 | 307–327 | 怎样重建回执、应用人工裁决，并把已核实的结果送回诊断流程？ |
+| 补查恢复 | 307–328 | 怎样重建回执、应用人工裁决，并在诊断回答中准确引用原始证据？ |
 
 ## 从一次查询到多工单运行
 
@@ -206,6 +206,7 @@
 | [325](lab325_record_ruling.py) | trace-ruling-demo、trace-ruling-stale、trace-ruling-race、trace-ruling-flow | 将审核决定绑定到证据快照，防止重试或并发提交覆盖决定 |
 | [326](lab326_apply_ruling.py) | trace-verdict-demo、trace-verdict-stale、trace-verdict-rollback、trace-verdict-flow | 用保存点隔离裁决变更，保护外层事务 |
 | [327](lab327_project_ruling.py) | trace-project-demo、trace-project-pending、trace-project-drift、trace-project-pass、trace-project-drop | 只交付已结算观察，对比不同裁决下的诊断与引用 |
+| [328](lab328_remap_verdict.py) | trace-remap-demo、trace-remap-gaps、trace-remap-invalid、trace-remap-flow、trace-remap-conflict | 将归因器引用的位置转换为工单编号，拒绝非法引用 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
