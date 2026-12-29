@@ -39,7 +39,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-snapshot-demo": (), "sampling-snapshot-split": (414,),
          "sampling-snapshot-flow": (413, 414),
          "sampling-domain-demo": (), "sampling-domain-rematch": (415,),
-         "sampling-domain-flow": (414, 415)}
+         "sampling-domain-flow": (414, 415),
+         "sampling-proof-demo": (), "sampling-proof-gap": (416,),
+         "sampling-proof-flow": (415, 416)}
 
 
 def order_samples():
@@ -316,7 +318,36 @@ def domain_scene(policy, case):
             "这只能保证已登记的区域和采集器不同，无法排除其他共同依赖。")
 
 
+def proof_scene(policy, case):
+    if case == "sampling-proof-demo":
+        return ("东区有 r1 接 X、r2 接 Y、r3 接 Z。西区 r4 和北区 r5 都接 X。",
+                "模型选了 r2 和 r4。只检查这两条引用，能证明第三条独立引用不存在吗？")
+    verify = policy.verify_witness_certificate
+    if verify is None:
+        raise ValueError("需要 LAB-416")
+    domains = {"r1": ("east", "X"), "r2": ("east", "Y"), "r3": ("east", "Z"),
+               "r4": ("west", "X"), "r5": ("north", "X")}
+    candidates = tuple(domains)
+    chosen = ("r2", "r4")
+    partial = (("collector", "Y"), ("collector", "X"))
+    complete = (("region", "east"), ("collector", "X"))
+    if verify(candidates, domains, chosen, partial) is not False:
+        raise ValueError("两项覆盖了已选引用，却漏掉候选 r3")
+    if verify(candidates, domains, chosen, complete) is not True:
+        raise ValueError("东区与采集器 X 合起来覆盖所有候选")
+    if case == "sampling-proof-flow":
+        count = policy.independent_witness_count
+        if count is None:
+            raise ValueError("需要 LAB-415")
+        if count(candidates, domains) != len(chosen):
+            raise ValueError("最大匹配数量与已核验的上下界不一致")
+    return ("r2 和 r4 可以同时引用。所有候选都在东区或使用 X，每类最多选一条。",
+            "两条引用可行，三条无法同时独立。")
+
+
 def play(policy, case):
+    if case.startswith("sampling-proof-"):
+        return proof_scene(policy, case)
     if case.startswith("sampling-domain-"):
         return domain_scene(policy, case)
     if case.startswith("sampling-snapshot-"):

@@ -436,6 +436,7 @@ class Policies:
     supported_sampling_ranges: Callable | None = None
     witness_sampling_snapshot: Callable | None = None
     independent_witness_count: Callable | None = None
+    verify_witness_certificate: Callable | None = None
 
 
 class SelectionStopped(Exception):

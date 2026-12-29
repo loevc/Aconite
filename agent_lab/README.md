@@ -440,6 +440,7 @@
 | 413 | [核验采样配置的副本回执](lab413_supported_sampling_ranges.py) | 按副本去重，保留不连续的概率范围 |
 | 414 | [核验整份采样快照](lab414_witness_sampling_snapshot.py) | 跨实例核对同版本的共同支持者 |
 | 415 | [核对副本的共同依赖](lab415_independent_witness_count.py) | 计算区域和采集器均不重复的最大引用数 |
+| 416 | [核验最大独立引用数的证明](lab416_verify_witness_certificate.py) | 验证可行引用与覆盖全部候选的上界 |
 
 ## 故障演练
 
@@ -2101,6 +2102,9 @@
 | sampling-domain-demo | 无 | 先选第一个副本会排除哪些候选 |
 | sampling-domain-rematch | 415 | 重新匹配区域与采集器，避免低估可用证据 |
 | sampling-domain-flow | 414、415 | 确认快照支持者后检查共同依赖 |
+| sampling-proof-demo | 无 | 两条引用可行，第三条为什么不可行 |
+| sampling-proof-gap | 416 | 排查只覆盖已选引用的错误证明 |
+| sampling-proof-flow | 415、416 | 对照最大匹配结果与独立验证的证明 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3156,6 +3160,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-domain-rematch`。完成 414 后再用
 `python -m agent_lab practice sampling-domain-flow` 对照前两个支持者和全部支持者。
 本工单仅检查两类已知依赖，其他共用的上游服务仍可能影响证据。
+
+运行 `python -m agent_lab practice sampling-proof-demo`，在图上圈出两个顶点，
+检查每条候选边是否至少接触一个圈。补完后运行 `python -m agent_lab 416` 和
+`python -m agent_lab practice sampling-proof-gap`。若已完成 415，再运行
+`python -m agent_lab practice sampling-proof-flow`。试着向值班同事分别说明
+为什么能选出这么多条引用，以及为什么无法再多选一条。
 
 ### 用户说“只改这一次”
 

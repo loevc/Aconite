@@ -7,6 +7,31 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_proof_checks_unselected_replica(self):
+        self.assertIn("第三条", play(Policies(), "sampling-proof-demo")[1])
+        verify = Mock(side_effect=[False, True])
+        play(Policies(verify_witness_certificate=verify), "sampling-proof-gap")
+        partial, complete = verify.call_args_list
+        self.assertEqual(partial.args[:3], complete.args[:3])
+        ids, domains, chosen, cover = partial.args
+        self.assertIn("r3", ids)
+        self.assertNotIn("r3", chosen)
+        self.assertEqual(domains["r3"], ("east", "Z"))
+        self.assertNotIn(("collector", "Z"), cover)
+        self.assertIn(("region", "east"), complete.args[-1])
+
+    def test_proof_flow_requires_independent_agreement(self):
+        count = Mock(side_effect=[3, 2])
+        verify = Mock(side_effect=[True, False, True, False, True])
+        policy = Policies(independent_witness_count=count, verify_witness_certificate=verify)
+        with self.assertRaisesRegex(ValueError, "漏掉"):
+            play(policy, "sampling-proof-flow")
+        count.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            play(policy, "sampling-proof-flow")
+        self.assertIn("三条无法", play(policy, "sampling-proof-flow")[-1])
+        count.assert_called_with(*verify.call_args.args[:2])
+
     def test_domain_flow_uses_all_snapshot_witnesses(self):
         witness = Mock(return_value=("r1", "r2", "r3"))
         count = Mock(side_effect=[1, 2])

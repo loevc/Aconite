@@ -93,7 +93,7 @@
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
-| 轨迹采样 | 405–415 | 慢请求更容易入样时，权重分布和采样配置怎样影响估计？ |
+| 轨迹采样 | 405–416 | 慢请求更容易入样时，权重分布和采样配置怎样影响估计？ |
 
 ## 从一次查询到多工单运行
 
@@ -303,6 +303,7 @@
 | [413](lab413_supported_sampling_ranges.py) | sampling-support-demo、sampling-support-gap、sampling-support-flow | 合并副本回执，保留获得足够支持的概率区间 |
 | [414](lab414_witness_sampling_snapshot.py) | sampling-snapshot-demo、sampling-snapshot-split、sampling-snapshot-flow | 找出同版本下支持整份配置的副本 |
 | [415](lab415_independent_witness_count.py) | sampling-domain-demo、sampling-domain-rematch、sampling-domain-flow | 用二分图匹配计算区域和采集器都不同的副本数 |
+| [416](lab416_verify_witness_certificate.py) | sampling-proof-demo、sampling-proof-gap、sampling-proof-flow | 用匹配与顶点覆盖独立核验最大引用数 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
