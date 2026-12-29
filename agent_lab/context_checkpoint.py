@@ -13,7 +13,9 @@ class Dependency:
 
 CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchup": (421,),
          "checkpoint-fetch-demo": (), "checkpoint-fetch-limit": (422,),
-         "checkpoint-fetch-flow": (421, 422)}
+         "checkpoint-fetch-flow": (421, 422),
+         "checkpoint-gap-demo": (), "checkpoint-gap-chain": (423,),
+         "checkpoint-gap-flow": (422, 423)}
 
 
 def checkpoint_edges():
@@ -50,7 +52,37 @@ def fetch_scene(policy, case):
     return lines
 
 
+def gap_scene(policy, case):
+    if case == "checkpoint-gap-demo":
+        return ("报告第 2 条需要分析第 3 条。分析第 2 条需要工具第 4 条，归档只到工具第 3 条。",
+                "报告第 3 条另需工具第 8 条。只恢复前两条报告时，应该引用哪几条依赖？")
+    explain = policy.explain_prefix_gap
+    if explain is None:
+        raise ValueError("需要 LAB-423")
+    edges = (*checkpoint_edges(), Dependency("report", 3, "tools", 8))
+    ceiling = {"tools": 3, "analysis": 4, "report": 3}
+    target = {"report": 2}
+    if case == "checkpoint-gap-flow":
+        plan = policy.plan_prefix_fetch
+        if plan is None:
+            raise ValueError("需要 LAB-422")
+        local = {"tools": 3, "analysis": 1, "report": 3}
+        if plan(local, ceiling.copy(), target.copy(), edges) is not None:
+            raise ValueError("工具第 4 条无法补齐，不能给出部分计划")
+    chain = explain(ceiling.copy(), target, edges)
+    if chain != (0, 1):
+        raise ValueError("目标只要求报告前两条，请从分析前缀追到真正缺失的工具记录")
+    if explain(ceiling.copy(), {"report": 3}, edges) != (3,):
+        raise ValueError("扩大目标后，已有更短的直接阻断证据")
+    if explain({**ceiling, "tools": 4}, {"report": 2}, edges) is not None:
+        raise ValueError("归档补齐后，原目标已无缺口")
+    return ("恢复前两条报告受阻。报告第 2 条需要分析前 3 条，其中第 2 条需要工具第 4 条。",
+            "扩大目标到第 3 条后，可直接指出它需要工具第 8 条。")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-gap-"):
+        return gap_scene(policy, case)
     if case.startswith("checkpoint-fetch-"):
         return fetch_scene(policy, case)
     if case == "checkpoint-demo":

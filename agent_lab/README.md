@@ -447,6 +447,7 @@
 | 420 | [超时后的引用修复报告](lab420_summarize_witness_repair.py) | 核对历史提交、当前版本和引用可见性 |
 | 421 | [并行会话的恢复边界](lab421_consistent_prefixes.py) | 处理跨流依赖与级联回退 |
 | 422 | [按目标补读归档](lab422_plan_prefix_fetch.py) | 合并间接依赖，避免读取无关后缀 |
+| 423 | [解释恢复失败的原因](lab423_explain_prefix_gap.py) | 用原始依赖下标给出最短阻断证据 |
 
 ## 故障演练
 
@@ -2129,6 +2130,9 @@
 | checkpoint-fetch-demo | 无 | 预测只恢复报告前两条需要补读哪些事件 |
 | checkpoint-fetch-limit | 422 | 区分无法恢复与无需补读 |
 | checkpoint-fetch-flow | 421、422 | 应用补读计划后复核恢复边界 |
+| checkpoint-gap-demo | 无 | 区分目标内与目标外的缺失证据 |
+| checkpoint-gap-chain | 423 | 比较扩大目标和补齐归档对最短依赖链的影响 |
+| checkpoint-gap-flow | 422、423 | 沿失败计划的原始依赖追溯归档缺口 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3234,6 +3238,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 补完后运行 `python -m agent_lab 422` 和 `python -m agent_lab practice checkpoint-fetch-limit`。
 完成 421 后再用 `python -m agent_lab practice checkpoint-fetch-flow` 复核计划，
 观察补读成功后为什么仍有本地记录暂不可见。
+
+运行 `python -m agent_lab practice checkpoint-gap-demo`。先圈出目标前缀内的
+事件，再沿依赖标出缺失记录。补完后运行 `python -m agent_lab 423` 和
+`python -m agent_lab practice checkpoint-gap-chain`。完成 422 后再用
+`python -m agent_lab practice checkpoint-gap-flow` 对照两题的返回约定。
+无法补读时，422 返回空值 None，423 则给出可核对的失败原因。
 
 ### 用户说“只改这一次”
 

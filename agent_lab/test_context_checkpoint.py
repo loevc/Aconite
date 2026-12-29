@@ -6,6 +6,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_gap_flow_explains_failed_plan_then_changes_one_bound(self):
+        plan = Mock(return_value=None)
+        explain = Mock(side_effect=[(0, 1), (3,), None])
+        policy = Policies(plan_prefix_fetch=plan, explain_prefix_gap=explain)
+        self.assertIn("工具第 4 条", play(policy, "checkpoint-gap-flow")[0])
+        original, expanded, restored = [call.args for call in explain.call_args_list]
+        self.assertEqual(original, plan.call_args.args[1:])
+        self.assertEqual(expanded, (original[0], {"report": 3}, original[2]))
+        self.assertEqual(restored, ({**original[0], "tools": 4}, *original[1:]))
+
+    def test_gap_rejects_shortcut_outside_target(self):
+        self.assertIn("前两条", play(Policies(), "checkpoint-gap-demo")[-1])
+        policy = Policies(explain_prefix_gap=Mock(return_value=(3,)))
+        with self.assertRaisesRegex(ValueError, "只要求报告前两条"):
+            play(policy, "checkpoint-gap-chain")
+
     def test_fetch_limit_rejects_partial_plan(self):
         self.assertIn("归档", play(Policies(), "checkpoint-fetch-demo")[-1])
         plan = Mock(return_value=())
