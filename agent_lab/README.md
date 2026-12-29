@@ -442,6 +442,7 @@
 | 415 | [核对副本的共同依赖](lab415_independent_witness_count.py) | 计算区域和采集器均不重复的最大引用数 |
 | 416 | [核验最大独立引用数的证明](lab416_verify_witness_certificate.py) | 验证可行引用与覆盖全部候选的上界 |
 | 417 | [撤销后的引用修复](lab417_repair_witness_path.py) | 寻找最短替换路径，保留尽可能多的现有引用 |
+| 418 | [提交前复核引用修复方案](lab418_apply_witness_repair.py) | 模拟乐观锁与整批替换 |
 
 ## 故障演练
 
@@ -2109,6 +2110,9 @@
 | sampling-repair-demo | 无 | 没有直接替补时能否恢复引用数量 |
 | sampling-repair-chain | 417 | 比较补到新证据前后的可行路径 |
 | sampling-repair-flow | 416、417 | 整体应用替换路径后重新核验证明 |
+| sampling-commit-demo | 无 | 引用编号相同，版本变化后还能否提交 |
+| sampling-commit-race | 418 | 对比版本变化、授权撤销和成功替换 |
+| sampling-commit-flow | 417、418 | 对同一条规划路径回放三种提交条件 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3176,6 +3180,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice sampling-repair-chain`。完成 416 后再用
 `python -m agent_lab practice sampling-repair-flow` 核验修复后的整组引用。
 注意登记表仍保留历史条目，只有当前有效的副本才能参与替换。
+
+运行 `python -m agent_lab practice sampling-commit-demo`，先写下版本变化和授权
+撤销分别会影响哪些检查。补完后运行 `python -m agent_lab 418` 和
+`python -m agent_lab practice sampling-commit-race`。完成 417 后再运行
+`python -m agent_lab practice sampling-commit-flow`。本题用纯函数模拟一次提交，
+真实服务还需要让版本校验与状态写入处于同一原子操作中。
 
 ### 用户说“只改这一次”
 

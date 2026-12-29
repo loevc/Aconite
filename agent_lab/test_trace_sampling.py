@@ -7,6 +7,27 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_commit_replays_version_and_permission_changes_separately(self):
+        path = ("a", "busy", "b")
+        chosen = ("busy", "keep")
+        plan = Mock(return_value=path)
+        apply = Mock(side_effect=[("stale", 9, chosen), ("invalid", 7, chosen),
+                                  ("applied", 8, ("a", "b", "keep"))])
+        policy = Policies(repair_witness_path=plan, apply_witness_repair=apply)
+        self.assertIn("版本 8", play(policy, "sampling-commit-flow")[0])
+        stale, revoked, valid = [call.args for call in apply.call_args_list]
+        plan.assert_called_once_with(*valid[2:5])
+        self.assertEqual(stale, (7, 9, *valid[2:]))
+        self.assertEqual(revoked, (7, 7, valid[2][:-1], *valid[3:]))
+        self.assertEqual(valid[2][-1], "b")
+        self.assertEqual(valid[-1], path)
+
+    def test_commit_rejects_partial_update(self):
+        self.assertIn("版本", play(Policies(), "sampling-commit-demo")[0])
+        apply = Mock(side_effect=[("stale", 9, ("busy", "keep")), ("invalid", 7, ("keep",))])
+        with self.assertRaisesRegex(ValueError, "不得先删除"):
+            play(Policies(apply_witness_repair=apply), "sampling-commit-race")
+
     def test_repair_rechecks_live_set_after_whole_path(self):
         repair = Mock(side_effect=[None, ("a", "busy", "b")])
         verify = Mock(return_value=True)

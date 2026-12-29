@@ -43,7 +43,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-proof-demo": (), "sampling-proof-gap": (416,),
          "sampling-proof-flow": (415, 416),
          "sampling-repair-demo": (), "sampling-repair-chain": (417,),
-         "sampling-repair-flow": (416, 417)}
+         "sampling-repair-flow": (416, 417),
+         "sampling-commit-demo": (), "sampling-commit-race": (418,),
+         "sampling-commit-flow": (417, 418)}
 
 
 def order_samples():
@@ -374,7 +376,36 @@ def repair_scene(policy, case):
     return ("保留 north-Z，将 west-Y 替换为 east-Y 和 west-X。恢复三份独立证据。",)
 
 
+def commit_scene(policy, case):
+    if case == "sampling-commit-demo":
+        return ("在版本 7 上计划用 a、b 替换 busy。另一个任务先改动引用，又恢复原编号，版本已到 9。",
+                "编号看起来一样，旧方案还能提交吗？若版本未变但 b 的授权已撤销呢？")
+    apply_repair = policy.apply_witness_repair
+    if apply_repair is None:
+        raise ValueError("需要 LAB-418")
+    domains = {"keep": ("north", "Z"), "busy": ("west", "Y"),
+               "a": ("east", "Y"), "b": ("west", "X")}
+    live = tuple(domains)
+    chosen = ("busy", "keep")
+    path = ("a", "busy", "b")
+    if case == "sampling-commit-flow":
+        if policy.repair_witness_path is None:
+            raise ValueError("需要 LAB-417")
+        path = policy.repair_witness_path(live, domains, chosen)
+        if path != ("a", "busy", "b"):
+            raise ValueError("请先核对增广路径")
+    if apply_repair(7, 9, live, domains, chosen, path) != ("stale", 9, chosen):
+        raise ValueError("引用编号恢复也不能复用旧版本")
+    if apply_repair(7, 7, live[:-1], domains, chosen, path) != ("invalid", 7, chosen):
+        raise ValueError("末项撤销时不得先删除 busy")
+    if apply_repair(7, 7, live, domains, chosen, path) != ("applied", 8, ("a", "b", "keep")):
+        raise ValueError("完整替换成功时版本只递增一次")
+    return ("三个独立回放中，旧版本和授权撤销均保留原状态。仅有效方案一次更新到版本 8。",)
+
+
 def play(policy, case):
+    if case.startswith("sampling-commit-"):
+        return commit_scene(policy, case)
     if case.startswith("sampling-repair-"):
         return repair_scene(policy, case)
     if case.startswith("sampling-proof-"):
