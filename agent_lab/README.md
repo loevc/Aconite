@@ -353,6 +353,7 @@
 | 326 | [应用裁决与局部回滚](lab326_apply_ruling.py) | 结算失败时恢复冲突，保留外层事务中的其他工作 |
 | 327 | [裁决后的诊断证据](lab327_project_ruling.py) | 核对目录权限与结算，向诊断流程只交付已采纳的观察 |
 | 328 | [还原工单引用](lab328_remap_verdict.py) | 过滤撤权与跨请求记录，按原工单编号引用诊断证据 |
+| 329 | [展示前重新核对证据](lab329_refresh_answer.py) | 发布时检查版本，遇到撤权或新增反证就重新归因 |
 
 ## 故障演练
 
@@ -1715,6 +1716,10 @@
 | trace-remap-invalid | 328 | 拒绝含序号 0 的引用，避免误取末项 |
 | trace-remap-flow | 300、327–328 | 从多份 SQLite 裁决还原丢包与规则记录的工单编号 |
 | trace-remap-conflict | 300、327–328 | 新增通过回执后改用冲突结论和对应引用 |
+| trace-refresh-demo | 无 | 草稿完成后撤权，旧版本能否发布？ |
+| trace-refresh-revoke | 329 | 丢包记录撤权，改为仅报告超时症状 |
+| trace-refresh-churn | 329 | 两轮都遇到变化，耗尽预算后暂缓发布 |
+| trace-refresh-flow | 300、328–329 | 原引用仍可见，新增反证后改为冲突结论 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2137,6 +2142,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 用 `python -m agent_lab 328` 单练，再运行 `python -m agent_lab practice trace-remap-gaps`。
 联练 `trace-remap-flow` 和 `trace-remap-conflict` 使用同一个只读快照中的多份裁决。
 对比回答引用了哪些原始条目。结论只覆盖当前可见证据，无法据此推断撤权内容。
+
+运行 `python -m agent_lab practice trace-refresh-demo`，再用 `python -m agent_lab 329`
+单练。对照 `trace-refresh-revoke` 和 `trace-refresh-flow`，确认两次归因分别看到了哪些记录。
+本题用独立 SQLite 连接切换可见性，版本检查与写入同一条 SQL 完成。发布仅指写入
+本地临时回答表，未发送消息。若发布后权限再次变化，后续读取还需单独核验。
 
 ### 用户说“只改这一次”
 

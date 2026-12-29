@@ -1014,7 +1014,14 @@ CASES.update({"trace-remap-demo": (), "trace-remap-gaps": (328,), "trace-remap-i
               "trace-remap-flow": (300, 327, 328), "trace-remap-conflict": (300, 327, 328)})
 
 
+CASES.update({"trace-refresh-demo": (), "trace-refresh-revoke": (329,), "trace-refresh-churn": (329,),
+              "trace-refresh-flow": (300, 328, 329)})
+
+
 def play(policy, case):
+    if case.startswith("trace-refresh-"):
+        from .answer_delivery import refresh_scene
+        return refresh_scene(policy, case)
     if case.startswith("trace-remap-"):
         from .reply_staging import remap_scene
         return remap_scene(policy, case)

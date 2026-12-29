@@ -349,6 +349,7 @@ class Policies:
     apply_ruling: Callable | None = None
     project_ruling: Callable | None = None
     remap_verdict: Callable | None = None
+    refresh_answer: Callable | None = None
 
 
 class SelectionStopped(Exception):
