@@ -3,12 +3,49 @@ from threading import Barrier
 import unittest
 from unittest.mock import Mock
 
-from .receipt_store import ReceiptStore, race_scene
+from .receipt_store import LostReplyStore, ReceiptStore, race_scene, write_scene
 from .report_receipts import PageLease, PageRequest, PageState, ScanBatch
 from .runtime import Policies
 
 
 class ReceiptStoreTests(unittest.TestCase):
+    def test_timeout_leaves_committed_state_visible(self):
+        initial = PageState("s", (), (), ())
+        next_state = PageState("next", (), (), ())
+        store = LostReplyStore(initial)
+        with self.assertRaises(TimeoutError):
+            store.commit(0, next_state)
+        self.assertFalse(store.commit(0, initial))
+        self.assertEqual(store.read(), (1, next_state))
+
+    def test_old_version_is_fenced_only_after_other_commit(self):
+        check = Mock(side_effect=["pending", "superseded"])
+        policy = Policies(reconcile_receipt_commit=check)
+        self.assertIn("无法写入", write_scene(policy, "trace-ackwrite-fence")[0])
+        first, second = check.call_args_list
+        self.assertEqual(first.args[0], first.args[2])
+        self.assertEqual(first.args[:2], second.args[:2])
+        self.assertEqual(second.args[2][0], 1)
+        self.assertEqual(second.args[2][1].active, ("B",))
+        check.side_effect = ["superseded"]
+        with self.assertRaisesRegex(ValueError, "迟到"):
+            write_scene(policy, "trace-ackwrite-fence")
+
+    def test_lost_reply_flows_into_reconciliation(self):
+        def attempt(store, prepare, attempts):
+            version, state = store.read()
+            store.commit(version, prepare(state).state)
+
+        check = Mock(return_value="committed")
+        policy = Policies(claim_receipt_batch=attempt, reconcile_receipt_commit=check)
+        self.assertIn("仍未知", write_scene(policy, "trace-ackwrite-flow")[0])
+        base, requests, observed = check.call_args.args
+        self.assertEqual((base[0], observed[0]), (0, 1))
+        self.assertEqual(requests, observed[1].issued)
+        policy.claim_receipt_batch = Mock(return_value=None)
+        with self.assertRaisesRegex(ValueError, "上层核对"):
+            write_scene(policy, "trace-ackwrite-flow")
+
     def test_single_winner_even_when_state_returns_to_original_value(self):
         initial = PageState("s", (), (), ())
         store = ReceiptStore(initial)

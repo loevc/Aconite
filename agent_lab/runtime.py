@@ -388,6 +388,7 @@ class Policies:
     schedule_receipt_scan: Callable | None = None
     reserve_receipt_batch: Callable | None = None
     claim_receipt_batch: Callable | None = None
+    reconcile_receipt_commit: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -1163,9 +1163,14 @@ CASES.update({"trace-ackcap-demo": (), "trace-ackcap-empty": (366,),
               "trace-ackcap-flow": (363, 364, 365, 366)})
 CASES.update({"trace-ackrace-demo": (), "trace-ackrace-lost": (367,),
               "trace-ackrace-flow": (366, 367)})
+CASES.update({"trace-ackwrite-demo": (), "trace-ackwrite-fence": (368,),
+              "trace-ackwrite-flow": (367, 368)})
 
 
 def play(policy, case):
+    if case.startswith("trace-ackwrite-"):
+        from .receipt_store import write_scene
+        return write_scene(policy, case)
     if case.startswith("trace-ackrace-"):
         from .receipt_store import race_scene
         return race_scene(policy, case)

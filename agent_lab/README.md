@@ -392,6 +392,7 @@
 | 365 | [回执补查定时器](lab365_schedule_receipt_scan.py) | 多份租约重叠时找出最早可查时刻 |
 | 366 | [补查总预算](lab366_reserve_receipt_batch.py) | 发起查询前登记整批租约，空页仍计费 |
 | 367 | [并发争用最后一个名额](lab367_claim_receipt_batch.py) | 仅交出成功登记的批次，冲突后有界重试 |
+| 368 | [登记超时后的回读](lab368_reconcile_receipt_commit.py) | 区分仍待确认、已失效、已登记和历史异常 |
 
 ## 故障演练
 
@@ -1918,6 +1919,9 @@
 | trace-ackrace-demo | 无 | 预测两个线程读取相同版本后的结果 |
 | trace-ackrace-lost | 367 | 固定乙先登记，甲重读后放弃旧批次 |
 | trace-ackrace-flow | 366、367 | 让预算策略在版本冲突后重新计费 |
+| trace-ackwrite-demo | 无 | 预测回读版本推进前后的结论 |
+| trace-ackwrite-fence | 368 | 其他请求推进版本，旧登记失效 |
+| trace-ackwrite-flow | 367、368 | 写入成功但确认丢失，回读核对已登记的批次 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2634,6 +2638,13 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 读 [ReceiptStore](receipt_store.py) 后用 `python -m agent_lab 367` 单练。
 完成 366 后运行 `python -m agent_lab practice trace-ackrace-flow`。演练固定交错顺序，
 存储只在单进程内生效。登记后崩溃、网关是否实际收到请求仍需单独处理。
+
+### 写入超时后能否重新申请额度
+
+运行 `python -m agent_lab practice trace-ackwrite-demo`，分别画出写入晚于回读、
+写入成功但响应丢失的时间线。用 `python -m agent_lab 368` 单练，完成 367 后
+运行 `python -m agent_lab practice trace-ackwrite-flow`。内存存储在更新后主动
+抛出超时异常，模拟确认丢失。核对时假设任务的登记历史一直保留，编号不复用。
 
 ### 用户说“只改这一次”
 
