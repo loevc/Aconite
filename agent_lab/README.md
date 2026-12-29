@@ -368,6 +368,7 @@
 | 341 | [防止订阅饥饿](lab341_plan_sweep.py) | 按本轮的待查顺序和最新快照分批巡检 |
 | 342 | [查询超时与巡检进度](lab342_sweep_step.py) | 首次超时保留整轮名单，查询成功后再确认进度 |
 | 343 | [通知部分确认与重试](lab343_deliver_notices.py) | 回执丢失时保留原标识，避免重新唤醒已处理的窗口 |
+| 344 | [接收端重启与持久化去重](lab344_accept_notice.py) | 提交后确认，重投时保留原任务和完成状态 |
 
 ## 故障演练
 
@@ -1798,6 +1799,10 @@
 | trace-redeliver-partial | 343 | 逐条确认，模拟接收端按批次和窗口去重 |
 | trace-redeliver-reopen | 343 | 重试前更换授权代次，跳过旧通知 |
 | trace-redeliver-flow | 342、343 | 将查询事件绑定到原窗口，分开记录查询进度与通知回执 |
+| trace-receipt-demo | 无 | 预测提交前后接收端退出对重投的影响 |
+| trace-receipt-before | 344 | 子进程未提交即退出，重投后首次入队 |
+| trace-receipt-after | 344 | 子进程提交后退出，重投时识别已有记录 |
+| trace-receipt-flow | 343、344 | 发送方因丢失回执重试，接收方确认重复通知 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2312,6 +2317,15 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 再运行 `python -m agent_lab practice trace-redeliver-partial` 比较尝试次数和唤醒次数。
 完成 342 后可联练 `trace-redeliver-flow`。接收端在内存中按批次和窗口记录
 已处理的通知，模拟回执丢失。进程重启会清空这份记录，跨重启去重仍需持久化。
+
+### 接收端重启后，谁还记得这条通知？
+
+运行 `python -m agent_lab practice trace-receipt-demo`，把写入、提交、发送回执
+画成时间线。用 `python -m agent_lab 344` 单练，再分别跑 `trace-receipt-before`
+和 `trace-receipt-after`。子进程在临时 SQLite 数据库里写入固定样例，在指定
+断点直接退出。父进程用新连接调用你的接收函数处理重投。完成 343 后运行
+`python -m agent_lab practice trace-receipt-flow`，观察何时可以停止重试。
+本题只保证同一通知在收件箱中保留一行，外部操作的执行与确认需要另行设计。
 
 ### 用户说“只改这一次”
 

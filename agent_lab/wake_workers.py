@@ -1074,7 +1074,14 @@ CASES.update({"trace-redeliver-demo": (), "trace-redeliver-partial": (343,),
               "trace-redeliver-reopen": (343,), "trace-redeliver-flow": (342, 343)})
 
 
+CASES.update({"trace-receipt-demo": (), "trace-receipt-before": (344,),
+              "trace-receipt-after": (344,), "trace-receipt-flow": (343, 344)})
+
+
 def play(policy, case):
+    if case.startswith("trace-receipt-"):
+        from .notice_inbox import receipt_scene
+        return receipt_scene(policy, case)
     if case.startswith("trace-redeliver-"):
         from .subscription_queue import redeliver_scene
         return redeliver_scene(policy, case)
