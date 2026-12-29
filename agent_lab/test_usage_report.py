@@ -3,10 +3,53 @@ from unittest.mock import Mock
 
 from .runtime import Policies
 from .usage_ledger import OWNER, BalanceIssue
-from .usage_report import ReportItem, UsageReport, disclose_scene
+from .usage_report import ReportItem, UsageReport, delivery_scene, disclose_scene
 
 
 class UsageReportTests(unittest.TestCase):
+    def test_delivery_rechecks_after_render(self):
+        def replay(load, render, deliver, attempts):
+            self.assertEqual(attempts, 2)
+            old = load()
+            draft = render(old.report)
+            self.assertIn("10", draft)
+            self.assertFalse(deliver(7, draft))
+            fresh = load()
+            if case == "revoke":
+                self.assertIsNone(fresh)
+                return "revoked"
+            text = render(fresh.report)
+            self.assertNotIn("10", text)
+            self.assertEqual(deliver(8, text), case != "busy")
+            return "busy" if case == "busy" else "sent"
+
+        def audit(db):
+            self.assertEqual(db.execute("SELECT count(*) FROM stream_usage WHERE final=1").fetchone(), (2,))
+            return (BalanceIssue("乙", "final_hold", "gen-7", 40),
+                    BalanceIssue(OWNER, "final_hold", "gen-7", 10))
+
+        private = UsageReport((ReportItem("final_hold", "gen-7", 10),), False)
+        shared = UsageReport((ReportItem("final_hold", "gen-7", None),), False)
+        disclose = Mock(side_effect=[private, shared])
+        policy = Policies(deliver_report=replay, audit_usage=audit, disclose_usage=disclose)
+        for case in ("join", "revoke", "busy", "flow"):
+            with self.subTest(case=case):
+                self.assertTrue(delivery_scene(policy, "trace-share-check-" + case))
+        self.assertEqual([len(c.args[2]) for c in disclose.call_args_list], [1, 2])
+
+    def test_old_body_with_new_revision_is_detected(self):
+        def stale(load, render, deliver, attempts):
+            first = load()
+            draft = render(first.report)
+            deliver(first.revision, draft)
+            second = load()
+            render(second.report)
+            deliver(second.revision, draft)
+            return "sent"
+
+        with self.assertRaisesRegex(ValueError, "实际交付内容"):
+            delivery_scene(Policies(deliver_report=stale), "trace-share-check-join")
+
     def test_shared_page_does_not_signal_hidden_rows(self):
         visible = UsageReport((ReportItem("final_hold", "gen-7", None),), False)
         share = Mock(side_effect=[visible, visible, UsageReport((), False)])

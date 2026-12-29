@@ -1138,7 +1138,15 @@ CASES.update({"trace-disclose-demo": (), "trace-disclose-group": (359,),
               "trace-disclose-hidden": (359,), "trace-disclose-flow": (358, 359)})
 
 
+CASES.update({"trace-share-check-demo": (), "trace-share-check-join": (360,),
+              "trace-share-check-revoke": (360,), "trace-share-check-busy": (360,),
+              "trace-share-check-flow": (358, 359, 360)})
+
+
 def play(policy, case):
+    if case.startswith("trace-share-check-"):
+        from .usage_report import delivery_scene
+        return delivery_scene(policy, case)
     if case.startswith("trace-disclose-"):
         from .usage_report import disclose_scene
         return disclose_scene(policy, case)

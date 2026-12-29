@@ -29,6 +29,80 @@ class UsageReport:
     more: bool
 
 
+@dataclass(frozen=True)
+class ReportSnapshot:
+    revision: int
+    report: UsageReport
+
+
+def delivery_scene(policy, case):
+    if case == "trace-share-check-demo":
+        return ("第 7 版只有负责人，草稿含冻结点数。生成期间加入了不能看金额的协作者。",
+                "发送前先查权限再发送，两个动作之间还可能发生什么？")
+    if policy.deliver_report is None:
+        raise ValueError("需要 LAB-360")
+    flow = case == "trace-share-check-flow"
+    if flow and (policy.audit_usage is None or policy.disclose_usage is None):
+        raise ValueError("需要 LAB-358、359")
+    lead = ReportGrant(OWNER, True, frozenset(("gen-7",)), True)
+    peer = replace(lead, amounts=False)
+    private = UsageReport((ReportItem("final_hold", "gen-7", 10),), False)
+    shared = UsageReport((ReportItem("final_hold", "gen-7", None),), False)
+    revoked = case == "trace-share-check-revoke"
+    busy = case == "trace-share-check-busy"
+    version = 7
+    events, delivered = [], []
+    with inbox() as path:
+        if flow:
+            prepare_ledger(path)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE stream_usage SET final=1 WHERE request='gen-7'")
+
+        def load():
+            events.append(("load", version))
+            if version > 7 and revoked:
+                return None
+            report = private if version == 7 else shared
+            if flow:
+                source = inspect_ledger(path, policy.audit_usage)
+                if source != (BalanceIssue("乙", "final_hold", "gen-7", 40),
+                              BalanceIssue(OWNER, "final_hold", "gen-7", 10)):
+                    raise ValueError("核对原始请求的冻结额")
+                grants = (lead,) if version == 7 else (lead, peer)
+                actual = policy.disclose_usage(OWNER, source, grants, 1)
+                if actual != report:
+                    raise ValueError("必须在模拟生成前按本版读者权限筛选")
+                report = actual
+            return ReportSnapshot(version, report)
+
+        def render(report):
+            nonlocal version
+            if report != (private if version == 7 else shared):
+                raise ValueError("不能按旧授权生成草稿")
+            events.append(("render", version))
+            if version == 7 or busy:
+                version += 1
+            return "gen-7 冻结 10 点" if report == private else "gen-7 终态仍有冻结额"
+
+        def deliver_if_current(revision, text):
+            events.append(("send", revision))
+            if revision != version:
+                return False
+            delivered.append(text)
+            return True
+
+        result = policy.deliver_report(load, render, deliver_if_current, 2)
+    expected = [("load", 7), ("render", 7), ("send", 7), ("load", 8)]
+    if not revoked:
+        expected.extend([("render", 8), ("send", 8)])
+    status = "revoked" if revoked else "busy" if busy else "sent"
+    if events != expected or result != status or delivered != (["gen-7 终态仍有冻结额"] if status == "sent" else []):
+        raise ValueError("检查草稿绑定的版本、重试上限和实际交付内容")
+    return ({"sent": "旧稿被拒绝，重新生成后仅交付不含点数的共享摘要。",
+             "revoked": "复核时授权已撤回，没有交付草稿。",
+             "busy": "连续两次版本变化，停止生成，未交付。"}[status],)
+
+
 def disclose_scene(policy, case):
     if case == "trace-disclose-demo":
         return ("负责人能看账户差额和两条请求。协作者只能看 gen-7 的异常类型，不能看点数。",

@@ -88,7 +88,7 @@
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
-| 模型输入缓存与流式生成 | 351–359 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
+| 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
 
 ## 从一次查询到多工单运行
 
@@ -241,6 +241,7 @@
 | [357](lab357_post_usage.py) | trace-post-demo、trace-post-replay、trace-post-rollback、trace-post-flow | 在同一事务中更新账户和请求用量，验证隔离与回滚 |
 | [358](lab358_audit_usage.py) | trace-balance-demo、trace-balance-offset、trace-balance-orphan、trace-balance-flow | 只读核对账户差额、孤立请求与终态冻结额 |
 | [359](lab359_disclose_usage.py) | trace-disclose-demo、trace-disclose-group、trace-disclose-hidden、trace-disclose-flow | 按全体读者的共同权限筛选异常、隐藏金额并决定分页提示 |
+| [360](lab360_deliver_report.py) | trace-share-check-demo、trace-share-check-join、trace-share-check-revoke、trace-share-check-busy、trace-share-check-flow | 按生成时的版本交付，读者变化后重新筛选并生成 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

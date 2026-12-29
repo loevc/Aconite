@@ -380,6 +380,7 @@ class Policies:
     post_usage: Callable | None = None
     audit_usage: Callable | None = None
     disclose_usage: Callable | None = None
+    deliver_report: Callable | None = None
 
 
 class SelectionStopped(Exception):

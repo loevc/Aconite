@@ -384,6 +384,7 @@
 | 357 | [请求用量与账户同步入账](lab357_post_usage.py) | 核对同名请求的账户归属，让两张表一起提交或回滚 |
 | 358 | [流式用量只读对账](lab358_audit_usage.py) | 检出被全库合计掩盖的账户差额与请求异常 |
 | 359 | [共享对账摘要](lab359_disclose_usage.py) | 在发送给模型前按共同权限限制可见记录、点数和分页提示 |
+| 360 | [共享摘要的交付复核](lab360_deliver_report.py) | 读者变化时丢弃旧稿，撤权或连续冲突时停止 |
 
 ## 故障演练
 
@@ -1880,6 +1881,11 @@
 | trace-disclose-group | 359 | 对比负责人独看和协作者加入后的可见字段 |
 | trace-disclose-hidden | 359 | 只增加隐藏行时，共享摘要应保持不变 |
 | trace-disclose-flow | 358、359 | 从临时库对账结果生成共同可读的摘要 |
+| trace-share-check-demo | 无 | 预测模型生成途中新增读者对旧稿的影响 |
+| trace-share-check-join | 360 | 协作者加入后丢弃含点数的旧稿 |
+| trace-share-check-revoke | 360 | 第二次加载时已撤权，不再生成或交付 |
+| trace-share-check-busy | 360 | 连续版本变化耗尽生成次数 |
+| trace-share-check-flow | 358–360 | 重新对账并按当前读者权限筛选，交付脱敏摘要 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2533,6 +2539,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 `python -m agent_lab practice trace-disclose-hidden`。如果新增的记录没有一条可见，
 连“还有更多”的提示也应保持原样。完成 358 后可联练 `trace-disclose-flow`。
 题目使用固定授权快照，实际交付前还需核对读者名单和授权是否变化。
+
+### 草稿生成期间加入了新读者
+
+运行 `python -m agent_lab practice trace-share-check-demo`，标出读取权限、生成草稿、
+新读者加入和实际交付四个时刻。用 `python -m agent_lab 360` 独立验收，
+再对照 `trace-share-check-revoke` 和 `trace-share-check-busy`。完成 358、359 后运行
+`python -m agent_lab practice trace-share-check-flow`。临时 SQLite 库提供异常明细，
+内存回调模拟生成和交付。练习假定网关能原子核对版本并交付，不会发送真实消息。
 
 ### 用户说“只改这一次”
 
