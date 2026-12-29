@@ -1006,7 +1006,14 @@ CASES.update({"trace-verdict-demo": (), "trace-verdict-stale": (326,), "trace-ve
               "trace-verdict-flow": (309, 313, 323, 325, 326)})
 
 
+CASES.update({"trace-project-demo": (), "trace-project-pending": (327,), "trace-project-drift": (327,),
+              "trace-project-pass": (300, 327), "trace-project-drop": (300, 327)})
+
+
 def play(policy, case):
+    if case.startswith("trace-project-"):
+        from .reply_staging import projection_scene
+        return projection_scene(policy, case)
     if case.startswith("trace-verdict-"):
         from .reply_staging import verdict_scene
         return verdict_scene(policy, case)

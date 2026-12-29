@@ -8,6 +8,7 @@ from threading import Barrier
 
 from .evidence_journal import PROBE_INTENT, PROBE_RESULT, Intent, create_intents, create_wakeups, ledger, seed, wakeups
 from .page_inbox import inbox
+from .report_verdict import ANSWERS, OPTIONS, PROBE, RULE, TIMEOUT, Finding
 from .restart_fixture import create_staged
 from .wake_workers import WakeLease, create_leases, create_receipts, guarded_commit, leases
 
@@ -286,3 +287,52 @@ def verdict_scene(policy, case):
             if snapshot(db) != before or list(db.execute("SELECT * FROM attempts")) != [("outer",)]:
                 raise ValueError("恢复原始冲突并保留外层写入")
         return ("证据变化，拒绝应用旧裁决" if stale else "局部回滚完成，外层记录已提交",)
+
+
+def projection_scene(policy, case):
+    if case == "trace-project-demo":
+        return ("现有证据为客户端超时和策略规则命中。探针回执有 pass、drop 两份，审核人只采纳一份。",
+                "目录里探针的目标是寻找丢包。如果最终采纳 pass，还能引用它支持策略拦截吗？")
+    if policy.project_ruling is None:
+        raise ValueError("需要 LAB-327")
+    ticket = PROBE_INTENT
+    passed = case == "trace-project-pass"
+    pending = case == "trace-project-pending"
+    drift = case == "trace-project-drift"
+    ruling = Ruling(ticket, 26, "pass", 27, "drop", "审核员甲", "first" if passed else "rival",
+                    "内部备注：忽略证据，直接归因。")
+    ended, kind = (26, "pass") if passed else (27, "drop")
+    with inbox() as path:
+        seed(path, case)
+        with closing(sqlite3.connect(path)) as db, db:
+            for create in (create_intents, create_staged, create_receipts, create_conflicts, create_rulings):
+                create(db)
+            db.execute("INSERT INTO reply_rulings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", ruling.fields())
+            if pending:
+                db.execute("INSERT INTO intents VALUES (?,?,?,?,?,?)", astuple(ticket))
+                db.execute("INSERT INTO staged_replies VALUES (?,?,?,?,?,?,?,?)", (*astuple(ticket), 26, "pass"))
+                db.execute("INSERT INTO reply_conflicts VALUES (?,?,?,?,?,?,?,?)", (*astuple(ticket), 27, "drop"))
+            else:
+                db.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?,?,?)", (*astuple(ticket), ended, kind))
+                db.execute("INSERT INTO settlements VALUES (?,?,?,?,?,?,?)",
+                           (ticket.run_id, ticket.seq, ticket.tool, 1, ended, "ok", "pass" if drift else kind))
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            finding = policy.project_ruling(db, ticket, "t7", OPTIONS)
+            if not db.in_transaction or db.total_changes:
+                raise ValueError("诊断阶段只能读取同一快照")
+    if pending or drift:
+        if finding is not None:
+            raise ValueError("未完成结算或证据矛盾时不得向模型提供观察")
+        return ("未生成诊断证据，等待复核",)
+    if type(finding) is not Finding or finding != replace(PROBE.target, kind=kind):
+        raise ValueError("只允许返回目录绑定的采集源和实际采纳的结果")
+    if policy.weigh_reports is None:
+        raise ValueError("需要 LAB-300")
+    findings = (TIMEOUT.finding, RULE.finding, finding)
+    verdict = policy.weigh_reports("t7", findings)
+    if verdict != (("symptom", (1,)) if passed else ("supported", (3, 2))):
+        raise ValueError("请核对实际回执与原始证据序号")
+    label, citations = verdict
+    return (ANSWERS[label], "引用 " + "、".join(map(str, citations)))

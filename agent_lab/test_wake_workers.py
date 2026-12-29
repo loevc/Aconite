@@ -14,6 +14,37 @@ from .wake_workers import (CompletionInbox, QueryHandle, WakeLease, create_lease
 
 
 class WakeWorkerTests(unittest.TestCase):
+    def test_project_accepted_result_changes_diagnosis(self):
+        from .report_verdict import ANSWERS, Finding, RULE, TIMEOUT
+
+        for kind, verdict, refs in (("pass", ("symptom", (1,)), "引用 1"),
+                                    ("drop", ("supported", (3, 2)), "引用 3、2")):
+            finding = Finding("t7", "probe", kind)
+
+            def project(db, ticket, trace, options):
+                self.assertTrue(db.in_transaction)
+                self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+                self.assertEqual(db.execute("SELECT kind FROM receipts").fetchone(), (kind,))
+                return finding
+
+            weigh = Mock(return_value=verdict)
+            lines = play(Policies(project_ruling=project, weigh_reports=weigh), "trace-project-" + kind)
+            weigh.assert_called_once_with("t7", (TIMEOUT.finding, RULE.finding, finding))
+            self.assertEqual(lines, (ANSWERS[verdict[0]], refs))
+
+    def test_project_stops_before_diagnosis_on_missing_or_different_evidence(self):
+        for case in ("trace-project-pending", "trace-project-drift"):
+            weigh = Mock(side_effect=AssertionError("不应归因"))
+            policy = Policies(project_ruling=Mock(return_value=None), weigh_reports=weigh)
+            self.assertIn("等待复核", play(policy, case)[0])
+            weigh.assert_not_called()
+
+    def test_project_refuses_unfiltered_review_text(self):
+        policy = Policies(project_ruling=Mock(return_value="内部备注"), weigh_reports=Mock())
+        with self.assertRaisesRegex(ValueError, "采集源"):
+            play(policy, "trace-project-pass")
+        policy.weigh_reports.assert_not_called()
+
     def test_verdict_stale_requires_unchanged_evidence(self):
         def reject(db, request, promote):
             self.assertEqual(request.first_ended, 26)

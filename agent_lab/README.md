@@ -351,6 +351,7 @@
 | 324 | [首次暂存与冲突隔离](lab324_stage_reply.py) | 去重相同投递，保存矛盾证据，阻止未经复核的结算 |
 | 325 | [记录人工裁决](lab325_record_ruling.py) | 核对证据快照，区分请求重放和并发改判 |
 | 326 | [应用裁决与局部回滚](lab326_apply_ruling.py) | 结算失败时恢复冲突，保留外层事务中的其他工作 |
+| 327 | [裁决后的诊断证据](lab327_project_ruling.py) | 核对目录权限与结算，向诊断流程只交付已采纳的观察 |
 
 ## 故障演练
 
@@ -1703,6 +1704,11 @@
 | trace-verdict-stale | 326 | 审核后证据发生变化，不再应用旧决定 |
 | trace-verdict-rollback | 326 | 结算返回 stale，恢复两份证据并提交外层记录 |
 | trace-verdict-flow | 309、313、323、325–326 | 应用第二份证据并结算，保留审核记录，拒绝重复写入 |
+| trace-project-demo | 无 | 探针目标为丢包，实际采纳通过记录时还能归因吗？ |
+| trace-project-pending | 327 | 只有审核决定，暂存尚未结算 |
+| trace-project-drift | 327 | 最终凭据和结算结果不一致 |
+| trace-project-pass | 300、327 | 采纳通过记录，只能引用超时症状 |
+| trace-project-drop | 300、327 | 采纳丢包记录，与独立规则记录交叉验证 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2115,6 +2121,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 保存点、结算回调和最终提交。用 `python -m agent_lab 326` 单练，再对比
 `trace-verdict-rollback` 与 `trace-verdict-flow`。检查失败后原始证据仍在哪里，
 成功后又能从哪份记录还原审核人看到的两个结果。
+
+运行 `python -m agent_lab practice trace-project-demo`，再用 `python -m agent_lab 327` 单练。
+对比 `trace-project-pass` 与 `trace-project-drop`。相同的客户端超时和规则记录，
+配上不同的探针结果，结论和引用都会变化。场景使用预置的裁决快照和 LAB-300 的
+离线归因规则，审核备注只保存在数据库中。尝试解释为什么这里不应将整行裁决拼入提示词。
 
 ### 用户说“只改这一次”
 
