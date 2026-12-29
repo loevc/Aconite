@@ -412,6 +412,7 @@
 | 385 | [非查询时段的外部调用](lab385_trace_holder_activity.py) | 隔离不同请求的追踪记录，避免并行调用重复计时 |
 | 386 | [同步等待证据](lab386_verify_holder_waits.py) | 对照外部调用与线程等待记录，区分可确认、仅重叠、空白与冲突 |
 | 387 | [全池等待证据覆盖率](lab387_bound_wait_coverage.py) | 处理重复与缺失回执，判断全池覆盖率能否达到目标 |
+| 388 | [等待证据补查](lab388_investigate_waits.py) | 按单位成本选择请求，核对超时计费和停止条件 |
 
 ## 故障演练
 
@@ -1998,6 +1999,9 @@
 | pool-coverage-demo | 无 | 检查模型是否把已追踪请求当成了全池 |
 | pool-coverage-partial | 387 | 回执重复且另一请求缺报时保留上下界 |
 | pool-coverage-flow | 386、387 | 用新返回的等待记录核对恰好达到一半的情形 |
+| pool-probe-demo | 无 | 预测五点预算的调用顺序和停止时机 |
+| pool-probe-timeout | 388 | 首次查询超时，下一份证据足以判断达标 |
+| pool-probe-flow | 387、388 | 每次成功后重新评估覆盖率，保留未用额度 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2910,6 +2914,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 386、387 后运行 `python -m agent_lab practice pool-coverage-flow`。
 这里固定已返回的分类，只考虑缺失回执带来的变化。比例按连接占用时长计算，
 两条连接同时被持有一毫秒会贡献两连接·毫秒。
+
+### 还有一点预算，是否继续补查
+
+运行 `python -m agent_lab practice pool-probe-demo`。列出每个请求的非查询时长、
+报价和每点预算能核对的时长。每次调用后分别更新余额、缺报列表与已尝试列表。
+用 `python -m agent_lab 388` 单练，再运行 `python -m agent_lab practice pool-probe-timeout`。
+
+完成 387 和 388 后运行 `python -m agent_lab practice pool-probe-flow`。
+本题用固定响应模拟逐次只读查询。对比 LAB-376 的整批选择，想想为什么
+逐次查询可以提前停止，又为什么按单位成本排序未必能找到最省钱的组合。
 
 ### 用户说“只改这一次”
 

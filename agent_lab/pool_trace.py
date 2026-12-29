@@ -93,7 +93,17 @@ class WaitCoverage:
     missing: tuple[str, ...] = ()
 
 
-CASES = {"pool-coverage-demo": (), "pool-coverage-partial": (387,), "pool-coverage-flow": (386, 387),
+@dataclass(frozen=True)
+class WaitInvestigation:
+    coverage: WaitCoverage
+    spent: int
+    attempted: tuple[str, ...]
+    timeouts: tuple[str, ...]
+    reports: tuple[tuple[str, WaitEvidence], ...]
+
+
+CASES = {"pool-probe-demo": (), "pool-probe-timeout": (388,), "pool-probe-flow": (387, 388),
+         "pool-coverage-demo": (), "pool-coverage-partial": (387,), "pool-coverage-flow": (386, 387),
          "pool-wait-demo": (), "pool-wait-conflict": (386,), "pool-wait-flow": (385, 386),
          "pool-activity-demo": (), "pool-activity-overlap": (385,), "pool-activity-flow": (384, 385),
          "pool-holder-demo": (), "pool-holder-gap": (384,), "pool-holder-flow": (382, 383, 384),
@@ -297,7 +307,46 @@ def coverage_scene(policy, case):
     return (*lines, "B 的记录返回后可确认 5/10，达到一半。仍不能断言外部调用是拥堵的根因。")
 
 
+def investigate_scene(policy, case):
+    if case == "pool-probe-demo":
+        return ("A、B、C 的非查询持有时间为 6、3、1 ms，补查分别花 3、1、1 点。",
+                "目标为至少一半有等待证据，预算 5 点。按单位成本覆盖时长优先，首次补查超时。",
+                "若随后确认 A 有 5 ms 在等待，还需要花最后一点查 C 吗？")
+    if policy.investigate_waits is None:
+        raise ValueError("需要 LAB-388")
+    holders = tuple(HolderTime(key, n, 0, n) for key, n in (("A", 6), ("B", 3), ("C", 1)))
+    initial = WaitCoverage("unknown", 10, 0, 10, ("A", "B", "C"))
+    final = WaitCoverage("met", 10, 5, 9, ("B", "C"))
+    evidence = WaitEvidence(5, 1, 0, 0)
+    reports = (("A", evidence),)
+    calls = []
+
+    def fetch(key):
+        calls.append(key)
+        if key == "B":
+            raise TimeoutError("B 超时")
+        if key != "A":
+            raise ValueError("已有结论，不再消耗最后一点")
+        return evidence
+
+    def sample(rows, known, target):
+        if rows != holders or target != 5000 or known not in ((), reports):
+            raise ValueError("超时不能当作已确认零等待")
+        return final if known else initial
+
+    assess = policy.bound_wait_coverage if case == "pool-probe-flow" else sample
+    if assess is None:
+        raise ValueError("需要 LAB-387")
+    result = policy.investigate_waits(holders, (), 5000, {"A": 3, "B": 1, "C": 1}, 5, assess, fetch)
+    if calls != ["B", "A"] or result != WaitInvestigation(final, 4, ("B", "A"), ("B",), reports):
+        raise ValueError("检查补查顺序、超时计费和达到目标后的停止条件")
+    return ("B 超时，A 确认等待 5 ms。全池有证据的时长范围为 5 至 9 连接·毫秒。",
+            "已达到一半，花费 4 点，保留 1 点。B 和 C 仍缺报。")
+
+
 def play(policy, case):
+    if case.startswith("pool-probe-"):
+        return investigate_scene(policy, case)
     if case.startswith("pool-coverage-"):
         return coverage_scene(policy, case)
     if case.startswith("pool-wait-"):

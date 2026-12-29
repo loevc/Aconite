@@ -2,11 +2,39 @@ import unittest
 from unittest.mock import Mock
 
 from .pool_trace import (ActivitySlice, Checkout, HolderTime, PoolIncident, PoolSlice,
-                         PoolTiming, WaitCoverage, WaitEvidence, play, read_checkout)
+                         PoolTiming, WaitCoverage, WaitEvidence, WaitInvestigation, play, read_checkout)
 from .runtime import Policies
 
 
 class PoolTraceTests(unittest.TestCase):
+    def test_probe_flow_preserves_timeout_uncertainty(self):
+        def replay(rows, known, target, prices, budget, assess, fetch):
+            self.assertEqual((prices, budget), ({"A": 3, "B": 1, "C": 1}, 5))
+            self.assertEqual(assess(rows, known, target).missing, ("A", "B", "C"))
+            with self.assertRaises(TimeoutError):
+                fetch("B")
+            reports = (("A", fetch("A")),)
+            coverage = assess(rows, reports, target)
+            return WaitInvestigation(coverage, 4, ("B", "A"), ("B",), reports)
+
+        assess = Mock(side_effect=[WaitCoverage("unknown", 10, 0, 10, ("A", "B", "C")),
+                                   WaitCoverage("met", 10, 5, 9, ("B", "C"))])
+        policy = Policies(investigate_waits=replay, bound_wait_coverage=assess)
+        lines = play(policy, "pool-probe-flow")
+        self.assertIn("保留 1 点", lines[-1])
+        self.assertEqual(assess.call_args.args[1], (("A", WaitEvidence(5, 1, 0, 0)),))
+        self.assertEqual(play(policy, "pool-probe-timeout"), lines)
+
+    def test_probe_scene_rejects_queries_after_decision(self):
+        def overspend(rows, known, target, prices, budget, assess, fetch):
+            with self.assertRaises(TimeoutError):
+                fetch("B")
+            fetch("A")
+            fetch("C")
+
+        with self.assertRaisesRegex(ValueError, "最后一点"):
+            play(Policies(investigate_waits=overspend), "pool-probe-timeout")
+
     def test_partial_wait_reports_keep_the_same_denominator(self):
         assess = Mock(side_effect=[WaitCoverage("unknown", 10, 4, 8, ("B",)),
                                    WaitCoverage("met", 10, 5, 5)])
