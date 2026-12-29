@@ -31,7 +31,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-flip-demo": (), "sampling-flip-edge": (410,),
          "sampling-flip-flow": (409, 410),
          "sampling-audit-demo": (), "sampling-audit-drop": (411,),
-         "sampling-audit-flow": (410, 411)}
+         "sampling-audit-flow": (410, 411),
+         "sampling-budget-demo": (), "sampling-budget-plan": (412,),
+         "sampling-budget-flow": (409, 412)}
 
 
 def order_samples():
@@ -194,7 +196,37 @@ def audit_scene(policy, case):
     return ("A、B 两项缺一不可。若再加上 C，方案就有冗余。",)
 
 
+def budget_scene(policy, case):
+    if case == "sampling-budget-demo":
+        return ("只读预算为 4。查 A 花 3，能消除 4 个单位的告警差额宽度。",
+                "查 B、C 各花 2，各消除 5/2。优先选单位成本收益最高的实例会怎样？")
+    if policy.plan_sampling_reads is None:
+        raise ValueError("需要 LAB-412")
+    one, half, sixth = Fraction(1), Fraction(1, 2), Fraction(1, 6)
+    rows = (("A", SamplingRange("s1", True, Fraction(1, 9), one)),
+            ("B", SamplingRange("s2", True, sixth, one)),
+            ("C", SamplingRange("f1", False, sixth, one)),
+            ("D", SamplingRange("f2", False, Fraction(1, 4), Fraction(1, 4))))
+    selected = policy.plan_sampling_reads(rows, half, {"A": 3, "B": 2, "C": 2}, 4)
+    if selected != ("B", "C"):
+        raise ValueError("请比较预算内的组合收益，单次读取不能重复计入")
+    lines = ("读取 B、C 共花 4，消除 5 个单位的差额宽度。",)
+    if case == "sampling-budget-flow":
+        classify = policy.classify_shared_sampling
+        if classify is None:
+            raise ValueError("需要 LAB-409")
+        receipts = {"B": sixth, "C": one}
+        updated = tuple((key, SamplingRange(row.trace_id, row.slow, receipts[key], receipts[key]))
+                        if key in selected else (key, row) for key, row in rows)
+        if classify(rows, half) != "mixed" or classify(updated, half) != "always":
+            raise ValueError("复核读取前后的告警状态，未查询的 A 仍可变化")
+        return (*lines, "模拟回执显示 B 为 1/6、C 为 1。此时无论 A 如何取值，都会触发告警。")
+    return lines
+
+
 def play(policy, case):
+    if case.startswith("sampling-budget-"):
+        return budget_scene(policy, case)
     if case.startswith("sampling-audit-"):
         return audit_scene(policy, case)
     if case.startswith("sampling-flip-"):

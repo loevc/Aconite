@@ -436,6 +436,7 @@
 | 409 | [实例共享采样配置](lab409_classify_shared_sampling.py) | 判断共享约束下告警是否触发 |
 | 410 | [翻转告警判断的最小变更](lab410_flip_sampling_alert.py) | 给出可复现的假设配置，比较触发与解除 |
 | 411 | [独立核验告警翻转提案](lab411_audit_sampling_flip.py) | 检查配置是否合法、有效及是否有冗余 |
+| 412 | [预算内核实采样配置](lab412_plan_sampling_reads.py) | 规划只读查询组合，最大化告警差额范围的缩减量 |
 
 ## 故障演练
 
@@ -2085,6 +2086,9 @@
 | sampling-audit-demo | 无 | 比较两个不同长度的翻转方案 |
 | sampling-audit-drop | 411 | 单独撤销每项变更，检查是否仍然翻转 |
 | sampling-audit-flow | 410、411 | 用最少实例方案检验不可删减的含义 |
+| sampling-budget-demo | 无 | 检查按单位成本收益排序会不会错过更好的组合 |
+| sampling-budget-plan | 412 | 选择预算内最有价值的实例组合 |
+| sampling-budget-flow | 409、412 | 仅收窄已查询实例的概率范围，再次判断告警 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3116,6 +3120,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 和 `python -m agent_lab practice sampling-audit-drop`。完成 410 后运行
 `python -m agent_lab practice sampling-audit-flow`。如果模型把“每项都必要”
 写成“没有更短方案”，你会用哪份配置反驳？
+
+运行 `python -m agent_lab practice sampling-budget-demo`，把预算分给不同实例，
+比较查询后还剩多大的告警差额范围。补完后运行 `python -m agent_lab 412` 和
+`python -m agent_lab practice sampling-budget-plan`。完成 409 后再运行
+`python -m agent_lab practice sampling-budget-flow`，观察模拟回执如何改变判断。
+规划阶段只能使用查询成本与已有概率范围，不能提前查看回执。
 
 ### 用户说“只改这一次”
 

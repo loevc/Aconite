@@ -7,6 +7,30 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_sampling_budget_rejects_greedy_plan_before_reading(self):
+        self.assertIn("预算", play(Policies(), "sampling-budget-demo")[0])
+        classify = Mock()
+        plan = Mock(side_effect=[("A",), ("B", "C")])
+        policy = Policies(plan_sampling_reads=plan, classify_shared_sampling=classify)
+        with self.assertRaisesRegex(ValueError, "组合收益"):
+            play(policy, "sampling-budget-flow")
+        classify.assert_not_called()
+        self.assertIn("共花 4", play(policy, "sampling-budget-plan")[0])
+        classify.assert_not_called()
+
+    def test_sampling_budget_only_pins_selected_instances(self):
+        plan = Mock(return_value=("B", "C"))
+        classify = Mock(side_effect=["mixed", "always"])
+        policy = Policies(plan_sampling_reads=plan, classify_shared_sampling=classify)
+        self.assertIn("触发告警", play(policy, "sampling-budget-flow")[-1])
+        before, after = classify.call_args_list
+        self.assertEqual(before.args, plan.call_args.args[:2])
+        self.assertEqual(plan.call_args.args[2:], ({"A": 3, "B": 2, "C": 2}, 4))
+        old, new = dict(before.args[0]), dict(after.args[0])
+        self.assertEqual({key for key in old if old[key] != new[key]}, {"B", "C"})
+        for key, p in (("B", Fraction(1, 6)), ("C", Fraction(1))):
+            self.assertEqual((new[key].low, new[key].high), (p, p))
+
     def test_audit_distinguishes_irreducible_from_shortest(self):
         best = (("C", Fraction(1, 3)),)
         flip = Mock(return_value=best)
