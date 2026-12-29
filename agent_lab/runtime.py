@@ -391,6 +391,7 @@ class Policies:
     reconcile_receipt_commit: Callable | None = None
     select_receipt_dispatch: Callable | None = None
     run_receipt_batch: Callable | None = None
+    normalize_latency: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -395,6 +395,7 @@
 | 368 | [登记超时后的回读](lab368_reconcile_receipt_commit.py) | 区分仍待确认、已失效、已登记和历史异常 |
 | 369 | [发送前复核](lab369_select_receipt_dispatch.py) | 跳过已覆盖、已尝试或已过期的补查请求 |
 | 370 | [补查中断与恢复](lab370_run_receipt_batch.py) | 保存尝试编号和查询结果，恢复后接收迟到页 |
+| 371 | [数据库延迟直方图](lab371_normalize_latency.py) | 把乱序、混合单位的累计读数转换为互斥区间 |
 
 ## 故障演练
 
@@ -1930,6 +1931,9 @@
 | trace-ackrun-demo | 无 | 预测第二页超时前需要保存哪些信息 |
 | trace-ackrun-timeout | 370 | 检查查询和保存的先后顺序 |
 | trace-ackrun-flow | 361–370 | 从规划两页到恢复后核对消息编号 |
+| metrics-bucket-demo | 无 | 查看模型对一次查询延迟采样的解释 |
+| metrics-bucket-mixed | 371 | 核对区间内的查询次数与超过一秒的尾部 |
+| metrics-bucket-conflict | 371 | 拒绝同一边界上的冲突计数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2671,6 +2675,17 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 `python -m agent_lab practice trace-ackrun-flow`。观察 B 的迟到回执如何改变结论。
 演练只用内存检查点模拟重启，未验证磁盘持久性。发送前记录编号能避免盲目重发，
 也可能让尚未真正发出的请求等到租约到期。
+
+### 模型把累计次数读成了区间次数
+
+运行 `python -m agent_lab practice metrics-bucket-demo`。用户问的是“有多少次查询
+超过 100 毫秒且不超过 500 毫秒”。先圈出描述同一上界的行，再用纸笔检验
+模型的回答。工具样本来自 [latency_metrics.py](latency_metrics.py)，不连接数据库。
+
+用 `python -m agent_lab 371` 单练。补全后依次运行
+`python -m agent_lab practice metrics-bucket-mixed` 和
+`python -m agent_lab practice metrics-bucket-conflict`。第二次只改一个累计值，
+观察为什么不能再把这份样本作为回答依据。
 
 ### 用户说“只改这一次”
 
