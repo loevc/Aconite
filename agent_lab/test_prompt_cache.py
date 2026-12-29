@@ -1,11 +1,37 @@
 import unittest
 from unittest.mock import Mock
 
-from .prompt_cache import PROMPT, SCOPE, PrefixHit, prefix_scene
+from .prompt_cache import (PROMPT, SCOPE, PrefixHit, PrefillBudget, PrefillPlan,
+                           prefill_scene, prefix_scene)
 from .runtime import Policies
 
 
 class PrefixSceneTests(unittest.TestCase):
+    def test_prefill_limits_are_independent(self):
+        budget = Mock(side_effect=[PrefillPlan("admit", 0, 4, 32), PrefillPlan("context", 0, 0, 0),
+                                   PrefillPlan("admit", 4, 3, 35), PrefillPlan("budget", 4, 0, 0)])
+        policy = Policies(budget_prefill=budget)
+        self.assertIn("context", prefill_scene(policy, "trace-prefill-window")[1])
+        self.assertIn("budget", prefill_scene(policy, "trace-prefill-points")[1])
+        self.assertEqual([(c.args[1].reused, c.args[2].window, c.args[2].points)
+                          for c in budget.call_args_list],
+                         [(12, 16, 38), (12, 14, 38), (8, 16, 38), (8, 16, 34)])
+
+    def test_prefill_rechecks_cache_when_it_expires(self):
+        select = Mock(side_effect=[PrefixHit("tools", 8), PrefixHit(None, 0)])
+        budget = Mock(side_effect=[PrefillPlan("admit", 4, 3, 35), PrefillPlan("budget", 12, 0, 0)])
+        lines = prefill_scene(Policies(select_prefix=select, budget_prefill=budget), "trace-prefill-flow")
+        self.assertIn("预留 35", lines[0])
+        self.assertIn("预留 0", lines[1])
+        self.assertEqual([c.args[3] for c in select.call_args_list], [19, 20])
+        self.assertEqual([c.args[1].reused for c in budget.call_args_list], [8, 0])
+        for size, _, limits in (c.args for c in budget.call_args_list):
+            self.assertEqual((size, limits), (12, PrefillBudget(16, 3, 6, 38)))
+        peer = Mock(return_value=PrefixHit("peer", 12))
+        with self.assertRaisesRegex(ValueError, "所属读者"):
+            prefill_scene(Policies(select_prefix=peer, budget_prefill=budget), "trace-prefill-flow")
+        self.assertEqual(budget.call_count, 2)
+
     def test_edit_moves_across_blocks(self):
         select = Mock(side_effect=[PrefixHit("full", 4), PrefixHit("full", 8)])
         lines = prefix_scene(Policies(select_prefix=select), "trace-prefix-edit")

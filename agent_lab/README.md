@@ -376,6 +376,7 @@
 | 349 | [多调度器的版本冲突](lab349_publish_schedule.py) | 拒绝过期计划，保存失败时连同版本一起回滚 |
 | 350 | [调度综合练习](lab350_schedule_cycle.py) | 版本冲突后重读、重算并限制发布次数 |
 | 351 | [选择模型输入前缀缓存](lab351_select_prefix.py) | 核对模型版本和授权范围，按完整块计算可复用 token 数 |
+| 352 | [缓存命中后的输出预算](lab352_budget_prefill.py) | 独立核算上下文窗口和教学点数，保留最低输出空间 |
 
 ## 故障演练
 
@@ -1838,6 +1839,10 @@
 | trace-prefix-edit | 351 | 对比改动靠前和靠后时需要重新计算的输入长度 |
 | trace-prefix-scope | 351 | 排除其他读者、旧授权和不同适配器的缓存 |
 | trace-prefix-expiry | 351 | 最长前缀到期后使用较短条目，全部到期后从头计算 |
+| trace-prefill-demo | 无 | 同一请求分别受窗口、教学点数和期望输出长度约束 |
+| trace-prefill-window | 352 | 即使输入全部命中，窗口仍要容纳完整输入 |
+| trace-prefill-points | 352 | 点数少于最低要求时拒绝请求，不预留点数 |
+| trace-prefill-flow | 351、352 | 缓存到期后重新估算，排除其他读者的缓存 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2425,6 +2430,15 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 `python -m agent_lab practice trace-prefix-expiry`，观察第 20 秒和第 30 秒的变化。
 再对比 `trace-prefix-edit` 与 `trace-prefix-scope`。这里使用离线 token ID 和自定义
 隔离规则，没有调用模型。复用数不等于上下文容量增加，也不代表实际计费折扣。
+
+### 命中缓存后，输出还能写多长？
+
+运行 `python -m agent_lab practice trace-prefill-demo`，在纸上画两列。左列按完整
+输入长度检查上下文窗口，右列按复用输入、新输入和输出三项核算点数。
+用 `python -m agent_lab 352` 单练，再对比 `trace-prefill-window` 和
+`trace-prefill-points`。完成 351 后运行 `python -m agent_lab practice trace-prefill-flow`，
+观察第 19 秒和第 20 秒的请求能否预留相同长度的输出。点数是离线练习参数，
+预留值表示允许使用的上限，实际生成长度可能更短。
 
 ### 用户说“只改这一次”
 

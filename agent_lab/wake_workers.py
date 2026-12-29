@@ -1106,7 +1106,14 @@ CASES.update({"trace-prefix-demo": (), "trace-prefix-edit": (351,),
               "trace-prefix-scope": (351,), "trace-prefix-expiry": (351,)})
 
 
+CASES.update({"trace-prefill-demo": (), "trace-prefill-window": (352,),
+              "trace-prefill-points": (352,), "trace-prefill-flow": (351, 352)})
+
+
 def play(policy, case):
+    if case.startswith("trace-prefill-"):
+        from .prompt_cache import prefill_scene
+        return prefill_scene(policy, case)
     if case.startswith("trace-prefix-"):
         from .prompt_cache import prefix_scene
         return prefix_scene(policy, case)

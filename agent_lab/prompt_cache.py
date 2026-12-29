@@ -31,6 +31,60 @@ SCOPE = PrefixScope("北", "甲", 3, "model-7", "vocab-2", "diagnosis")
 PROMPT = (11, 12, 13, 14, 21, 22, 23, 24, 31, 32, 33, 34)
 
 
+@dataclass(frozen=True)
+class PrefillBudget:
+    window: int
+    minimum: int
+    requested: int
+    points: int
+
+
+@dataclass(frozen=True)
+class PrefillPlan:
+    decision: str
+    fresh: int
+    output: int
+    reserved: int
+
+
+def prefill_scene(policy, case):
+    if case == "trace-prefill-demo":
+        return ("上下文窗口 16，输入 12，其中 8 个 token 可复用。希望生成 6 个，至少需要 3 个。",
+                "教学点数共 38。复用输入每个 1 点，新输入 3 点，输出 5 点。",
+                "窗口和点数各允许生成多少？缓存刚好过期时还能开始吗？")
+    if policy.budget_prefill is None:
+        raise ValueError("需要 LAB-352")
+    budget = PrefillBudget(16, 3, 6, 38)
+    hit = PrefixHit("tools", 8)
+
+    def check(prefix, limits, expected):
+        plan = policy.budget_prefill(len(PROMPT), prefix, limits)
+        if plan != expected:
+            raise ValueError("分别核对完整输入占用、教学点数和最少输出要求")
+        return (f"复用 {prefix.reused}，新算 {plan.fresh}，窗口 {limits.window}，"
+                f"可用 {limits.points} 点 → {plan.decision}，输出上限 {plan.output}，预留 {plan.reserved} 点。")
+
+    if case == "trace-prefill-window":
+        full = PrefixHit("full", 12)
+        return (check(full, budget, PrefillPlan("admit", 0, 4, 32)),
+                check(full, replace(budget, window=14), PrefillPlan("context", 0, 0, 0)))
+    if case == "trace-prefill-points":
+        return (check(hit, budget, PrefillPlan("admit", 4, 3, 35)),
+                check(hit, replace(budget, points=34), PrefillPlan("budget", 4, 0, 0)))
+    if policy.select_prefix is None:
+        raise ValueError("需要 LAB-351")
+    entries = (PrefixEntry("tools", SCOPE, PROMPT[:9], 20),
+               PrefixEntry("peer", replace(SCOPE, viewer="乙"), PROMPT, 30))
+    lines = []
+    for now, prefix, expected in ((19, hit, PrefillPlan("admit", 4, 3, 35)),
+                                  (20, PrefixHit(None, 0), PrefillPlan("budget", 12, 0, 0))):
+        selected = policy.select_prefix(SCOPE, PROMPT, entries, now, 4)
+        if selected != prefix:
+            raise ValueError("先检查缓存所属读者、到期时刻和完整块数")
+        lines.append(f"第 {now} 秒，" + check(selected, budget, expected))
+    return tuple(lines)
+
+
 def prefix_scene(policy, case):
     if case == "trace-prefix-demo":
         return ("已缓存 12 个 token，每块 4 个。竖线表示块边界。",
