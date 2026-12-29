@@ -438,6 +438,7 @@
 | 411 | [独立核验告警翻转提案](lab411_audit_sampling_flip.py) | 检查配置是否合法、有效及是否有冗余 |
 | 412 | [预算内核实采样配置](lab412_plan_sampling_reads.py) | 规划只读查询组合，最大化告警差额范围的缩减量 |
 | 413 | [核验采样配置的副本回执](lab413_supported_sampling_ranges.py) | 按副本去重，保留不连续的概率范围 |
+| 414 | [核验整份采样快照](lab414_witness_sampling_snapshot.py) | 跨实例核对同版本的共同支持者 |
 
 ## 故障演练
 
@@ -2093,6 +2094,9 @@
 | sampling-support-demo | 无 | 重发的回执能否提供额外支持 |
 | sampling-support-gap | 413 | 识别孤立端点与证据不足的空档 |
 | sampling-support-flow | 409、413 | 分别回放每段候选概率下的告警判断 |
+| sampling-snapshot-demo | 无 | 每项都有两票，整份配置有几票 |
+| sampling-snapshot-split | 414 | 区分旧版回执与当前版本的共同证据 |
+| sampling-snapshot-flow | 413、414 | 比较单项支持与整份快照支持 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3136,6 +3140,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 支持的点，检查重发会不会改变结论。补完后运行 `python -m agent_lab 413` 和
 `python -m agent_lab practice sampling-support-gap`。完成 409 后再用
 `python -m agent_lab practice sampling-support-flow` 回放不同候选，判断能否确认告警。
+
+运行 `python -m agent_lab practice sampling-snapshot-demo`，把副本编号写在行上，
+把实例编号写在列上，只勾选目标版本中支持目标概率的格子。补完后运行
+`python -m agent_lab 414` 和 `python -m agent_lab practice sampling-snapshot-split`。
+完成 413 后用 `python -m agent_lab practice sampling-snapshot-flow` 观察，
+为什么补到一条新回执后，单项结论没变，整份快照却有了足够的引用。
 
 ### 用户说“只改这一次”
 

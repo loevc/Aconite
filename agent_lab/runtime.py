@@ -434,6 +434,7 @@ class Policies:
     audit_sampling_flip: Callable | None = None
     plan_sampling_reads: Callable | None = None
     supported_sampling_ranges: Callable | None = None
+    witness_sampling_snapshot: Callable | None = None
 
 
 class SelectionStopped(Exception):

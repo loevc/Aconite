@@ -7,6 +7,25 @@ from .trace_sampling import order_samples, play
 
 
 class SamplingTests(unittest.TestCase):
+    def test_snapshot_rejects_union_of_supporters(self):
+        self.assertIn("版本 6", play(Policies(), "sampling-snapshot-demo")[-1])
+        witness = Mock(return_value=("r1", "r2"))
+        with self.assertRaisesRegex(ValueError, "只有 r2"):
+            play(Policies(witness_sampling_snapshot=witness), "sampling-snapshot-split")
+        witness.assert_called_once()
+
+    def test_snapshot_flow_filters_versions_before_individual_checks(self):
+        sixth, one = Fraction(1, 6), Fraction(1)
+        support = Mock(side_effect=[((sixth, sixth),), ((one, one),)])
+        witness = Mock(side_effect=[None, ("r1", "r2")])
+        policy = Policies(supported_sampling_ranges=support, witness_sampling_snapshot=witness)
+        self.assertIn("同时引用", play(policy, "sampling-snapshot-flow")[0])
+        self.assertEqual([[r[0] for r in call.args[1]] for call in support.call_args_list],
+                         [["r1", "r2"], ["r2", "r3"]])
+        before, after = witness.call_args_list
+        self.assertEqual(before.args[2][-1], (6, "r1", "C", one, one))
+        self.assertEqual(after.args[2], (*before.args[2], (7, "r1", "C", one, one)))
+
     def test_support_gap_survives_duplicate_delivery(self):
         self.assertIn("重发", play(Policies(), "sampling-support-demo")[1])
         solve = Mock(return_value=((Fraction(1, 6), Fraction(1)),))

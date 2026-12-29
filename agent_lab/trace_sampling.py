@@ -35,7 +35,9 @@ CASES = {"sampling-demo": (), "sampling-tail": (405,), "sampling-replay": (405,)
          "sampling-budget-demo": (), "sampling-budget-plan": (412,),
          "sampling-budget-flow": (409, 412),
          "sampling-support-demo": (), "sampling-support-gap": (413,),
-         "sampling-support-flow": (409, 413)}
+         "sampling-support-flow": (409, 413),
+         "sampling-snapshot-demo": (), "sampling-snapshot-split": (414,),
+         "sampling-snapshot-flow": (413, 414)}
 
 
 def order_samples():
@@ -256,7 +258,38 @@ def support_scene(policy, case):
     return lines
 
 
+def snapshot_scene(policy, case):
+    if case == "sampling-snapshot-demo":
+        return ("版本 7 中，r1、r2 支持 B 的概率为 1/6，r2、r3 支持 C 的概率为 1。",
+                "工单要求两个副本各自支持整份配置。r1 对 C 的回执来自版本 6，足够吗？")
+    witness = policy.witness_sampling_snapshot
+    if witness is None:
+        raise ValueError("需要 LAB-414")
+    sixth, one = Fraction(1, 6), Fraction(1)
+    target = {"B": sixth, "C": one}
+    reports = ((7, "r1", "B", sixth, sixth), (7, "r2", "B", sixth, sixth),
+               (7, "r2", "C", one, one), (7, "r3", "C", one, one),
+               (6, "r1", "C", one, one))
+    if case == "sampling-snapshot-flow":
+        support = policy.supported_sampling_ranges
+        if support is None:
+            raise ValueError("需要 LAB-413")
+        for key, p in target.items():
+            rows = tuple((replica, low, high) for rev, replica, k, low, high in reports
+                         if rev == 7 and k == key)
+            if support((sixth, one), rows, 2) != ((p, p),):
+                raise ValueError(f"先复核实例 {key} 的单项支持范围")
+    if witness(target, 7, reports, 2) is not None:
+        raise ValueError("单项票数足够，整份快照却只有 r2 支持")
+    updated = (*reports, (7, "r1", "C", one, one))
+    if witness(target, 7, updated, 2) != ("r1", "r2"):
+        raise ValueError("请核对新到回执的版本和共同支持者")
+    return ("起初只有 r2 支持整份配置。补到版本 7 的回执后，可同时引用 r1 和 r2。",)
+
+
 def play(policy, case):
+    if case.startswith("sampling-snapshot-"):
+        return snapshot_scene(policy, case)
     if case.startswith("sampling-support-"):
         return support_scene(policy, case)
     if case.startswith("sampling-budget-"):
