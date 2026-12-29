@@ -1098,7 +1098,14 @@ CASES.update({"trace-cas-demo": (), "trace-cas-stale": (349,),
               "trace-cas-rollback": (349,), "trace-cas-flow": (348, 349)})
 
 
+CASES.update({"trace-cycle-demo": (), "trace-cycle-refresh": (350,),
+              "trace-cycle-busy": (350,), "trace-cycle-flow": (345, 346, 347, 348, 349, 350)})
+
+
 def play(policy, case):
+    if case.startswith("trace-cycle-"):
+        from .schedule_cycle import cycle_scene
+        return cycle_scene(policy, case)
     if case.startswith("trace-cas-"):
         from .schedule_version import cas_scene
         return cas_scene(policy, case)
