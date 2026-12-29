@@ -399,6 +399,7 @@ class Policies:
     plan_latency_probes: Callable | None = None
     refine_latency_window: Callable | None = None
     execute_latency_plan: Callable | None = None
+    audit_latency_claim: Callable | None = None
 
 
 class SelectionStopped(Exception):

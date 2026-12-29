@@ -74,7 +74,21 @@ class ProbeOutcome:
     rejected: tuple[str, ...] = ()
 
 
-CASES = {"metrics-run-demo": (), "metrics-run-timeout": (378,),
+@dataclass(frozen=True)
+class LatencyClaim:
+    basis_points: int
+    limit_us: int
+    total: int
+    verdict: str
+    minimum: int
+    maximum: int
+    spent: int
+    evidence: tuple[tuple[str, str], ...]
+
+
+CASES = {"metrics-audit-demo": (), "metrics-audit-overclaim": (379,),
+         "metrics-audit-flow": (375, 379),
+         "metrics-run-demo": (), "metrics-run-timeout": (378,),
          "metrics-run-flow": (375, 376, 377, 378),
          "metrics-refine-demo": (), "metrics-refine-conflict": (377,),
          "metrics-refine-flow": (375, 376, 377),
@@ -361,7 +375,40 @@ def probe_run_scene(policy, case):
     return (*lines, "全库有 95 至 99 次不超过 300 ms，P95 达标。")
 
 
+def audit_scene(policy, case):
+    if case == "metrics-audit-demo":
+        return ("工具记录显示甲有 90 次达标，乙的 4 次超时未查明，丙有 5 次达标、1 次超标。",
+                "模型草稿写道“P95 达标，恰好 95 次在 300 ms 内，所有分片均已核实”。",
+                "哪部分可以保留？哪些陈述超出了证据？")
+    audit = policy.audit_latency_claim
+    if audit is None:
+        raise ValueError("需要 LAB-379")
+    a = ShardWindow("a", 90, (LatencyBand(300_000, 90), LatencyBand(None, 0)))
+    b = ShardWindow("b", 4)
+    c = ShardWindow("c", 6, (LatencyBand(300_000, 5), LatencyBand(None, 1)))
+    outcome = ProbeOutcome((a, b, c), 5, ("b",))
+    bounds = TargetBounds("met", 95, 95, 99, ("b",))
+    if case == "metrics-audit-flow":
+        if policy.bound_latency_target is None:
+            raise ValueError("需要 LAB-375")
+        computed = policy.bound_latency_target(outcome.windows, 9500, 300_000)
+        if computed != bounds:
+            raise ValueError("先核对全库达标范围")
+        bounds = computed
+    draft = LatencyClaim(9500, 300_000, 100, "met", 95, 95, 5,
+                         (("c", "exact"), ("a", "exact"), ("b", "exact")))
+    if audit(outcome, bounds, 9500, 300_000, draft) != ("range", "evidence"):
+        raise ValueError("结论正确也要指出虚假的精确次数和遗漏的超时")
+    revised = replace(draft, maximum=99, evidence=(*draft.evidence[:2], ("b", "timeout")))
+    if audit(outcome, bounds, 9500, 300_000, revised) != ():
+        raise ValueError("修订稿已保留不确定性，引用顺序可以不同")
+    return ("草稿退回修订。乙补查超时，不能声称所有分片已核实。",
+            "修订稿通过。100 次中有 95 至 99 次不超过 300 ms，P95 达标。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-audit-"):
+        return audit_scene(policy, case)
     if case.startswith("metrics-run-"):
         return probe_run_scene(policy, case)
     if case.startswith("metrics-refine-"):

@@ -7,6 +7,29 @@ from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_audit_revises_counts_without_changing_verdict(self):
+        bounds = TargetBounds("met", 95, 95, 99, ("b",))
+        assess = Mock(return_value=bounds)
+        audit = Mock(side_effect=[("range", "evidence"), ()])
+        policy = Policies(bound_latency_target=assess, audit_latency_claim=audit)
+        self.assertIn("95 至 99", play(policy, "metrics-audit-flow")[-1])
+        first, second = audit.call_args_list
+        outcome, result, bp, limit, draft = first.args
+        assess.assert_called_once_with(outcome.windows, bp, limit)
+        self.assertIs(result, bounds)
+        self.assertEqual(outcome.timeouts, ("b",))
+        self.assertEqual(first.args[:-1], second.args[:-1])
+        revised = second.args[-1]
+        self.assertEqual(draft.verdict, revised.verdict)
+        self.assertEqual((draft.maximum, revised.maximum), (95, 99))
+        self.assertEqual(dict(revised.evidence)["b"], "timeout")
+
+    def test_audit_cannot_ignore_missing_timeout_or_reject_correction(self):
+        for answers, message in (([("range",)], "遗漏"), ([("range", "evidence"), ("evidence",)], "修订稿")):
+            policy = Policies(audit_latency_claim=Mock(side_effect=answers))
+            with self.assertRaisesRegex(ValueError, message):
+                play(policy, "metrics-audit-overclaim")
+
     def test_timeout_is_charged_and_other_evidence_survives(self):
         def replay(rows, plan, limit, costs, budget, probe, refine):
             self.assertEqual((plan.sources, costs, budget), (("b", "c"), {"b": 2, "c": 3}, 5))

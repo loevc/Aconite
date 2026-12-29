@@ -403,6 +403,7 @@
 | 376 | [分片补查预算](lab376_plan_latency_probes.py) | 用 0/1 背包选择补查组合，结论确定后停止 |
 | 377 | [补查证据合并](lab377_refine_latency_window.py) | 保留原直方图的边界，核对多条累计计数是否相容 |
 | 378 | [补查执行与计费](lab378_execute_latency_plan.py) | 单个工具超时后继续执行，保留其他分片的有效结果 |
+| 379 | [延迟报告发布前审查](lab379_audit_latency_claim.py) | 核对达标范围、调用成本与证据标注，一次列出所有问题 |
 
 ## 故障演练
 
@@ -1962,6 +1963,9 @@
 | metrics-run-demo | 无 | 预测乙超时、丙成功后的全库结论与实际成本 |
 | metrics-run-timeout | 378 | 核对调用顺序、超时计费和证据保留 |
 | metrics-run-flow | 375–378 | 联调范围判断、规划、执行和回执合并 |
+| metrics-audit-demo | 无 | 识别正确结论中夹杂的错误细节 |
+| metrics-audit-overclaim | 379 | 对照原稿和修订稿，核对计数与超时标注 |
+| metrics-audit-flow | 375、379 | 根据实际分片范围审查模型草稿 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2783,6 +2787,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 375–378 后运行 `python -m agent_lab practice metrics-run-flow`。
 本题约定发出查询即计费。工具用固定异常模拟超时，不访问实际数据库。
 比较计划预测能消除的不确定性和最后仍缺失的查询次数。
+
+### 结论正确的报告也可能需要退回
+
+运行 `python -m agent_lab practice metrics-audit-demo`，把草稿拆成独立陈述，
+逐句标出能证明它的工具记录。用 `python -m agent_lab 379` 单练，再试
+`python -m agent_lab practice metrics-audit-overclaim`，比较两次审查结果。
+
+完成 375 和 379 后运行 `python -m agent_lab practice metrics-audit-flow`。
+这里用固定的结构化草稿模拟模型输出。审查只返回问题代码，便于上层决定
+是否请求修订。本题不解析自由文本，也不向外发布报告。
 
 ### 用户说“只改这一次”
 
