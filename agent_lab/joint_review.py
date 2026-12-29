@@ -18,6 +18,10 @@ STEPS = (
          "同一次调用有三个候选，偏移 0 ms 可能吗？",
          (((2, 4), (-4, -2), (-2, -1)),),
          ((-4, -1), (2, 4))),
+    Step(395, "joint-domains", "intersect_domains",
+         "第二次调用只允许 -3 到 3 ms，第一次留下的空洞能填上吗？",
+         (((-4, -1), (2, 4)), ((-3, 3),)),
+         ((-3, -1), (2, 3))),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

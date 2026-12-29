@@ -415,6 +415,7 @@ class Policies:
     match_query_span: Callable | None = None
     reconcile_query_shifts: Callable | None = None
     merge_candidates: Callable | None = None
+    intersect_domains: Callable | None = None
 
 
 class SelectionStopped(Exception):
