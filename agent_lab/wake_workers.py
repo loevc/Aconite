@@ -1054,7 +1054,14 @@ CASES.update({"trace-fanout-demo": (), "trace-fanout-tabs": (338,), "trace-fanou
               "trace-fanout-reset": (338,), "trace-fanout-flow": (331, 338)})
 
 
+CASES.update({"trace-rotate-demo": (), "trace-rotate-wrap": (339,),
+              "trace-rotate-fair": (339,), "trace-rotate-flow": (338, 339)})
+
+
 def play(policy, case):
+    if case.startswith("trace-rotate-"):
+        from .answer_signals import rotate_scene
+        return rotate_scene(policy, case)
     if case.startswith("trace-fanout-"):
         from .answer_signals import fanout_scene
         return fanout_scene(policy, case)

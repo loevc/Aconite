@@ -213,6 +213,57 @@ def fanout_scene(policy, case):
         return ("一次查询唤醒两个窗口，读取前撤权，两个窗口均未打开正文",)
 
 
+def rotate_scene(policy, case):
+    if case == "trace-rotate-demo":
+        return ("70 个窗口，每轮只查 32 个。只有 69 号窗口发生变化。",
+                "从 0 开始，前两轮都没有事件。第三轮该从哪里开始？")
+    if policy.rotate_subscriptions is None:
+        raise ValueError("需要 LAB-339")
+    items = tuple(Subscription(replace(READER, ticket=f"job-{i}"), 3, 7, 0) for i in range(70))
+    if case == "trace-rotate-fair":
+        rounds = ((0, 32, (items[:32],), ()),
+                  (32, 64, (items[32:64],), ()),
+                  (64, 26, (items[64:] + items[:26],), ((69, "changed"),)))
+        changes = {"job-69"}
+    else:
+        rounds = ((65, 59, (items[65:] + items[:27], items[27:59]),
+                   ((69, "changed"), (0, "changed"), (31, "changed"))),)
+        changes = {"job-69", "job-0", "job-31", "job-64"}
+
+    def run(poll):
+        lines = []
+        calls = []
+
+        def record(group):
+            calls.append(group)
+            return poll(group)
+
+        for start, end, groups, expected in rounds:
+            calls.clear()
+            result = policy.rotate_subscriptions(items, start, len(groups), record)
+            if tuple(calls) != groups or result != (end, expected):
+                raise ValueError(f"从 {start} 开始，检查分批、事件顺序和下一轮起点")
+            lines.append(f"起点 {start} → {end}，查询 {len(groups)} 次，事件 {expected}")
+        return tuple(lines)
+
+    if case != "trace-rotate-flow":
+        return run(lambda group: tuple((i, "changed") for i, item in enumerate(group)
+                                       if item.who.ticket in changes))
+    if policy.poll_subscriptions is None:
+        raise ValueError("需要 LAB-338")
+    with inbox() as path:
+        prepare(path)
+        with closing(sqlite3.connect(path)) as db, db:
+            for item in items:
+                ticket = item.who.ticket
+                db.execute("INSERT INTO answer_grants VALUES ('北','甲',?,3,7,1)", (ticket,))
+                db.execute("INSERT INTO answer_changes VALUES ('北','甲',?,?)", (ticket, int(ticket in changes)))
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            return run(lambda group: checked_poll(db, policy.poll_subscriptions, group))
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[2] not in ("flow", "other", "rollback", "revoke"):
         raise SystemExit(2)

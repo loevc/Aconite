@@ -4,12 +4,43 @@ from contextlib import closing
 from dataclasses import replace
 from unittest.mock import Mock
 
-from .answer_signals import READER, checked_poll, fanout_scene, prepare, revision, run_writer, signal_scene
+from .answer_signals import READER, checked_poll, fanout_scene, prepare, revision, rotate_scene, run_writer, signal_scene
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerSignalTests(unittest.TestCase):
+    def test_rotate_quiet_rounds(self):
+        script = iter([(0, 32, ()), (32, 64, ()), (64, 26, ((5, "changed"),))])
+
+        def replay(items, start, budget, poll):
+            cursor, end, local = next(script)
+            self.assertEqual((start, budget), (cursor, 1))
+            group = items[64:] + items[:26] if start == 64 else items[start:end]
+            self.assertEqual(poll(group), local)
+            return end, ((69, "changed"),) if local else ()
+
+        self.assertEqual(len(rotate_scene(Policies(rotate_subscriptions=replay), "trace-rotate-fair")), 3)
+        with self.assertRaisesRegex(ValueError, "起点"):
+            rotate_scene(Policies(rotate_subscriptions=Mock(return_value=(0, ()))), "trace-rotate-fair")
+
+    def test_rotate_wrap_and_sql_fixture(self):
+        def query(db, group):
+            rows = db.execute("SELECT ticket FROM answer_changes WHERE revision=1")
+            self.assertEqual({row[0] for row in rows}, {"job-69", "job-0", "job-31", "job-64"})
+            return next(script)
+
+        def replay(items, start, budget, poll):
+            self.assertEqual((start, budget), (65, 2))
+            self.assertEqual(poll(items[65:] + items[:27]), ((4, "changed"), (5, "changed")))
+            self.assertEqual(poll(items[27:59]), ((4, "changed"),))
+            return 59, ((69, "changed"), (0, "changed"), (31, "changed"))
+
+        script = iter([((4, "changed"), (5, "changed")), ((4, "changed"),)])
+        policy = Policies(rotate_subscriptions=replay, poll_subscriptions=query)
+        self.assertEqual(rotate_scene(policy, "trace-rotate-wrap"), rotate_scene(policy, "trace-rotate-flow"))
+        self.assertIsNone(next(script, None))
+
     def test_batch_guard_counts_queries(self):
         def repeated(db, batch):
             for _ in batch:

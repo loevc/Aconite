@@ -363,6 +363,7 @@
 | 336 | [等待回答与丢失唤醒](lab336_await_answer.py) | 记录变化序号，避免漏掉通知，在预算内重新查询 |
 | 337 | [跨进程补查通知](lab337_durable_wait.py) | 读取持久序号，识别已提交但没有本地广播的变化 |
 | 338 | [多工单订阅批量检查](lab338_poll_subscriptions.py) | 一条 SQL 检查多个窗口的授权与已见序号 |
+| 339 | [订阅轮转调度](lab339_rotate_subscriptions.py) | 限制每轮查询次数，跨队尾保留窗口身份 |
 
 ## 故障演练
 
@@ -1773,6 +1774,10 @@
 | trace-fanout-regrant | 338 | 同一读者旧会话失效，新会话收到变化 |
 | trace-fanout-reset | 338 | 持久序号缺失或倒退，要求重建进度 |
 | trace-fanout-flow | 331、338 | 通知后、读取前撤权，两个窗口均重新核对授权 |
+| trace-rotate-demo | 无 | 预测 70 个窗口中最后一个何时被检查 |
+| trace-rotate-wrap | 339 | 两批跨队尾，按扫描顺序返回原始下标 |
+| trace-rotate-fair | 339 | 连续两轮无变化，第三轮仍能查到队尾 |
+| trace-rotate-flow | 338、339 | 同一 SQLite 快照中只查两批，保留预算外的通知到下一轮 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2246,6 +2251,14 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 记录每个窗口的授权代次和已见序号。用 `python -m agent_lab 338` 单练，
 再对照 `trace-fanout-tabs` 和 `trace-fanout-regrant`。框架用 SQLite 跟踪回调
 统计查询次数。内部调度事件不含正文，不能直接充当读取凭据。
+
+### 每轮只能查一批，队尾要等多久？
+
+运行 `python -m agent_lab practice trace-rotate-demo`，画出三轮各自覆盖的窗口。
+把“下一轮从哪查”和“每个窗口见过哪条通知”分开记录。前者属于调度器，
+后者由窗口确认。用 `python -m agent_lab 339` 单练，再跑
+`python -m agent_lab practice trace-rotate-fair`。完成 338 后可联练
+`trace-rotate-flow`。本题假设队列顺序固定，思考插入新窗口后旧下标还能否复用。
 
 ### 用户说“只改这一次”
 
