@@ -88,7 +88,7 @@
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
-| 模型输入缓存 | 351–353 | 缓存命中如何影响预算？排队后怎样复核授权并释放缓存？ |
+| 模型输入缓存 | 351–354 | 缓存命中如何影响预算？排队后怎样复核授权并在流结束时释放缓存？ |
 
 ## 从一次查询到多工单运行
 
@@ -235,6 +235,7 @@
 | [351](lab351_select_prefix.py) | trace-prefix-demo、trace-prefix-edit、trace-prefix-scope、trace-prefix-expiry | 检查授权范围与有效期，按完整块选择可复用的输入前缀 |
 | [352](lab352_budget_prefill.py) | trace-prefill-demo、trace-prefill-window、trace-prefill-points、trace-prefill-flow | 同时检查完整输入占用和点数，决定可预留的输出长度 |
 | [353](lab353_launch_prefill.py) | trace-pin-demo、trace-pin-evict、trace-pin-revoke、trace-pin-error、trace-pin-flow | 生成前锁定实际可用的前缀，按最新命中量核算并释放资源 |
+| [354](lab354_drain_tokens.py) | trace-drain-demo、trace-drain-stop、trace-drain-limit、trace-drain-error、trace-drain-flow | 按需消费模型流，区分取消、输出上限和自然结束 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

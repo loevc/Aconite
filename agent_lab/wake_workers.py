@@ -1114,7 +1114,14 @@ CASES.update({"trace-pin-demo": (), "trace-pin-evict": (353,), "trace-pin-revoke
               "trace-pin-error": (353,), "trace-pin-flow": (351, 352, 353)})
 
 
+CASES.update({"trace-drain-demo": (), "trace-drain-stop": (354,), "trace-drain-limit": (354,),
+              "trace-drain-error": (354,), "trace-drain-flow": (353, 354)})
+
+
 def play(policy, case):
+    if case.startswith("trace-drain-"):
+        from .token_stream import drain_scene
+        return drain_scene(policy, case)
     if case.startswith("trace-pin-"):
         from .prompt_cache import pin_scene
         return pin_scene(policy, case)

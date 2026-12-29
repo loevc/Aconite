@@ -378,6 +378,7 @@
 | 351 | [选择模型输入前缀缓存](lab351_select_prefix.py) | 核对模型版本和授权范围，按完整块计算可复用 token 数 |
 | 352 | [缓存命中后的输出预算](lab352_budget_prefill.py) | 独立核算上下文窗口和教学点数，保留最低输出空间 |
 | 353 | [生成前复核缓存和授权](lab353_launch_prefill.py) | 处理缓存淘汰、授权撤回与生成异常，确保按时释放资源 |
+| 354 | [按需消费模型输出流](lab354_drain_tokens.py) | 停止时不多读，关闭输出流后再释放缓存 |
 
 ## 故障演练
 
@@ -1849,6 +1850,11 @@
 | trace-pin-revoke | 353 | 已撤权的请求不能继续估价或生成 |
 | trace-pin-error | 353 | 生成超时后释放缓存，向上层传播异常 |
 | trace-pin-flow | 351–353 | 长前缀过期，改用短前缀重新核算并模拟生成 |
+| trace-drain-demo | 无 | 预测读者停止后的拉取次数与资源释放顺序 |
+| trace-drain-stop | 354 | 读者收到第二个 token 后停止，第三个不再拉取 |
+| trace-drain-limit | 354 | 达到输出上限，不再额外探测流的结束标记 |
+| trace-drain-error | 354 | 第三次拉取超时，关闭流并传播原异常 |
+| trace-drain-flow | 353、354 | 在持有缓存期间消费模型流，按顺序释放两个资源 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2453,6 +2459,15 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 把上下文管理器的进入和退出标在时间线上，检查异常发生时谁负责释放资源。
 完成 351、352 后运行 `python -m agent_lab practice trace-pin-flow`。联练提供 43 点，
 排队后只能复用较短的前缀。环境用同步回调模拟缓存锁定和模型生成，未连接外部服务。
+
+### 用户只想读到第二个 token
+
+运行 `python -m agent_lab practice trace-drain-demo`，分别记录模型拉取和读者接收的时刻。
+用 `python -m agent_lab 354` 单练，再比较 `trace-drain-stop` 和 `trace-drain-limit`。
+两种情况都只交付两个 token，但停止原因不同。完成 353 后运行
+`python -m agent_lab practice trace-drain-flow`，检查关闭流和释放缓存的顺序。
+本题用同步迭代器模拟逐个 token 拉取。真实网络传输可能已有缓冲，停止本地读取
+并不能证明远端同时停止生成。
 
 ### 用户说“只改这一次”
 
