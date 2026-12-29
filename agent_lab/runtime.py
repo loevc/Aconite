@@ -367,6 +367,7 @@ class Policies:
     accept_notice: Callable | None = None
     execute_notice: Callable | None = None
     tick_notices: Callable | None = None
+    restore_notices: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -1,12 +1,53 @@
+import sqlite3
 import unittest
+from contextlib import closing
 from unittest.mock import Mock
 
 from .notice_effects import KEY
-from .notice_schedule import NoticeSlot, NoticeTick, backoff_scene
+from .notice_schedule import (NoticeSlot, NoticeTick, backoff_scene, checkpoint_fixture,
+                              read_checkpoint, restore_scene)
+from .page_inbox import inbox
 from .runtime import Policies
 
 
 class NoticeScheduleTests(unittest.TestCase):
+    def test_checkpoint_is_read_only_and_bounded(self):
+        def multiple(db, now):
+            db.execute("SELECT 1")
+            db.execute("SELECT 2")
+
+        with inbox() as path:
+            checkpoint_fixture(path)
+            with self.assertRaisesRegex(AssertionError, "一次查询"):
+                read_checkpoint(path, multiple, 12)
+            with self.assertRaises(sqlite3.OperationalError):
+                read_checkpoint(path, lambda db, now: db.execute("UPDATE schedule SET due=0"), 12)
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute("SELECT token FROM notices WHERE done=1").fetchall(), [("D",)])
+
+    def test_corrupt_checkpoint_is_not_a_new_task(self):
+        def reject(db, now):
+            self.assertEqual(db.execute("SELECT due, failures FROM schedule WHERE token='C'").fetchone(), (None, 2))
+            raise ValueError("隔离状态异常")
+
+        self.assertTrue(restore_scene(Policies(restore_notices=reject), "trace-restore-corrupt"))
+        with self.assertRaisesRegex(ValueError, "损坏"):
+            restore_scene(Policies(restore_notices=Mock(return_value=NoticeTick((), ()))), "trace-restore-corrupt")
+
+    def test_restored_attempt_counts_reach_parking_threshold(self):
+        a, b, c, e, f, g, h = ((KEY[0], token) for token in "ABCEFGH")
+        pending = (NoticeSlot(f, 10, 1), NoticeSlot(e, 12, 3), NoticeSlot(a, 12, 1),
+                   NoticeSlot(g, 12), NoticeSlot(h, 12), NoticeSlot(b, 20, 2))
+
+        def replay(items, now, limit, execute):
+            self.assertEqual((items, now, limit), (pending, 12, 32))
+            self.assertEqual([execute(k) for k in (f, e, a, g, h)],
+                             ["applied", "retry", "applied", "applied", "applied"])
+            return NoticeTick((pending[-1],), (e,))
+
+        policy = Policies(restore_notices=Mock(return_value=NoticeTick(pending, (c,))), tick_notices=replay)
+        self.assertEqual(len(restore_scene(policy, "trace-restore-flow")), 2)
+
     def test_four_failures_and_early_parking(self):
         def replay(pending, now, limit, run):
             self.assertEqual((now, limit), (pending[0].due, 1))

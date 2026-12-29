@@ -22,6 +22,74 @@ class NoticeTick:
     parked: tuple[tuple[str, str], ...]
 
 
+def checkpoint_fixture(path):
+    prepare(path)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("""CREATE TABLE schedule(
+            position INTEGER PRIMARY KEY, batch_id TEXT NOT NULL, token TEXT NOT NULL,
+            due INTEGER, failures INTEGER NOT NULL, UNIQUE(batch_id, token))""")
+        db.executemany("INSERT INTO notices VALUES (?,?,?,?,?,?,?,?,?,?)",
+                       [(KEY[0], token, *ROW[2:-1], int(token == "D")) for token in "HGFEDCBA"])
+        db.executemany("INSERT INTO schedule VALUES (?,?,?,?,?)", [
+            (1, KEY[0], "B", 20, 2), (2, KEY[0], "C", None, 4),
+            (3, KEY[0], "D", 4, 1), (4, KEY[0], "E", 12, 3),
+            (5, KEY[0], "F", 10, 1), (6, KEY[0], "A", 12, 1),
+            (7, KEY[0], "gone", None, 4)])
+
+
+def read_checkpoint(path, restore, now):
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        statements = []
+        db.set_trace_callback(statements.append)
+        try:
+            return restore(db, now)
+        finally:
+            db.set_trace_callback(None)
+            if not db.in_transaction or len(statements) > 1:
+                raise AssertionError("恢复时最多使用一次查询，并保持原事务")
+
+
+def restore_scene(policy, case):
+    if case == "trace-restore-demo":
+        return ("第 12 秒重启。B 退避到第 20 秒，C 已隔离，D 已确认，G 刚入队。",
+                "只加载上次保存的队列会漏掉谁？只看收件箱的 done 又会误调度谁？")
+    if policy.restore_notices is None:
+        raise ValueError("需要 LAB-347")
+    with inbox() as path:
+        checkpoint_fixture(path)
+        if case == "trace-restore-corrupt":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE schedule SET failures=2 WHERE token='C'")
+            try:
+                read_checkpoint(path, policy.restore_notices, 12)
+            except ValueError:
+                return ("隔离记录的失败次数与到期时间矛盾，本次恢复已中止。",)
+            raise ValueError("损坏的隔离记录不能当成新任务")
+        restored = read_checkpoint(path, policy.restore_notices, 12)
+    a, b, c, e, f, g, h = ((KEY[0], token) for token in "ABCEFGH")
+    pending = (NoticeSlot(f, 10, 1), NoticeSlot(e, 12, 3), NoticeSlot(a, 12, 1),
+               NoticeSlot(g, 12), NoticeSlot(h, 12), NoticeSlot(b, 20, 2))
+    if restored != NoticeTick(pending, (c,)):
+        raise ValueError("检查完成状态、隔离名单、原有顺序和新增窗口")
+    lines = ("第 12 秒恢复顺序 F E A G H B。C 仍隔离，D 已完成。",)
+    if case != "trace-restore-flow":
+        return lines
+    if policy.tick_notices is None:
+        raise ValueError("需要 LAB-346")
+    calls = []
+
+    def execute(key):
+        calls.append(key)
+        return "retry" if key == e else "applied"
+
+    tick = policy.tick_notices(restored.pending, 12, 32, execute)
+    if calls != [f, e, a, g, h] or tick != NoticeTick((pending[-1],), (e,)):
+        raise ValueError("恢复后沿用原失败次数，不能执行未到期或已隔离的通知")
+    return lines + ("E 第四次失败，新加入隔离名单。B 仍等待第 20 秒。",)
+
+
 def backoff_scene(policy, case):
     if case == "trace-backoff-demo":
         return ("A 和 B 在第 10 秒到期，C 在第 11 秒到期，每次只能执行一条。",

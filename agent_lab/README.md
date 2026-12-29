@@ -371,6 +371,7 @@
 | 344 | [接收端重启与持久化去重](lab344_accept_notice.py) | 提交后确认，重投时保留原任务和完成状态 |
 | 345 | [唤醒成功后的确认恢复](lab345_execute_notice.py) | 下游提交后进程退出，重试时保留幂等键并处理并发确认 |
 | 346 | [通知退避与失败隔离](lab346_tick_notices.py) | 限制每次执行数，优先处理更早到期的任务 |
+| 347 | [重启后恢复调度](lab347_restore_notices.py) | 合并最新收件箱与旧调度记录，保留退避时间和失败次数 |
 
 ## 故障演练
 
@@ -1813,6 +1814,10 @@
 | trace-backoff-fair | 346 | A 超时后，B 和 C 先获得执行机会 |
 | trace-backoff-park | 346 | 连续失败四次，将原键交给人工核对 |
 | trace-backoff-flow | 345、346 | 下游已写入但回执丢失，延迟重试后确认三条通知 |
+| trace-restore-demo | 无 | 对比单独读取旧队列或收件箱的遗漏 |
+| trace-restore-order | 347 | 恢复同一时刻的先后顺序，纳入新增通知 |
+| trace-restore-corrupt | 347 | 发现隔离记录损坏时中止恢复 |
+| trace-restore-flow | 346、347 | 重启后继续退避，累计第四次失败时隔离 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2353,6 +2358,14 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 `python -m agent_lab practice trace-backoff-park` 观察隔离时机。完成 345 后可联练
 `trace-backoff-flow`。本题用虚拟秒推进时间，重试名单和隔离名单保存在内存中。
 退避间隔与次数上限是本题的练习参数。隔离仅表示停止自动重试，下游可能已执行。
+
+### 重启后，哪些通知可以立即重试？
+
+运行 `python -m agent_lab practice trace-restore-demo`，对照收件箱与调度表，
+标出已完成、等待中、隔离和新增四类通知。用 `python -m agent_lab 347` 单练。
+完成 346 后运行 `python -m agent_lab practice trace-restore-flow`，观察重启前后
+失败次数如何衔接。练习用临时 SQLite 文件预置上次调度结果，再用新连接恢复。
+347 返回全部隔离键，346 只报告本次新增的隔离键，保存时要区分两者。
 
 ### 用户说“只改这一次”
 

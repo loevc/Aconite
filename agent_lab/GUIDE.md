@@ -87,7 +87,7 @@
 | 补查证据 | 301–306 | 如何选取只读检查，回执迟到时怎样决定重试、换工具或停止？ |
 | 补查恢复 | 307–330 | 怎样重建回执、应用裁决，并在发布和读取时核对诊断依据？ |
 | 回答访问控制 | 331–340 | 如何隔离缓存、合并请求并轮流检查不同窗口的通知和授权？ |
-| 订阅调度 | 341–346 | 队列重排、查询超时或接收端重启时，如何保存进度并安排重试？ |
+| 订阅调度 | 341–347 | 队列重排、查询超时或接收端重启时，如何保存进度并安排重试？ |
 
 ## 从一次查询到多工单运行
 
@@ -227,6 +227,7 @@
 | [344](lab344_accept_notice.py) | trace-receipt-demo、trace-receipt-before、trace-receipt-after、trace-receipt-flow | 用 SQLite 收件箱识别重投和同键冲突，验证提交前后退出 |
 | [345](lab345_execute_notice.py) | trace-effect-demo、trace-effect-crash、trace-effect-race、trace-effect-flow | 下游按原键去重，本地在成功后有条件地确认完成 |
 | [346](lab346_tick_notices.py) | trace-backoff-demo、trace-backoff-fair、trace-backoff-park、trace-backoff-flow | 按到期时间安排退避，隔离连续失败的通知 |
+| [347](lab347_restore_notices.py) | trace-restore-demo、trace-restore-order、trace-restore-corrupt、trace-restore-flow | 合并旧调度记录与收件箱，恢复到期顺序和隔离名单 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
