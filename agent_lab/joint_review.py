@@ -42,6 +42,10 @@ STEPS = (
          "一次二值探测最多能把五个偏移缩小到几个？",
          (((-3, -1), (2, 3)), (("fast", -3, 1), ("mid", -1, 2), ("far", 3, 1)), 2),
          ("mid", -1, 2)),
+    Step(401, "joint-probe-receipts", "apply_probe_receipts",
+         "版本 6 与版本 7 的回答相反，哪些偏移还可信？",
+         (((-3, -1), (2, 3)), ("mid", -1, 2), 7, ((6, "mid", False), (7, "mid", True))),
+         ((-3, -1),)),
 )
 CASES = {step.scene: (step.number,) for step in STEPS}
 CASES.update({step.scene + "-demo": () for step in STEPS})

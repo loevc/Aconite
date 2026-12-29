@@ -425,6 +425,7 @@
 | 398 | [区分必然与可能覆盖](lab398_classify_coverage.py) | 用精确比例判断重叠时长是否达标 |
 | 399 | [独立复算相反样本](lab399_verify_contrast.py) | 验证模型提供的两条覆盖证据 |
 | 400 | [用一次探测减少不确定性](lab400_choose_probe_cut.py) | 在预算内最小化最坏情况下剩余的偏移数 |
+| 401 | [过滤过期探测回执](lab401_apply_probe_receipts.py) | 按版本和名称关联回执并收窄偏移范围 |
 
 ## 故障演练
 
@@ -2043,6 +2044,8 @@
 | joint-contrast | 399 | 验证模型提供的两条覆盖证据 |
 | joint-probe-cut-demo | 无 | 一次二值探测最多能把五个偏移缩小到几个？ |
 | joint-probe-cut | 400 | 在预算内最小化最坏情况下剩余的偏移数 |
+| joint-probe-receipts-demo | 无 | 版本 6 与版本 7 的回答相反，哪些偏移还可信？ |
+| joint-probe-receipts | 401 | 按版本和名称关联回执并收窄偏移范围 |
 
 ### 让诊断报告遵循回答偏好
 

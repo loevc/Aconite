@@ -421,6 +421,7 @@ class Policies:
     classify_coverage: Callable | None = None
     verify_contrast: Callable | None = None
     choose_probe_cut: Callable | None = None
+    apply_probe_receipts: Callable | None = None
 
 
 class SelectionStopped(Exception):
