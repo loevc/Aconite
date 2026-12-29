@@ -425,6 +425,7 @@ class Policies:
     audit_refinement: Callable | None = None
     compile_joint_claim: Callable | None = None
     gate_release: Callable | None = None
+    estimate_slow_share: Callable | None = None
 
 
 class SelectionStopped(Exception):

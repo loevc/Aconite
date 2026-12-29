@@ -429,6 +429,7 @@
 | 402 | [审查探测后的结论变化](lab402_audit_refinement.py) | 检查范围收窄是否违反极值与判定的单调性 |
 | 403 | [编译可追溯的覆盖结论](lab403_compile_joint_claim.py) | 拒绝因果推断及缺失、重复或多余引用 |
 | 404 | [联合诊断发布前复核](lab404_gate_release.py) | 按权限、快照版本和证据审核结果决定是否放行 |
+| 405 | [校正慢请求采样偏差](lab405_estimate_slow_share.py) | 逆概率加权与重复投递 |
 
 ## 故障演练
 
@@ -2057,6 +2058,9 @@
 | joint-release | 404 | 按权限、快照版本和证据审核结果决定是否放行 |
 | joint-review-demo | 无 | 预览订单查询联合诊断工单 |
 | joint-review-flow | 394–404 | 按同一工单回放探测、证据复核和发布决策 |
+| sampling-demo | 无 | 讨论优先保留慢请求带来的偏差 |
+| sampling-tail | 405 | 比较样本占比和加权估计 |
+| sampling-replay | 405 | 验证重复投递不改变估计 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3042,6 +3046,15 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab progress joint-review-flow` 找到未完成的题。
 全部补完后运行 `python -m agent_lab practice joint-review-flow`。同一份工单会经过
 三种模拟发布条件。复盘时解释为什么证据足以证明覆盖比例，却不足以证明故障原因。
+
+### LAB-405 从单条查询转向整批订单
+
+运行 `python -m agent_lab practice sampling-demo`。上一题核验了一次执行，
+现在值班同事想知道整批请求中慢请求占多少。先列出每条轨迹的入样概率，
+想想哪些请求在日志中出现得更频繁。补完后运行 `python -m agent_lab 405`，
+再对比 `python -m agent_lab practice sampling-tail` 和
+`python -m agent_lab practice sampling-replay`。两次收到的消息条数不同，
+独立请求相同。即便校正了采样偏差，小样本仍会带来不确定性。
 
 ### 用户说“只改这一次”
 

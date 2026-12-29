@@ -93,6 +93,7 @@
 | 数据库查询延迟 | 371–380 | 怎样汇总分片、按预算补查 P95，并审查和修订模型的诊断报告？ |
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
+| 轨迹采样 | 405 | 慢请求更容易入样时，如何解释日志中的比例？ |
 
 ## 从一次查询到多工单运行
 
@@ -291,6 +292,7 @@
 | [403](lab403_compile_joint_claim.py) | joint-claim-demo、joint-claim | 拒绝因果推断及缺失、重复或多余引用 |
 | [404](lab404_gate_release.py) | joint-release-demo、joint-release | 按权限、快照版本和证据审核结果决定是否放行 |
 | 联合验收 | joint-review-demo、joint-review-flow | 串联 394–404，比较三个发布时点 |
+| [405](lab405_estimate_slow_share.py) | sampling-demo、sampling-tail、sampling-replay | 按请求去重，用入样概率估计慢请求占比 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
