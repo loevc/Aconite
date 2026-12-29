@@ -417,6 +417,7 @@
 | 390 | [连接池诊断与报告交付](lab390_release_pool_report.py) | 交付前按最新引用权限重建证明 |
 | 391 | [跨工具窗口对齐](lab391_bound_window_overlap.py) | 在时钟偏移不确定时核对告警与数据库采样是否重合 |
 | 392 | [客户端与数据库调用关联](lab392_match_query_span.py) | 核对重试编号和同步调用的时间约束 |
+| 393 | [多次调用的共同校正量](lab393_reconcile_query_shifts.py) | 检查批次一致性并定位冲突证据 |
 
 ## 故障演练
 
@@ -2018,6 +2019,9 @@
 | joint-match-demo | 无 | 判断数据库记录是否可能属于第二次调用 |
 | joint-match-retry | 392 | 排除旧尝试，核对当前尝试所需的相对校正量 |
 | joint-match-flow | 391、392 | 对比窗口重叠与执行区间完整包含 |
+| joint-shift-demo | 无 | 判断三次查询能否共用同一校正量 |
+| joint-shift-edge | 393 | 区分仅在端点相交和无解 |
+| joint-shift-flow | 392、393 | 从原始调用记录追溯偏移冲突 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2982,6 +2986,14 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 
 完成 391 和 392 后运行 `python -m agent_lab practice joint-match-flow`。本题只分析
 成功同步返回的调用。对客户端已超时、服务端仍在执行的记录，需要重新定义时间约束。
+
+运行 `python -m agent_lab practice joint-shift-demo`。假设整个批次中两台机器的
+时钟偏移不变，在同一条数轴上画出三次查询允许的校正范围。前两次只有一个
+共同取值。加入第三次后，哪两条记录给出的限制最紧？
+
+补完 393 后运行 `python -m agent_lab 393` 和 `python -m agent_lab practice joint-shift-edge`。
+再用 `python -m agent_lab practice joint-shift-flow` 串联 392，检查返回的证据编号
+能否定位原始调用。复盘时分别考虑时钟漂移和调用关联错误。
 
 ### 用户说“只改这一次”
 

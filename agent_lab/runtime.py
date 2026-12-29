@@ -413,6 +413,7 @@ class Policies:
     release_pool_report: Callable | None = None
     bound_window_overlap: Callable | None = None
     match_query_span: Callable | None = None
+    reconcile_query_shifts: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -34,7 +34,16 @@ class QueryMatch:
     shift_max: int | None = None
 
 
-CASES = {"joint-match-demo": (), "joint-match-retry": (392,), "joint-match-flow": (391, 392),
+@dataclass(frozen=True)
+class ShiftVerdict:
+    status: str
+    lower: int | None = None
+    upper: int | None = None
+    witnesses: tuple[str, ...] = ()
+
+
+CASES = {"joint-shift-demo": (), "joint-shift-edge": (393,), "joint-shift-flow": (392, 393),
+         "joint-match-demo": (), "joint-match-retry": (392,), "joint-match-flow": (391, 392),
          "joint-time-demo": (), "joint-time-shared": (391,), "joint-time-independent": (391,)}
 
 
@@ -72,7 +81,39 @@ def match_scene(policy, case):
     return lines
 
 
+def shift_scene(policy, case):
+    if case == "joint-shift-demo":
+        return ("同一对时钟，Q1 允许 [-8, -4] ms，Q2 允许 [-4, 0] ms，Q3 允许 [1, 5] ms。",
+                "先只看前两次调用，能否统一校正？加入第三次后，哪两条记录最能说明矛盾？")
+    solve = policy.reconcile_query_shifts
+    if solve is None:
+        raise ValueError("需要 LAB-393")
+    matches = (QueryMatch("possible", -8, -4), QueryMatch("possible", -4, 0),
+               QueryMatch("possible", 1, 5))
+    if case == "joint-shift-flow":
+        if policy.match_query_span is None:
+            raise ValueError("需要 LAB-392")
+        app, db = read_windows()
+        observed = []
+        for key, start, delta in (("Q1", 100, 8), ("Q2", 200, 4), ("Q3", 300, -1)):
+            client = QuerySpan("R", key, 1, replace(app, start=start, end=start + 10))
+            server = replace(client, window=replace(db, start=start + delta, end=start + delta + 6))
+            observed.append(policy.match_query_span(client, server))
+        if tuple(observed) != matches:
+            raise ValueError("先核对每次调用的相对偏移")
+        matches = tuple(observed)
+    rows = tuple(zip(("Q1", "Q2", "Q3"), matches))
+    if solve(rows[:2]) != ShiftVerdict("aligned", -4, -4):
+        raise ValueError("闭区间只在端点相交也有解")
+    if solve(rows) != ShiftVerdict("conflict", witnesses=("Q3", "Q1")):
+        raise ValueError("请分别指出约束最紧的下界和上界来自哪次调用")
+    return ("前两次允许统一校正 -4 ms。Q3 要求至少 1 ms，Q1 要求至多 -4 ms。",
+            "三次不能同时成立，需要核对时钟稳定性和调用关联。")
+
+
 def play(policy, case):
+    if case.startswith("joint-shift-"):
+        return shift_scene(policy, case)
     if case.startswith("joint-match-"):
         return match_scene(policy, case)
     pool, database = read_windows()
