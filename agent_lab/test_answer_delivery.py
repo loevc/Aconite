@@ -1,14 +1,57 @@
 import sqlite3
 import unittest
+import json
 from contextlib import closing
+from threading import get_ident
 from unittest.mock import Mock
 
-from .answer_delivery import audience_scene, display_scene, initialize, publish, read_view, refresh_scene
+from .answer_delivery import audience_scene, display_scene, fill_scene, initialize, publish, read_view, refresh_scene
 from .page_inbox import inbox
 from .runtime import Policies
 
 
 class AnswerDeliveryTests(unittest.TestCase):
+    def test_fill_serializes_race_and_replays_winner(self):
+        workers, drafts = set(), []
+        script = iter(["stored", "conflict", "duplicate"])
+
+        def fill(db, who, epoch, version, verdict):
+            status = next(script)
+            if status != "duplicate":
+                workers.add(get_ident())
+            drafts.append(verdict)
+            if status == "stored":
+                db.execute("INSERT INTO answer_index VALUES (81,'北','甲','T7',3,7)")
+                db.execute("INSERT INTO answer_payloads VALUES (81,?,?)", (verdict[0], json.dumps(verdict[1])))
+            return status
+
+        self.assertIn("一人成功", fill_scene(Policies(fill_answer=fill), "trace-fill-race")[0])
+        self.assertEqual(len(workers), 2)
+        self.assertNotEqual(drafts[0], drafts[1])
+        self.assertEqual(drafts[0], drafts[2])
+
+    def test_fill_rollback_and_reopen(self):
+        def write(db, who, epoch, version, verdict):
+            db.execute("INSERT INTO answer_index VALUES (93,'北','甲','T7',3,7)")
+            db.execute("INSERT INTO answer_payloads VALUES (93,'supported','[42, 71]')")
+            return "stored"
+
+        def read(db, who, epoch, version, open_entry):
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            return open_entry(93)
+
+        policy = Policies(fill_answer=write, audience_answer=read)
+        self.assertIn("同步回滚", fill_scene(policy, "trace-fill-rollback")[0])
+        self.assertIn("重连", fill_scene(policy, "trace-fill-flow")[0])
+
+    def test_fill_regrant_changes_only_epoch(self):
+        def stale(db, who, epoch, version, verdict):
+            self.assertEqual((epoch, version), (3, 7))
+            self.assertEqual(db.execute("SELECT epoch,version,enabled FROM answer_grants").fetchone(), (4, 7, 1))
+            return "stale"
+
+        self.assertIn("被拒绝", fill_scene(Policies(fill_answer=stale), "trace-fill-regrant")[0])
+
     def test_audience_refuses_wrong_entry_before_open(self):
         def leak(db, who, epoch, version, open_entry):
             return open_entry(91)

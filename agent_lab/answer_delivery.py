@@ -2,8 +2,10 @@
 
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
+from threading import Barrier
 
 from .page_inbox import inbox
 from .report_verdict import ANSWERS, DROP, PASS, RULE, TIMEOUT, Finding
@@ -245,3 +247,108 @@ def audience_scene(policy, case):
         one = read(alice, 3, 37, private)
         two = read(bob, 3, 86, limited)
         return ("甲的模拟视图 " + ANSWERS[one[0]], "乙的模拟视图 " + ANSWERS[two[0]])
+
+
+def create_payloads(db):
+    db.execute("""CREATE TABLE answer_payloads(
+        entry INTEGER PRIMARY KEY REFERENCES answer_index(entry),
+        label TEXT NOT NULL, refs TEXT NOT NULL)""")
+
+
+def fill_scene(policy, case):
+    if case == "trace-fill-demo":
+        return ("甲开始生成回答时授权代次为 3。期间授权撤销又恢复，证据版本仍是 7。",
+                "甲的新会话已经取得第 4 代授权。旧草稿还能写入缓存吗？")
+    if policy.fill_answer is None:
+        raise ValueError("需要 LAB-332")
+    who = Audience("北", "甲", "T7")
+    verdict = ("supported", (42, 71))
+    rival = ("conflict", (42, 63))
+    with inbox() as path:
+        with closing(sqlite3.connect(path)) as db, db:
+            create_audiences(db)
+            create_payloads(db)
+            db.execute("INSERT INTO answer_grants VALUES ('北','甲','T7',3,7,1)")
+            db.execute("INSERT INTO answer_index VALUES (80,'北','乙','T7',3,7)")
+            db.execute("INSERT INTO answer_payloads VALUES (80,'symptom','[8]')")
+            if case == "trace-fill-rollback":
+                db.execute("""CREATE TRIGGER reject_payload BEFORE INSERT ON answer_payloads
+                              BEGIN SELECT RAISE(ABORT,'payload fault'); END""")
+        if case == "trace-fill-regrant":
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE answer_grants SET enabled=0")
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE answer_grants SET enabled=1, epoch=4")
+
+        def save(draft, barrier=None):
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("PRAGMA foreign_keys=ON")
+                if barrier is not None:
+                    barrier.wait(timeout=5)
+                db.execute("BEGIN IMMEDIATE")
+                result = policy.fill_answer(db, who, 3, 7, draft)
+                if not db.in_transaction or db.total_changes != (2 if result == "stored" else 0):
+                    raise ValueError("只允许首次写入索引和内容，事务由调用方管理")
+                return result
+
+        expected = None
+        if case == "trace-fill-race":
+            barrier = Barrier(2)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                jobs = [pool.submit(save, draft, barrier) for draft in (verdict, rival)]
+                outcomes = [job.result() for job in jobs]
+            if sorted(outcomes) != ["conflict", "stored"]:
+                raise ValueError("不同内容不能覆盖同一缓存键")
+            expected = (verdict, rival)[outcomes.index("stored")]
+            if save(expected) != "duplicate":
+                raise ValueError("重复提交应识别为已存储")
+            line = "两名写入者仅一人成功，重放未改写内容"
+        elif case == "trace-fill-regrant":
+            if save(verdict) != "stale":
+                raise ValueError("旧代次不得填充新会话的缓存")
+            line = "证据版本相同，旧授权草稿仍被拒绝"
+        elif case == "trace-fill-rollback":
+            try:
+                save(verdict)
+            except sqlite3.IntegrityError as exc:
+                if str(exc) != "payload fault":
+                    raise
+            else:
+                raise ValueError("内容写入异常必须传播")
+            line = "内容写入中断，索引同步回滚"
+        else:
+            if policy.audience_answer is None:
+                raise ValueError("需要 LAB-331")
+            if save(verdict) != "stored":
+                raise ValueError("首次写入未完成")
+            expected = verdict
+            line = "重连后按读者身份打开新缓存"
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            index = dict((row[0], row[1:]) for row in db.execute("SELECT * FROM answer_index"))
+            bodies = {key: (label, raw) for key, label, raw in db.execute("SELECT * FROM answer_payloads")}
+            if index.pop(80, None) != ("北", "乙", "T7", 3, 7) or bodies.pop(80, None) != ("symptom", "[8]"):
+                raise ValueError("其他读者的条目被修改")
+            if expected is None:
+                if index or bodies:
+                    raise ValueError("失败后遗留部分缓存")
+            else:
+                if list(index.values()) != [("北", "甲", "T7", 3, 7)]:
+                    raise ValueError("缓存索引范围不符")
+                entry = next(iter(index))
+                if bodies != {entry: (expected[0], json.dumps(expected[1]))}:
+                    raise ValueError("索引和内容不匹配")
+                if case == "trace-fill-flow":
+                    opened = []
+
+                    def load(key):
+                        if key != entry or opened:
+                            raise ValueError("只能打开本次生成的条目一次")
+                        opened.append(key)
+                        label, raw = bodies[key]
+                        return label, tuple(json.loads(raw))
+
+                    if policy.audience_answer(db, who, 3, 7, load) != expected or opened != [entry]:
+                        raise ValueError("读取结果与写入内容不符")
+        return (line,)

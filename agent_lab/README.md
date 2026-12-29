@@ -356,6 +356,7 @@
 | 329 | [展示前重新核对证据](lab329_refresh_answer.py) | 发布时检查版本，遇到撤权或新增反证就重新归因 |
 | 330 | [历史回答读取校验](lab330_display_answer.py) | 在只读快照中检查当前版本、引用格式和实际归因 |
 | 331 | [按读者隔离回答缓存](lab331_audience_answer.py) | 联合核对租户、读者、工单、授权代次与证据版本 |
+| 332 | [按授权快照填充回答缓存](lab332_fill_answer.py) | 写入前复核授权，区分重复内容和竞争冲突 |
 
 ## 故障演练
 
@@ -1731,6 +1732,11 @@
 | trace-audience-split | 331 | 隔离不同租户、读者和工单的同版本条目 |
 | trace-audience-regrant | 331 | 重新授权后旧会话与旧缓存都不能复用 |
 | trace-audience-flow | 300、328、331 | 同一工单分别归因，比较两人的可见证据 |
+| trace-fill-demo | 无 | 草稿生成期间撤权又恢复，是否还能写入？ |
+| trace-fill-regrant | 332 | 版本相同，旧授权代次不能写缓存 |
+| trace-fill-race | 332 | 双线程提交不同回答，首份写入保留，重放不重复写入 |
+| trace-fill-rollback | 332 | 内容写入时注入故障，检查索引与内容是否一起回滚 |
+| trace-fill-flow | 331–332 | 写入后重新连接，用当前身份打开自己的条目 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2168,6 +2174,11 @@ SQLite 触发器阻止该序号插入结算。人工裁决不在本题范围内�
 用 `python -m agent_lab 331` 单练，再运行 `python -m agent_lab practice trace-audience-regrant`。
 记录四次读取时的会话代次、授权代次和证据版本。身份由实验预置，读取回调模拟载入内容。
 联练同时打印两个模拟视图供学习者比较，实际用户接口只能返回当前读者的结果。
+
+用 `python -m agent_lab practice trace-fill-demo` 预测生成与写入之间的权限变化，
+再运行 `python -m agent_lab 332` 单练。对比 `trace-fill-race` 和 `trace-fill-rollback`，
+检查竞争失败和数据库异常各自留下几条记录。这里用预置草稿模拟生成结果，
+将索引和正文保存在同一临时 SQLite 库中，提交后再由 LAB-331 按读者打开。
 
 ### 用户说“只改这一次”
 

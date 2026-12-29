@@ -1026,7 +1026,14 @@ CASES.update({"trace-audience-demo": (), "trace-audience-split": (331,),
               "trace-audience-regrant": (331,), "trace-audience-flow": (300, 328, 331)})
 
 
+CASES.update({"trace-fill-demo": (), "trace-fill-race": (332,), "trace-fill-regrant": (332,),
+              "trace-fill-rollback": (332,), "trace-fill-flow": (331, 332)})
+
+
 def play(policy, case):
+    if case.startswith("trace-fill-"):
+        from .answer_delivery import fill_scene
+        return fill_scene(policy, case)
     if case.startswith("trace-audience-"):
         from .answer_delivery import audience_scene
         return audience_scene(policy, case)

@@ -352,6 +352,7 @@ class Policies:
     refresh_answer: Callable | None = None
     display_answer: Callable | None = None
     audience_answer: Callable | None = None
+    fill_answer: Callable | None = None
 
 
 class SelectionStopped(Exception):
