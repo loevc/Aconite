@@ -1,11 +1,38 @@
 import unittest
 from unittest.mock import Mock
 
-from .latency_metrics import LatencyBand, PercentileRange, play, read_latency
+from .latency_metrics import LatencyBand, PercentileRange, TargetBounds, play, read_latency
 from .runtime import Policies
 
 
 class LatencyMetricTests(unittest.TestCase):
+    def test_late_shard_changes_verdict_without_resolving_every_band(self):
+        a = (LatencyBand(100_000, 94), LatencyBand(500_000, 2), LatencyBand(None, 0))
+        b = (LatencyBand(300_000, 1), LatencyBand(None, 3))
+        normalize = Mock(side_effect=[a, b])
+        assess = Mock(side_effect=[TargetBounds("unknown", 95, 94, 100, ("a/w7", "b/w7")),
+                                   TargetBounds("met", 95, 95, 97, ("a/w7",))])
+        policy = Policies(normalize_latency=normalize, bound_latency_target=assess)
+        self.assertIn("95 至 97", play(policy, "metrics-missing-flow")[-1])
+        before, after = assess.call_args_list
+        self.assertEqual(before.args[1:], (9500, 300_000))
+        self.assertEqual(before.args[0][0], after.args[0][0])
+        self.assertEqual(before.args[0][1].total, 4)
+        self.assertIsNone(before.args[0][1].bands)
+        self.assertEqual(after.args[0][1].bands, b)
+        self.assertEqual([c.args[0].source for c in normalize.call_args_list], ["a/w7", "b/w7"])
+
+    def test_missing_shard_can_leave_three_different_outcomes(self):
+        assess = Mock(side_effect=[TargetBounds("unknown", 95, 94, 98, ("b/w7",)),
+                                   TargetBounds("met", 95, 95, 99, ("b/w7",)),
+                                   TargetBounds("breach", 95, 90, 94, ("b/w7",))])
+        policy = Policies(bound_latency_target=assess)
+        self.assertTrue(play(policy, "metrics-missing-edge"))
+        self.assertEqual([c.args[0][0].bands[0].count for c in assess.call_args_list], [94, 95, 90])
+        assess.side_effect = [TargetBounds("met", 92, 94, 94)]
+        with self.assertRaisesRegex(ValueError, "95"):
+            play(policy, "metrics-missing-edge")
+
     def test_shard_flow_uses_query_rank_after_deduplication(self):
         left = (LatencyBand(100_000, 96), LatencyBand(500_000, 0), LatencyBand(None, 0))
         right = (LatencyBand(100_000, 0), LatencyBand(1_000_000, 4), LatencyBand(None, 0))

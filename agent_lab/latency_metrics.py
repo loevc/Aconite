@@ -43,7 +43,25 @@ class ShardHistogram:
     bands: tuple[LatencyBand, ...]
 
 
-CASES = {"metrics-shard-demo": (), "metrics-shard-replay": (374,),
+@dataclass(frozen=True)
+class ShardWindow:
+    source: str
+    total: int
+    bands: tuple[LatencyBand, ...] | None = None
+
+
+@dataclass(frozen=True)
+class TargetBounds:
+    verdict: str
+    rank: int | None
+    minimum: int
+    maximum: int
+    uncertain: tuple[str, ...] = ()
+
+
+CASES = {"metrics-missing-demo": (), "metrics-missing-edge": (375,),
+         "metrics-missing-flow": (371, 375),
+         "metrics-shard-demo": (), "metrics-shard-replay": (374,),
          "metrics-shard-flow": (371, 372, 374),
          "metrics-target-demo": (), "metrics-target-stale": (373,),
          "metrics-target-flow": (371, 372, 373),
@@ -162,7 +180,41 @@ def shard_scene(policy, case):
     return (*lines, "a/w7 与 b/w7 合并后，P95 在 [0, 100 ms] 内。")
 
 
+def missing_scene(policy, case):
+    if case == "metrics-missing-demo":
+        return ("全库共 100 次查询。甲分片有 96 次，其中 94 次不超过 300 ms。乙的 4 次缺少延迟数据。",
+                "若目标是 P95 ≤ 300 ms，乙至少有几次不超过阈值才能达标？若甲已有 95 次呢？")
+    assess = policy.bound_latency_target
+    if assess is None:
+        raise ValueError("需要 LAB-375")
+    missing = ShardWindow("b/w7", 4)
+    if case == "metrics-missing-edge":
+        for count, verdict in ((94, "unknown"), (95, "met"), (90, "breach")):
+            a = ShardWindow("a/w7", 96, (LatencyBand(300_000, count), LatencyBand(None, 96 - count)))
+            result = assess((a, missing), 9500, 300_000)
+            if result != TargetBounds(verdict, 95, count, count + 4, ("b/w7",)):
+                raise ValueError("即使乙的四次全都达标，也要检查能否达到第 95 名")
+        return ("甲有 94 次时仍需补查，95 次时已达标，90 次时必超标。",)
+    if policy.normalize_latency is None:
+        raise ValueError("需要 LAB-371")
+    sample = LatencySample("a/w7", 96, (Bucket(500, "ms", 96), Bucket(100, "ms", 94),
+                                        Bucket(None, "us", 96)))
+    a = ShardWindow(sample.source, sample.total, policy.normalize_latency(sample))
+    before = assess((a, missing), 9500, 300_000)
+    if before != TargetBounds("unknown", 95, 94, 100, ("a/w7", "b/w7")):
+        raise ValueError("别漏掉甲分片跨越阈值的区间")
+    late = LatencySample("b/w7", 4, (Bucket(300_000, "us", 1), Bucket(None, "us", 4)))
+    b = ShardWindow(late.source, late.total, policy.normalize_latency(late))
+    after = assess((a, b), 9500, 300_000)
+    if after != TargetBounds("met", 95, 95, 97, ("a/w7",)):
+        raise ValueError("乙已确认一次，甲的两次仍不确定")
+    return ("乙缺报时，不超过 300 ms 的有 94 至 100 次。",
+            "乙返回后范围缩至 95 至 97 次，已能确认 P95 达标。")
+
+
 def play(policy, case):
+    if case.startswith("metrics-missing-"):
+        return missing_scene(policy, case)
     if case.startswith("metrics-shard-"):
         return shard_scene(policy, case)
     if case.startswith("metrics-target-"):

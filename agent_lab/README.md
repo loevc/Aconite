@@ -399,6 +399,7 @@
 | 372 | [P95 的取值范围](lab372_locate_percentile.py) | 只报告累计桶能证明的百分位边界 |
 | 373 | [一次补查核验延迟目标](lab373_check_latency_target.py) | 按需查询阈值处的累计次数，拒绝跨窗口证据 |
 | 374 | [多分片延迟汇总](lab374_merge_latency_shards.py) | 去重后按公共边界合并分片直方图 |
+| 375 | [分片缺报时的 P95](lab375_bound_latency_target.py) | 保留缺报查询量，判断现有证据能否确定结论 |
 
 ## 故障演练
 
@@ -1946,6 +1947,9 @@
 | metrics-shard-demo | 无 | 比较分片 P95 的平均值与全库 P95 |
 | metrics-shard-replay | 374 | 检查慢分片重复返回对尾桶的影响 |
 | metrics-shard-flow | 371、372、374 | 统一单位、去重合并，再定位全库 P95 |
+| metrics-missing-demo | 无 | 预测缺失的四次查询怎样影响 P95 |
+| metrics-missing-edge | 375 | 对照必定达标、必定超标和证据不足三种情况 |
+| metrics-missing-flow | 371、375 | 对比分片回报前后达标次数的范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2727,6 +2731,16 @@ issued 和 active 的长度。再用 `python -m agent_lab 366` 单练。完成�
 完成 371、372、374 后运行 `python -m agent_lab practice metrics-shard-flow`。
 这里工具只提供分桶数据。对照演示中的原始耗时，解释为什么 Agent 只能报告范围。
 本题假定采样窗口已经对齐，每次查询只归属于一个分片。
+
+### 少了一份直方图，还能回答吗
+
+运行 `python -m agent_lab practice metrics-missing-demo`。本题假设独立计数器
+已经给出每个分片的查询量。试着让缺失的四次查询全部超过阈值，再让它们
+全部达标，比较两次结论。用 `python -m agent_lab 375` 单练。
+
+完成 371 和 375 后运行 `python -m agent_lab practice metrics-missing-flow`。
+留意甲分片从 100 到 500 毫秒的区间跨过目标阈值。即使乙已返回，仍要在
+回答中区分能够确认的全库结论和无法精确计算的查询次数。
 
 ### 用户说“只改这一次”
 

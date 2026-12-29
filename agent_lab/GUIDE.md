@@ -90,7 +90,7 @@
 | 订阅调度 | 341–350 | 队列重排、查询超时或多调度器并发时，如何保存进度并安排重试？ |
 | 模型输入缓存与流式生成 | 351–360 | 缓存命中如何影响预算？流中断后怎样核对用量并按权限共享摘要？ |
 | 共享报告投递 | 361–370 | 发送超时后，如何处理迟到响应、按预算补齐回执并决定是否允许重新生成？ |
-| 数据库查询延迟 | 371–374 | 怎样核对区间统计、判断 P95 是否达标并汇总多个分片？ |
+| 数据库查询延迟 | 371–375 | 怎样核对区间统计、汇总多个分片，并在缺报时判断 P95 是否达标？ |
 
 ## 从一次查询到多工单运行
 
@@ -258,6 +258,7 @@
 | [372](lab372_locate_percentile.py) | metrics-rank-demo、metrics-rank-tail、metrics-rank-flow | 按名次定位百分位，区分无样本与无上界 |
 | [373](lab373_check_latency_target.py) | metrics-target-demo、metrics-target-stale、metrics-target-flow | 最多补查一次，核对采样窗口与延迟目标 |
 | [374](lab374_merge_latency_shards.py) | metrics-shard-demo、metrics-shard-replay、metrics-shard-flow | 核对分片清单，合并公共区间后定位全库 P95 |
+| [375](lab375_bound_latency_target.py) | metrics-missing-demo、metrics-missing-edge、metrics-missing-flow | 结合缺报总量和跨界桶，计算达标次数的上下界 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
