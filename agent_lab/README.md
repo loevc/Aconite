@@ -385,6 +385,7 @@
 | 358 | [流式用量只读对账](lab358_audit_usage.py) | 检出被全库合计掩盖的账户差额与请求异常 |
 | 359 | [共享对账摘要](lab359_disclose_usage.py) | 在发送给模型前按共同权限限制可见记录、点数和分页提示 |
 | 360 | [共享摘要的交付复核](lab360_deliver_report.py) | 读者变化时丢弃旧稿，撤权或连续冲突时停止 |
+| 361 | [发送超时后的回执裁决](lab361_resolve_delivery.py) | 检查投递范围和草稿绑定，合并多个副本的乱序回执 |
 
 ## 故障演练
 
@@ -1886,6 +1887,10 @@
 | trace-share-check-revoke | 360 | 第二次加载时已撤权，不再生成或交付 |
 | trace-share-check-busy | 360 | 连续版本变化耗尽生成次数 |
 | trace-share-check-flow | 358–360 | 重新对账并按当前读者权限筛选，交付脱敏摘要 |
+| trace-ackcheck-demo | 无 | 发送超时且副本暂时查不到消息，能否重发 |
+| trace-ackcheck-gap | 361 | 区分暂无记录与明确拒绝 |
+| trace-ackcheck-conflict | 361 | 送达与拒绝并存，或出现不同的送达编号 |
+| trace-ackcheck-flow | 360、361 | 网关接收后超时，等待副本同步再确认送达 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -2547,6 +2552,14 @@ token 都只能复用两块。打平后先看有效期，再按条目名选。�
 再对照 `trace-share-check-revoke` 和 `trace-share-check-busy`。完成 358、359 后运行
 `python -m agent_lab practice trace-share-check-flow`。临时 SQLite 库提供异常明细，
 内存回调模拟生成和交付。练习假定网关能原子核对版本并交付，不会发送真实消息。
+
+### 网关超时后，副本暂时查不到消息
+
+运行 `python -m agent_lab practice trace-ackcheck-demo`，分别记录网关、只读副本和
+Agent 各自知道的事实。用 `python -m agent_lab 361` 独立验收，再比较
+`trace-ackcheck-gap` 和 `trace-ackcheck-conflict`。完成 360 后运行
+`python -m agent_lab practice trace-ackcheck-flow`。离线网关先登记消息再模拟超时，
+副本稍后才显示送达记录。只有网关明确保证未发送且不会再执行时，才允许重新生成。
 
 ### 用户说“只改这一次”
 

@@ -1143,7 +1143,14 @@ CASES.update({"trace-share-check-demo": (), "trace-share-check-join": (360,),
               "trace-share-check-flow": (358, 359, 360)})
 
 
+CASES.update({"trace-ackcheck-demo": (), "trace-ackcheck-gap": (361,),
+              "trace-ackcheck-conflict": (361,), "trace-ackcheck-flow": (360, 361)})
+
+
 def play(policy, case):
+    if case.startswith("trace-ackcheck-"):
+        from .report_receipts import receipt_scene
+        return receipt_scene(policy, case)
     if case.startswith("trace-share-check-"):
         from .usage_report import delivery_scene
         return delivery_scene(policy, case)

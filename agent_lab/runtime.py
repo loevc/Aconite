@@ -381,6 +381,7 @@ class Policies:
     audit_usage: Callable | None = None
     disclose_usage: Callable | None = None
     deliver_report: Callable | None = None
+    resolve_delivery: Callable | None = None
 
 
 class SelectionStopped(Exception):
