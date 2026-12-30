@@ -129,7 +129,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-drain-demo": (), "checkpoint-drain-pending": (476,),
          "checkpoint-drain-flow": (475, 476),
          "checkpoint-route-demo": (), "checkpoint-route-full": (477,),
-         "checkpoint-route-flow": (476, 477)}
+         "checkpoint-route-flow": (476, 477),
+         "checkpoint-waiters-demo": (), "checkpoint-waiters-yield": (478,),
+         "checkpoint-waiters-flow": (477, 478)}
 
 
 def checkpoint_edges():
@@ -2148,7 +2150,44 @@ def route_review_scene(policy, case):
     return ("第 8 轮任务 2 收费 6，第 9 轮任务 2 收费 1。",)
 
 
+def receipt_waiters_scene(policy, case):
+    if case == "checkpoint-waiters-demo":
+        return ("第 9、8 轮依次等待，暂存容量为 1。队列依次有第 8、6、9 轮的回执。",
+                "第 9 轮被未登记的第 6 轮挡住。谁能腾出空间？")
+    schedule = policy.schedule_receipt_waiters
+    if schedule is None:
+        raise ValueError("需要 LAB-478")
+    a, b = (2, "running", 3), (2, "done", 4)
+    if case == "checkpoint-waiters-yield":
+        calls = []
+        result = schedule((9, 7, 8), 1, lambda epoch: calls.append(epoch) or ("blocked", 8))
+        if calls != [9] or result != ((), (8, 9, 7)):
+            raise ValueError("预算用完时也要保存下一次的唤醒顺序")
+        return ("本次没有交付。下次先唤醒第 8 轮，再重试第 9 轮。",)
+    route = policy.route_review_receipts
+    if route is None:
+        raise ValueError("需要 LAB-477")
+    inbox = deque(((8, *a), (6, 2, "cancelled", 1), (9, *b)))
+    pull = route(inbox, 1)
+    calls = []
+
+    def request(epoch):
+        calls.append(epoch)
+        if len(calls) > 3 or epoch not in (8, 9):
+            raise ValueError("只调度已登记的轮次，遵守读取预算")
+        return pull(epoch)
+
+    result = schedule((9, 8), 3, request)
+    if calls != [9, 8, 9] or result != (((8, a), (9, b)), ()):
+        raise ValueError("第 8 轮取走暂存回执后应重试第 9 轮")
+    if pull(6) != ("ready", (2, "cancelled", 1)):
+        raise ValueError("未登记轮次的回执不能丢失")
+    return ("第 8 轮腾出空间，第 9 轮重试成功。第 6 轮随后登记，仍能取回自己的回执。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-waiters-"):
+        return receipt_waiters_scene(policy, case)
     if case.startswith("checkpoint-route-"):
         return route_review_scene(policy, case)
     if case.startswith("checkpoint-drain-"):

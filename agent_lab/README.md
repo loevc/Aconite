@@ -502,6 +502,7 @@
 | 475 | [并行复核时按优先级选结果](lab475_race_review_sources.py) | 等待更优候选，撤销不再可能胜出的任务 |
 | 476 | [撤销后的复核费用结算](lab476_drain_review_cancellations.py) | 按累计回执核对实际消耗和额外预留 |
 | 477 | [按轮次分发复核回执](lab477_route_review_receipts.py) | 隔离复用的任务编号，暂存满时保留队首消息 |
+| 478 | [调度等待回执的轮次](lab478_schedule_receipt_waiters.py) | 处理队首阻塞，在预算耗尽时保留唤醒顺序 |
 
 ## 故障演练
 
@@ -2349,6 +2350,9 @@
 | checkpoint-route-demo | 无 | 两轮共用任务编号，暂存一个回执后该怎样继续 |
 | checkpoint-route-full | 477 | 暂存满时暂停读取，优先交付已暂存的进度 |
 | checkpoint-route-flow | 476、477 | 从同一个队列分别结算两轮的任务 2 |
+| checkpoint-waiters-demo | 无 | 队首所属轮次未登记时谁能释放暂存空间 |
+| checkpoint-waiters-yield | 478 | 最后一次尝试受阻后保存新的等待顺序 |
+| checkpoint-waiters-flow | 477、478 | 让其他等待者先取走暂存消息，再重试原请求 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3747,6 +3751,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 477` 单练，再运行 `python -m agent_lab practice checkpoint-route-full`。
 完成 476 后运行 `python -m agent_lab practice checkpoint-route-flow`，观察同一任务编号在两轮
 结算中对应的费用，解释为何暂存已满时仍能直接交付匹配的队首回执。
+
+运行 `python -m agent_lab practice checkpoint-waiters-demo`，分别记录等待顺序、共享队首和暂存内容。
+用 `python -m agent_lab 478` 单练，再运行 `python -m agent_lab practice checkpoint-waiters-yield`。
+完成 477 后运行 `python -m agent_lab practice checkpoint-waiters-flow`，解释第 6 轮尚未登记时，
+第 9 轮为什么仍然能取到排在它后面的消息。
 
 ### 用户说“只改这一次”
 

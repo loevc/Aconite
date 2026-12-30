@@ -9,6 +9,36 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_waiters_release_buffer_without_claiming_absent_epoch(self):
+        def route(inbox, capacity):
+            self.assertEqual(capacity, 1)
+            self.assertEqual(tuple(inbox), ((8, 2, "running", 3), (6, 2, "cancelled", 1),
+                                            (9, 2, "done", 4)))
+            return pull
+
+        def schedule(waiting, limit, request):
+            self.assertEqual((waiting, limit), ((9, 8), 3))
+            self.assertEqual(request(9), ("blocked", 6))
+            return ((8, request(8)[1]), (9, request(9)[1])), ()
+
+        pull = Mock(side_effect=[("blocked", 6), ("ready", (2, "running", 3)),
+                                 ("ready", (2, "done", 4)), ("ready", (2, "cancelled", 1))])
+        policy = Policies(route_review_receipts=route, schedule_receipt_waiters=schedule)
+        self.assertIn("重试成功", play(policy, "checkpoint-waiters-flow")[0])
+        self.assertEqual([call.args[0] for call in pull.call_args_list], [9, 8, 9, 6])
+
+    def test_waiters_preserve_priority_across_budget_boundary(self):
+        def schedule(waiting, limit, request):
+            self.assertEqual((waiting, limit), ((9, 7, 8), 1))
+            self.assertEqual(request(9), ("blocked", 8))
+            return (), (8, 9, 7)
+
+        policy = Policies(schedule_receipt_waiters=schedule)
+        self.assertIn("先唤醒", play(policy, "checkpoint-waiters-yield")[0])
+        stale = Policies(schedule_receipt_waiters=Mock(return_value=((), (9, 7, 8))))
+        with self.assertRaisesRegex(ValueError, "唤醒顺序"):
+            play(stale, "checkpoint-waiters-yield")
+
     def test_route_separates_reused_task_numbers(self):
         def route(inbox, capacity):
             self.assertEqual(capacity, 1)
