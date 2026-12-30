@@ -68,7 +68,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claim-demo": (), "checkpoint-claim-expiry": (446,),
          "checkpoint-claim-flow": (445, 446),
          "checkpoint-ack-demo": (), "checkpoint-ack-late": (447,),
-         "checkpoint-ack-flow": (445, 446, 447)}
+         "checkpoint-ack-flow": (445, 446, 447),
+         "checkpoint-audit-demo": (), "checkpoint-audit-gaps": (448,),
+         "checkpoint-audit-flow": (447, 448)}
 
 
 def checkpoint_edges():
@@ -973,7 +975,46 @@ def ack_scene(policy, case):
     return ("第 1 代迟到时凭证仍待投。第 2 代确认后，原样重试可核对，旧回执无法覆盖。",)
 
 
+def audit_scene(policy, case):
+    if case == "checkpoint-audit-demo":
+        return ("版本 7 只剩领取记录，8 有确认却缺来源，9 尚待确认。若只查主凭证表，会漏掉谁？",
+                "版本 9 收到正确确认后，又出现另一副本的确认。审计时应怎样报告？")
+    audit = policy.audit_grant_evidence
+    if audit is None:
+        raise ValueError("需要 LAB-448")
+    with grant_store() as (writer, reader):
+        reader.execute("PRAGMA query_only=ON")
+        with writer:
+            writer.execute("UPDATE bucket SET revision=9, payload='state-9'")
+            writer.executemany("INSERT INTO grants VALUES (?, ?)", ((8, "B"), (9, "A")))
+            writer.execute("INSERT INTO grant_acks VALUES (8, 'B')")
+            writer.executemany("INSERT INTO grant_claims VALUES (?, 'w', 1, 20)", ((7,), (9,)))
+        history = ((7, "orphan"), (8, "legacy"))
+        if audit(reader, 6, 9) != history + ((9, "pending"),):
+            raise ValueError("检查只剩领取记录的版本和缺少来源的历史确认")
+        with writer:
+            writer.execute("BEGIN IMMEDIATE")
+            if case == "checkpoint-audit-flow":
+                ack = policy.acknowledge_grant
+                if ack is None:
+                    raise ValueError("需要 LAB-447")
+                if ack(writer, (9, "A"), "w", 1, "r9", 15) != "accepted":
+                    raise ValueError("版本 9 应由当前领取者确认")
+            else:
+                writer.execute("INSERT INTO grant_acks VALUES (9, 'A')")
+                writer.execute("INSERT INTO grant_proofs VALUES (9, 'w', 1, 'r9')")
+        if audit(reader, 6, 9) != history + ((9, "verified"),):
+            raise ValueError("核对版本 9 的完整交付证据")
+        with writer:
+            writer.execute("INSERT INTO grant_acks VALUES (9, 'B')")
+        if audit(reader, 6, 9) != history + ((9, "mismatch"),):
+            raise ValueError("正确确认不能遮住额外的错配确认")
+    return ("版本 7 缺主凭证，8 缺确认来源。版本 9 从 pending 变为 verified，出现错配后变为 mismatch。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-audit-"):
+        return audit_scene(policy, case)
     if case.startswith("checkpoint-ack-"):
         return ack_scene(policy, case)
     if case.startswith("checkpoint-claim-"):

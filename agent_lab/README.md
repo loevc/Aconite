@@ -472,6 +472,7 @@
 | 445 | [分页找回未交付凭证](lab445_scan_pending_grants.py) | 固定扫描上界，按版本续页并核对副本确认 |
 | 446 | [原子领取待投凭证](lab446_claim_pending_grant.py) | 写入时复核确认记录和租约，接管时递增代号 |
 | 447 | [核对凭证交付确认](lab447_acknowledge_grant.py) | 核对领取代号，原子保存确认及来源 |
+| 448 | [审计凭证交付证据](lab448_audit_grant_evidence.py) | 按版本核对四张表，识别缺失与冲突 |
 
 ## 故障演练
 
@@ -2229,6 +2230,9 @@
 | checkpoint-ack-demo | 无 | 比较旧实例迟到和新实例重试 |
 | checkpoint-ack-late | 447 | 同名接管后核对首次确认及历史回执 |
 | checkpoint-ack-flow | 445、446、447 | 每次确认后从另一个连接扫描待投凭证 |
+| checkpoint-audit-demo | 无 | 找出只查主凭证表时遗漏的记录 |
+| checkpoint-audit-gaps | 448 | 比较正常确认与额外错配确认对审计结果的影响 |
+| checkpoint-audit-flow | 447、448 | 在交付确认前后用只读连接核对证据 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3477,6 +3481,11 @@ SQLite 数据库和回滚日志，回调控制释放读锁的时机，无需实�
 用 `python -m agent_lab 447` 独立验收，再运行 `python -m agent_lab practice checkpoint-ack-late`。
 完成 445、446 后运行 `python -m agent_lab practice checkpoint-ack-flow`，观察凭证何时退出待投列表。
 场景使用临时 SQLite 数据库，独立验收用触发器模拟任一张表写入失败。
+
+运行 `python -m agent_lab practice checkpoint-audit-demo`，为每个版本列出凭证、领取、确认和来源。
+用 `python -m agent_lab 448` 独立验收，再运行 `python -m agent_lab practice checkpoint-audit-gaps`。
+完成 447 后运行 `python -m agent_lab practice checkpoint-audit-flow`，对比三次查询的结果。
+练习只审计本地临时 SQLite 数据，不执行清理。
 
 ### 用户说“只改这一次”
 

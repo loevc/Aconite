@@ -8,6 +8,34 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_audit_observes_confirmed_then_mismatched_replica(self):
+        observations = []
+        outcomes = iter(("pending", "verified", "mismatch"))
+
+        def audit(db, after, ceiling):
+            self.assertEqual((after, ceiling), (6, 9))
+            self.assertEqual(db.execute("PRAGMA query_only").fetchone(), (1,))
+            observations.append(tuple(db.execute("SELECT * FROM grant_acks ORDER BY revision, replica")))
+            return ((7, "orphan"), (8, "legacy"), (9, next(outcomes)))
+
+        def ack(db, grant, owner, generation, receipt, now):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual((grant, owner, generation, receipt, now), ((9, "A"), "w", 1, "r9", 15))
+            db.execute("INSERT INTO grant_acks VALUES (9, 'A')")
+            db.execute("INSERT INTO grant_proofs VALUES (9, 'w', 1, 'r9')")
+            return "accepted"
+
+        policy = Policies(audit_grant_evidence=audit, acknowledge_grant=ack)
+        self.assertIn("mismatch", play(policy, "checkpoint-audit-flow")[-1])
+        self.assertEqual(observations, [((8, "B"),), ((8, "B"), (9, "A")),
+                                        ((8, "B"), (9, "A"), (9, "B"))])
+
+    def test_audit_rejects_omitted_orphan(self):
+        self.assertIn("主凭证", play(Policies(), "checkpoint-audit-demo")[0])
+        audit = Mock(return_value=((8, "legacy"), (9, "pending")))
+        with self.assertRaisesRegex(ValueError, "领取记录"):
+            play(Policies(audit_grant_evidence=audit), "checkpoint-audit-gaps")
+
     def test_ack_flow_only_removes_grant_after_current_owner_confirms(self):
         def ack(db, grant, owner, generation, code, now):
             self.assertTrue(db.in_transaction)
