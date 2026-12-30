@@ -177,7 +177,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-attribution-demo": (), "checkpoint-attribution-offset": (498,),
          "checkpoint-attribution-flow": (497, 498),
          "checkpoint-leaveout-demo": (), "checkpoint-leaveout-flip": (499,),
-         "checkpoint-leaveout-flow": (498, 499)}
+         "checkpoint-leaveout-flow": (498, 499),
+         "checkpoint-diagnose-demo": (), "checkpoint-diagnose-revision": (500,),
+         "checkpoint-diagnose-flow": (497, 498, 499, 500)}
 
 
 def checkpoint_edges():
@@ -3022,6 +3024,11 @@ def receipt_attribution_scene(policy, case):
     return ("4/2 多花 10，其他块多花 2，抵扣节省的 4，净超支 8。",)
 
 
+def receipt_ranking_details():
+    return ((4, 6, 1, 15, 10), (3, 8, 3, 1, 10), (4, 4, 2, 12, 10),
+            (3, 4, 2, 18, 10), (4, 8, 3, 18, 10), (3, 6, 1, 11, 10))
+
+
 def receipt_leaveout_scene(policy, case):
     if case == "checkpoint-leaveout-demo":
         return ("块 4/2、6/1、8/3 在第 3 批的差额分别为 +8、+1、−9，"
@@ -3029,8 +3036,7 @@ def receipt_leaveout_scene(policy, case):
     probe = policy.probe_receipt_leader
     if probe is None:
         raise ValueError("需要 LAB-499")
-    details = ((4, 6, 1, 15, 10), (3, 8, 3, 1, 10), (4, 4, 2, 12, 10),
-               (3, 4, 2, 18, 10), (4, 8, 3, 18, 10), (3, 6, 1, 11, 10))
+    details = receipt_ranking_details()
     leader = (4, 2, 10)
     if case == "checkpoint-leaveout-flow":
         attribute = policy.attribute_receipt_overrun
@@ -3046,7 +3052,57 @@ def receipt_leaveout_scene(policy, case):
     return ("排除第 3 批后，8/3 从净节省 1 变为超支 8 并登顶。排除第 4 批后仍由 4/2 领先。",)
 
 
+def receipt_diagnose_scene(policy, case):
+    if case == "checkpoint-diagnose-demo":
+        return ("版本 7 的最大超支在第 1 至 2 批，查询明细时已更新到版本 8。"
+                "两版总额相同，能否只重查旧区间的明细？",)
+    diagnose = policy.diagnose_receipt_cost
+    if diagnose is None:
+        raise ValueError("需要 LAB-500")
+    old = ((1, 2, 30, 30), (2, 2, 45, 30))
+    new = ((3, 2, 30, 30), (4, 2, 45, 30))
+    details = receipt_ranking_details()
+    report = (((4, 2, 10),), 6, 1)
+    changes = ((3, (8, 3, 8)),)
+    calls = []
+
+    def summary():
+        first = not calls
+        calls.append("summary")
+        return (7, iter(old)) if first else (8, iter(new))
+
+    def load(start, end):
+        calls.append((start, end))
+        return 8, iter(details if start == 3 else ())
+
+    def find(rows, low, high):
+        return (1, 2, 15) if tuple(rows) == old else (3, 4, 15)
+
+    def attribute(span, rows, items, k):
+        if (span, tuple(rows), tuple(items), k) != ((3, 4, 15), new, details, 1):
+            raise ValueError("归因需要同版完整输入")
+        return report
+
+    def probe(leader, items):
+        if leader != report[0][0] or tuple(items) != details:
+            raise ValueError("稳定性检查需要重放明细")
+        return changes
+
+    if case == "checkpoint-diagnose-flow":
+        find = policy.find_receipt_overrun
+        attribute = policy.attribute_receipt_overrun
+        probe = policy.probe_receipt_leader
+        if None in (find, attribute, probe):
+            raise ValueError("需要 LAB-497 至 499")
+    result = diagnose(summary, load, find, attribute, probe, 2)
+    if calls != ["summary", (1, 2), "summary", (3, 4)] or result != (8, (3, 4, 15), report, changes):
+        raise ValueError("版本变化后应重新定位区间，仅交付同版诊断")
+    return ("版本 8 的第 3 至 4 批超支 15，榜首为 4/2，排除第 3 批后由 8/3 领先。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-diagnose-"):
+        return receipt_diagnose_scene(policy, case)
     if case.startswith("checkpoint-leaveout-"):
         return receipt_leaveout_scene(policy, case)
     if case.startswith("checkpoint-attribution-"):

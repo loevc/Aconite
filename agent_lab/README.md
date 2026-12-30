@@ -524,6 +524,7 @@
 | 497 | [定位连续批次的最大超支](lab497_find_receipt_overrun.py) | 单遍处理回测记录，限制区间长度并识别缺批 |
 | 498 | [按归并块解释超支](lab498_attribute_receipt_overrun.py) | 核对实际与基线账单，汇总跨批净额与榜外金额 |
 | 499 | [检验超支榜首的稳定性](lab499_probe_receipt_leader.py) | 逐批排除，识别榜首更替与榜外块反超 |
+| 500 | [编排同版账单诊断](lab500_diagnose_receipt_cost.py) | 处理版本变化、有限重试和一次性数据流的重放 |
 
 ## 故障演练
 
@@ -2437,6 +2438,9 @@
 | checkpoint-leaveout-demo | 无 | 分别去掉一批，预测榜首变化 |
 | checkpoint-leaveout-flip | 499 | 区分榜首换人和同一块的金额变化 |
 | checkpoint-leaveout-flow | 498、499 | 从已核对的榜首和完整明细检查排名稳定性 |
+| checkpoint-diagnose-demo | 无 | 总额不变时能否沿用旧版超支区间 |
+| checkpoint-diagnose-revision | 500 | 汇总与明细版本不同时从头重试 |
+| checkpoint-diagnose-flow | 497、498、499、500 | 在同一版账单上定位超支、核对归因并检验榜首 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3945,6 +3949,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 499` 单练，再运行 `python -m agent_lab practice checkpoint-leaveout-flip`。
 完成 498 后运行 `python -m agent_lab practice checkpoint-leaveout-flow`，观察原先净节省的块如何反超。
 每次排除都从完整明细开始，保留原账单。
+
+运行 `python -m agent_lab practice checkpoint-diagnose-demo`，画出账单修订前后各次读取的版本号。
+用 `python -m agent_lab 500` 单练，再运行 `python -m agent_lab practice checkpoint-diagnose-revision`。
+完成 497 至 499 后运行 `python -m agent_lab practice checkpoint-diagnose-flow`，核对最终报告的版本、区间和榜首变化。
+场景用内存迭代器模拟只读查询，不连接外部服务。
 
 ### 用户说“只改这一次”
 

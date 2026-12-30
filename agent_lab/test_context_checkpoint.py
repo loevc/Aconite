@@ -12,6 +12,39 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_diagnose_revision_and_flow_supply_two_distinct_snapshots(self):
+        report = (((4, 2, 10),), 6, 1)
+        changes = ((3, (8, 3, 8)),)
+
+        def exercise(summary, load, find, attribute, probe, attempts):
+            self.assertEqual(attempts, 2)
+            version, rows = summary()
+            self.assertEqual((version, find(rows, 2, 4)), (7, (1, 2, 15)))
+            self.assertEqual(load(1, 2)[0], 8)
+            version, rows = summary()
+            data = tuple(rows)
+            self.assertEqual((version, find(iter(data), 2, 4)), (8, (3, 4, 15)))
+            revision, details = load(3, 4)
+            items = tuple(details)
+            self.assertEqual((revision, len(items)), (8, 6))
+            self.assertEqual(attribute((3, 4, 15), data, items, 1), report)
+            self.assertEqual(probe((4, 2, 10), items), changes)
+            return 8, (3, 4, 15), report, changes
+
+        find = Mock(side_effect=[(1, 2, 15), (3, 4, 15)])
+        policy = Policies(diagnose_receipt_cost=exercise, find_receipt_overrun=find,
+                          attribute_receipt_overrun=Mock(return_value=report),
+                          probe_receipt_leader=Mock(return_value=changes))
+        self.assertIn("版本 8", play(policy, "checkpoint-diagnose-revision")[0])
+        find.assert_not_called()
+        self.assertIn("超支 15", play(policy, "checkpoint-diagnose-flow")[0])
+        self.assertEqual(find.call_count, 2)
+
+    def test_diagnose_rejects_report_without_rereading_summary(self):
+        fake = Mock(return_value=(8, (3, 4, 15), (((4, 2, 10),), 6, 1), ((3, (8, 3, 8)),)))
+        with self.assertRaisesRegex(ValueError, "重新定位"):
+            play(Policies(diagnose_receipt_cost=fake), "checkpoint-diagnose-revision")
+
     def test_leaveout_keeps_details_outside_the_top_rank(self):
         captured = []
 
