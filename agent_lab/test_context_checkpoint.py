@@ -6,6 +6,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_timer_flow_persists_consumed_generation(self):
+        wake = Mock(side_effect=[16, 20])
+        consume = Mock(side_effect=[(9, None, (3,)), (9, None, ())])
+        policy = Policies(next_replay_wakeup=wake, filter_replay_timers=consume)
+        self.assertIn("触发一次", play(policy, "checkpoint-timer-flow")[0])
+        first, second = [call.args for call in consume.call_args_list]
+        self.assertEqual(first[:2], (7, 16))
+        self.assertEqual(first[2][:2], (("set", 8, 20), ("set", 9, 16)))
+        self.assertEqual(first[2][3], first[2][4])
+        self.assertEqual(second[:2], (9, None))
+        self.assertEqual(second[2][0], ("set", 9, 16))
+
+    def test_timer_rejects_old_generation_at_same_deadline(self):
+        self.assertIn("第 7 代", play(Policies(), "checkpoint-timer-demo")[0])
+        policy = Policies(filter_replay_timers=Mock(return_value=(9, None, (2,))))
+        with self.assertRaisesRegex(ValueError, "代号"):
+            play(policy, "checkpoint-timer-race")
+
     def test_wake_flow_checks_expiry_then_reschedules(self):
         wake = Mock(side_effect=[16, 20])
         pending = Mock(side_effect=[(), (("tools", 6, 8),)])

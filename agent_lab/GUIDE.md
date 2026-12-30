@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–428 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–429 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -317,6 +317,7 @@
 | [426](lab426_seal_replay_round.py) | checkpoint-seal-demo、checkpoint-seal-retry、checkpoint-seal-flow | 隔离旧尝试，核验连续覆盖后整轮提交 |
 | [427](lab427_pending_replay_spans.py) | checkpoint-lease-demo、checkpoint-lease-expiry、checkpoint-lease-flow | 排除已完成和租约有效的区间，只补派剩余任务 |
 | [428](lab428_next_replay_wakeup.py) | checkpoint-wake-demo、checkpoint-wake-overlap、checkpoint-wake-flow | 计算首次可补派时刻，新回执到达后重设计时器 |
+| [429](lab429_filter_replay_timers.py) | checkpoint-timer-demo、checkpoint-timer-race、checkpoint-timer-flow | 按定时器代号过滤旧回调，恢复后避免重复唤醒 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

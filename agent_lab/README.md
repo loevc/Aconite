@@ -453,6 +453,7 @@
 | 426 | [回放重试与整轮提交](lab426_seal_replay_round.py) | 核对尝试编号、回执覆盖与可见进度 |
 | 427 | [租约到期后的回放补派](lab427_pending_replay_spans.py) | 区分已完成、处理中与待派发的位置 |
 | 428 | [计算下一次回放唤醒时间](lab428_next_replay_wakeup.py) | 避免重叠租约导致无效唤醒 |
+| 429 | [改期后的定时器回调](lab429_filter_replay_timers.py) | 区分同一时刻到期的不同代号，防止重复唤醒 |
 
 ## 故障演练
 
@@ -2153,6 +2154,9 @@
 | checkpoint-wake-demo | 无 | 最早到期的租约会释放任务吗 |
 | checkpoint-wake-overlap | 428 | 比较收到新回执前后的唤醒时刻 |
 | checkpoint-wake-flow | 427、428 | 复核定时器触发前一刻和触发时的补派范围 |
+| checkpoint-timer-demo | 无 | 到期时刻改回原值后，旧回调是否有效 |
+| checkpoint-timer-race | 429 | 模拟迟到、重复回调和恢复后的重复设置 |
+| checkpoint-timer-flow | 428、429 | 先计算改期时间，再核验回调代号与消费状态 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3293,6 +3297,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice checkpoint-wake-overlap`。完成 427 后再用
 `python -m agent_lab practice checkpoint-wake-flow` 检查定时器是否提前唤醒。
 这里使用模拟时钟，只计算时刻，不启动后台任务。
+
+运行 `python -m agent_lab practice checkpoint-timer-demo`，按接收顺序记下每条
+消息处理后的代号和到期时刻。补完后运行 `python -m agent_lab 429` 和
+`python -m agent_lab practice checkpoint-timer-race`。完成 428 后再运行
+`python -m agent_lab practice checkpoint-timer-flow`。前两次到期时间来自租约
+计算，第三次模拟调度器主动改回原时刻。观察重启后保留代号的作用。
 
 ### 用户说“只改这一次”
 

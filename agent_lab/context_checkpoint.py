@@ -25,7 +25,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-lease-demo": (), "checkpoint-lease-expiry": (427,),
          "checkpoint-lease-flow": (426, 427),
          "checkpoint-wake-demo": (), "checkpoint-wake-overlap": (428,),
-         "checkpoint-wake-flow": (427, 428)}
+         "checkpoint-wake-flow": (427, 428),
+         "checkpoint-timer-demo": (), "checkpoint-timer-race": (429,),
+         "checkpoint-timer-flow": (428, 429)}
 
 
 def checkpoint_edges():
@@ -235,7 +237,39 @@ def wake_scene(policy, case):
     return ("原定时器应设在 16。若时刻 11 收到第 6 至 8 条的成功回执，则改到 20。",)
 
 
+def timer_scene(policy, case):
+    if case == "checkpoint-timer-demo":
+        return ("第 7 代定时器原定时刻 16 到期，随后第 8 代改到 20，第 9 代又改回 16。",
+                "时刻 16 收到第 7 代回调和两份第 9 代回调。哪些回调可以唤醒调度器？")
+    consume = policy.filter_replay_timers
+    if consume is None:
+        raise ValueError("需要 LAB-429")
+    old, later = 16, 20
+    if case == "checkpoint-timer-flow":
+        wake = policy.next_replay_wakeup
+        if wake is None:
+            raise ValueError("需要 LAB-428")
+        spans = (("tools", 3, 8),)
+        leases = (("tools", 2, 3, 5, 20), ("tools", 2, 6, 8, 16))
+        old = wake(spans, {"tools": 2}, (), leases, 10)
+        later = wake(spans, {"tools": 2}, (("tools", 2, 6, 8),), leases, 11)
+        if (old, later) != (16, 20):
+            raise ValueError("先核对成功回执改变的唤醒时间")
+    events = (("set", 8, later), ("set", 9, old), ("fire", 7, old),
+              ("fire", 9, old), ("fire", 9, old))
+    result = consume(7, old, events)
+    if result != (9, None, (3,)):
+        raise ValueError("到期时间相同仍要核对代号，重复回调只能消费一次")
+    generation, due, _ = result
+    tail = (("set", 9, old), ("fire", 9, later), ("fire", 8, later))
+    if consume(generation, due, tail) != (9, None, ()):
+        raise ValueError("恢复后不能让已消费的定时器重新生效")
+    return ("只有下标 3 的回调触发一次。保存第 9 代的消费状态后，迟到回调全部失效。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-timer-"):
+        return timer_scene(policy, case)
     if case.startswith("checkpoint-wake-"):
         return wake_scene(policy, case)
     if case.startswith("checkpoint-lease-"):

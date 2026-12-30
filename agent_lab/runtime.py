@@ -449,6 +449,7 @@ class Policies:
     seal_replay_round: Callable | None = None
     pending_replay_spans: Callable | None = None
     next_replay_wakeup: Callable | None = None
+    filter_replay_timers: Callable | None = None
 
 
 class SelectionStopped(Exception):
