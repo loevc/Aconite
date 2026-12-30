@@ -35,7 +35,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-reserve-demo": (), "checkpoint-reserve-race": (432,),
          "checkpoint-reserve-flow": (430, 431, 432),
          "checkpoint-outbox-demo": (), "checkpoint-outbox-restart": (433,),
-         "checkpoint-outbox-flow": (432, 433)}
+         "checkpoint-outbox-flow": (432, 433),
+         "checkpoint-delivery-demo": (), "checkpoint-delivery-retry": (434,),
+         "checkpoint-delivery-flow": (433, 434)}
 
 
 def checkpoint_edges():
@@ -409,7 +411,44 @@ def outbox_scene(policy, case):
             "演练只生成消息标识，队列确认不代表回放完成。")
 
 
+def delivery_scene(policy, case):
+    if case == "checkpoint-delivery-demo":
+        return ("工具日志已应用到 6。A 带来 7–8，提交后确认丢失，队列再次送达 A。",
+                "随后请求 B 带来 8–10。如果只按消息编号去重，哪个位置会重复计入？")
+    consume = policy.apply_replay_delivery
+    if consume is None:
+        raise ValueError("需要 LAB-434")
+    a, b = ("A", 8, 0), ("B", 9, 0)
+    batch = (a, b)
+    if case == "checkpoint-delivery-flow":
+        recover = policy.recover_replay_outbox
+        if recover is None:
+            raise ValueError("需要 LAB-433")
+        ledger = {"A": (8, (("tools", 7, 8),)), "B": (9, (("tools", 8, 10),))}
+        first = recover(ledger.copy(), (), 2)
+        if first != (a,):
+            raise ValueError("首批只允许投递 A")
+        batch = first + recover(ledger.copy(), first, 2)
+        if batch != (a, b):
+            raise ValueError("A 入队后应能投递 B")
+    first_id, next_id = batch
+    saved = {a: (7, 8)}
+    cursor, seen = 6, {}
+    for message, span, expected in (
+        (first_id, (7, 8), ("applied", 8, saved, (7, 8))),
+        (first_id, (7, 8), ("duplicate", 8, saved, None)),
+        (next_id, (8, 10), ("applied", 10, {**saved, b: (8, 10)}, (9, 10))),
+    ):
+        result = consume(cursor, seen.copy(), message, span)
+        if result != expected:
+            raise ValueError("核对原始区间和新增后缀，重投不能重复应用")
+        _, cursor, seen, _ = result
+    return ("A 应用 7–8，确认丢失后重投未产生新观察。B 只应用 9–10。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-delivery-"):
+        return delivery_scene(policy, case)
     if case.startswith("checkpoint-outbox-"):
         return outbox_scene(policy, case)
     if case.startswith("checkpoint-reserve-"):

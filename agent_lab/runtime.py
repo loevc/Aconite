@@ -454,6 +454,7 @@ class Policies:
     assemble_replay_snapshot: Callable | None = None
     reserve_replay_dispatch: Callable | None = None
     recover_replay_outbox: Callable | None = None
+    apply_replay_delivery: Callable | None = None
 
 
 class SelectionStopped(Exception):

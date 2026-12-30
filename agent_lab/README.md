@@ -458,6 +458,7 @@
 | 431 | [组装同版本的调度快照](lab431_assemble_replay_snapshot.py) | 核对异步结果的版本、完整性和重复值 |
 | 432 | [并发调度下的补派登记](lab432_reserve_replay_dispatch.py) | 核验请求身份与快照版本，避免重复登记 |
 | 433 | [重启后恢复回放发件箱](lab433_recover_replay_outbox.py) | 核对分段确认，保持流内投递顺序 |
+| 434 | [消费重投和重叠区间](lab434_apply_replay_delivery.py) | 同时核对消息标识与日志游标 |
 
 ## 故障演练
 
@@ -2173,6 +2174,9 @@
 | checkpoint-outbox-demo | 无 | 判断重启后哪些流可以独立补投 |
 | checkpoint-outbox-restart | 433 | 保留原始消息标识，等待同流前一段确认 |
 | checkpoint-outbox-flow | 432、433 | 从成功登记恢复发件箱，模拟两批补投 |
+| checkpoint-delivery-demo | 无 | 找出只按消息标识去重时重复计入的位置 |
+| checkpoint-delivery-retry | 434 | 模拟消费者提交后丢失确认，再消费重叠区间 |
+| checkpoint-delivery-flow | 433、434 | 串联两批投递与三次消费 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3350,6 +3354,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice checkpoint-outbox-restart`。完成 432 后再用
 `python -m agent_lab practice checkpoint-outbox-flow` 观察两批补投的顺序。
 队列确认只说明消息已经被接收，整轮回放能否提交还要看 LAB-426 的完成回执。
+
+运行 `python -m agent_lab practice checkpoint-delivery-demo`，分别写下每次消费的
+原始区间、实际应用区间和提交后的游标。用 `python -m agent_lab 434` 独立验收，
+再运行 `python -m agent_lab practice checkpoint-delivery-retry`。完成 433 后用
+`python -m agent_lab practice checkpoint-delivery-flow` 观察两批消息为何触发三次消费。
+这里用内存状态模拟单流原子提交，未连接真实队列或数据库。
 
 ### 用户说“只改这一次”
 

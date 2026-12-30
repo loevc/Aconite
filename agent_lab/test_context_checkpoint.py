@@ -6,6 +6,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_delivery_retries_after_commit_and_trims_overlap(self):
+        a, b = ("A", 8, 0), ("B", 9, 0)
+        saved = {a: (7, 8)}
+        recover = Mock(side_effect=[(a,), (b,)])
+        consume = Mock(side_effect=[("applied", 8, saved, (7, 8)),
+                                    ("duplicate", 8, saved, None),
+                                    ("applied", 10, {**saved, b: (8, 10)}, (9, 10))])
+        policy = Policies(recover_replay_outbox=recover, apply_replay_delivery=consume)
+        self.assertIn("9–10", play(policy, "checkpoint-delivery-flow")[-1])
+        self.assertEqual(recover.call_args.args[1], (a,))
+        self.assertEqual([call.args for call in consume.call_args_list], [
+            (6, {}, a, (7, 8)), (8, saved, a, (7, 8)), (8, saved, b, (8, 10))])
+
+    def test_delivery_rejects_reapplying_overlap(self):
+        self.assertIn("重复", play(Policies(), "checkpoint-delivery-demo")[-1])
+        saved = {("A", 8, 0): (7, 8)}
+        consume = Mock(side_effect=[("applied", 8, saved, (7, 8)),
+                                    ("duplicate", 8, saved, None),
+                                    ("applied", 10, {**saved, ("B", 9, 0): (8, 10)}, (8, 10))])
+        with self.assertRaisesRegex(ValueError, "后缀"):
+            play(Policies(apply_replay_delivery=consume), "checkpoint-delivery-retry")
+
     def test_outbox_flow_advances_only_after_confirmation(self):
         ledger = {"A": (8, (("analysis", 2, 3), ("tools", 7, 8))),
                   "B": (9, (("report", 1, 1), ("tools", 9, 10)))}
