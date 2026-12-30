@@ -200,7 +200,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-count-demo": (), "checkpoint-count-batches": (509,),
          "checkpoint-count-flow": (508, 509),
          "checkpoint-capacity-demo": (), "checkpoint-capacity-skew": (510,),
-         "checkpoint-capacity-flow": (509, 510)}
+         "checkpoint-capacity-flow": (509, 510),
+         "checkpoint-binomial-demo": (), "checkpoint-binomial-late": (511,),
+         "checkpoint-binomial-flow": (510, 511)}
 
 
 def checkpoint_edges():
@@ -3404,7 +3406,36 @@ def receipt_capacity_scene(policy, case):
     return ("风险上限为 10%。等权时容量 9 足够，权重比可达 3 时容量 9 的最坏风险为 3/17，需预留 10。",)
 
 
+def receipt_binomial_scene(policy, case):
+    if case == "checkpoint-binomial-demo":
+        return ("计划独立回放 5 次，容量 9，风险上界 1/15。收到的编号为 1、2、2、3、4，"
+                "其中编号 2 两次都报告迁移 10 张。现在能做固定样本检验吗？",)
+    test = policy.test_receipt_risk
+    if test is None:
+        raise ValueError("需要 LAB-511")
+    capacity, risk = 9, Fraction(1, 15)
+    if case == "checkpoint-binomial-flow":
+        size = policy.size_receipt_capacity
+        if size is None:
+            raise ValueError("需要 LAB-510")
+        recommendation = size(((8, 336), (9, 448), (10, 56)), 1, Fraction(1, 10))
+        if recommendation != (9, Fraction(1, 15), Fraction(3, 5)):
+            raise ValueError("检查等权模型给出的容量与风险")
+        capacity, risk, _ = recommendation
+    plan = (1, 2, 3, 4, 5)
+    observed = ((1, 8), (2, 10), (2, 10), (3, 9), (4, 8))
+    alpha = Fraction(1, 20)
+    if test(capacity, risk, alpha, plan, iter(observed)) is not None:
+        raise ValueError("编号 2 重投不能补足编号 5")
+    result = test(capacity, risk, alpha, plan, iter((*observed, (5, 10))))
+    if result != (2, Fraction(29471, 759375), True):
+        raise ValueError("按模型风险计算至少两次超限的概率，检查是否包含边界")
+    return ("5 次独立回放中 2 次超限，单侧 p 值约 0.0388，在 5% 显著性水平下拒绝风险上界假设。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-binomial-"):
+        return receipt_binomial_scene(policy, case)
     if case.startswith("checkpoint-capacity-"):
         return receipt_capacity_scene(policy, case)
     if case.startswith("checkpoint-count-"):

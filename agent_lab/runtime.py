@@ -531,6 +531,7 @@ class Policies:
     build_receipt_layout: Callable | None = None
     count_receipt_layouts: Callable | None = None
     size_receipt_capacity: Callable | None = None
+    test_receipt_risk: Callable | None = None
 
 
 class SelectionStopped(Exception):

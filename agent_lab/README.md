@@ -535,6 +535,7 @@
 | 508 | [构造指定迁移量的账单分布](lab508_build_receipt_layout.py) | 在跨批约束下选择最小占用键序列，合并连续区间 |
 | 509 | [统计各迁移量的可行分布数](lab509_count_receipt_layouts.py) | 对嵌套前缀精确计数，累加迁移总量相同的跨批方案 |
 | 510 | [按风险上限选择迁移容量](lab510_size_receipt_capacity.py) | 在不同权重假设下精确计算超限概率，说明容量为何不能再减 |
+| 511 | [用独立回放检验风险上界](lab511_test_receipt_risk.py) | 先核对固定样本，再计算超限次数的精确尾概率 |
 
 ## 故障演练
 
@@ -2481,6 +2482,9 @@
 | checkpoint-capacity-demo | 无 | 权重变化后容量 9 是否仍够用 |
 | checkpoint-capacity-skew | 510 | 比较等权和权重比可达 3 时的最小容量 |
 | checkpoint-capacity-flow | 509、510 | 从前缀统计得到方案数，再核验容量与风险上限 |
+| checkpoint-binomial-demo | 无 | 五条回放记录是否覆盖五个预定编号 |
+| checkpoint-binomial-late | 511 | 等待缺报补齐，避免重投导致提前裁决 |
+| checkpoint-binomial-flow | 510、511 | 用独立回放检验等权模型给出的风险上界 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4040,6 +4044,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 510` 单练，再运行 `python -m agent_lab practice checkpoint-capacity-skew`。
 完成 509 后运行 `python -m agent_lab practice checkpoint-capacity-flow`，对照所选容量与少预留一张时的风险。
 权重范围和风险阈值均为教学假设，结论仅适用于相应模型。
+
+运行 `python -m agent_lab practice checkpoint-binomial-demo`，先核对回放编号，再数超限次数。
+用 `python -m agent_lab 511` 单练，再运行 `python -m agent_lab practice checkpoint-binomial-late`。
+完成 510 后运行 `python -m agent_lab practice checkpoint-binomial-flow`，区分选容量时的风险上限、
+模型给出的超限概率和检验的显著性水平。回放为固定教学样本，独立同分布是本题假设。
 
 ### 用户说“只改这一次”
 

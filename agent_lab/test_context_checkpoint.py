@@ -13,6 +13,35 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_binomial_flow_uses_model_risk_and_fixed_sample(self):
+        from itertools import product
+
+        size = Mock(return_value=(9, Fraction(1, 15), Fraction(3, 5)))
+
+        def assess(capacity, risk, alpha, plan, observations):
+            self.assertEqual((capacity, risk, alpha), (9, Fraction(1, 15), Fraction(1, 20)))
+            self.assertEqual(plan, (1, 2, 3, 4, 5))
+            data = tuple(observations)
+            self.assertEqual(data.count((2, 10)), 2)
+            if len(data) == 5:
+                self.assertNotIn(5, dict(data))
+                return None
+            self.assertEqual(dict(data), {1: 8, 2: 10, 3: 9, 4: 8, 5: 10})
+            tail = sum(risk**sum(bits) * (1 - risk)**(5 - sum(bits))
+                       for bits in product((0, 1), repeat=5) if sum(bits) >= 2)
+            return 2, tail, tail <= alpha
+
+        policy = Policies(size_receipt_capacity=size, test_receipt_risk=assess)
+        self.assertIn("2 次超限", play(policy, "checkpoint-binomial-late")[0])
+        size.assert_not_called()
+        self.assertIn("拒绝", play(policy, "checkpoint-binomial-flow")[0])
+        size.assert_called_once_with(((8, 336), (9, 448), (10, 56)), 1, Fraction(1, 10))
+
+    def test_binomial_rejects_premature_verdict(self):
+        early = Mock(return_value=(2, Fraction(29471, 759375), True))
+        with self.assertRaisesRegex(ValueError, "重投"):
+            play(Policies(test_receipt_risk=early), "checkpoint-binomial-late")
+
     def test_capacity_scenarios_check_risk_under_two_weight_models(self):
         from itertools import product
 
