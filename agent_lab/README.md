@@ -526,6 +526,7 @@
 | 499 | [检验超支榜首的稳定性](lab499_probe_receipt_leader.py) | 逐批排除，识别榜首更替与榜外块反超 |
 | 500 | [编排同版账单诊断](lab500_diagnose_receipt_cost.py) | 处理版本变化、有限重试和一次性数据流的重放 |
 | 501 | [核验诊断报告中的榜首断言](lab501_verify_receipt_claims.py) | 区分报告支持、报告反驳和缺乏证据的说法 |
+| 502 | [批量补查榜首金额](lab502_refine_receipt_claims.py) | 复用同批证据，按响应版本和完成范围更新裁决 |
 
 ## 故障演练
 
@@ -2445,6 +2446,9 @@
 | checkpoint-verdict-demo | 无 | 榜首身份不变能否证明金额不变 |
 | checkpoint-verdict-amount | 501 | 分别核验身份、金额和版本 |
 | checkpoint-verdict-flow | 500、501 | 使用修订后的诊断结果审核模型断言 |
+| checkpoint-refine-demo | 无 | 两个批次都没有明细，哪一个能按零贡献处理 |
+| checkpoint-refine-partial | 502 | 一次查询部分完成，保留剩余断言的未知状态 |
+| checkpoint-refine-flow | 501、502 | 先根据报告核验，再合并同版金额补查 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3963,6 +3967,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 501` 单练，再运行 `python -m agent_lab practice checkpoint-verdict-amount`。
 完成 500 后运行 `python -m agent_lab practice checkpoint-verdict-flow`。模型断言由固定元组模拟，
 仅凭本次报告核验，不补查底层账单。
+
+运行 `python -m agent_lab practice checkpoint-refine-demo`，对照已查完的批号和返回的明细。
+用 `python -m agent_lab 502` 单练，再运行 `python -m agent_lab practice checkpoint-refine-partial`。
+完成 501 后运行 `python -m agent_lab practice checkpoint-refine-flow`。补查由内存回调模拟，
+观察第 5 批的同一条证据如何支持一条断言并反驳另一条。
 
 ### 用户说“只改这一次”
 

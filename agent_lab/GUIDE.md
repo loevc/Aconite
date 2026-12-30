@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–501 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–502 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -390,6 +390,7 @@
 | [499](lab499_probe_receipt_leader.py) | checkpoint-leaveout-demo、checkpoint-leaveout-flip、checkpoint-leaveout-flow | 逐次排除一批，判断超支榜首是否依赖某批工单 |
 | [500](lab500_diagnose_receipt_cost.py) | checkpoint-diagnose-demo、checkpoint-diagnose-revision、checkpoint-diagnose-flow | 账单修订时重新定位超支区间，用同版明细完成归因与稳定性检查 |
 | [501](lab501_verify_receipt_claims.py) | checkpoint-verdict-demo、checkpoint-verdict-amount、checkpoint-verdict-flow | 核验模型对榜首和金额的断言，区分证据矛盾与证据不足 |
+| [502](lab502_refine_receipt_claims.py) | checkpoint-refine-demo、checkpoint-refine-partial、checkpoint-refine-flow | 合并未知金额的补查，区分零贡献和未完成查询 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

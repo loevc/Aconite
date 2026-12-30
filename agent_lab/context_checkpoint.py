@@ -181,7 +181,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-diagnose-demo": (), "checkpoint-diagnose-revision": (500,),
          "checkpoint-diagnose-flow": (497, 498, 499, 500),
          "checkpoint-verdict-demo": (), "checkpoint-verdict-amount": (501,),
-         "checkpoint-verdict-flow": (500, 501)}
+         "checkpoint-verdict-flow": (500, 501),
+         "checkpoint-refine-demo": (), "checkpoint-refine-partial": (502,),
+         "checkpoint-refine-flow": (501, 502)}
 
 
 def checkpoint_edges():
@@ -3125,7 +3127,42 @@ def receipt_verdict_scene(policy, case):
     return ("排除第 4 批后仍由 4/2 领先，金额未知。版本 8 的报告无法核验版本 7 的断言。",)
 
 
+def receipt_refine_scene(policy, case):
+    if case == "checkpoint-refine-demo":
+        return ("榜首总额 10。第 3 批已查完且没有非零明细，第 4 批未查完。"
+                "两批分别排除后都未换榜，哪一条‘金额仍为 10’可以确认？",)
+    refine = policy.refine_receipt_claims
+    if refine is None:
+        raise ValueError("需要 LAB-502")
+    report = (8, (3, 5, 10), (((4, 2, 10),), 0, 0), ())
+    a = (4, 2)
+    claims = ((8, 5, a, 6), (8, 3, a, 10), (8, 4, a, 10),
+              (8, 5, a, 10), (7, 5, a, 6), (8, None, a, 10))
+    prior = ("unknown",) * 5 + ("supported",)
+    if case == "checkpoint-refine-flow":
+        verify = policy.verify_receipt_claims
+        if verify is None:
+            raise ValueError("需要 LAB-501")
+        prior = verify(report, claims)
+        if prior != ("unknown",) * 5 + ("supported",):
+            raise ValueError("先核对报告能够直接支持的断言")
+    calls = []
+
+    def fetch(version, identity, batches):
+        calls.append((version, identity, batches))
+        return 8, (3, 5), ((5, 4),)
+
+    result = refine(report, claims, prior, fetch)
+    if calls != [(8, a, (5, 3, 4))]:
+        raise ValueError("应按首次出现顺序合并同版补查")
+    if result != ("supported", "supported", "unknown", "contradicted", "unknown", "supported"):
+        raise ValueError("检查缺行含义、异版断言与同批不同金额")
+    return ("一次补查核实三条断言，第 4 批未查完，版本 7 的断言也保留未知。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-refine-"):
+        return receipt_refine_scene(policy, case)
     if case.startswith("checkpoint-verdict-"):
         return receipt_verdict_scene(policy, case)
     if case.startswith("checkpoint-diagnose-"):

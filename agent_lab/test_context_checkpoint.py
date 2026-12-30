@@ -12,6 +12,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_refine_flow_shares_one_sparse_response(self):
+        prior = ("unknown",) * 5 + ("supported",)
+        verify = Mock(return_value=prior)
+
+        def refine(report, claims, verdicts, fetch):
+            self.assertEqual(report[0], 8)
+            self.assertEqual([c[1] for c in claims], [5, 3, 4, 5, 5, None])
+            self.assertEqual(verdicts, prior)
+            self.assertEqual(fetch(8, (4, 2), (5, 3, 4)), (8, (3, 5), ((5, 4),)))
+            return ("supported", "supported", "unknown", "contradicted", "unknown", "supported")
+
+        policy = Policies(verify_receipt_claims=verify, refine_receipt_claims=refine)
+        self.assertIn("未查完", play(policy, "checkpoint-refine-partial")[0])
+        verify.assert_not_called()
+        self.assertIn("版本 7", play(policy, "checkpoint-refine-flow")[0])
+        verify.assert_called_once()
+
+    def test_refine_rejects_unfinished_batch_as_zero(self):
+        def guess(report, claims, verdicts, fetch):
+            fetch(8, (4, 2), (5, 3, 4))
+            return ("supported", "supported", "supported", "contradicted", "unknown", "supported")
+
+        with self.assertRaisesRegex(ValueError, "缺行"):
+            play(Policies(refine_receipt_claims=guess), "checkpoint-refine-partial")
+
     def test_verdict_flow_uses_revised_diagnosis(self):
         result = (8, (3, 4, 15), (((4, 2, 10),), 6, 1), ((3, (8, 3, 8)),))
 
