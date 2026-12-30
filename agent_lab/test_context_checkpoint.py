@@ -12,6 +12,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_backtest_replays_only_previous_batch(self):
+        choose = Mock(side_effect=[(2, 14, 1), (0, 20, 2), (2, 14, 1)])
+
+        def run(batches, window, rates, fee, select):
+            self.assertEqual((window, rates, fee), (1, {(4, 2): 1}, 10))
+            self.assertEqual([batch[2][0] - batch[1][0] for batch in batches], [2, 8, 2, 2])
+            self.assertEqual([select(batch) for batch in batches[:-1]], [2, 0, 2])
+            return ((1, 2, 24, 20), (2, 0, 20, 20), (3, 2, 14, 20))
+
+        policy = Policies(backtest_receipt_grace=run, choose_receipt_grace=choose)
+        self.assertIn("多花 4", play(policy, "checkpoint-backtest-shift")[0])
+        choose.assert_not_called()
+        self.assertIn("合计 58", play(policy, "checkpoint-backtest-flow")[0])
+        self.assertEqual([call.args[0][0][0] for call in choose.call_args_list], [0, 30, 60])
+
+    def test_backtest_rejects_current_batch_in_training(self):
+        def leak(batches, window, rates, fee, select):
+            select(batches[1])
+
+        with self.assertRaisesRegex(ValueError, "上一批"):
+            play(Policies(backtest_receipt_grace=leak), "checkpoint-backtest-shift")
+
     def test_tune_replays_selected_grace_only_in_flow(self):
         choose = Mock(side_effect=[(0, 35, 5), (2, 44, 3)] * 2)
         defer = Mock(return_value=((6, 4, 2), (6, 8, 3), (12, 4, 2)))

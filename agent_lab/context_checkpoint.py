@@ -169,7 +169,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-grace-demo": (), "checkpoint-grace-boundary": (494,),
          "checkpoint-grace-flow": (493, 494),
          "checkpoint-tune-demo": (), "checkpoint-tune-cost": (495,),
-         "checkpoint-tune-flow": (494, 495)}
+         "checkpoint-tune-flow": (494, 495),
+         "checkpoint-backtest-demo": (), "checkpoint-backtest-shift": (496,),
+         "checkpoint-backtest-flow": (495, 496)}
 
 
 def checkpoint_edges():
@@ -2920,7 +2922,40 @@ def receipt_tune_scene(policy, case):
     return ("注销单价从 7 升到 10，最优宽限期从 0 变为 2，总成本分别为 35 和 44。",)
 
 
+def receipt_backtest_scene(policy, case):
+    if case == "checkpoint-backtest-demo":
+        return ("每批释放同一块两次，中间复用间隔依次为 2、8、2、2。"
+                "空闲单价 1，注销费 10。只看上一批选宽限期，哪一批会比立即注销更贵？",)
+    run = policy.backtest_receipt_grace
+    if run is None:
+        raise ValueError("需要 LAB-496")
+    block = ((4, 2),)
+    batches = tuple(((t, block, ()), (t + 1, (), block),
+                     (t + 1 + gap, block, ()), (t + 2 + gap, (), block))
+                    for t, gap in zip((0, 30, 60, 90), (2, 8, 2, 2), strict=True))
+    rates = {(4, 2): 1}
+    seen = []
+
+    def choose(history):
+        index = len(seen)
+        if index >= 3 or history != batches[index]:
+            raise ValueError("调参只能读取上一批事件")
+        seen.append(history)
+        if case == "checkpoint-backtest-shift":
+            return (2, 0, 2)[index]
+        if policy.choose_receipt_grace is None:
+            raise ValueError("需要 LAB-495")
+        return policy.choose_receipt_grace(history, rates, 10, 10)[0]
+
+    rows = run(batches, 1, rates, 10, choose)
+    if len(seen) != 3 or rows != ((1, 2, 24, 20), (2, 0, 20, 20), (3, 2, 14, 20)):
+        raise ValueError("检查调参次数、当前批成本和零宽限期基线")
+    return ("首个评估批多花 4，最后一批节省 6，三批合计 58，基线 60。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-backtest-"):
+        return receipt_backtest_scene(policy, case)
     if case.startswith("checkpoint-tune-"):
         return receipt_tune_scene(policy, case)
     if case.startswith("checkpoint-grace-"):

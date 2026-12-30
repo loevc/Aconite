@@ -516,6 +516,7 @@ class Policies:
     plan_receipt_unpins: Callable | None = None
     defer_receipt_unpins: Callable | None = None
     choose_receipt_grace: Callable | None = None
+    backtest_receipt_grace: Callable | None = None
 
 
 class SelectionStopped(Exception):
