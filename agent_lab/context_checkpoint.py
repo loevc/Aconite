@@ -51,7 +51,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-refill-demo": (), "checkpoint-refill-budget": (440,),
          "checkpoint-refill-flow": (439, 440),
          "checkpoint-credit-demo": (), "checkpoint-credit-wake": (441,),
-         "checkpoint-credit-flow": (439, 440, 441)}
+         "checkpoint-credit-flow": (439, 440, 441),
+         "checkpoint-share-demo": (), "checkpoint-share-queue": (442,),
+         "checkpoint-share-flow": (441, 442)}
 
 
 def checkpoint_edges():
@@ -699,7 +701,45 @@ def credit_scene(policy, case):
     return tuple(trace)
 
 
+def share_scene(policy, case):
+    if case == "checkpoint-share-demo":
+        return ("A 需要两枚令牌，B 和 C 各需一枚。桶里有一枚，每 5 秒增加一枚，容量为两枚。",
+                "若 B 先走，第 5 秒还让 C 先走会怎样？试算 A 的等待时间会扣费吗？")
+    share = policy.share_restore_credit
+    if share is None:
+        raise ValueError("需要 LAB-442")
+    schedule = policy.schedule_restore_credit
+    if case == "checkpoint-share-flow" and schedule is None:
+        raise ValueError("需要 LAB-441")
+    a, b, c = ("A", 2), ("B", 1), ("C", 1)
+    queue, protected, state = (a, b, c), None, (0, 1, 0)
+    trace = []
+    for now, expected in ((0, ("B", (a, c), "A")), (5, (None, (a, c), "A")),
+                          (10, ("A", (c,), None))):
+        paid = ("ready", (now, 0, 0), None)
+        trials = {1: ("ready", (10, 1, 0), None) if now == 10 else paid,
+                  2: paid if now == 10 else ("wait", (now, 1, 0), now + 5)}
+        calls = set()
+
+        def probe(cost):
+            if cost in calls or cost not in trials:
+                raise ValueError("每种合法费用只需试算一次")
+            calls.add(cost)
+            if case == "checkpoint-share-flow":
+                return schedule(state, now, 5, 2, cost)
+            return trials[cost]
+
+        chosen, queue, protected, decision = share(queue, protected, probe)
+        if (chosen, queue, protected) != expected or decision != (trials[2] if now == 5 else paid):
+            raise ValueError("核对队首保护和最终生效的试算结果")
+        _, state, wake = decision
+        trace.append(f"第 {now} 秒放行 {chosen}" if chosen else f"保留令牌，等到第 {wake} 秒")
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-share-"):
+        return share_scene(policy, case)
     if case.startswith("checkpoint-credit-"):
         return credit_scene(policy, case)
     if case.startswith("checkpoint-refill-"):

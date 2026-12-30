@@ -6,6 +6,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_shared_credit_trials_use_one_snapshot_per_round(self):
+        a, b, c = ("A", 2), ("B", 1), ("C", 1)
+
+        def scripted(queue, protected, probe):
+            head = probe(2)
+            if queue == (a, b, c):
+                return "B", (a, c), "A", probe(1)
+            self.assertEqual((queue, protected), ((a, c), "A"))
+            return decisions.pop(0) + (head,)
+
+        decisions = [(None, (a, c), "A"), ("A", (c,), None)]
+        schedule = Mock(side_effect=[("wait", (0, 1, 0), 5), ("ready", (0, 0, 0), None),
+                                     ("wait", (5, 1, 0), 10), ("ready", (10, 0, 0), None)])
+        policy = Policies(share_restore_credit=scripted, schedule_restore_credit=schedule)
+        self.assertIn("放行 A", play(policy, "checkpoint-share-flow")[-1])
+        self.assertEqual([call.args for call in schedule.call_args_list], [
+            ((0, 1, 0), 0, 5, 2, 2), ((0, 1, 0), 0, 5, 2, 1),
+            ((0, 0, 0), 5, 5, 2, 2), ((5, 1, 0), 10, 5, 2, 2)])
+
+    def test_shared_credit_rejects_second_bypass(self):
+        self.assertIn("令牌", play(Policies(), "checkpoint-share-demo")[0])
+        a, c = ("A", 2), ("C", 1)
+        share = Mock(side_effect=[("B", (a, c), "A", ("ready", (0, 0, 0), None)),
+                                  ("C", (a,), "A", ("ready", (5, 0, 0), None))])
+        with self.assertRaisesRegex(ValueError, "队首保护"):
+            play(Policies(share_restore_credit=share), "checkpoint-share-queue")
+
     def test_credit_accumulates_before_requesting_both_channels(self):
         schedule = Mock(side_effect=[("blocked", (6, 1, 0), None), ("wait", (3, 0, 3), 10),
                                      ("wait", (6, 1, 1), 10), ("ready", (10, 0, 0), None)])
