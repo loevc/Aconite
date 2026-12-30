@@ -491,6 +491,7 @@
 | 464 | [流式拆分大修订](lab464_chunk_revisions.py) | 限制预读行数，识别修订的最后一块 |
 | 465 | [重新分块后按行恢复](lab465_resume_revision.py) | 核对已生效前缀，按行偏移恢复或补记完成 |
 | 466 | [让复核记录和进度一起生效](lab466_install_revision_trigger.py) | 用 SQLite 触发器拒绝跳号，检查语句回滚范围 |
+| 467 | [定位批次中第一条错误记录](lab467_probe_revision_batch.py) | 限制前缀试写次数，用保存点隔离每次尝试 |
 
 ## 故障演练
 
@@ -2305,6 +2306,9 @@
 | checkpoint-trigger-demo | 无 | 推演批量追加时第二行跳号的影响 |
 | checkpoint-trigger-abort | 466 | 撤销整条语句并保留外层事务中的原记录 |
 | checkpoint-trigger-flow | 465、466 | 按恢复偏移写入剩余行，核对复核次数 |
+| checkpoint-probe-demo | 无 | 推演失败批次残留的成功写入如何干扰重试 |
+| checkpoint-probe-duplicate | 467 | 在五行批次中定位重复键并保留原记录 |
+| checkpoint-probe-flow | 466、467 | 定位触发器拒绝的跳号行，同时恢复进度和计数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3648,6 +3652,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 466` 单练，再运行 `python -m agent_lab practice checkpoint-trigger-abort`。
 完成 465 后运行 `python -m agent_lab practice checkpoint-trigger-flow`，解释为什么版本相同的两行
 都应计数。练习仅使用内存 SQLite，提交外层事务仍由调用方负责。
+
+运行 `python -m agent_lab practice checkpoint-probe-demo`，预测直接重试会报错的行。
+用 `python -m agent_lab 467` 单练，再运行 `python -m agent_lab practice checkpoint-probe-duplicate`。
+完成 466 后运行 `python -m agent_lab practice checkpoint-probe-flow`，比较两次定位的首错下标，
+区分批次中的行号和修订中的写入位置。
 
 ### 用户说“只改这一次”
 

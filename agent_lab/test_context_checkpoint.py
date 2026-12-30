@@ -9,6 +9,40 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_probe_distinguishes_duplicate_and_gap(self):
+        def fixture(db):
+            db.execute("""CREATE TRIGGER sample AFTER INSERT ON applied_rows BEGIN
+                SELECT CASE WHEN NEW.pos = 4 THEN RAISE(ABORT, 'gap') END;
+                UPDATE revision_progress SET next_pos = NEW.pos + 1;
+                INSERT OR REPLACE INTO review_counts VALUES (9, NEW.pos + 1);
+            END""")
+
+        def probe(db, size, write):
+            self.assertEqual(size, 5)
+            db.execute("SAVEPOINT sample")
+            with self.assertRaises(sqlite3.IntegrityError):
+                write(expected + 1)
+            db.execute("ROLLBACK TO sample")
+            write(expected)
+            db.execute("ROLLBACK TO sample")
+            db.execute("RELEASE sample")
+            return expected
+
+        policy = Policies(probe_revision_batch=probe, install_revision_trigger=fixture)
+        expected = 3
+        self.assertIn("首错下标 3", play(policy, "checkpoint-probe-duplicate")[0])
+        expected = 2
+        self.assertIn("首错下标 2", play(policy, "checkpoint-probe-flow")[0])
+
+    def test_probe_rejects_dirty_retry(self):
+        def dirty(db, size, write):
+            with self.assertRaises(sqlite3.IntegrityError):
+                write(4)
+            write(2)
+
+        with self.assertRaisesRegex(ValueError, "撤销上次"):
+            play(Policies(probe_revision_batch=dirty), "checkpoint-probe-duplicate")
+
     def test_trigger_scenes_check_statement_boundaries(self):
         def fixture(db):
             self.assertTrue(db.in_transaction)

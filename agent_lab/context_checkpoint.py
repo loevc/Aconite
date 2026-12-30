@@ -106,7 +106,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rechunk-demo": (), "checkpoint-rechunk-seal": (465,),
          "checkpoint-rechunk-flow": (464, 465),
          "checkpoint-trigger-demo": (), "checkpoint-trigger-abort": (466,),
-         "checkpoint-trigger-flow": (465, 466)}
+         "checkpoint-trigger-flow": (465, 466),
+         "checkpoint-probe-demo": (), "checkpoint-probe-duplicate": (467,),
+         "checkpoint-probe-flow": (466, 467)}
 
 
 def checkpoint_edges():
@@ -1763,7 +1765,51 @@ def trigger_scene(policy, case):
         return (message,)
 
 
+def probe_scene(policy, case):
+    if case == "checkpoint-probe-demo":
+        return ("已有位置 0，批次依次追加位置 1、2、3、2、4。第 4 次写入遇到重复键。",
+                "如果直接重试前两行，第一次试写留下的记录会怎样影响定位？")
+    probe = policy.probe_revision_batch
+    if probe is None:
+        raise ValueError("需要 LAB-467")
+    with closing(revision_sink()) as db:
+        db.execute("BEGIN")
+        db.execute("INSERT INTO revision_progress VALUES (6,0,0)")
+        positions = (1, 2, 3, 2, 4)
+        expected = 3
+        if case == "checkpoint-probe-flow":
+            if policy.install_revision_trigger is None:
+                raise ValueError("需要 LAB-466")
+            policy.install_revision_trigger(db)
+            positions = (1, 2, 4, 5, 6)
+            expected = 2
+        db.execute("INSERT INTO applied_rows VALUES (6,0,9)")
+
+        def snapshot():
+            return tuple(tuple(db.execute(sql)) for sql in (
+                "SELECT * FROM applied_rows", "SELECT * FROM revision_progress",
+                "SELECT * FROM review_counts"))
+
+        original = snapshot()
+        attempts = []
+
+        def write(k):
+            if not db.in_transaction or snapshot() != original:
+                raise ValueError("下一次试写前必须撤销上次的行与计数")
+            attempts.append(k)
+            if not 1 <= k <= 5 or len(attempts) > 3:
+                raise ValueError("五行批次最多试写三个非空前缀")
+            db.executemany("INSERT INTO applied_rows VALUES (6,?,9)", ((p,) for p in positions[:k]))
+
+        index = probe(db, len(positions), write)
+        if index != expected or not attempts or not db.in_transaction or snapshot() != original:
+            raise ValueError("核对首错下标与试写前的事务状态")
+        return (f"试写前缀长度为 {attempts}。首错下标 {index}，对应位置 {positions[index]}，原记录未变。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-probe-"):
+        return probe_scene(policy, case)
     if case.startswith("checkpoint-trigger-"):
         return trigger_scene(policy, case)
     if case.startswith("checkpoint-rechunk-"):
