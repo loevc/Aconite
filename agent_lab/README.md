@@ -457,6 +457,7 @@
 | 430 | [唤醒后的回放决策](lab430_decide_replay_action.py) | 综合回执、租约和待派发区间，识别矛盾状态 |
 | 431 | [组装同版本的调度快照](lab431_assemble_replay_snapshot.py) | 核对异步结果的版本、完整性和重复值 |
 | 432 | [并发调度下的补派登记](lab432_reserve_replay_dispatch.py) | 核验请求身份与快照版本，避免重复登记 |
+| 433 | [重启后恢复回放发件箱](lab433_recover_replay_outbox.py) | 核对分段确认，保持流内投递顺序 |
 
 ## 故障演练
 
@@ -2169,6 +2170,9 @@
 | checkpoint-reserve-demo | 无 | 响应丢失后怎样辨认重试与竞争请求 |
 | checkpoint-reserve-race | 432 | 依次回放首次登记、竞争、原样重试和编号冲突 |
 | checkpoint-reserve-flow | 430–432 | 从同版本快照得到补派决策，再模拟原子登记 |
+| checkpoint-outbox-demo | 无 | 判断重启后哪些流可以独立补投 |
+| checkpoint-outbox-restart | 433 | 保留原始消息标识，等待同流前一段确认 |
+| checkpoint-outbox-flow | 432、433 | 从成功登记恢复发件箱，模拟两批补投 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3340,6 +3344,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice checkpoint-reserve-race`。完成 430、431 后，
 用 `python -m agent_lab practice checkpoint-reserve-flow` 跟踪同一批区间从快照
 到登记的过程。这里仅模拟一次原子状态转换，尚未向工作进程投递消息。
+
+运行 `python -m agent_lab practice checkpoint-outbox-demo`，按流列出每个区间的
+原始消息标识，划掉已有队列确认的段。补完后运行 `python -m agent_lab 433` 和
+`python -m agent_lab practice checkpoint-outbox-restart`。完成 432 后再用
+`python -m agent_lab practice checkpoint-outbox-flow` 观察两批补投的顺序。
+队列确认只说明消息已经被接收，整轮回放能否提交还要看 LAB-426 的完成回执。
 
 ### 用户说“只改这一次”
 

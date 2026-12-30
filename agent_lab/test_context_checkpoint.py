@@ -6,6 +6,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_outbox_flow_advances_only_after_confirmation(self):
+        ledger = {"A": (8, (("analysis", 2, 3), ("tools", 7, 8))),
+                  "B": (9, (("report", 1, 1), ("tools", 9, 10)))}
+        reserve = Mock(return_value=("reserved", 10, ledger))
+        batch = (("A", 8, 1), ("B", 9, 0))
+        recover = Mock(side_effect=[batch, (("B", 9, 1),)])
+        policy = Policies(reserve_replay_dispatch=reserve, recover_replay_outbox=recover)
+        self.assertIn("队列确认", play(policy, "checkpoint-outbox-flow")[-1])
+        reserve.assert_called_once_with(9, ledger["B"][1], {"A": ledger["A"]}, ("B", *ledger["B"]))
+        first, second = [call.args for call in recover.call_args_list]
+        ack = ("A", 8, 0)
+        self.assertEqual(first, (ledger, (ack, ack), 3))
+        self.assertEqual(second, (ledger, (ack, *batch), 3))
+
+    def test_outbox_rejects_overtaking_on_same_stream(self):
+        self.assertIn("重启", play(Policies(), "checkpoint-outbox-demo")[-1])
+        recover = Mock(return_value=(("A", 8, 1), ("B", 9, 0), ("B", 9, 1)))
+        with self.assertRaisesRegex(ValueError, "按流"):
+            play(Policies(recover_replay_outbox=recover), "checkpoint-outbox-restart")
+
     def test_reserve_flow_competes_against_committed_state(self):
         work = (("tools", 7, 8),)
         ledger = {"A": (8, work)}

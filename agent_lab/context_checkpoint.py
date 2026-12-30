@@ -33,7 +33,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-snapshot-demo": (), "checkpoint-snapshot-mix": (431,),
          "checkpoint-snapshot-flow": (430, 431),
          "checkpoint-reserve-demo": (), "checkpoint-reserve-race": (432,),
-         "checkpoint-reserve-flow": (430, 431, 432)}
+         "checkpoint-reserve-flow": (430, 431, 432),
+         "checkpoint-outbox-demo": (), "checkpoint-outbox-restart": (433,),
+         "checkpoint-outbox-flow": (432, 433)}
 
 
 def checkpoint_edges():
@@ -379,7 +381,37 @@ def reserve_scene(policy, case):
     return ("只有 A 首次登记推进到版本 9。B 需要刷新快照，A 的原样重试不会新增派发。",)
 
 
+def outbox_scene(policy, case):
+    if case == "checkpoint-outbox-demo":
+        return ("请求 A 登记了分析和工具两段，只有分析收到队列确认。随后 B 登记了报告和工具两段。",
+                "重启后每条流只允许补投最早未确认的一段。B 的报告是否要等 A 的工具？")
+    recover = policy.recover_replay_outbox
+    if recover is None:
+        raise ValueError("需要 LAB-433")
+    first = (("analysis", 2, 3), ("tools", 7, 8))
+    second = (("report", 1, 1), ("tools", 9, 10))
+    ledger = {"A": (8, first), "B": (9, second)}
+    if case == "checkpoint-outbox-flow":
+        reserve = policy.reserve_replay_dispatch
+        if reserve is None:
+            raise ValueError("需要 LAB-432")
+        saved = reserve(9, second, {"A": (8, first)}, ("B", 9, second))
+        if saved != ("reserved", 10, ledger):
+            raise ValueError("请检查请求 B 是否与已有登记一起保留")
+        ledger = saved[2]
+    ack = ("A", 8, 0)
+    batch = recover(ledger.copy(), (ack, ack), 3)
+    if batch != (("A", 8, 1), ("B", 9, 0)):
+        raise ValueError("按流隔离阻塞，保留登记时的原始段下标")
+    if recover(ledger.copy(), (ack, *batch), 3) != (("B", 9, 1),):
+        raise ValueError("收到 A 的工具段确认后，应解除 B 的工具段阻塞")
+    return ("首批可补投 A 的工具段和 B 的报告段。两段确认后，只剩 B 的工具段。",
+            "演练只生成消息标识，队列确认不代表回放完成。")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-outbox-"):
+        return outbox_scene(policy, case)
     if case.startswith("checkpoint-reserve-"):
         return reserve_scene(policy, case)
     if case.startswith("checkpoint-snapshot-"):
