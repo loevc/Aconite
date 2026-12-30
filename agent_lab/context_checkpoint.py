@@ -82,7 +82,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-consume-demo": (), "checkpoint-consume-short": (453,),
          "checkpoint-consume-flow": (452, 453),
          "checkpoint-findings-demo": (), "checkpoint-findings-diff": (454,),
-         "checkpoint-findings-flow": (453, 454)}
+         "checkpoint-findings-flow": (453, 454),
+         "checkpoint-parse-demo": (), "checkpoint-parse-errors": (455,),
+         "checkpoint-parse-flow": (454, 455)}
 
 
 def checkpoint_edges():
@@ -1313,7 +1315,36 @@ def findings_scene(policy, case):
     return ("初稿漏报 9、误报 10。修订稿错报 8、重复列出 9。第三稿通过结构化清单核对。",)
 
 
+def parse_scene(policy, case):
+    if case == "checkpoint-parse-demo":
+        return ('模型先给出 [[true,"legacy"]]，又给出 [[8,"legacy"],[8,"drift"]]。',
+                "哪份清单无法进入对账？若把重复版本合并，会丢失什么信息？")
+    parse = policy.parse_audit_findings
+    if parse is None:
+        raise ValueError("需要 LAB-455")
+    for text, reason in (('[[8,"legacy"],[true,"drift"]]', "revision"),
+                         ('[[8,"legacy"],[7,"pending"]]', "order"),
+                         ('[[8,"legacy"],[9]]', "shape")):
+        if parse(text, 9, 3) != (reason, 2, ()):
+            raise ValueError("定位首个错误，拒绝整份清单且不泄漏前缀")
+    evidence = ((8, "legacy"), (9, "drift"))
+    draft = ((8, "legacy"), (8, "drift"), (9, "drift"))
+    parsed = parse(json.dumps(draft), 9, 3)
+    if parsed != ("ok", None, draft):
+        raise ValueError("格式校验必须保留重复版本和原始顺序")
+    if case == "checkpoint-parse-flow":
+        compare = policy.compare_audit_findings
+        if compare is None:
+            raise ValueError("需要 LAB-454")
+        if compare(iter(evidence), iter(parsed[2])) != ((8, "duplicate"),):
+            raise ValueError("对账应识别第 8 版的重复披露")
+        return ("三份格式错误的清单被拦截。第四份通过解析，对账发现版本 8 重复。",)
+    return ("布尔版本、乱序和缺字段均定位到第 2 行。第四份清单保留三行供对账。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-parse-"):
+        return parse_scene(policy, case)
     if case.startswith("checkpoint-findings-"):
         return findings_scene(policy, case)
     if case.startswith("checkpoint-consume-"):

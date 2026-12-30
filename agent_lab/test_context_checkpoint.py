@@ -9,6 +9,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_parse_passes_only_valid_unmodified_rows_to_comparison(self):
+        draft = ((8, "legacy"), (8, "drift"), (9, "drift"))
+        parse = Mock(side_effect=[("revision", 2, ()), ("order", 2, ()), ("shape", 2, ()),
+                                  ("ok", None, draft)])
+        compare = Mock(return_value=((8, "duplicate"),))
+        policy = Policies(parse_audit_findings=parse, compare_audit_findings=compare)
+        self.assertIn("版本 8 重复", play(policy, "checkpoint-parse-flow")[-1])
+        self.assertEqual([call.args[1:] for call in parse.call_args_list], [(9, 3)] * 4)
+        self.assertIs(json.loads(parse.call_args_list[0].args[0])[1][0], True)
+        compare.assert_called_once()
+        evidence, findings = compare.call_args.args
+        self.assertEqual(tuple(evidence), ((8, "legacy"), (9, "drift")))
+        self.assertEqual(tuple(findings), draft)
+
+    def test_parse_rejects_returning_partial_findings(self):
+        self.assertIn("重复", play(Policies(), "checkpoint-parse-demo")[-1])
+        parse = Mock(return_value=("revision", 2, ((8, "legacy"),)))
+        with self.assertRaisesRegex(ValueError, "前缀"):
+            play(Policies(parse_audit_findings=parse), "checkpoint-parse-errors")
+        parse.assert_called_once()
+
     def test_findings_detect_omission_even_after_full_consumption(self):
         rows = ((7, "verified"), (8, "legacy"), (9, "mismatch"))
         drafts = []

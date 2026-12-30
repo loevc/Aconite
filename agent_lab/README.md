@@ -479,6 +479,7 @@
 | 452 | [为审计证据分配临时流](lab452_spool_audit_report.py) | 区分内存阈值和字节总上限，异常时释放资源 |
 | 453 | [检查生成器是否读完证据](lab453_require_audit_consumption.py) | 区分提前返回与恰好读完最后一行 |
 | 454 | [核对报告异常清单](lab454_compare_audit_findings.py) | 顺序比对两路数据，识别漏报、误报、错报和重复 |
+| 455 | [校验模型输出的异常清单](lab455_parse_audit_findings.py) | 定位首个错误，完整保留合法清单供对账 |
 
 ## 故障演练
 
@@ -2257,6 +2258,9 @@
 | checkpoint-findings-demo | 无 | 判断清单长度能否证明披露完整 |
 | checkpoint-findings-diff | 454 | 对同一份证据核对三版异常清单 |
 | checkpoint-findings-flow | 453、454 | 生成器读完输入后，继续核对报告列出的异常 |
+| checkpoint-parse-demo | 无 | 区分布尔版本号和重复版本号 |
+| checkpoint-parse-errors | 455 | 拦截乱序、缺字段及类型错误的清单 |
+| checkpoint-parse-flow | 454、455 | 校验通过后交给归并对账识别重复披露 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3540,6 +3544,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 454` 单练，再运行 `python -m agent_lab practice checkpoint-findings-diff`。
 完成 453 后运行 `python -m agent_lab practice checkpoint-findings-flow`。生成器使用固定样本，
 三版清单共用原始证据。练习只核对结构化字段，不判断报告正文的语义。
+
+运行 `python -m agent_lab practice checkpoint-parse-demo`，判断每份清单应在哪一步被拦截。
+用 `python -m agent_lab 455` 独立验收，再运行 `python -m agent_lab practice checkpoint-parse-errors`。
+完成 454 后运行 `python -m agent_lab practice checkpoint-parse-flow`，观察通过格式校验的清单
+为何仍可能无法交付。所有模型输出均来自固定 JSON 样本。
 
 ### 用户说“只改这一次”
 
