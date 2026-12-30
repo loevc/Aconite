@@ -501,6 +501,7 @@
 | 474 | [按需生成复核候选](lab474_rank_review_sources.py) | 用优先队列限制待查组合数量，按费用顺序逐项交付 |
 | 475 | [并行复核时按优先级选结果](lab475_race_review_sources.py) | 等待更优候选，撤销不再可能胜出的任务 |
 | 476 | [撤销后的复核费用结算](lab476_drain_review_cancellations.py) | 按累计回执核对实际消耗和额外预留 |
+| 477 | [按轮次分发复核回执](lab477_route_review_receipts.py) | 隔离复用的任务编号，暂存满时保留队首消息 |
 
 ## 故障演练
 
@@ -2345,6 +2346,9 @@
 | checkpoint-drain-demo | 无 | 发出撤销请求后能释放多少额度 |
 | checkpoint-drain-pending | 476 | 达到读取上限时保留未退出任务的额度 |
 | checkpoint-drain-flow | 475、476 | 只结算收到撤销请求的任务，迟到完成不改变选择 |
+| checkpoint-route-demo | 无 | 两轮共用任务编号，暂存一个回执后该怎样继续 |
+| checkpoint-route-full | 477 | 暂存满时暂停读取，优先交付已暂存的进度 |
+| checkpoint-route-flow | 476、477 | 从同一个队列分别结算两轮的任务 2 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3738,6 +3742,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 476` 单练，再运行 `python -m agent_lab practice checkpoint-drain-pending`。
 完成 475 后运行 `python -m agent_lab practice checkpoint-drain-flow`。调度器发出撤销请求后
 停止等待这些候选，结算器继续核对离线回执。这里仅统计被撤销任务的检查费用。
+
+运行 `python -m agent_lab practice checkpoint-route-demo`，把共享队列和暂存区画成两列。
+用 `python -m agent_lab 477` 单练，再运行 `python -m agent_lab practice checkpoint-route-full`。
+完成 476 后运行 `python -m agent_lab practice checkpoint-route-flow`，观察同一任务编号在两轮
+结算中对应的费用，解释为何暂存已满时仍能直接交付匹配的队首回执。
 
 ### 用户说“只改这一次”
 

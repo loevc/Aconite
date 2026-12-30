@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from collections import deque
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -126,7 +127,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-race-demo": (), "checkpoint-race-early": (475,),
          "checkpoint-race-flow": (474, 475),
          "checkpoint-drain-demo": (), "checkpoint-drain-pending": (476,),
-         "checkpoint-drain-flow": (475, 476)}
+         "checkpoint-drain-flow": (475, 476),
+         "checkpoint-route-demo": (), "checkpoint-route-full": (477,),
+         "checkpoint-route-flow": (476, 477)}
 
 
 def checkpoint_edges():
@@ -2110,7 +2113,44 @@ def drain_review_scene(policy, case):
     return ("仍选 a。撤销任务中一项取消、一项完成，共收费 8，额外预留归零。",)
 
 
+def route_review_scene(policy, case):
+    if case == "checkpoint-route-demo":
+        return ("第 8、9 轮都用了任务 2。队首依次是第 8 轮进度、第 8 轮终态、第 9 轮终态。",
+                "暂存区只有一个位置。第 9 轮先来取消息时，哪条回执必须留在队首？")
+    route = policy.route_review_receipts
+    if route is None:
+        raise ValueError("需要 LAB-477")
+    messages = ((8, 2, "running", 3), (8, 2, "done", 6), (9, 2, "cancelled", 1))
+    inbox = deque(messages)
+    pull = route(inbox, 1)
+    if pull(9) != ("blocked", 8) or tuple(inbox) != messages[1:]:
+        raise ValueError("暂存已满时必须保留其他轮次的队首")
+    if case == "checkpoint-route-full":
+        if pull(8) != ("ready", messages[0][1:]) or tuple(inbox) != messages[1:]:
+            raise ValueError("优先取回本轮最早的暂存消息")
+        return ("第 8 轮先取回进度，腾出一个位置。两条终态仍在共享队列。",)
+    drain = policy.drain_review_cancellations
+    if drain is None:
+        raise ValueError("需要 LAB-476")
+
+    def receipts(epoch):
+        while True:
+            status, payload = pull(epoch)
+            if status != "ready":
+                return
+            yield payload
+
+    for epoch, cap, spent in ((8, 7, 6), (9, 2, 1)):
+        if drain({2: cap}, receipts(epoch), 3) != (spent, 0, ()):
+            raise ValueError("同编号的任务必须按轮次分别结算")
+    if inbox:
+        raise ValueError("仍有未交付的终态回执")
+    return ("第 8 轮任务 2 收费 6，第 9 轮任务 2 收费 1。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-route-"):
+        return route_review_scene(policy, case)
     if case.startswith("checkpoint-drain-"):
         return drain_review_scene(policy, case)
     if case.startswith("checkpoint-race-"):

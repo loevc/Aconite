@@ -9,6 +9,48 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_route_separates_reused_task_numbers(self):
+        def route(inbox, capacity):
+            self.assertEqual(capacity, 1)
+            actions = iter(((9, None), (8, (2, "running", 3)), (8, (2, "done", 6)),
+                            (9, (2, "cancelled", 1))))
+
+            def pull(epoch):
+                expected, receipt = next(actions)
+                self.assertEqual(epoch, expected)
+                if receipt is None:
+                    self.assertEqual(inbox.popleft(), (8, 2, "running", 3))
+                    return "blocked", 8
+                if receipt[1] != "running":
+                    self.assertEqual(inbox.popleft(), (epoch, *receipt))
+                return "ready", receipt
+
+            return pull
+
+        def drain(caps, stream, limit):
+            self.assertEqual(limit, 3)
+            if caps == {2: 7}:
+                self.assertEqual(next(stream), (2, "running", 3))
+                self.assertEqual(next(stream), (2, "done", 6))
+                return 6, 0, ()
+            self.assertEqual(caps, {2: 2})
+            self.assertEqual(next(stream), (2, "cancelled", 1))
+            return 1, 0, ()
+
+        policy = Policies(route_review_receipts=route, drain_review_cancellations=Mock(side_effect=drain))
+        self.assertIn("腾出", play(policy, "checkpoint-route-full")[0])
+        policy.drain_review_cancellations.assert_not_called()
+        self.assertIn("收费 1", play(policy, "checkpoint-route-flow")[0])
+        self.assertEqual(policy.drain_review_cancellations.call_count, 2)
+
+    def test_route_rejects_overreading_on_block(self):
+        def route(inbox, capacity):
+            inbox.clear()
+            return lambda epoch: ("blocked", 8)
+
+        with self.assertRaisesRegex(ValueError, "队首"):
+            play(Policies(route_review_receipts=route), "checkpoint-route-full")
+
     def test_drain_settles_only_cancelled_tasks(self):
         def race(items, window, start, receive, cancel):
             self.assertEqual(window, 4)

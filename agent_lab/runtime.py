@@ -497,6 +497,7 @@ class Policies:
     rank_review_sources: Callable | None = None
     race_review_sources: Callable | None = None
     drain_review_cancellations: Callable | None = None
+    route_review_receipts: Callable | None = None
 
 
 class SelectionStopped(Exception):
