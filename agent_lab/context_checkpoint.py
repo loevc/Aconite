@@ -60,7 +60,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-share-demo": (), "checkpoint-share-queue": (442,),
          "checkpoint-share-flow": (441, 442),
          "checkpoint-grant-demo": (), "checkpoint-grant-race": (443,),
-         "checkpoint-grant-flow": (442, 443)}
+         "checkpoint-grant-flow": (442, 443),
+         "checkpoint-finish-demo": (), "checkpoint-finish-lock": (444,),
+         "checkpoint-finish-flow": (443, 444)}
 
 
 def checkpoint_edges():
@@ -801,7 +803,55 @@ def grant_scene(policy, case):
     return ("乙先遇到 busy。释放测试锁后甲提交版本 8，乙再试得到 stale。B 只有一张凭证。",)
 
 
+def stage_blocked_grant(db, reader, revision, replica):
+    db.execute("PRAGMA journal_mode=DELETE")
+    reader.execute("BEGIN")
+    grant_snapshot(reader)
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("UPDATE bucket SET revision=?, payload=? WHERE id=1", (revision, f"state-{revision}"))
+    db.execute("INSERT INTO grants VALUES (?, ?)", (revision, replica))
+
+
+def finish_scene(policy, case):
+    if case == "checkpoint-finish-demo":
+        return ("读者保留版本 8 的快照。写者已在事务内更新到版本 9，首次提交遇到 SQLITE_BUSY。",
+                "读者释放锁后，写者应重新扣费还是只重试提交？若一直不释放呢？")
+    finish = policy.finish_restore_grant
+    if finish is None:
+        raise ValueError("需要 LAB-444")
+    with grant_store() as (db, reader):
+        if case == "checkpoint-finish-flow":
+            commit = policy.commit_restore_grant
+            if commit is None or commit(db, 7, "B", "state-8") != "granted":
+                raise ValueError("请先用 LAB-443 提交 B 的凭证")
+        else:
+            with db:
+                db.execute("UPDATE bucket SET revision=8, payload='state-8'")
+                db.execute("INSERT INTO grants VALUES (8, 'B')")
+        before = ((8, "state-8"), ((8, "B"),))
+        if grant_snapshot(reader) != before:
+            raise ValueError("读者应能看到已提交的版本 8")
+        stage_blocked_grant(db, reader, 9, "A")
+        calls = []
+
+        def release(attempt):
+            if not db.in_transaction or grant_snapshot(reader) != before:
+                raise ValueError("等待期间应保留写事务与旧快照")
+            calls.append(attempt)
+            reader.rollback()
+
+        changes = db.total_changes
+        outcome = finish(db, 1, release)
+        if outcome != "committed" or calls != [1] or db.in_transaction or db.total_changes != changes:
+            raise ValueError("只允许重试提交，不能重放写入")
+        if grant_snapshot(reader) != ((9, "state-9"), ((8, "B"), (9, "A"))):
+            raise ValueError("两个凭证都应可见")
+    return ("读者等待期间只看见版本 8。释放读锁后提交成功，版本 9 的凭证只写入一次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-finish-"):
+        return finish_scene(policy, case)
     if case.startswith("checkpoint-grant-"):
         return grant_scene(policy, case)
     if case.startswith("checkpoint-share-"):

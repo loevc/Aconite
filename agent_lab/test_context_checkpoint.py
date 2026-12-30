@@ -8,6 +8,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_finish_retries_real_commit_after_reader_leaves(self):
+        def seed(db, revision, replica, payload):
+            self.assertEqual((revision, replica, payload), (7, "B", "state-8"))
+            with db:
+                db.execute("UPDATE bucket SET revision=8, payload='state-8'")
+                db.execute("INSERT INTO grants VALUES (8, 'B')")
+            return "granted"
+
+        def finish(db, retries, pause):
+            self.assertEqual(retries, 1)
+            with self.assertRaises(sqlite3.OperationalError) as caught:
+                db.commit()
+            self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+            self.assertTrue(db.in_transaction)
+            pause(1)
+            db.commit()
+            return "committed"
+
+        policy = Policies(commit_restore_grant=seed, finish_restore_grant=finish)
+        self.assertIn("版本 9", play(policy, "checkpoint-finish-flow")[-1])
+
+    def test_finish_rejects_success_with_open_transaction(self):
+        self.assertIn("SQLITE_BUSY", play(Policies(), "checkpoint-finish-demo")[0])
+        policy = Policies(finish_restore_grant=Mock(return_value="committed"))
+        with self.assertRaisesRegex(ValueError, "重试提交"):
+            play(policy, "checkpoint-finish-lock")
+
     def test_grant_flow_contends_on_real_sqlite_lock(self):
         share = Mock(return_value=("B", (("A", 2),), "A", ("ready", (0, 0, 0), None)))
         outcomes = iter(("busy", "granted", "stale"))

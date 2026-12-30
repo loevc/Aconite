@@ -468,6 +468,7 @@
 | 441 | [跨轮积攒补取额度](lab441_schedule_restore_credit.py) | 用令牌桶计算最早唤醒时刻，避免无效重试 |
 | 442 | [多个副本共享令牌桶](lab442_share_restore_credit.py) | 比较试算结果，保护被越过的队首 |
 | 443 | [原子发放补取凭证](lab443_commit_restore_grant.py) | 区分写锁竞争和过期试算，避免重复扣费 |
+| 444 | [读锁阻塞时重试提交](lab444_finish_restore_grant.py) | 处理提交阶段的锁竞争和重试耗尽 |
 
 ## 故障演练
 
@@ -2213,6 +2214,9 @@
 | checkpoint-grant-demo | 无 | 判断何时需要丢弃旧试算 |
 | checkpoint-grant-race | 443 | 用两个 SQLite 连接复现写锁和版本冲突 |
 | checkpoint-grant-flow | 442、443 | 将队列、保护对象和桶状态与发放凭证一同提交 |
+| checkpoint-finish-demo | 无 | 比较读锁释放与持续阻塞两种情况 |
+| checkpoint-finish-lock | 444 | 保持旧快照，观察提交遇忙时的事务状态 |
+| checkpoint-finish-flow | 443、444 | 先发放 B 的凭证，再处理 A 提交时的读锁 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3441,6 +3445,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 443` 独立验收，再运行 `python -m agent_lab practice checkpoint-grant-race`。
 完成 442 后运行 `python -m agent_lab practice checkpoint-grant-flow`。场景在临时目录创建
 SQLite 数据库，先释放用于制造竞争的测试锁，再由甲开启自己的事务。退出时清理临时文件。
+
+运行 `python -m agent_lab practice checkpoint-finish-demo`，分别记录读者与写者可见的版本。
+用 `python -m agent_lab 444` 独立验收，再运行 `python -m agent_lab practice checkpoint-finish-lock`。
+完成 443 后运行 `python -m agent_lab practice checkpoint-finish-flow`。两个连接使用本地临时
+SQLite 数据库和回滚日志，回调控制释放读锁的时机，无需实际睡眠。
 
 ### 用户说“只改这一次”
 
