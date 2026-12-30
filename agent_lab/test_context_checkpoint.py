@@ -6,6 +6,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_reserve_flow_competes_against_committed_state(self):
+        work = (("tools", 7, 8),)
+        ledger = {"A": (8, work)}
+        assemble = Mock(return_value=("ready", ("wait", work, 16)))
+        decide = Mock(return_value=("dispatch", work))
+        reserve = Mock(side_effect=[(s, 9, ledger) for s in ("reserved", "stale", "duplicate", "conflict")])
+        policy = Policies(assemble_replay_snapshot=assemble, decide_replay_action=decide,
+                          reserve_replay_dispatch=reserve)
+        self.assertIn("版本 9", play(policy, "checkpoint-reserve-flow")[0])
+        decide.assert_called_once_with(16, "wait", work, 16)
+        first, rival, retry, changed = [c.args for c in reserve.call_args_list]
+        self.assertEqual(first, (8, work, {}, ("A", 8, work)))
+        self.assertEqual(rival, (9, (), ledger, ("B", 8, work)))
+        self.assertEqual(retry, (9, (), ledger, first[-1]))
+        self.assertNotEqual(changed[-1][-1], work)
+
+    def test_reserve_rejects_duplicate_misclassified_as_stale(self):
+        self.assertIn("响应丢失", play(Policies(), "checkpoint-reserve-demo")[0])
+        ledger = {"A": (8, (("tools", 7, 8),))}
+        reserve = Mock(side_effect=[(s, 9, ledger) for s in ("reserved", "stale", "stale")])
+        with self.assertRaisesRegex(ValueError, "请求身份"):
+            play(Policies(reserve_replay_dispatch=reserve), "checkpoint-reserve-race")
+
     def test_snapshot_rejects_fallback_to_complete_old_revision(self):
         self.assertIn("版本 7", play(Policies(), "checkpoint-snapshot-demo")[-1])
         assemble = Mock(return_value=("ready", ("wait", (("tools", 7, 8),), 16)))

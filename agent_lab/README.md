@@ -456,6 +456,7 @@
 | 429 | [改期后的定时器回调](lab429_filter_replay_timers.py) | 区分同一时刻到期的不同代号，防止重复唤醒 |
 | 430 | [唤醒后的回放决策](lab430_decide_replay_action.py) | 综合回执、租约和待派发区间，识别矛盾状态 |
 | 431 | [组装同版本的调度快照](lab431_assemble_replay_snapshot.py) | 核对异步结果的版本、完整性和重复值 |
+| 432 | [并发调度下的补派登记](lab432_reserve_replay_dispatch.py) | 核验请求身份与快照版本，避免重复登记 |
 
 ## 故障演练
 
@@ -2165,6 +2166,9 @@
 | checkpoint-snapshot-demo | 无 | 调度结果看似相容，版本是否相同 |
 | checkpoint-snapshot-mix | 431 | 拒绝用旧版本补缺，等待当前版本齐全 |
 | checkpoint-snapshot-flow | 430、431 | 只将完整且无冲突的快照交给决策器 |
+| checkpoint-reserve-demo | 无 | 响应丢失后怎样辨认重试与竞争请求 |
+| checkpoint-reserve-race | 432 | 依次回放首次登记、竞争、原样重试和编号冲突 |
+| checkpoint-reserve-flow | 430–432 | 从同版本快照得到补派决策，再模拟原子登记 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3330,6 +3334,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 补完后运行 `python -m agent_lab 431` 和 `python -m agent_lab practice checkpoint-snapshot-mix`。
 完成 430 后再运行 `python -m agent_lab practice checkpoint-snapshot-flow`，
 观察三批输入中哪一批可以进入业务判断。
+
+运行 `python -m agent_lab practice checkpoint-reserve-demo`，按请求到达顺序写下
+每一步的版本与登记表。补完后运行 `python -m agent_lab 432` 和
+`python -m agent_lab practice checkpoint-reserve-race`。完成 430、431 后，
+用 `python -m agent_lab practice checkpoint-reserve-flow` 跟踪同一批区间从快照
+到登记的过程。这里仅模拟一次原子状态转换，尚未向工作进程投递消息。
 
 ### 用户说“只改这一次”
 

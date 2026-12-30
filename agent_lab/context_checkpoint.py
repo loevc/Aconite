@@ -31,7 +31,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-action-demo": (), "checkpoint-action-race": (430,),
          "checkpoint-action-flow": (426, 427, 428, 429, 430),
          "checkpoint-snapshot-demo": (), "checkpoint-snapshot-mix": (431,),
-         "checkpoint-snapshot-flow": (430, 431)}
+         "checkpoint-snapshot-flow": (430, 431),
+         "checkpoint-reserve-demo": (), "checkpoint-reserve-race": (432,),
+         "checkpoint-reserve-flow": (430, 431, 432)}
 
 
 def checkpoint_edges():
@@ -345,7 +347,41 @@ def snapshot_scene(policy, case):
     return ("旧版时间无法补位。收到版本 8 的唤醒时间后才具备决策输入。",)
 
 
+def reserve_scene(policy, case):
+    if case == "checkpoint-reserve-demo":
+        return ("两个调度器都读到版本 8，准备补派工具第 7 至 8 条。请求 A 先登记成功，但响应丢失。",
+                "随后请求 B 也来登记，A 又重试一次。哪些请求能新增派发记录？")
+    reserve = policy.reserve_replay_dispatch
+    if reserve is None:
+        raise ValueError("需要 LAB-432")
+    work = (("tools", 7, 8),)
+    if case == "checkpoint-reserve-flow":
+        assemble, decide = policy.assemble_replay_snapshot, policy.decide_replay_action
+        if assemble is None or decide is None:
+            raise ValueError("需要 LAB-430 和 LAB-431")
+        rows = ((8, "pending", work), (8, "status", "wait"), (8, "wake", 16))
+        snapshot = assemble(8, rows)
+        if snapshot != ("ready", ("wait", work, 16)):
+            raise ValueError("先核对完整的第 8 版快照")
+        decision = decide(16, *snapshot[1])
+        if decision != ("dispatch", work):
+            raise ValueError("当前应派发工具第 7 至 8 条")
+        work = decision[1]
+    request = ("A", 8, work)
+    result = reserve(8, work, {}, request)
+    if result != ("reserved", 9, {"A": (8, work)}):
+        raise ValueError("首次登记必须同时更新版本和请求记录")
+    _, version, ledger = result
+    for proposal, expected in ((("B", 8, work), "stale"), (request, "duplicate"),
+                               (("A", 8, (("tools", 7, 7),)), "conflict")):
+        if reserve(version, (), ledger.copy(), proposal) != (expected, 9, {"A": (8, work)}):
+            raise ValueError("核对请求身份和原始参数，再区分旧版本竞争与重试")
+    return ("只有 A 首次登记推进到版本 9。B 需要刷新快照，A 的原样重试不会新增派发。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-reserve-"):
+        return reserve_scene(policy, case)
     if case.startswith("checkpoint-snapshot-"):
         return snapshot_scene(policy, case)
     if case.startswith("checkpoint-action-"):
