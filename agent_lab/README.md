@@ -511,6 +511,7 @@
 | 484 | [定位跨块回执请求](lab484_locate_receipt_blocks.py) | 在有序索引中定位归档块，区分整块范围与交付范围 |
 | 485 | [固定读取中的归档代次](lab485_pin_receipt_archive.py) | 管理读者引用计数，避免索引和正文来自不同代次 |
 | 486 | [流式读取并关闭归档](lab486_stream_receipt_archive.py) | 让代次引用覆盖整个遍历，每次只打开一个块 |
+| 487 | [归并多路回执流](lab487_merge_receipt_streams.py) | 按版本合并重叠归档，发生冲突时关闭所有读取流 |
 
 ## 故障演练
 
@@ -2385,6 +2386,9 @@
 | checkpoint-stream-demo | 无 | 生成器暂停期间发布新代次会影响哪些资源 |
 | checkpoint-stream-stop | 486 | 提前停止时关闭当前块并释放读者引用 |
 | checkpoint-stream-flow | 485、486 | 跨块读取期间发布新归档，继续使用原代次 |
+| checkpoint-multi-demo | 无 | 三份归档在同一版本出现分歧时可以交付到哪里 |
+| checkpoint-multi-conflict | 487 | 两份一致、一份冲突时停止交付 |
+| checkpoint-multi-flow | 486、487 | 按需归并三份归档并释放打开的块 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3828,6 +3832,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 486` 单练，再运行 `python -m agent_lab practice checkpoint-stream-stop`。
 完成 485 后运行 `python -m agent_lab practice checkpoint-stream-flow`，比较提前停止和自然耗尽时
 打开的块数，确认发布新代次后仍能读取原来的第二块。
+
+运行 `python -m agent_lab practice checkpoint-multi-demo`，按版本对齐三份归档。
+用 `python -m agent_lab 487` 单练，再运行 `python -m agent_lab practice checkpoint-multi-conflict`。
+完成 486 后运行 `python -m agent_lab practice checkpoint-multi-flow`，观察版本 3 的交付次数，
+并解释为什么归并成功仍不能证明版本 4 存在。
 
 ### 用户说“只改这一次”
 

@@ -2,7 +2,7 @@ import json
 import sqlite3
 import unittest
 import zlib
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from unittest.mock import Mock
 
 from .context_checkpoint import (
@@ -12,6 +12,38 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_multi_receipt_flow_keeps_three_blocks_open_until_needed(self):
+        def stream(pin, keys, block):
+            with pin() as generation, block(generation, next(keys(generation))) as rows:
+                yield from rows
+
+        def sample(factories):
+            a, b, c = [factory() for factory in factories]
+            with closing(a), closing(b), closing(c):
+                first, second, third = next(a), next(b), next(c)
+                yield first
+                yield second
+                self.assertEqual(next(a), third)
+                self.assertEqual(next(b), third)
+                yield third
+                yield next(c)
+
+        policy = Policies(stream_receipt_archive=Mock(side_effect=stream), merge_receipt_streams=sample)
+        self.assertIn("1、2、3、5", play(policy, "checkpoint-multi-flow")[0])
+        self.assertEqual(policy.stream_receipt_archive.call_count, 3)
+
+    def test_multi_receipt_conflict_cannot_use_majority(self):
+        def sample(factories):
+            a, b, c = [tuple(factory()) for factory in factories]
+            self.assertEqual(a[1], b[1])
+            self.assertNotEqual(a[1], c[0])
+            yield a[0]
+            yield b[0]
+            yield a[1]
+
+        with self.assertRaisesRegex(ValueError, "多数票"):
+            play(Policies(merge_receipt_streams=sample), "checkpoint-multi-conflict")
+
     def test_stream_fixture_replaces_same_key_between_reads(self):
         @contextmanager
         def pin(store):

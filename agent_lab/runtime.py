@@ -507,6 +507,7 @@ class Policies:
     locate_receipt_blocks: Callable | None = None
     pin_receipt_archive: Callable | None = None
     stream_receipt_archive: Callable | None = None
+    merge_receipt_streams: Callable | None = None
 
 
 class SelectionStopped(Exception):

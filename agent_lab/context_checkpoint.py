@@ -151,7 +151,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-pin-demo": (), "checkpoint-pin-switch": (485,),
          "checkpoint-pin-flow": (484, 485),
          "checkpoint-stream-demo": (), "checkpoint-stream-stop": (486,),
-         "checkpoint-stream-flow": (485, 486)}
+         "checkpoint-stream-flow": (485, 486),
+         "checkpoint-multi-demo": (), "checkpoint-multi-conflict": (487,),
+         "checkpoint-multi-flow": (486, 487)}
 
 
 def checkpoint_edges():
@@ -2562,7 +2564,56 @@ def archive_stream_scene(policy, case):
     return ("只读一条，关闭 a 后释放代次，未打开 b。",)
 
 
+def multi_receipt_scene(policy, case):
+    if case == "checkpoint-multi-demo":
+        return ("甲有版本 1、3，乙有版本 2、3，丙有版本 3、5。",
+                "若丙的版本 3 与甲乙不同，哪些版本还能交付？")
+    merge = policy.merge_receipt_streams
+    if merge is None:
+        raise ValueError("需要 LAB-487")
+    rows = tuple((v, (2, "running", v)) for v in (1, 2, 3, 5))
+    flow = case == "checkpoint-multi-flow"
+    third = rows[2] if flow else (3, (2, "done", 3))
+    data = {"a": (rows[0], rows[2]), "b": (rows[1], rows[2]), "c": (third, rows[3])}
+    active = set()
+
+    @contextmanager
+    def pin():
+        yield 1
+
+    @contextmanager
+    def block(generation, key):
+        active.add(key)
+        try:
+            yield iter(data[key])
+        finally:
+            active.remove(key)
+
+    def source(key):
+        if not flow:
+            return (row for row in data[key])
+        if policy.stream_receipt_archive is None:
+            raise ValueError("需要 LAB-486")
+        return policy.stream_receipt_archive(pin, lambda g: iter((key,)), block)
+
+    factories = tuple(lambda key=key: source(key) for key in data)
+    with closing(merge(factories)) as reader:
+        if (next(reader, None), next(reader, None)) != rows[:2]:
+            raise ValueError("先按版本交付无争议的两条回执")
+        if flow:
+            if active != set(data) or tuple(reader) != rows[2:] or active:
+                raise ValueError("核对三路归档的重叠版本与资源释放")
+            return ("三路合并后交付版本 1、2、3、5。版本 3 只出现一次。",)
+        try:
+            next(reader)
+        except ValueError:
+            return ("版本 1、2 已交付。版本 3 有冲突，停止归并。",)
+        raise ValueError("不能用多数票消除版本 3 的内容分歧")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-multi-"):
+        return multi_receipt_scene(policy, case)
     if case.startswith("checkpoint-stream-"):
         return archive_stream_scene(policy, case)
     if case.startswith("checkpoint-pin-"):
