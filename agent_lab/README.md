@@ -474,6 +474,7 @@
 | 447 | [核对凭证交付确认](lab447_acknowledge_grant.py) | 核对领取代号，原子保存确认及来源 |
 | 448 | [审计凭证交付证据](lab448_audit_grant_evidence.py) | 按版本核对四张表，识别缺失与冲突 |
 | 449 | [固定跨页审计快照](lab449_grant_audit_view.py) | 用上下文管理器控制读事务的生命周期 |
+| 450 | [按 WAL 积压控制审计准入](lab450_gate_audit_pressure.py) | 用高低阈值避免频繁启停，处理采样缺失 |
 
 ## 故障演练
 
@@ -2237,6 +2238,9 @@
 | checkpoint-view-demo | 无 | 比较固定版本上界和固定读快照 |
 | checkpoint-view-pages | 449 | 在两页之间提交新确认，再开启下一轮读取 |
 | checkpoint-view-flow | 448、449 | 用同一份读快照完成两页四表审计 |
+| checkpoint-pressure-demo | 无 | 实测快照释放前后的 WAL 回写进度 |
+| checkpoint-pressure-band | 450 | 比较相同积压在暂停前后的准入动作 |
+| checkpoint-pressure-flow | 449、450 | 从真实读快照采样并回放三次准入决策 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3495,6 +3499,11 @@ SQLite 数据库和回滚日志，回调控制释放读锁的时机，无需实�
 用 `python -m agent_lab 449` 单练，再运行 `python -m agent_lab practice checkpoint-view-pages`。
 补完 448 后运行 `python -m agent_lab practice checkpoint-view-flow`。两个连接使用本地临时
 SQLite 数据库，WAL 模式允许写者在读者保留快照期间提交确认。
+
+运行 `python -m agent_lab practice checkpoint-pressure-demo`，比较三次采样的总帧数和已回写帧数。
+用 `python -m agent_lab 450` 独立验收，再运行 `python -m agent_lab practice checkpoint-pressure-band`。
+完成 449 后运行 `python -m agent_lab practice checkpoint-pressure-flow`。演示和联练使用临时
+SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学，回写完成不代表文件已缩小。
 
 ### 用户说“只改这一次”
 

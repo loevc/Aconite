@@ -72,7 +72,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-audit-demo": (), "checkpoint-audit-gaps": (448,),
          "checkpoint-audit-flow": (447, 448),
          "checkpoint-view-demo": (), "checkpoint-view-pages": (449,),
-         "checkpoint-view-flow": (448, 449)}
+         "checkpoint-view-flow": (448, 449),
+         "checkpoint-pressure-demo": (), "checkpoint-pressure-band": (450,),
+         "checkpoint-pressure-flow": (449, 450)}
 
 
 def checkpoint_edges():
@@ -1064,7 +1066,68 @@ def view_scene(policy, case):
     return ("两轮上界都是 9。首轮第二页仍为 pending，下一轮才看到 verified。",)
 
 
+def pressure_scene(policy, case):
+    gate = policy.gate_audit_pressure
+    if case == "checkpoint-pressure-band":
+        if gate is None:
+            raise ValueError("需要 LAB-450")
+        paused = False
+        trace = []
+        for sample, expected in (
+            ((0, 8, 7), ("admit", False, 1)),
+            ((0, 9, 7), ("pause", True, 2)),
+            ((0, -1, -1), ("defer", True, None)),
+            ((0, 9, 8), ("pause", True, 1)),
+            ((0, 9, 9), ("admit", False, 0)),
+        ):
+            result = gate(paused, sample, 0, 2)
+            if result != expected:
+                raise ValueError("检查两个阈值之间及缺测时是否保留暂停状态")
+            action, paused, _ = result
+            trace.append(f"采样 {sample}，动作 {action}")
+        return tuple(trace)
+
+    with grant_audit_store() as (writer, reader):
+        def sample():
+            return writer.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+
+        def write_twice():
+            samples = []
+            for revision in (10, 11):
+                with writer:
+                    writer.execute("UPDATE bucket SET revision=?", (revision,))
+                samples.append(sample())
+            return samples
+
+        if case == "checkpoint-pressure-demo":
+            reader.execute("BEGIN")
+            reader.execute("SELECT revision FROM bucket").fetchone()
+            samples = write_twice()
+            reader.rollback()
+            return (f"持有快照时两次采样为 {samples[0]}、{samples[1]}，释放后为 {sample()}。",
+                    "三列依次是忙标志、总帧数和已回写帧数。只看第一列会漏掉什么？")
+        view = policy.grant_audit_view
+        if view is None or gate is None:
+            raise ValueError("需要 LAB-449 和 LAB-450")
+        with view(reader) as ceiling:
+            if ceiling != 9:
+                raise ValueError("应在写入前固定版本 9 的快照")
+            samples = write_twice()
+        samples.append(sample())
+        paused = False
+        trace = []
+        for row, expected in zip(samples, (("admit", False, 1), ("pause", True, 2), ("admit", False, 0))):
+            decision = gate(paused, row, 0, 2)
+            if decision != expected:
+                raise ValueError(f"检查快照的持有时间和采样 {row} 对应的准入动作")
+            action, paused, backlog = decision
+            trace.append(f"未回写 {backlog} 帧，新审计动作 {action}")
+        return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-pressure-"):
+        return pressure_scene(policy, case)
     if case.startswith("checkpoint-view-"):
         return view_scene(policy, case)
     if case.startswith("checkpoint-audit-"):

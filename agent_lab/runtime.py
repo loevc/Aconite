@@ -470,6 +470,7 @@ class Policies:
     acknowledge_grant: Callable | None = None
     audit_grant_evidence: Callable | None = None
     grant_audit_view: Callable | None = None
+    gate_audit_pressure: Callable | None = None
 
 
 class SelectionStopped(Exception):

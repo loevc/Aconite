@@ -9,6 +9,32 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_pressure_observes_wal_backlog_until_reader_exits(self):
+        @contextmanager
+        def fixed_view(db):
+            db.execute("BEGIN")
+            try:
+                yield db.execute("SELECT revision FROM bucket").fetchone()[0]
+            finally:
+                db.rollback()
+
+        gate = Mock(side_effect=[("admit", False, 1), ("pause", True, 2), ("admit", False, 0)])
+        policy = Policies(grant_audit_view=fixed_view, gate_audit_pressure=gate)
+        trace = play(policy, "checkpoint-pressure-flow")
+        self.assertIn("pause", trace[1])
+        observed = []
+        for call in gate.call_args_list:
+            paused, (busy, total, copied), low, high = call.args
+            self.assertEqual((busy, low, high), (0, 0, 2))
+            observed.append((paused, total - copied))
+        self.assertEqual(observed, [(False, 1), (False, 2), (True, 0)])
+
+    def test_pressure_rejects_resuming_on_missing_sample(self):
+        self.assertIn("释放后", play(Policies(), "checkpoint-pressure-demo")[0])
+        gate = Mock(side_effect=[("admit", False, 1), ("pause", True, 2), ("defer", False, None)])
+        with self.assertRaisesRegex(ValueError, "缺测"):
+            play(Policies(gate_audit_pressure=gate), "checkpoint-pressure-band")
+
     def test_view_flow_keeps_first_snapshot_until_next_round(self):
         @contextmanager
         def fixed_view(reader):
