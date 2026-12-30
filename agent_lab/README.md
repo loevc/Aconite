@@ -516,6 +516,7 @@
 | 489 | [按临时空间额度执行归并](lab489_execute_receipt_merges.py) | 区分峰值预留和实际大小，处理额度不足与写入失败 |
 | 490 | [回收崩溃遗留的归并块](lab490_sweep_receipt_blocks.py) | 识别编号复用，区分回收候选和实际删除结果 |
 | 491 | [原子删除空闲归并块](lab491_remove_idle_receipt.py) | 在删除时复核读者登记与代次，验证事务边界 |
+| 492 | [整批登记归并块读者](lab492_pin_receipt_batch.py) | 检查全部目标代次，失败时仅撤销本批新增引用 |
 
 ## 故障演练
 
@@ -2405,6 +2406,9 @@
 | checkpoint-delete-demo | 无 | 预测扫描后换代和新增引用对删除的影响 |
 | checkpoint-delete-rollback | 491 | 检查删除结果和调用方回滚后的块清单 |
 | checkpoint-delete-flow | 490、491 | 将两次扫描的回收候选交给 SQLite 复核 |
+| checkpoint-batchpin-demo | 无 | 旧代登记能否证明读者需要的块仍存在 |
+| checkpoint-batchpin-stale | 492 | 检查整批申请失败后是否残留部分引用 |
+| checkpoint-batchpin-flow | 491、492 | 对比先回收和先登记时的块与引用清单 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3873,6 +3877,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 491` 单练，再运行 `python -m agent_lab practice checkpoint-delete-rollback`。
 完成 490 后运行 `python -m agent_lab practice checkpoint-delete-flow`。内存 SQLite 中预置了扫描后发生的变化，
 对照回收报告、事务内的块清单和回滚后的块清单。
+
+运行 `python -m agent_lab practice checkpoint-batchpin-demo`，预测读者 C 请求的两个块能否一起读取。
+用 `python -m agent_lab 492` 单练，再运行 `python -m agent_lab practice checkpoint-batchpin-stale`。
+完成 491 后运行 `python -m agent_lab practice checkpoint-batchpin-flow`。在同一个内存事务中依次模拟两种操作顺序，
+观察读者换用有效块后，回收请求的结果如何变化。
 
 ### 用户说“只改这一次”
 

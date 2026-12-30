@@ -512,6 +512,7 @@ class Policies:
     execute_receipt_merges: Callable | None = None
     sweep_receipt_blocks: Callable | None = None
     remove_idle_receipt: Callable | None = None
+    pin_receipt_batch: Callable | None = None
 
 
 class SelectionStopped(Exception):

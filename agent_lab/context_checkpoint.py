@@ -161,7 +161,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-sweep-demo": (), "checkpoint-sweep-race": (490,),
          "checkpoint-sweep-flow": (489, 490),
          "checkpoint-delete-demo": (), "checkpoint-delete-rollback": (491,),
-         "checkpoint-delete-flow": (490, 491)}
+         "checkpoint-delete-flow": (490, 491),
+         "checkpoint-batchpin-demo": (), "checkpoint-batchpin-stale": (492,),
+         "checkpoint-batchpin-flow": (491, 492)}
 
 
 def checkpoint_edges():
@@ -2785,7 +2787,43 @@ def receipt_delete_scene(policy, case):
         return ("仅删除 8/3，调用方回滚后恢复全部三个块。",)
 
 
+def receipt_batchpin_scene(policy, case):
+    if case == "checkpoint-batchpin-demo":
+        return ("读者 C 已登记 8/2，但块 8 现在是第 3 代。请求 4/2 和 8/2 时，"
+                "能否沿用旧登记？若整批失败，4/2 应留下引用吗？",)
+    pin = policy.pin_receipt_batch
+    if pin is None:
+        raise ValueError("需要 LAB-492")
+    with closing(receipt_block_store()) as db:
+        query = "SELECT * FROM receipt_pin ORDER BY block_id, generation, owner"
+        before = db.execute(query).fetchall()
+        if case == "checkpoint-batchpin-stale":
+            if pin(db, "C", ((4, 2), (8, 2))) is not None or db.execute(query).fetchall() != before:
+                raise ValueError("旧登记不能证明块仍存在，整批失败不能留下部分登记")
+            if not db.in_transaction:
+                raise ValueError("应保留调用方事务")
+            return ("8/2 已换代，4/2 未留下新登记，原登记保持不变。",)
+        remove = policy.remove_idle_receipt
+        if remove is None:
+            raise ValueError("需要 LAB-491")
+        if remove(db, 8, 3) is not True or pin(db, "D", ((4, 2), (8, 3))) is not None:
+            raise ValueError("先回收再登记时应拒绝包含缺块的批次")
+        if db.execute(query).fetchall() != before:
+            raise ValueError("缺块后遗留部分登记")
+        if pin(db, "D", ((4, 2), (6, 3))) != ((4, 2), (6, 3)):
+            raise ValueError("其他读者的引用不妨碍共享")
+        if remove(db, 4, 2) is not False or not db.in_transaction:
+            raise ValueError("先登记再回收时应保留读者正在使用的块和外层事务")
+        if (db.execute(query).fetchall() != sorted(before + [(4, 2, "D"), (6, 3, "D")])
+                or db.execute("SELECT * FROM receipt_block ORDER BY block_id").fetchall()
+                != [(4, 2), (6, 3)]):
+            raise ValueError("块或登记清单不符")
+        return ("先回收 8/3，首次登记整批失败。改读 4/2 和 6/3 后，4/2 受到保护。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-batchpin-"):
+        return receipt_batchpin_scene(policy, case)
     if case.startswith("checkpoint-delete-"):
         return receipt_delete_scene(policy, case)
     if case.startswith("checkpoint-sweep-"):

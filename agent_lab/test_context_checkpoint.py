@@ -12,6 +12,41 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_batchpin_stale_rejects_partial_registration(self):
+        policy = Policies(pin_receipt_batch=Mock(return_value=None))
+        self.assertIn("已换代", play(policy, "checkpoint-batchpin-stale")[0])
+
+        def partial(db, owner, blocks):
+            db.execute("INSERT INTO receipt_pin VALUES (4, 2, 'C')")
+
+        with self.assertRaisesRegex(ValueError, "部分登记"):
+            play(Policies(pin_receipt_batch=partial), "checkpoint-batchpin-stale")
+
+    def test_batchpin_flow_observes_both_orders(self):
+        events = []
+
+        def remove(db, key, gen):
+            events.append((key, gen))
+            if key == 8:
+                db.execute("DELETE FROM receipt_block WHERE block_id = 8")
+                return True
+            self.assertEqual(db.execute("SELECT owner FROM receipt_pin WHERE block_id = 4")
+                             .fetchall(), [("D",)])
+            return False
+
+        def pin(db, owner, blocks):
+            self.assertEqual(owner, "D")
+            self.assertIsNone(db.execute("SELECT * FROM receipt_block WHERE block_id = 8").fetchone())
+            events.append(blocks)
+            if blocks[-1] == (8, 3):
+                return None
+            db.execute("INSERT INTO receipt_pin VALUES (4, 2, 'D'), (6, 3, 'D')")
+            return blocks
+
+        policy = Policies(pin_receipt_batch=pin, remove_idle_receipt=remove)
+        self.assertIn("受到保护", play(policy, "checkpoint-batchpin-flow")[0])
+        self.assertEqual(events, [(8, 3), ((4, 2), (8, 3)), ((4, 2), (6, 3)), (4, 2)])
+
     def test_delete_scenarios_use_live_store_and_caller_rollback(self):
         def remove(db, key, gen):
             self.assertTrue(db.in_transaction)
