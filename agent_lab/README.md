@@ -539,6 +539,7 @@
 | 512 | [核算多次检查的整体误报率](lab512_audit_receipt_stops.py) | 合并未告警路径，避免重复计算已经停止的回放 |
 | 513 | [按累计误报预算校准告警门槛](lab513_calibrate_receipt_stops.py) | 逐点核算已用概率，保留前面未用完的额度 |
 | 514 | [评估风险变化后的告警表现](lab514_evaluate_receipt_shift.py) | 比较检出概率、检出时的平均延迟和全部路径的回放成本 |
+| 515 | [合并多个风险变化场景](lab515_mix_receipt_shifts.py) | 区分实验开始前的权重和检出后的场景占比 |
 
 ## 故障演练
 
@@ -2497,6 +2498,9 @@
 | checkpoint-shift-demo | 无 | 哪些回放路径应计入延迟和成本 |
 | checkpoint-shift-delay | 514 | 比较风险在检查当次和下一次升高的结果 |
 | checkpoint-shift-flow | 513、514 | 固定校准后的门槛，再评估两种风险变化时点 |
+| checkpoint-mixture-demo | 无 | 原本等权的场景在成功检出中是否仍等权 |
+| checkpoint-mixture-delay | 515 | 区分检出延迟和平均回放成本的分母 |
+| checkpoint-mixture-flow | 514、515 | 分别评估两个变化时点，再汇总场景指标 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4076,6 +4080,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 514` 单练，再运行 `python -m agent_lab practice checkpoint-shift-delay`。
 完成 513 后运行 `python -m agent_lab practice checkpoint-shift-flow`，观察风险变化时点如何影响同一套门槛的检出概率。
 场景用回放次数衡量延迟和成本。
+
+运行 `python -m agent_lab practice checkpoint-mixture-demo`，设想两种场景各做 256 次实验，比较预期检出次数。
+用 `python -m agent_lab 515` 单练，再运行 `python -m agent_lab practice checkpoint-mixture-delay`。
+完成 514 后运行 `python -m agent_lab practice checkpoint-mixture-flow`，观察只看成功检出的记录时，
+两种场景在样本中的占比如何变化。
 
 ### 用户说“只改这一次”
 

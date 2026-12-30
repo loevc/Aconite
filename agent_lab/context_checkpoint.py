@@ -208,7 +208,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-calibrate-demo": (), "checkpoint-calibrate-carry": (513,),
          "checkpoint-calibrate-flow": (512, 513),
          "checkpoint-shift-demo": (), "checkpoint-shift-delay": (514,),
-         "checkpoint-shift-flow": (513, 514)}
+         "checkpoint-shift-flow": (513, 514),
+         "checkpoint-mixture-demo": (), "checkpoint-mixture-delay": (515,),
+         "checkpoint-mixture-flow": (514, 515)}
 
 
 def checkpoint_edges():
@@ -3527,7 +3529,35 @@ def receipt_shift_scene(policy, case):
             "检出时平均延迟 2 次，全部路径平均回放 19/4 次。",)
 
 
+def receipt_mixture_scene(policy, case):
+    if case == "checkpoint-mixture-demo":
+        return ("两种风险变化时点各占一半。第 3 次变化时检出概率为 111/256，"
+                "第 4 次变化时为 27/128。只看成功检出，哪个场景占比更高？",)
+    mix = policy.mix_receipt_shifts
+    if mix is None:
+        raise ValueError("需要 LAB-515")
+    f = Fraction
+    early = (f(0), f(111, 256), f(145, 256), f(79, 37), f(37, 8))
+    late = (f(1, 8), f(27, 128), f(85, 128), f(2), f(19, 4))
+    if case == "checkpoint-mixture-flow":
+        evaluate = policy.evaluate_receipt_shift
+        if evaluate is None:
+            raise ValueError("需要 LAB-514")
+        looks = ((2, 3), (3, 3), (5, 4))
+        early = evaluate(f(1, 2), f(3, 4), 3, looks)
+        late = evaluate(f(1, 2), f(3, 4), 4, looks)
+    metrics, shares = mix(iter((("第3次", 1, early), ("第4次", 1, late))))
+    if shares != (("第3次", f(37, 55)), ("第4次", f(18, 55))):
+        raise ValueError("检查成功检出样本中的场景占比")
+    if metrics != (f(1, 16), f(165, 512), f(315, 512), f(23, 11), f(75, 16)):
+        raise ValueError("检出延迟与全部回放成本使用不同分母")
+    return ("两种场景原本各占一半，成功检出中第 3 次变化占 37/55。"
+            "检出时平均延迟 23/11 次，全部路径平均回放 75/16 次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-mixture-"):
+        return receipt_mixture_scene(policy, case)
     if case.startswith("checkpoint-shift-"):
         return receipt_shift_scene(policy, case)
     if case.startswith("checkpoint-calibrate-"):

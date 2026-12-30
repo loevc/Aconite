@@ -13,6 +13,47 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_mixture_flow_matches_joint_distribution_of_replay_paths(self):
+        from itertools import product
+        from math import prod
+
+        f = Fraction
+        early = (f(0), f(111, 256), f(145, 256), f(79, 37), f(37, 8))
+        late = (f(1, 8), f(27, 128), f(85, 128), f(2), f(19, 4))
+        evaluate = Mock(side_effect=[early, late])
+
+        def mix(rows):
+            self.assertEqual(tuple(rows), (("第3次", 1, early), ("第4次", 1, late)))
+            hits = {3: f(0), 4: f(0)}
+            false = cost = delay = f(0)
+            for change in hits:
+                rates = [f(1, 2) if i < change else f(3, 4) for i in range(1, 6)]
+                for bits in product((0, 1), repeat=5):
+                    mass = prod(p if bit else 1 - p for p, bit in zip(rates, bits, strict=True)) / 2
+                    stop = 3 if all(bits[:3]) else 5 if sum(bits) >= 4 else None
+                    cost += mass * (stop or 5)
+                    if stop is None:
+                        continue
+                    if stop < change:
+                        false += mass
+                    else:
+                        hits[change] += mass
+                        delay += mass * (stop - change + 1)
+            total = sum(hits.values())
+            return ((false, total, 1 - false - total, delay / total, cost),
+                    (("第3次", hits[3] / total), ("第4次", hits[4] / total)))
+
+        policy = Policies(mix_receipt_shifts=mix, evaluate_receipt_shift=evaluate)
+        self.assertIn("37/55", play(policy, "checkpoint-mixture-delay")[0])
+        evaluate.assert_not_called()
+        self.assertIn("23/11", play(policy, "checkpoint-mixture-flow")[0])
+        self.assertEqual([call.args[2] for call in evaluate.call_args_list], [3, 4])
+
+    def test_mixture_rejects_reusing_prior_weights_after_detection(self):
+        mix = Mock(return_value=((), (("第3次", Fraction(1, 2)), ("第4次", Fraction(1, 2)))))
+        with self.assertRaisesRegex(ValueError, "场景占比"):
+            play(Policies(mix_receipt_shifts=mix), "checkpoint-mixture-delay")
+
     def test_shift_flow_enumerates_paths_with_two_change_times(self):
         from itertools import product
         from math import prod

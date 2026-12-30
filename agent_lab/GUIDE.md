@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–514 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–515 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -403,6 +403,7 @@
 | [512](lab512_audit_receipt_stops.py) | checkpoint-stops-demo、checkpoint-stops-overlap、checkpoint-stops-flow | 在共享回放序列上计算首次告警概率，核对整体误报预算 |
 | [513](lab513_calibrate_receipt_stops.py) | checkpoint-calibrate-demo、checkpoint-calibrate-carry、checkpoint-calibrate-flow | 按累计误报预算逐点选择最小告警门槛并复核 |
 | [514](lab514_evaluate_receipt_shift.py) | checkpoint-shift-demo、checkpoint-shift-delay、checkpoint-shift-flow | 区分提前误报和变化后检出，核算条件延迟与平均回放次数 |
+| [515](lab515_mix_receipt_shifts.py) | checkpoint-mixture-demo、checkpoint-mixture-delay、checkpoint-mixture-flow | 合并多个变化场景，按成功检出的样本占比核算延迟 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
