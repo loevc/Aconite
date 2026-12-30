@@ -116,7 +116,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-transfer-demo": (), "checkpoint-transfer-edit": (470,),
          "checkpoint-transfer-flow": (469, 470),
          "checkpoint-reconcile-demo": (), "checkpoint-reconcile-conflict": (471,),
-         "checkpoint-reconcile-flow": (470, 471)}
+         "checkpoint-reconcile-flow": (470, 471),
+         "checkpoint-ground-demo": (), "checkpoint-ground-cycle": (472,),
+         "checkpoint-ground-flow": (471, 472)}
 
 
 def checkpoint_edges():
@@ -1949,7 +1951,34 @@ def reconcile_scene(policy, case):
     return ("转换后首错候选为 1 到 2，编号 10 只计一次，总费用 11。",)
 
 
+def ground_scene(policy, case):
+    if case == "checkpoint-ground-demo":
+        return ("甲依赖乙，乙依赖甲或原始报告。原始报告刚被撤销，另有丙持有独立证据。",
+                "甲乙还能限制首错范围吗？撤销报告会退还它产生的试写费用吗？")
+    ground = policy.ground_probe_reports
+    if ground is None:
+        raise ValueError("需要 LAB-472")
+    rows = (("a", 3, 4, ((1, 3),)), ("b", 3, 4, ((1, 3), (2, 4))),
+            ("source", 3, 4, ((1, 3),)), ("c", 0, 2, ((3, 5),)))
+    proofs = {"a": (("b",),), "b": (("a",), ("source",))}
+    checked = ground(4, rows, {"source", "c"}, {"source"}, proofs)
+    expected = (("a", 0, 4, ((1, 3),)), ("b", 0, 4, ((1, 3), (2, 4))),
+                ("source", 0, 4, ((1, 3),)), rows[3])
+    if checked != expected:
+        raise ValueError("循环缺少独立依据，放宽区间时仍要保留每份账单")
+    if case == "checkpoint-ground-cycle":
+        return ("甲乙失去依据，只有丙仍能限制首错范围。四份账单均保留。",)
+    reconcile = policy.reconcile_probe_reports
+    if reconcile is None:
+        raise ValueError("需要 LAB-471")
+    if reconcile(4, iter(checked)) != ((0, 2), 12, None):
+        raise ValueError("复核后再合并，检查原始报告和派生报告共享的试写编号")
+    return ("首错候选为 0 到 2，三次试写合计 12。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-ground-"):
+        return ground_scene(policy, case)
     if case.startswith("checkpoint-reconcile-"):
         return reconcile_scene(policy, case)
     if case.startswith("checkpoint-transfer-"):

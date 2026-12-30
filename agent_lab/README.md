@@ -496,6 +496,7 @@
 | 469 | [超时后重新规划试写](lab469_run_revision_probes.py) | 区分已付费用与已获证据，决定能否继续定位 |
 | 470 | [批次编辑后复用试写证据](lab470_transfer_probe_evidence.py) | 判断首错范围还能保留多少，延续同一诊断的费用 |
 | 471 | [合并并行试写报告](lab471_reconcile_probe_reports.py) | 追踪冲突边界的来源，按试写编号去重计费 |
+| 472 | [撤回证据后复核报告](lab472_ground_probe_reports.py) | 识别失去独立依据的循环引用，保留原始账单 |
 
 ## 故障演练
 
@@ -2325,6 +2326,9 @@
 | checkpoint-reconcile-demo | 无 | 两个分支继承同一张账单后如何计算总费用 |
 | checkpoint-reconcile-conflict | 471 | 找出无法同时成立的两份报告，保留费用 |
 | checkpoint-reconcile-flow | 470、471 | 先把旧证据转换到新批次，再合并并行报告 |
+| checkpoint-ground-demo | 无 | 原始报告被撤销后，互相引用的分支还能证明什么 |
+| checkpoint-ground-cycle | 472 | 放宽失去依据的候选区间，保留独立报告 |
+| checkpoint-ground-flow | 471、472 | 复核后合并报告，检查共享试写和撤回分支的费用 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3693,6 +3697,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 471` 单练，再运行 `python -m agent_lab practice checkpoint-reconcile-conflict`。
 完成 470 后运行 `python -m agent_lab practice checkpoint-reconcile-flow`，比较两种场景中
 首错范围的差异，解释为什么总费用保持一致。
+
+运行 `python -m agent_lab practice checkpoint-ground-demo`，画出每份报告的证据来源。
+用 `python -m agent_lab 472` 单练，再运行 `python -m agent_lab practice checkpoint-ground-cycle`。
+完成 471 后运行 `python -m agent_lab practice checkpoint-ground-flow`，对照仍有依据的结论和
+全部已经发生的费用，解释为什么两者来自不同范围的报告。
 
 ### 用户说“只改这一次”
 

@@ -9,6 +9,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_ground_keeps_bills_for_reconciliation(self):
+        checked = (("a", 0, 4, ((1, 3),)), ("b", 0, 4, ((1, 3), (2, 4))),
+                   ("source", 0, 4, ((1, 3),)), ("c", 0, 2, ((3, 5),)))
+        ground = Mock(return_value=checked)
+        reconcile = Mock(return_value=((0, 2), 12, None))
+        policy = Policies(ground_probe_reports=ground, reconcile_probe_reports=reconcile)
+        self.assertIn("只有丙", play(policy, "checkpoint-ground-cycle")[0])
+        reconcile.assert_not_called()
+        self.assertIn("合计 12", play(policy, "checkpoint-ground-flow")[0])
+        size, rows, direct, revoked, proofs = ground.call_args.args
+        self.assertEqual((size, direct, revoked), (4, {"source", "c"}, {"source"}))
+        self.assertEqual(proofs, {"a": (("b",),), "b": (("a",), ("source",))})
+        self.assertEqual([row[1:3] for row in rows], [(3, 4)] * 3 + [(0, 2)])
+        reconcile.assert_called_once()
+        self.assertEqual(tuple(reconcile.call_args.args[1]), checked)
+
+    def test_ground_rejects_circular_support_before_merge(self):
+        reconcile = Mock()
+        policy = Policies(ground_probe_reports=lambda size, rows, *args: rows,
+                          reconcile_probe_reports=reconcile)
+        with self.assertRaisesRegex(ValueError, "循环"):
+            play(policy, "checkpoint-ground-flow")
+        reconcile.assert_not_called()
+
     def test_reconcile_transfers_before_merging_shared_bill(self):
         transfer = Mock(return_value=(1, 4, 7))
         reconcile = Mock(side_effect=[(None, 11, ("left", "right")), ((1, 2), 11, None)])
