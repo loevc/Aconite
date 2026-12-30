@@ -451,6 +451,7 @@ class Policies:
     next_replay_wakeup: Callable | None = None
     filter_replay_timers: Callable | None = None
     decide_replay_action: Callable | None = None
+    assemble_replay_snapshot: Callable | None = None
 
 
 class SelectionStopped(Exception):

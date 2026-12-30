@@ -6,6 +6,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_snapshot_rejects_fallback_to_complete_old_revision(self):
+        self.assertIn("版本 7", play(Policies(), "checkpoint-snapshot-demo")[-1])
+        assemble = Mock(return_value=("ready", ("wait", (("tools", 7, 8),), 16)))
+        with self.assertRaisesRegex(ValueError, "缺少"):
+            play(Policies(assemble_replay_snapshot=assemble), "checkpoint-snapshot-mix")
+
+    def test_snapshot_only_forwards_complete_uncontested_batch(self):
+        work = (("tools", 7, 8),)
+        assemble = Mock(side_effect=[("incomplete", None), ("ready", ("wait", work, 16)),
+                                     ("conflict", None)])
+        decide = Mock(return_value=("dispatch", work))
+        policy = Policies(assemble_replay_snapshot=assemble, decide_replay_action=decide)
+        self.assertIn("冲突", play(policy, "checkpoint-snapshot-flow")[0])
+        decide.assert_called_once_with(16, "wait", work, 16)
+        first, complete, conflict = [call.args for call in assemble.call_args_list]
+        self.assertNotIn((8, "wake", 16), first[1])
+        self.assertEqual(complete, (8, (*first[1], (8, "wake", 16))))
+        self.assertEqual(conflict, (8, (*complete[1], (8, "wake", 20))))
+
     def test_action_flow_rechecks_receipts_after_callback(self):
         rest = (("tools", 7, 8),)
         wake = Mock(side_effect=[16, None, 16])

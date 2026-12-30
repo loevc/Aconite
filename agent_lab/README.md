@@ -455,6 +455,7 @@
 | 428 | [计算下一次回放唤醒时间](lab428_next_replay_wakeup.py) | 避免重叠租约导致无效唤醒 |
 | 429 | [改期后的定时器回调](lab429_filter_replay_timers.py) | 区分同一时刻到期的不同代号，防止重复唤醒 |
 | 430 | [唤醒后的回放决策](lab430_decide_replay_action.py) | 综合回执、租约和待派发区间，识别矛盾状态 |
+| 431 | [组装同版本的调度快照](lab431_assemble_replay_snapshot.py) | 核对异步结果的版本、完整性和重复值 |
 
 ## 故障演练
 
@@ -2161,6 +2162,9 @@
 | checkpoint-action-demo | 无 | 回调已入队，成功回执随后到达 |
 | checkpoint-action-race | 430 | 对比全部完成、部分完成和状态矛盾 |
 | checkpoint-action-flow | 426–430 | 从租约到期到重新核验回执，决定是否补派 |
+| checkpoint-snapshot-demo | 无 | 调度结果看似相容，版本是否相同 |
+| checkpoint-snapshot-mix | 431 | 拒绝用旧版本补缺，等待当前版本齐全 |
+| checkpoint-snapshot-flow | 430、431 | 只将完整且无冲突的快照交给决策器 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3318,6 +3322,14 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 全部补完后运行 `python -m agent_lab practice checkpoint-action-flow`。
 演练复用同一批定时器消息，分别注入两种回执，最后再检查一份自相矛盾的快照。
 整个过程只在内存中返回调度决策。
+
+### LAB-431 复核调度快照
+
+运行 `python -m agent_lab practice checkpoint-snapshot-demo`，按版本分行，
+按回执状态、待派发区间、唤醒时间分列。试着标记“未收到时间”和“收到 None”。
+补完后运行 `python -m agent_lab 431` 和 `python -m agent_lab practice checkpoint-snapshot-mix`。
+完成 430 后再运行 `python -m agent_lab practice checkpoint-snapshot-flow`，
+观察三批输入中哪一批可以进入业务判断。
 
 ### 用户说“只改这一次”
 

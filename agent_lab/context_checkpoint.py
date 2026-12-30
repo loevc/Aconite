@@ -29,7 +29,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-timer-demo": (), "checkpoint-timer-race": (429,),
          "checkpoint-timer-flow": (428, 429),
          "checkpoint-action-demo": (), "checkpoint-action-race": (430,),
-         "checkpoint-action-flow": (426, 427, 428, 429, 430)}
+         "checkpoint-action-flow": (426, 427, 428, 429, 430),
+         "checkpoint-snapshot-demo": (), "checkpoint-snapshot-mix": (431,),
+         "checkpoint-snapshot-flow": (430, 431)}
 
 
 def checkpoint_edges():
@@ -315,7 +317,37 @@ def action_scene(policy, case):
             "若同时收到已完成和待派发两个判断，先刷新快照。演练没有执行真实派发。")
 
 
+def snapshot_scene(policy, case):
+    if case == "checkpoint-snapshot-demo":
+        return ("时刻 16，版本 8 的回执检查返回 wait，待派发区间为工具第 7 至 8 条。",
+                "唤醒时间也是 16，但来自版本 7。三项内容看似一致，能直接补派吗？")
+    assemble = policy.assemble_replay_snapshot
+    if assemble is None:
+        raise ValueError("需要 LAB-431")
+    pending = (("tools", 7, 8),)
+    rows = ((7, "status", "wait"), (7, "pending", pending), (7, "wake", 16),
+            (8, "pending", pending), (8, "status", "wait"))
+    if assemble(8, rows) != ("incomplete", None):
+        raise ValueError("版本 7 虽然齐全，也不能补版本 8 缺少的字段")
+    status, payload = assemble(8, (*rows, (8, "wake", 16)))
+    if (status, payload) != ("ready", ("wait", pending, 16)):
+        raise ValueError("当前版本的三项结果已到齐，请按决策器参数顺序组装")
+    if case == "checkpoint-snapshot-flow":
+        decide = policy.decide_replay_action
+        if decide is None:
+            raise ValueError("需要 LAB-430")
+        if decide(16, *payload) != ("dispatch", pending):
+            raise ValueError("同版本结果仍需检查内容是否一致")
+        conflicted = (*rows, (8, "wake", 16), (8, "wake", 20))
+        if assemble(8, conflicted) != ("conflict", None):
+            raise ValueError("不能用最后到达的时间覆盖同版本冲突")
+        return ("完整批次可补派工具第 7 至 8 条。另一批存在同版本冲突，禁止交给决策器。",)
+    return ("旧版时间无法补位。收到版本 8 的唤醒时间后才具备决策输入。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-snapshot-"):
+        return snapshot_scene(policy, case)
     if case.startswith("checkpoint-action-"):
         return action_scene(policy, case)
     if case.startswith("checkpoint-timer-"):
