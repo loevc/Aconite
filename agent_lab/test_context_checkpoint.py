@@ -6,6 +6,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_refill_reuses_cached_tail_only_when_both_gaps_close(self):
+        kept = ((12, 13), (15, 16))
+        applied = ((11, 12), (15, 16))
+        plan = Mock(side_effect=[(kept, applied, ((11, 11),), ((13, 13),)),
+                                 (kept, applied, ((11, 11), (14, 14)), ((13, 14),))])
+        tail = ((15, 16),)
+        advance = Mock(side_effect=[(13, tail, tail), (16, (), ())])
+        policy = Policies(plan_restore_refill=plan, advance_restore_watermark=advance)
+        trace = play(policy, "checkpoint-refill-flow")
+        self.assertIn("可查到 13", trace[0])
+        self.assertIn("可查到 16", trace[1])
+        self.assertEqual([call.args for call in plan.call_args_list],
+                         [(10, ((12, 13), (15, 20)), applied, 6, b) for b in (3, 4)])
+        self.assertEqual([call.args for call in advance.call_args_list], [
+            (10, kept + ((11, 11),), applied + ((13, 13),)),
+            (10, kept + ((11, 11), (14, 14)), applied + ((13, 14),))])
+
+    def test_refill_rejects_partial_spend_on_double_gap(self):
+        self.assertIn("预算", play(Policies(), "checkpoint-refill-demo")[-1])
+        plan = Mock(return_value=(((12, 13), (15, 16)), ((11, 12), (15, 16)),
+                                  ((11, 11), (14, 14)), ((13, 13),)))
+        with self.assertRaisesRegex(ValueError, "预算"):
+            play(Policies(plan_restore_refill=plan), "checkpoint-refill-budget")
+
     def test_watermark_carries_both_channels_into_receipt_lookup(self):
         advance = Mock(side_effect=[(11, ((13, 15),), ((12, 14),)),
                                     (14, ((15, 15),), ()), (15, (), ())])

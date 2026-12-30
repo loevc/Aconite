@@ -464,6 +464,7 @@
 | 437 | [原子发布多流恢复快照](lab437_publish_replay_restore.py) | 避免暴露部分恢复的上下文或覆盖新回执 |
 | 438 | [响应丢失后查询恢复回执](lab438_resolve_restore_receipt.py) | 区分等待同步、未发布和历史过期 |
 | 439 | [推进副本可查上界](lab439_advance_restore_watermark.py) | 合并封账与写入通知，保留缺口之后的进度 |
+| 440 | [限额补取副本缺口](lab440_plan_restore_refill.py) | 裁剪缓存窗口，用共享预算补齐最长连续前缀 |
 
 ## 故障演练
 
@@ -2197,6 +2198,9 @@
 | checkpoint-watermark-demo | 无 | 判断已看到回执时能否确认结果 |
 | checkpoint-watermark-gap | 439 | 分三批补齐封账和副本写入缺口 |
 | checkpoint-watermark-flow | 438、439 | 每批更新后查询同一条恢复回执 |
+| checkpoint-refill-demo | 无 | 比较两档预算对双路缺口的影响 |
+| checkpoint-refill-budget | 440 | 检查窗口内保留的进度和补取请求 |
+| checkpoint-refill-flow | 439、440 | 模拟补取完成后重新计算可查上界 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3405,6 +3409,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 439` 单练，再运行 `python -m agent_lab practice checkpoint-watermark-gap`。
 完成 438 后运行 `python -m agent_lab practice checkpoint-watermark-flow`，观察同一条回执
 何时从 pending 变为 confirmed。两路通知都由内存样本提供。
+
+运行 `python -m agent_lab practice checkpoint-refill-demo`，逐列标出补齐序号 11–16 的成本。
+用 `python -m agent_lab 440` 独立验收，再运行 `python -m agent_lab practice checkpoint-refill-budget`。
+完成 439 后运行 `python -m agent_lab practice checkpoint-refill-flow`。两档预算从同一份缓存出发，
+假设请求都在本轮成功返回。比较多花一个单位的预算能让多少条回执开放查询。
 
 ### 用户说“只改这一次”
 

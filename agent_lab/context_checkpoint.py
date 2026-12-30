@@ -47,7 +47,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-receipt-demo": (), "checkpoint-receipt-lag": (438,),
          "checkpoint-receipt-flow": (437, 438),
          "checkpoint-watermark-demo": (), "checkpoint-watermark-gap": (439,),
-         "checkpoint-watermark-flow": (438, 439)}
+         "checkpoint-watermark-flow": (438, 439),
+         "checkpoint-refill-demo": (), "checkpoint-refill-budget": (440,),
+         "checkpoint-refill-flow": (439, 440)}
 
 
 def checkpoint_edges():
@@ -625,7 +627,41 @@ def watermark_scene(policy, case):
     return tuple(trace)
 
 
+def refill_scene(policy, case):
+    if case == "checkpoint-refill-demo":
+        return ("可查到 10，窗口只留 11–16。封账已到 12–13 和 15–20，写入已有 11–12 和 15–16。",
+                "每路每补一条花费 1。预算从 3 增至 4 时，序号 14 后的缓存能帮上什么忙？")
+    plan = policy.plan_restore_refill
+    if plan is None:
+        raise ValueError("需要 LAB-440")
+    sealed = ((12, 13), (15, 20))
+    applied = ((11, 12), (15, 16))
+    kept = ((12, 13), (15, 16))
+    trace = []
+    for budget, missing, expected in (
+        (3, (((11, 11),), ((13, 13),)), (13, ((15, 16),), ((15, 16),))),
+        (4, (((11, 11), (14, 14)), ((13, 14),)), (16, (), ())),
+    ):
+        batch = plan(10, sealed, applied, 6, budget)
+        if batch != (kept, applied, *missing):
+            raise ValueError("检查窗口裁剪和两路同时缺失时的预算")
+        left, right, fetch_left, fetch_right = batch
+        line = f"预算 {budget}，请求封账 {fetch_left}，请求写入 {fetch_right}"
+        if case == "checkpoint-refill-flow":
+            advance = policy.advance_restore_watermark
+            if advance is None:
+                raise ValueError("需要 LAB-439")
+            state = advance(10, left + fetch_left, right + fetch_right)
+            if state != expected:
+                raise ValueError("全部请求返回后，只能使用窗口内的缓存和本批补取结果")
+            line += f"，可查到 {state[0]}"
+        trace.append(line)
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-refill-"):
+        return refill_scene(policy, case)
     if case.startswith("checkpoint-watermark-"):
         return watermark_scene(policy, case)
     if case.startswith("checkpoint-receipt-"):
