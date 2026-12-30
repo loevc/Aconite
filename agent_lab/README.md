@@ -514,6 +514,7 @@
 | 487 | [归并多路回执流](lab487_merge_receipt_streams.py) | 按版本合并重叠归档，发生冲突时关闭所有读取流 |
 | 488 | [规划多轮归并顺序](lab488_plan_receipt_merges.py) | 在输入路数限制下减少中间归档的重复读取 |
 | 489 | [按临时空间额度执行归并](lab489_execute_receipt_merges.py) | 区分峰值预留和实际大小，处理额度不足与写入失败 |
+| 490 | [回收崩溃遗留的归并块](lab490_sweep_receipt_blocks.py) | 识别编号复用，区分回收候选和实际删除结果 |
 
 ## 故障演练
 
@@ -2397,6 +2398,9 @@
 | checkpoint-quota-demo | 无 | 新旧临时块同时存在时需要多少空间 |
 | checkpoint-quota-tight | 489 | 空间不足时停止写入并清理临时块 |
 | checkpoint-quota-flow | 488、489 | 执行计划，检查刚好达到峰值时的回收顺序 |
+| checkpoint-sweep-demo | 无 | 两次空闲记录能否证明现在可以删除 |
+| checkpoint-sweep-race | 490 | 跳过换代块，处理扫描后出现的读者 |
+| checkpoint-sweep-flow | 489、490 | 模拟回收队列丢失，保留已发布结果 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3855,6 +3859,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 489` 单练，再运行 `python -m agent_lab practice checkpoint-quota-tight`。
 完成 488 后运行 `python -m agent_lab practice checkpoint-quota-flow`，对比额度 9 和 10 的执行结果。
 写入和回收使用内存回调模拟，不会创建临时文件。
+
+运行 `python -m agent_lab practice checkpoint-sweep-demo`，分别列出可尝试回收和实际删除的编号。
+用 `python -m agent_lab 490` 单练，再运行 `python -m agent_lab practice checkpoint-sweep-race`。
+完成 489 后运行 `python -m agent_lab practice checkpoint-sweep-flow`。本场景将删除请求先放入内存队列，
+模拟发布后进程退出、队列丢失，观察重启后如何保护已发布的块。
 
 ### 用户说“只改这一次”
 

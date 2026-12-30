@@ -157,7 +157,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-fanin-demo": (), "checkpoint-fanin-plan": (488,),
          "checkpoint-fanin-flow": (487, 488),
          "checkpoint-quota-demo": (), "checkpoint-quota-tight": (489,),
-         "checkpoint-quota-flow": (488, 489)}
+         "checkpoint-quota-flow": (488, 489),
+         "checkpoint-sweep-demo": (), "checkpoint-sweep-race": (490,),
+         "checkpoint-sweep-flow": (489, 490)}
 
 
 def checkpoint_edges():
@@ -2681,7 +2683,59 @@ def receipt_quota_scene(policy, case):
     return ("额度 9 不足，未开始第二次写入，已回收临时块 4。",)
 
 
+def receipt_sweep_scene(policy, case):
+    if case == "checkpoint-sweep-demo":
+        return ("两次扫描中块 4 都空闲，但代次从 1 变为 2。块 6 始终空闲且同代，"
+                "扫描后被读者占用。哪些块可以尝试回收？哪些能删掉？",)
+    sweep = policy.sweep_receipt_blocks
+    if sweep is None:
+        raise ValueError("需要 LAB-490")
+    calls = []
+    if case == "checkpoint-sweep-race":
+        old = ((4, 1, False), (6, 3, False), (8, 1, False))
+        new = ((8, 1, False), (4, 2, False), (6, 3, False))
+
+        def remove(key, generation):
+            calls.append((key, generation))
+            return (key, generation) == (8, 1)
+
+        if sweep(old, new, remove) != ((8, 1),) or calls != [(6, 3), (8, 1)]:
+            raise ValueError("检查换代过滤、抢占失败后的执行顺序和删除结果")
+        return ("块 4 已换代，块 6 被抢占，仅删除块 8。",)
+
+    execute = policy.execute_receipt_merges
+    if execute is None:
+        raise ValueError("需要 LAB-489")
+    blocks = {}
+    pending = []
+
+    def write(key, inputs, reserve):
+        blocks[key] = 1
+        return {4: 1, 5: 7}[key]
+
+    result = execute((6, 1, 2, 1), ((1, 3), (2, 4, 0)), 10, write, pending.append)
+    if result != (5, 7, 10) or pending != [4] or blocks != {4: 1, 5: 1}:
+        raise ValueError("检查归并输出和待回收队列")
+    pending.clear()  # 模拟发布后崩溃，丢失尚未执行的删除请求
+    published = result[0]
+    scan = tuple((key, gen, key == published) for key, gen in blocks.items())
+
+    def reclaim(key, generation):
+        calls.append((key, generation))
+        if key == published or blocks.get(key) != generation:
+            return False
+        del blocks[key]
+        return True
+
+    deleted = sweep(scan, scan, reclaim)
+    if calls != [(4, 1)] or deleted != ((4, 1),) or blocks != {5: 1}:
+        raise ValueError("应仅回收遗留块 4，保留已发布块 5")
+    return ("重启后回收遗留块 4，已发布块 5 仍可读。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-sweep-"):
+        return receipt_sweep_scene(policy, case)
     if case.startswith("checkpoint-quota-"):
         return receipt_quota_scene(policy, case)
     if case.startswith("checkpoint-fanin-"):

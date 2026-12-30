@@ -12,6 +12,34 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_sweep_race_checks_attempts_even_when_report_is_correct(self):
+        def sweep(old, new, remove):
+            self.assertFalse(remove(6, 3))
+            self.assertTrue(remove(8, 1))
+            return ((8, 1),)
+
+        policy = Policies(sweep_receipt_blocks=sweep)
+        self.assertIn("被抢占", play(policy, "checkpoint-sweep-race")[0])
+        fake = Policies(sweep_receipt_blocks=Mock(return_value=((8, 1),)))
+        with self.assertRaisesRegex(ValueError, "换代"):
+            play(fake, "checkpoint-sweep-race")
+
+    def test_sweep_after_lost_discard_queue(self):
+        def execute(weights, steps, capacity, write, discard):
+            write(4, steps[0], 2)
+            write(5, steps[1], 9)
+            discard(4)
+            return 5, 7, 10
+
+        def sweep(old, new, remove):
+            self.assertEqual(old, ((4, 1, False), (5, 1, True)))
+            self.assertEqual(old, new)
+            self.assertTrue(remove(4, 1))
+            return ((4, 1),)
+
+        policy = Policies(execute_receipt_merges=execute, sweep_receipt_blocks=sweep)
+        self.assertIn("仍可读", play(policy, "checkpoint-sweep-flow")[0])
+
     def test_merge_quota_scenarios_distinguish_peak_from_final_size(self):
         steps = ((1, 3), (2, 4, 0))
         plan = Mock(return_value=(12, steps))
