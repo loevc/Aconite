@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–438 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–439 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -327,6 +327,7 @@
 | [436](lab436_fence_replay_restore.py) | checkpoint-fence-demo、checkpoint-fence-aba、checkpoint-fence-flow | 恢复历史游标时隔离旧代计划，移除跨界回执 |
 | [437](lab437_publish_replay_restore.py) | checkpoint-publish-demo、checkpoint-publish-race、checkpoint-publish-flow | 校验跨流依赖和并发回执，整体发布恢复快照 |
 | [438](lab438_resolve_restore_receipt.py) | checkpoint-receipt-demo、checkpoint-receipt-lag、checkpoint-receipt-flow | 从副本同步和清理边界判断恢复结果 |
+| [439](lab439_advance_restore_watermark.py) | checkpoint-watermark-demo、checkpoint-watermark-gap、checkpoint-watermark-flow | 合并两路乱序通知，按连续完成进度开放查询 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

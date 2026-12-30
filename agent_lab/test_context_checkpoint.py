@@ -6,6 +6,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_watermark_carries_both_channels_into_receipt_lookup(self):
+        advance = Mock(side_effect=[(11, ((13, 15),), ((12, 14),)),
+                                    (14, ((15, 15),), ()), (15, (), ())])
+        found = ("confirmed", {"tools": (6, 3)})
+        resolve = Mock(side_effect=[("pending", None), found, found])
+        policy = Policies(advance_restore_watermark=advance, resolve_restore_receipt=resolve)
+        trace = play(policy, "checkpoint-watermark-flow")
+        self.assertIn("pending", trace[0])
+        self.assertIn("confirmed", trace[1])
+        self.assertEqual([call.args for call in advance.call_args_list], [
+            (11, ((13, 15),), ((12, 14),)),
+            (11, ((13, 15), (12, 12)), ((12, 14),)),
+            (14, ((15, 15),), ((15, 15),))])
+        self.assertEqual([(call.args[1], call.args[3]) for call in resolve.call_args_list],
+                         [(11, 13), (14, 13), (15, 13)])
+
+    def test_watermark_rejects_skipping_unsealed_position(self):
+        self.assertIn("封账", play(Policies(), "checkpoint-watermark-demo")[0])
+        advance = Mock(return_value=(14, ((15, 15),), ()))
+        with self.assertRaisesRegex(ValueError, "缺口"):
+            play(Policies(advance_restore_watermark=advance), "checkpoint-watermark-gap")
+        advance.assert_called_once()
+
     def test_receipt_query_uses_publication_history_after_lag(self):
         result = {"tools": (5, 3), "analysis": (2, 1), "report": (3, 1)}
         visible = {name: (*state, {}) for name, state in result.items()}

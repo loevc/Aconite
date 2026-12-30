@@ -45,7 +45,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-publish-demo": (), "checkpoint-publish-race": (437,),
          "checkpoint-publish-flow": (421, 436, 437),
          "checkpoint-receipt-demo": (), "checkpoint-receipt-lag": (438,),
-         "checkpoint-receipt-flow": (437, 438)}
+         "checkpoint-receipt-flow": (437, 438),
+         "checkpoint-watermark-demo": (), "checkpoint-watermark-gap": (439,),
+         "checkpoint-watermark-flow": (438, 439)}
 
 
 def checkpoint_edges():
@@ -590,7 +592,42 @@ def receipt_scene(policy, case):
     return ("只有 10 能确定未发布。12 先等待同步，再确认工具流第 5 代，清理后无法再确认。",)
 
 
+def watermark_scene(policy, case):
+    if case == "checkpoint-watermark-demo":
+        return ("副本可查到 11。收到封账通知 13–15，已写入 12–14。请求 13 的回执已可见。",
+                "补到封账通知 12 后，可以查到哪里？还要等哪一路才能查到 15？")
+    advance = policy.advance_restore_watermark
+    if advance is None:
+        raise ValueError("需要 LAB-439")
+    resolve = policy.resolve_restore_receipt
+    if case == "checkpoint-watermark-flow" and resolve is None:
+        raise ValueError("需要 LAB-438")
+    targets, result = {"tools": 3}, {"tools": (6, 3)}
+    bound, sealed, applied = 11, (), ()
+    batches = (
+        (((13, 15),), ((12, 14),), (11, ((13, 15),), ((12, 14),)), ("pending", None)),
+        (((12, 12),), (), (14, ((15, 15),), ()), ("confirmed", result)),
+        ((), ((15, 15),), (15, (), ()), ("confirmed", result)),
+    )
+    trace = []
+    for notices, writes, expected, answer in batches:
+        state = advance(bound, sealed + notices, applied + writes)
+        if state != expected:
+            raise ValueError("请检查两路的连续前缀和缺口之后的剩余区间")
+        bound, sealed, applied = state
+        line = f"可查到 {bound}，剩余封账区间 {sealed}，剩余写入区间 {applied}"
+        if case == "checkpoint-watermark-flow":
+            reply = resolve(8, bound, {13: (targets, result)}, 13, targets.copy())
+            if reply != answer:
+                raise ValueError("用本批更新后的连续上界查询 13")
+            line += f"，请求 13 返回 {reply[0]}"
+        trace.append(line)
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-watermark-"):
+        return watermark_scene(policy, case)
     if case.startswith("checkpoint-receipt-"):
         return receipt_scene(policy, case)
     if case.startswith("checkpoint-publish-"):

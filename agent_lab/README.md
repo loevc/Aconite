@@ -463,6 +463,7 @@
 | 436 | [恢复后隔离旧计划](lab436_fence_replay_restore.py) | 用恢复代号识别回到同一游标的旧请求 |
 | 437 | [原子发布多流恢复快照](lab437_publish_replay_restore.py) | 避免暴露部分恢复的上下文或覆盖新回执 |
 | 438 | [响应丢失后查询恢复回执](lab438_resolve_restore_receipt.py) | 区分等待同步、未发布和历史过期 |
+| 439 | [推进副本可查上界](lab439_advance_restore_watermark.py) | 合并封账与写入通知，保留缺口之后的进度 |
 
 ## 故障演练
 
@@ -2193,6 +2194,9 @@
 | checkpoint-receipt-demo | 无 | 对比三个查不到回执的请求 |
 | checkpoint-receipt-lag | 438 | 追踪同一序号在同步前、同步后和清理后的查询结果 |
 | checkpoint-receipt-flow | 437、438 | 模拟发布响应丢失，从副本确认原始恢复代号 |
+| checkpoint-watermark-demo | 无 | 判断已看到回执时能否确认结果 |
+| checkpoint-watermark-gap | 439 | 分三批补齐封账和副本写入缺口 |
+| checkpoint-watermark-flow | 438、439 | 每批更新后查询同一条恢复回执 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3396,6 +3400,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 438` 单练，再运行 `python -m agent_lab practice checkpoint-receipt-lag`。
 完成 437 后运行 `python -m agent_lab practice checkpoint-receipt-flow`。比较目标相同的
 两次恢复，解释为什么不能用最新代号代替原请求的结果。副本同步和清理均用内存数据模拟。
+
+运行 `python -m agent_lab practice checkpoint-watermark-demo`，分两行画出序号 12 到 15 的进度。
+用 `python -m agent_lab 439` 单练，再运行 `python -m agent_lab practice checkpoint-watermark-gap`。
+完成 438 后运行 `python -m agent_lab practice checkpoint-watermark-flow`，观察同一条回执
+何时从 pending 变为 confirmed。两路通知都由内存样本提供。
 
 ### 用户说“只改这一次”
 

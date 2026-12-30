@@ -459,6 +459,7 @@ class Policies:
     fence_replay_restore: Callable | None = None
     publish_replay_restore: Callable | None = None
     resolve_restore_receipt: Callable | None = None
+    advance_restore_watermark: Callable | None = None
 
 
 class SelectionStopped(Exception):
