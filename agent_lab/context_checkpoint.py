@@ -210,7 +210,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-shift-demo": (), "checkpoint-shift-delay": (514,),
          "checkpoint-shift-flow": (513, 514),
          "checkpoint-mixture-demo": (), "checkpoint-mixture-delay": (515,),
-         "checkpoint-mixture-flow": (514, 515)}
+         "checkpoint-mixture-flow": (514, 515),
+         "checkpoint-decompose-demo": (), "checkpoint-decompose-reversal": (516,),
+         "checkpoint-decompose-flow": (515, 516)}
 
 
 def checkpoint_edges():
@@ -3555,7 +3557,43 @@ def receipt_mixture_scene(policy, case):
             "检出时平均延迟 23/11 次，全部路径平均回放 75/16 次。",)
 
 
+def receipt_decompose_scene(policy, case):
+    if case == "checkpoint-decompose-demo":
+        return ("快场景检出延迟从 2 降至 1，慢场景从 5 降至 3。两类实验权重从 4 比 1"
+                "变为 1 比 4。仅凭总体平均延迟变大，能判断两类场景都变慢了吗？",)
+    decompose = policy.decompose_receipt_delay
+    if decompose is None:
+        raise ValueError("需要 LAB-516")
+    f = Fraction
+    old = (("快", 4, (f(0), f(1), f(0), f(2), f(2))),
+           ("慢", 1, (f(0), f(1, 2), f(1, 2), f(5), f(5))))
+    new = (("慢", 4, (f(0), f(1), f(0), f(3), f(3))),
+           ("快", 1, (f(0), f(1, 2), f(1, 2), f(1), f(3))))
+    expected = (old, (("快", 4, new[1][2]), ("慢", 1, new[0][2])),
+                (("快", 1, old[0][2]), ("慢", 4, old[1][2])), tuple(reversed(new)))
+    calls = []
+
+    def mix(rows):
+        index = len(calls)
+        if index >= 4 or rows != expected[index]:
+            raise ValueError("检查场景名对齐和四组权重、指标的组合顺序")
+        calls.append(rows)
+        if case == "checkpoint-decompose-flow":
+            if policy.mix_receipt_shifts is None:
+                raise ValueError("需要 LAB-515")
+            return policy.mix_receipt_shifts(iter(rows))
+        delay = (f(7, 3), f(5, 3), f(4), f(25, 9))[index]
+        return (None, None, None, delay, None), ()
+
+    result = decompose(old, new, mix)
+    if len(calls) != 4 or result != (f(4, 9), f(-17, 18), f(25, 18)):
+        raise ValueError("两条切换路径取平均后，两项贡献应还原总变化")
+    return ("总体检出延迟增加 4/9 次。场景内指标贡献为 −17/18 次，权重变化贡献为 +25/18 次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-decompose-"):
+        return receipt_decompose_scene(policy, case)
     if case.startswith("checkpoint-mixture-"):
         return receipt_mixture_scene(policy, case)
     if case.startswith("checkpoint-shift-"):

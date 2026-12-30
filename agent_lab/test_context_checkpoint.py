@@ -13,6 +13,41 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_decompose_flow_reweights_detected_samples_by_name(self):
+        f = Fraction
+
+        def mix(rows):
+            data = tuple(rows)
+            weights = [w * metrics[1] for _, w, metrics in data]
+            delay = sum(w * row[2][3] for w, row in zip(weights, data, strict=True)) / sum(weights)
+            return (None, None, None, delay, None), ()
+
+        def decompose(old, new, combine):
+            self.assertEqual([x[0] for x in old], ["快", "慢"])
+            self.assertEqual([x[0] for x in new], ["慢", "快"])
+            delays = []
+            for weights, metrics in ((old, old), (old, new), (new, old), (new, new)):
+                w = {name: weight for name, weight, _ in weights}
+                m = {name: values for name, _, values in metrics}
+                rows = tuple((name, w[name], m[name]) for name in ("快", "慢"))
+                delays.append(combine(rows)[0][3])
+            self.assertEqual(delays, [f(7, 3), f(5, 3), f(4), f(25, 9)])
+            return f(4, 9), f(-17, 18), f(25, 18)
+
+        policy = Policies(decompose_receipt_delay=decompose, mix_receipt_shifts=Mock(side_effect=mix))
+        self.assertIn("增加 4/9", play(policy, "checkpoint-decompose-reversal")[0])
+        policy.mix_receipt_shifts.assert_not_called()
+        self.assertIn("25/18", play(policy, "checkpoint-decompose-flow")[0])
+        self.assertEqual(policy.mix_receipt_shifts.call_count, 4)
+
+    def test_decompose_rejects_positional_alignment(self):
+        def wrong(old, new, mix):
+            mix(old)
+            mix(tuple((x[0], x[1], y[2]) for x, y in zip(old, new, strict=True)))
+
+        with self.assertRaisesRegex(ValueError, "场景名"):
+            play(Policies(decompose_receipt_delay=wrong), "checkpoint-decompose-reversal")
+
     def test_mixture_flow_matches_joint_distribution_of_replay_paths(self):
         from itertools import product
         from math import prod
