@@ -456,6 +456,7 @@ class Policies:
     recover_replay_outbox: Callable | None = None
     apply_replay_delivery: Callable | None = None
     commit_replay_delivery: Callable | None = None
+    fence_replay_restore: Callable | None = None
 
 
 class SelectionStopped(Exception):

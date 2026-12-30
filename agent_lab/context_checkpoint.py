@@ -39,7 +39,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-delivery-demo": (), "checkpoint-delivery-retry": (434,),
          "checkpoint-delivery-flow": (433, 434),
          "checkpoint-commit-demo": (), "checkpoint-commit-race": (435,),
-         "checkpoint-commit-flow": (434, 435)}
+         "checkpoint-commit-flow": (434, 435),
+         "checkpoint-fence-demo": (), "checkpoint-fence-aba": (436,),
+         "checkpoint-fence-flow": (435, 436)}
 
 
 def checkpoint_edges():
@@ -485,7 +487,40 @@ def commit_scene(policy, case):
     return ("A 先提交，B 重算后 C 插入回执。B 最终应用 9–10，三条回执均保留。",)
 
 
+def fence_scene(policy, case):
+    if case == "checkpoint-fence-demo":
+        return ("消费者在第 4 代、游标 6 时暂停。另一消费者应用 5–10 的新增部分，随后系统恢复到 6。",
+                "旧计划的起点仍是 7。只检查游标会放行谁？原区间 5–10 的回执还能保留吗？")
+    fence = policy.fence_replay_restore
+    if fence is None:
+        raise ValueError("需要 LAB-436")
+    a, b = ("A", 2, 0), ("B", 3, 0)
+    kept = {a: (1, 6)}
+    full = {**kept, b: (5, 10)}
+    restored = fence(4, 10, full.copy(), 4, 6)
+    if restored != ("restored", 5, 6, kept):
+        raise ValueError("恢复应推进代号并移除跨界回执")
+    epoch, cursor, seen = restored[1:]
+    if fence(epoch, cursor, seen.copy(), 4, None) != ("fenced", 5, 6, kept):
+        raise ValueError("游标相同也不能放行旧代计划")
+    fresh = fence(epoch, cursor, seen.copy(), epoch, None)
+    if fresh != ("allow", 5, 6, kept):
+        raise ValueError("同代计划应进入提交检查")
+    trace = ("游标恢复到 6。第 4 代计划被拒绝，第 5 代计划可进入提交检查。",)
+    if case == "checkpoint-fence-flow":
+        commit = policy.commit_replay_delivery
+        if commit is None:
+            raise ValueError("需要 LAB-435")
+        result = commit(fresh[2], fresh[3], (b, (5, 10), (7, 10)))
+        if result != ("committed", 10, full, (7, 10)):
+            raise ValueError("重投应只应用 7–10 并登记原区间")
+        trace += ("新计划应用 7–10，按原区间 5–10 登记回执。",)
+    return trace
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-fence-"):
+        return fence_scene(policy, case)
     if case.startswith("checkpoint-commit-"):
         return commit_scene(policy, case)
     if case.startswith("checkpoint-delivery-"):

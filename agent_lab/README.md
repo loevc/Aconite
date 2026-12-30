@@ -460,6 +460,7 @@
 | 433 | [重启后恢复回放发件箱](lab433_recover_replay_outbox.py) | 核对分段确认，保持流内投递顺序 |
 | 434 | [消费重投和重叠区间](lab434_apply_replay_delivery.py) | 同时核对消息标识与日志游标 |
 | 435 | [并发提交消费计划](lab435_commit_replay_delivery.py) | 分辨游标推进和只新增回执的并发写入 |
+| 436 | [恢复后隔离旧计划](lab436_fence_replay_restore.py) | 用恢复代号识别回到同一游标的旧请求 |
 
 ## 故障演练
 
@@ -2181,6 +2182,9 @@
 | checkpoint-commit-demo | 无 | 比较两种提交顺序对后缀的影响 |
 | checkpoint-commit-race | 435 | 用固定计划模拟游标竞争和回执合并 |
 | checkpoint-commit-flow | 434、435 | 消费者提交失败后重新读取游标并计算后缀 |
+| checkpoint-fence-demo | 无 | 观察游标从 6 到 10 再回到 6 的 ABA 问题 |
+| checkpoint-fence-aba | 436 | 核对恢复代号和跨越恢复点的回执 |
+| checkpoint-fence-flow | 435、436 | 拒绝旧计划后提交新代计划 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3369,6 +3373,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 435` 独立验收，再跑 `python -m agent_lab practice checkpoint-commit-race`。
 补完 434 后运行 `python -m agent_lab practice checkpoint-commit-flow`。这里把 434 的返回值
 当作候选计划，只有 435 批准后才能写入。场景按固定顺序交错执行，未启动真实线程。
+
+运行 `python -m agent_lab practice checkpoint-fence-demo`，在时间线上分别标记游标和恢复代号。
+用 `python -m agent_lab 436` 独立验收，再运行 `python -m agent_lab practice checkpoint-fence-aba`。
+完成 435 后用 `python -m agent_lab practice checkpoint-fence-flow` 观察哪次提交真正获准。
+本题只在内存中模拟同一临界区内的检查和提交，假设恢复代号不会随快照回退。
 
 ### 用户说“只改这一次”
 

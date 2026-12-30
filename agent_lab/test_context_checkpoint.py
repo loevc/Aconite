@@ -6,6 +6,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_restore_fences_previous_generation_before_commit(self):
+        b = ("B", 3, 0)
+        kept = {("A", 2, 0): (1, 6)}
+        full = {**kept, b: (5, 10)}
+        fence = Mock(side_effect=[("restored", 5, 6, kept), ("fenced", 5, 6, kept),
+                                  ("allow", 5, 6, kept)])
+        commit = Mock(return_value=("committed", 10, full, (7, 10)))
+        policy = Policies(fence_replay_restore=fence, commit_replay_delivery=commit)
+        self.assertIn("7–10", play(policy, "checkpoint-fence-flow")[-1])
+        self.assertEqual([call.args for call in fence.call_args_list], [
+            (4, 10, full, 4, 6), (5, 6, kept, 4, None), (5, 6, kept, 5, None)])
+        commit.assert_called_once_with(6, kept, (b, (5, 10), (7, 10)))
+
+    def test_restore_rejects_cursor_only_guard(self):
+        self.assertIn("游标", play(Policies(), "checkpoint-fence-demo")[-1])
+        kept = {("A", 2, 0): (1, 6)}
+        fence = Mock(side_effect=[("restored", 5, 6, kept), ("allow", 5, 6, kept)])
+        with self.assertRaisesRegex(ValueError, "旧代"):
+            play(Policies(fence_replay_restore=fence), "checkpoint-fence-aba")
+
     def test_commit_replans_then_preserves_concurrent_receipt(self):
         a, b, c = ("A", 8, 0), ("B", 9, 0), ("C", 10, 0)
         saved = {a: (7, 8)}
