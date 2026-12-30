@@ -9,6 +9,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_minimax_compares_plan_with_actual_writes(self):
+        def probe(db, size, write):
+            self.assertEqual(size, 7)
+            for length in (4, 6, 7):
+                db.execute("SAVEPOINT sample")
+                write(length)
+                self.assertEqual(db.execute("SELECT count(*) FROM applied_rows").fetchone(), (length,))
+                db.execute("ROLLBACK TO sample")
+                db.execute("RELEASE sample")
+
+        costs = tuple(range(1, 8))
+        plan = Mock(side_effect=[(17, 4), (15, 6)])
+        policy = Policies(plan_revision_probes=plan, probe_revision_batch=probe)
+        line = play(policy, "checkpoint-minimax-flow")[0]
+        self.assertIn("[4, 6, 7]", line)
+        self.assertIn("花费 17", line)
+        self.assertEqual([call.args for call in plan.call_args_list], [(costs, 3), (costs, 4)])
+
+    def test_minimax_rejects_unchanged_strategy(self):
+        plan = Mock(return_value=(17, 4))
+        with self.assertRaisesRegex(ValueError, "最坏累计费用"):
+            play(Policies(plan_revision_probes=plan), "checkpoint-minimax-plan")
+        plan = Mock(side_effect=[(17, 4), (15, 6)])
+        self.assertIn("首轮试写 6 行", play(Policies(plan_revision_probes=plan), "checkpoint-minimax-plan")[0])
+
     def test_probe_distinguishes_duplicate_and_gap(self):
         def fixture(db):
             db.execute("""CREATE TRIGGER sample AFTER INSERT ON applied_rows BEGIN

@@ -492,6 +492,7 @@
 | 465 | [重新分块后按行恢复](lab465_resume_revision.py) | 核对已生效前缀，按行偏移恢复或补记完成 |
 | 466 | [让复核记录和进度一起生效](lab466_install_revision_trigger.py) | 用 SQLite 触发器拒绝跳号，检查语句回滚范围 |
 | 467 | [定位批次中第一条错误记录](lab467_probe_revision_batch.py) | 限制前缀试写次数，用保存点隔离每次尝试 |
+| 468 | [规划试写预算](lab468_plan_revision_probes.py) | 根据前缀费用和剩余次数规划最坏情况下的开销 |
 
 ## 故障演练
 
@@ -2309,6 +2310,9 @@
 | checkpoint-probe-demo | 无 | 推演失败批次残留的成功写入如何干扰重试 |
 | checkpoint-probe-duplicate | 467 | 在五行批次中定位重复键并保留原记录 |
 | checkpoint-probe-flow | 466、467 | 定位触发器拒绝的跳号行，同时恢复进度和计数 |
+| checkpoint-minimax-demo | 无 | 七行批次的三次试写为什么可能花费 17 |
+| checkpoint-minimax-plan | 468 | 比较三次和四次上限下的最优首轮选择 |
+| checkpoint-minimax-flow | 467、468 | 记录原策略的 SQLite 试写开销，与新方案的预算比较 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3657,6 +3661,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 467` 单练，再运行 `python -m agent_lab practice checkpoint-probe-duplicate`。
 完成 466 后运行 `python -m agent_lab practice checkpoint-probe-flow`，比较两次定位的首错下标，
 区分批次中的行号和修订中的写入位置。
+
+运行 `python -m agent_lab practice checkpoint-minimax-demo`，画出首轮试写后的两种结果。
+用 `python -m agent_lab 468` 单练，再运行 `python -m agent_lab practice checkpoint-minimax-plan`。
+完成 467 后运行 `python -m agent_lab practice checkpoint-minimax-flow`，对照全部成功时的实际开销
+和两套方案各自的最坏费用。费用按固定样本计算，未测量 SQLite 耗时。
 
 ### 用户说“只改这一次”
 

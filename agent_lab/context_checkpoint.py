@@ -108,7 +108,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-trigger-demo": (), "checkpoint-trigger-abort": (466,),
          "checkpoint-trigger-flow": (465, 466),
          "checkpoint-probe-demo": (), "checkpoint-probe-duplicate": (467,),
-         "checkpoint-probe-flow": (466, 467)}
+         "checkpoint-probe-flow": (466, 467),
+         "checkpoint-minimax-demo": (), "checkpoint-minimax-plan": (468,),
+         "checkpoint-minimax-flow": (467, 468)}
 
 
 def checkpoint_edges():
@@ -1807,7 +1809,45 @@ def probe_scene(policy, case):
         return (f"试写前缀长度为 {attempts}。首错下标 {index}，对应位置 {positions[index]}，原记录未变。",)
 
 
+def minimax_scene(policy, case):
+    if case == "checkpoint-minimax-demo":
+        return ("七行批次按试写前缀长度收费。某条路径依次试写 4、6、7 行，共花 17。",
+                "若预算只有 15，允许第四次试写能否保证定位首错或确认全部成功？")
+    plan = policy.plan_revision_probes
+    if plan is None:
+        raise ValueError("需要 LAB-468")
+    costs = tuple(range(1, 8))
+    strict, relaxed = plan(costs, 3), plan(costs, 4)
+    if strict != (17, 4) or relaxed != (15, 6):
+        raise ValueError("比较每个首轮选择后两种结果的最坏累计费用")
+    if case == "checkpoint-minimax-plan":
+        return (f"预算 15 无法覆盖三次上限下的最坏费用 {strict[0]}。"
+                f"放宽至四次后，首轮试写 {relaxed[1]} 行，最坏费用 {relaxed[0]}。",)
+    probe = policy.probe_revision_batch
+    if probe is None:
+        raise ValueError("需要 LAB-467")
+    attempts = []
+    with closing(revision_sink()) as db:
+        db.execute("BEGIN")
+
+        def write(k):
+            if not 1 <= k <= 7 or len(attempts) >= 3:
+                raise ValueError("原策略最多试写三次")
+            attempts.append(k)
+            db.executemany("INSERT INTO applied_rows VALUES (6,?,9)", ((i,) for i in range(k)))
+
+        result = probe(db, 7, write)
+        if result is not None or not db.in_transaction or db.execute("SELECT * FROM applied_rows").fetchone():
+            raise ValueError("合法批次试写后应保留原事务且没有残留行")
+    spent = sum(costs[k - 1] for k in attempts)
+    if spent != strict[0]:
+        raise ValueError("核对七行全部成功时三次试写的路径")
+    return (f"原策略实际试写 {attempts}，花费 {spent}。四次方案的最坏费用为 {relaxed[0]}。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-minimax-"):
+        return minimax_scene(policy, case)
     if case.startswith("checkpoint-probe-"):
         return probe_scene(policy, case)
     if case.startswith("checkpoint-trigger-"):

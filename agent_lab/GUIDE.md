@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–467 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–468 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -356,6 +356,7 @@
 | [465](lab465_resume_revision.py) | checkpoint-rechunk-demo、checkpoint-rechunk-seal、checkpoint-rechunk-flow | 分块大小改变后按行恢复未完成的修订 |
 | [466](lab466_install_revision_trigger.py) | checkpoint-trigger-demo、checkpoint-trigger-abort、checkpoint-trigger-flow | 用 SQLite 触发器同步行记录、复核次数和修订进度 |
 | [467](lab467_probe_revision_batch.py) | checkpoint-probe-demo、checkpoint-probe-duplicate、checkpoint-probe-flow | 用有限次前缀试写定位首错，撤销每次试写 |
+| [468](lab468_plan_revision_probes.py) | checkpoint-minimax-demo、checkpoint-minimax-plan、checkpoint-minimax-flow | 在试写次数限制下最小化最坏总费用 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
