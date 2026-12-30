@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_join_replay_checks_both_groupings(self):
+        conflict = (4, ("conflict", None))
+        join = Mock(side_effect=[conflict, conflict, conflict, (4, ("verified", None))])
+        with self.assertRaisesRegex(ValueError, "分组"):
+            play(Policies(join_receipt_reviews=join), "checkpoint-join-replay")
+        self.assertEqual(join.call_count, 4)
+
+    def test_join_flow_preserves_newer_unknown(self):
+        old, latest = (2, ("verified", None)), (4, ("unknown", 1))
+        stable = Mock(side_effect=[old, None, latest])
+        join = Mock(side_effect=[latest] * 4)
+        policy = Policies(read_stable_receipt=stable, join_receipt_reviews=join)
+        self.assertIn("迟到", play(policy, "checkpoint-join-flow")[0])
+        self.assertEqual([call.args for call in join.call_args_list],
+                         [(latest, None), (latest, old), (None, latest), (old, latest)])
+        self.assertEqual([(n, stamp(), review()) for n, stamp, review in
+                          (call.args for call in stable.call_args_list)],
+                         [(1, 2, old[1]), (1, 3, ("gap", 0)), (1, 4, latest[1])])
+
     def test_stamp_flow_rejects_mixed_evidence(self):
         def verify(limit, ids, probe):
             self.assertEqual((limit, ids), (1, (8,)))

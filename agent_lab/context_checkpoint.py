@@ -222,7 +222,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-proof-demo": (), "checkpoint-proof-gap": (520,),
          "checkpoint-proof-flow": (519, 520),
          "checkpoint-stamp-demo": (), "checkpoint-stamp-busy": (521,),
-         "checkpoint-stamp-flow": (520, 521)}
+         "checkpoint-stamp-flow": (520, 521),
+         "checkpoint-join-demo": (), "checkpoint-join-replay": (522,),
+         "checkpoint-join-flow": (521, 522)}
 
 
 def checkpoint_edges():
@@ -3771,7 +3773,35 @@ def receipt_stamp_scene(policy, case):
     return ("首轮混用了版本 2 和 4。重新核验版本 4 后发现零位缺少支持。",)
 
 
+def receipt_join_scene(policy, case):
+    if case == "checkpoint-join-demo":
+        return ("同一版本先收到通过，再收到零位缺口，最后重投一次通过。"
+                "如果把最后两条先合并，报告结论应该改变吗？",)
+    join = policy.join_receipt_reviews
+    if join is None:
+        raise ValueError("需要 LAB-522")
+    if case == "checkpoint-join-replay":
+        ok, gap = (4, ("verified", None)), (4, ("gap", 0))
+        conflict = (4, ("conflict", None))
+        if join(join(ok, gap), ok) != conflict or join(ok, join(gap, ok)) != conflict:
+            raise ValueError("不同分组都必须保留版本 4 的冲突")
+        return ("两种分组都保留冲突，重投通过记录不能当作多数票。",)
+    stable = policy.read_stable_receipt
+    if stable is None:
+        raise ValueError("需要 LAB-521")
+    old = stable(1, lambda: 2, lambda: ("verified", None))
+    busy = stable(1, lambda: 3, lambda: ("gap", 0))
+    latest = stable(1, lambda: 4, lambda: ("unknown", 1))
+    if (old, busy, latest) != ((2, ("verified", None)), None, (4, ("unknown", 1))):
+        raise ValueError("请核对 LAB-521 的稳定版本与预算耗尽结果")
+    if join(join(latest, busy), old) != latest or join(old, join(busy, latest)) != latest:
+        raise ValueError("旧版通过与读取失败都不能覆盖新版证据不足的结论")
+    return ("版本 4 的一位证据不足。版本 2 的通过结果迟到，报告仍需保留疑问。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-join-"):
+        return receipt_join_scene(policy, case)
     if case.startswith("checkpoint-stamp-"):
         return receipt_stamp_scene(policy, case)
     if case.startswith("checkpoint-proof-"):

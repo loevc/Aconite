@@ -542,6 +542,7 @@ class Policies:
     explain_receipt_precision: Callable | None = None
     verify_receipt_explanation: Callable | None = None
     read_stable_receipt: Callable | None = None
+    join_receipt_reviews: Callable | None = None
 
 
 class SelectionStopped(Exception):
