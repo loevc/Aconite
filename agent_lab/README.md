@@ -510,6 +510,7 @@
 | 483 | [校验回执归档块](lab483_decode_receipt_block.py) | 验证整块长度、校验值和记录格式，按版本取出请求区间 |
 | 484 | [定位跨块回执请求](lab484_locate_receipt_blocks.py) | 在有序索引中定位归档块，区分整块范围与交付范围 |
 | 485 | [固定读取中的归档代次](lab485_pin_receipt_archive.py) | 管理读者引用计数，避免索引和正文来自不同代次 |
+| 486 | [流式读取并关闭归档](lab486_stream_receipt_archive.py) | 让代次引用覆盖整个遍历，每次只打开一个块 |
 
 ## 故障演练
 
@@ -2381,6 +2382,9 @@
 | checkpoint-pin-demo | 无 | 旧索引定位后发布同名新块会发生什么 |
 | checkpoint-pin-switch | 485 | 读者退出前保留旧块，退出后回收 |
 | checkpoint-pin-flow | 484、485 | 在索引定位与正文读取之间切换归档代次 |
+| checkpoint-stream-demo | 无 | 生成器暂停期间发布新代次会影响哪些资源 |
+| checkpoint-stream-stop | 486 | 提前停止时关闭当前块并释放读者引用 |
+| checkpoint-stream-flow | 485、486 | 跨块读取期间发布新归档，继续使用原代次 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3819,6 +3823,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 485` 单练，再运行 `python -m agent_lab practice checkpoint-pin-switch`。
 完成 484 后运行 `python -m agent_lab practice checkpoint-pin-flow`，说明为什么读者在读取正文时
 可以释放发布锁。练习使用内存归档，按固定顺序模拟发布与读取交错。
+
+运行 `python -m agent_lab practice checkpoint-stream-demo`，画出代次引用和每个块的持有时间。
+用 `python -m agent_lab 486` 单练，再运行 `python -m agent_lab practice checkpoint-stream-stop`。
+完成 485 后运行 `python -m agent_lab practice checkpoint-stream-flow`，比较提前停止和自然耗尽时
+打开的块数，确认发布新代次后仍能读取原来的第二块。
 
 ### 用户说“只改这一次”
 

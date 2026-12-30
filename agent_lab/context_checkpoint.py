@@ -149,7 +149,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-index-demo": (), "checkpoint-index-gap": (484,),
          "checkpoint-index-flow": (483, 484),
          "checkpoint-pin-demo": (), "checkpoint-pin-switch": (485,),
-         "checkpoint-pin-flow": (484, 485)}
+         "checkpoint-pin-flow": (484, 485),
+         "checkpoint-stream-demo": (), "checkpoint-stream-stop": (486,),
+         "checkpoint-stream-flow": (485, 486)}
 
 
 def checkpoint_edges():
@@ -2502,7 +2504,67 @@ def archive_pin_scene(policy, case):
     return ("读者取到第 1 代的运行进度，退出后旧块回收。第 2 代的完成回执仍可读取。",)
 
 
+def archive_stream_scene(policy, case):
+    if case == "checkpoint-stream-demo":
+        return ("归档第 1 代有 a、b 两块。读完 a 的第一条后，发布者切换到第 2 代。",
+                "若继续读 b，应该选哪一代？若立即停止，应该按什么顺序释放资源？")
+    stream = policy.stream_receipt_archive
+    if stream is None:
+        raise ValueError("需要 LAB-486")
+    flow = case == "checkpoint-stream-flow"
+    blocks = {"a": RECEIPT_RECORD.pack(1, 2, 0, 1), "b": RECEIPT_RECORD.pack(2, 2, 0, 2)}
+    index = tuple((key, v, 1, zlib.crc32(blocks[key])) for v, key in enumerate(blocks, 1))
+    store = ReceiptArchive(index, blocks)
+    events = []
+
+    @contextmanager
+    def sample_pin():
+        events.append("pin")
+        try:
+            yield 1
+        finally:
+            events.append("release")
+
+    @contextmanager
+    def block(generation, key):
+        events.append("open " + key)
+        try:
+            version, task, _, fee = RECEIPT_RECORD.unpack(store.images[generation][1][key])
+            yield iter(((version, (task, "running", fee)),))
+        finally:
+            events.append("close " + key)
+
+    pin = sample_pin
+    if flow:
+        if policy.pin_receipt_archive is None:
+            raise ValueError("需要 LAB-485")
+        pin = lambda: policy.pin_receipt_archive(store)
+
+    def keys(generation):
+        return (meta[0] for meta in store.images[generation][0])
+
+    with closing(stream(pin, keys, block)) as reader:
+        if next(reader, None) != (1, (2, "running", 1)) or events[-1:] != ["open a"]:
+            raise ValueError("首次暂停时只应打开第一块")
+        if flow:
+            if store.lock.locked() or store.readers != {1: 1}:
+                raise ValueError("暂停时保留读者登记并释放发布锁")
+            replacement = RECEIPT_RECORD.pack(2, 2, 0, 9)
+            store.publish((("b", 2, 1, zlib.crc32(replacement)),), {"b": replacement})
+            if tuple(reader) != ((2, (2, "running", 2)),):
+                raise ValueError("第二块必须来自原代次")
+    if flow:
+        if events != ["open a", "close a", "open b", "close b"] or set(store.images) != {2} or store.readers:
+            raise ValueError("逐块释放资源，结束后回收旧代次")
+        return ("发布后仍从第 1 代读取 b，遍历结束后回收旧代次。",)
+    if events != ["pin", "open a", "close a", "release"]:
+        raise ValueError("提前停止应先关闭 a，再释放代次，不打开 b")
+    return ("只读一条，关闭 a 后释放代次，未打开 b。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-stream-"):
+        return archive_stream_scene(policy, case)
     if case.startswith("checkpoint-pin-"):
         return archive_pin_scene(policy, case)
     if case.startswith("checkpoint-index-"):

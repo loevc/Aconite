@@ -12,6 +12,38 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_stream_fixture_replaces_same_key_between_reads(self):
+        @contextmanager
+        def pin(store):
+            store.readers[1] = 1
+            yield 1
+            self.assertEqual(store.current, 2)
+            self.assertNotEqual(store.images[1][1]["b"], store.images[2][1]["b"])
+            del store.readers[1], store.images[1]
+
+        def sample(acquire, keys, block):
+            with acquire() as generation:
+                self.assertEqual(tuple(keys(generation)), ("a", "b"))
+                with block(1, "a") as first:
+                    yield next(first)
+                with block(1, "b") as second:
+                    yield next(second)
+
+        policy = Policies(stream_receipt_archive=sample, pin_receipt_archive=Mock(side_effect=pin))
+        self.assertIn("未打开 b", play(policy, "checkpoint-stream-stop")[0])
+        policy.pin_receipt_archive.assert_not_called()
+        self.assertIn("回收旧代次", play(policy, "checkpoint-stream-flow")[0])
+        policy.pin_receipt_archive.assert_called_once()
+
+    def test_stream_rejects_closing_before_first_delivery(self):
+        def eager(pin, keys, block):
+            with pin() as generation, block(generation, "a") as rows:
+                row = next(rows)
+            yield row
+
+        with self.assertRaisesRegex(ValueError, "首次暂停"):
+            play(Policies(stream_receipt_archive=eager), "checkpoint-stream-stop")
+
     def test_archive_publication_preserves_only_pinned_images(self):
         blocks = {"a": b"old"}
         store = ReceiptArchive((), blocks)
