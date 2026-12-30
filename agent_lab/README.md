@@ -538,6 +538,7 @@
 | 511 | [用独立回放检验风险上界](lab511_test_receipt_risk.py) | 先核对固定样本，再计算超限次数的精确尾概率 |
 | 512 | [核算多次检查的整体误报率](lab512_audit_receipt_stops.py) | 合并未告警路径，避免重复计算已经停止的回放 |
 | 513 | [按累计误报预算校准告警门槛](lab513_calibrate_receipt_stops.py) | 逐点核算已用概率，保留前面未用完的额度 |
+| 514 | [评估风险变化后的告警表现](lab514_evaluate_receipt_shift.py) | 比较检出概率、检出时的平均延迟和全部路径的回放成本 |
 
 ## 故障演练
 
@@ -2493,6 +2494,9 @@
 | checkpoint-calibrate-demo | 无 | 首个检查点预算太小时能否告警 |
 | checkpoint-calibrate-carry | 513 | 累计预算不变时还能否使用先前的剩余额度 |
 | checkpoint-calibrate-flow | 512、513 | 逐点复核已选门槛和降低一档后的误报率 |
+| checkpoint-shift-demo | 无 | 哪些回放路径应计入延迟和成本 |
+| checkpoint-shift-delay | 514 | 比较风险在检查当次和下一次升高的结果 |
+| checkpoint-shift-flow | 513、514 | 固定校准后的门槛，再评估两种风险变化时点 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4067,6 +4071,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 513` 单练，再运行 `python -m agent_lab practice checkpoint-calibrate-carry`。
 完成 512 后运行 `python -m agent_lab practice checkpoint-calibrate-flow`，固定先前门槛，
 检查当前门槛降低一档后哪些路径会新增告警。
+
+运行 `python -m agent_lab practice checkpoint-shift-demo`，分别给提前误报、成功检出和未告警的路径标注回放次数。
+用 `python -m agent_lab 514` 单练，再运行 `python -m agent_lab practice checkpoint-shift-delay`。
+完成 513 后运行 `python -m agent_lab practice checkpoint-shift-flow`，观察风险变化时点如何影响同一套门槛的检出概率。
+场景用回放次数衡量延迟和成本。
 
 ### 用户说“只改这一次”
 

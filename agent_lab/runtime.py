@@ -534,6 +534,7 @@ class Policies:
     test_receipt_risk: Callable | None = None
     audit_receipt_stops: Callable | None = None
     calibrate_receipt_stops: Callable | None = None
+    evaluate_receipt_shift: Callable | None = None
 
 
 class SelectionStopped(Exception):

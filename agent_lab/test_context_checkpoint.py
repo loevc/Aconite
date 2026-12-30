@@ -13,6 +13,41 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_shift_flow_enumerates_paths_with_two_change_times(self):
+        from itertools import product
+        from math import prod
+
+        f = Fraction
+        calibrate = Mock(return_value=((2, 3, f(0)), (3, 3, f(1, 8)), (5, 4, f(7, 32))))
+
+        def evaluate(before, after, change, looks):
+            self.assertEqual(looks, ((2, 3), (3, 3), (5, 4)))
+            rates = [before if i < change else after for i in range(1, 6)]
+            at_three = at_five = f(0)
+            for bits in product((0, 1), repeat=5):
+                mass = prod(p if bit else 1 - p for p, bit in zip(rates, bits, strict=True))
+                if all(bits[:3]):
+                    at_three += mass
+                elif sum(bits) >= 4:
+                    at_five += mass
+            false = at_three if change == 4 else f(0)
+            detected = at_three + at_five - false
+            delay = ((at_three - false) + (6 - change) * at_five) / detected
+            return false, detected, 1 - false - detected, delay, 5 - 2 * at_three
+
+        policy = Policies(calibrate_receipt_stops=calibrate, evaluate_receipt_shift=evaluate)
+        self.assertIn("平均延迟 2 次", play(policy, "checkpoint-shift-delay")[0])
+        calibrate.assert_not_called()
+        self.assertIn("19/4", play(policy, "checkpoint-shift-flow")[0])
+        calibrate.assert_called_once_with(f(1, 2), ((2, f(1, 8)), (3, f(1, 4)), (5, f(1, 4))))
+
+    def test_shift_rejects_including_false_alerts_in_detection(self):
+        f = Fraction
+        evaluate = Mock(side_effect=[(0, f(111, 256), f(145, 256), f(79, 37), f(37, 8)),
+                                     (0, f(43, 128), f(85, 128), 2, f(19, 4))])
+        with self.assertRaisesRegex(ValueError, "提前误报"):
+            play(Policies(evaluate_receipt_shift=evaluate), "checkpoint-shift-delay")
+
     def test_calibration_checks_each_prefix_and_lower_threshold(self):
         from itertools import product
 

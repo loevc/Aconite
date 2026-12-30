@@ -206,7 +206,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-stops-demo": (), "checkpoint-stops-overlap": (512,),
          "checkpoint-stops-flow": (511, 512),
          "checkpoint-calibrate-demo": (), "checkpoint-calibrate-carry": (513,),
-         "checkpoint-calibrate-flow": (512, 513)}
+         "checkpoint-calibrate-flow": (512, 513),
+         "checkpoint-shift-demo": (), "checkpoint-shift-delay": (514,),
+         "checkpoint-shift-flow": (513, 514)}
 
 
 def checkpoint_edges():
@@ -3496,7 +3498,38 @@ def receipt_calibrate_scene(policy, case):
     return ("第 2 次不告警，第 3 次用掉 1/8。第 5 次新增 3/32，累计 7/32，仍低于 1/4。",)
 
 
+def receipt_shift_scene(policy, case):
+    if case == "checkpoint-shift-demo":
+        return ("风险从第 4 次回放开始升高。第 3 次告警、第 5 次告警、全程未告警，"
+                "哪些路径计入检出延迟？哪些路径计入回放成本？",)
+    evaluate = policy.evaluate_receipt_shift
+    if evaluate is None:
+        raise ValueError("需要 LAB-514")
+    f = Fraction
+    before, after = f(1, 2), f(3, 4)
+    looks = ((2, 3), (3, 3), (5, 4))
+    if case == "checkpoint-shift-flow":
+        calibrate = policy.calibrate_receipt_stops
+        if calibrate is None:
+            raise ValueError("需要 LAB-513")
+        plan = calibrate(before, ((2, f(1, 8)), (3, f(1, 4)), (5, f(1, 4))))
+        selected = tuple((n, k) for n, k, _ in plan)
+        if selected != looks:
+            raise ValueError("检查风险变化前校准的门槛")
+        looks = selected
+    early = evaluate(before, after, 3, looks)
+    if early != (f(0), f(111, 256), f(145, 256), f(79, 37), f(37, 8)):
+        raise ValueError("变化当次告警也算检出，延迟从 1 开始")
+    late = evaluate(before, after, 4, looks)
+    if late != (f(1, 8), f(27, 128), f(85, 128), f(2), f(19, 4)):
+        raise ValueError("提前误报不计入检出延迟，但要计入回放成本")
+    return ("风险从第 4 次起升高时，提前误报概率为 1/8，检出概率为 27/128。"
+            "检出时平均延迟 2 次，全部路径平均回放 19/4 次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-shift-"):
+        return receipt_shift_scene(policy, case)
     if case.startswith("checkpoint-calibrate-"):
         return receipt_calibrate_scene(policy, case)
     if case.startswith("checkpoint-stops-"):
