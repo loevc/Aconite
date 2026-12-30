@@ -9,6 +9,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rebase_compares_both_drafts_against_new_evidence(self):
+        old = ((7, "legacy"), (8, "pending"), (9, "verified"))
+        new = (*old[:2], (9, "mismatch"))
+        cached, delta = ((8, "missing"),), ((9, "missing"),)
+        compare = Mock(return_value=delta)
+        review = Mock(return_value=("partial", old[:2], (9,)))
+
+        def scripted(previous, current, draft, errors, refresh):
+            self.assertEqual((previous, current, draft, errors), (old, new, old[:1], cached))
+            self.assertEqual(refresh(iter(new[2:]), iter(())), delta)
+            return cached + delta
+
+        policy = Policies(rebase_audit_diffs=scripted, compare_audit_findings=compare,
+                          review_audit_revision=review)
+        self.assertIn("部分修复", play(policy, "checkpoint-rebase-flow")[-1])
+        self.assertEqual([(tuple(a), tuple(b)) for a, b in (call.args for call in compare.call_args_list)],
+                         [(new[2:], ()), (new, old[:2])])
+        review.assert_called_once_with(old[:1], old[:2], cached + delta, delta)
+
+    def test_rebase_rejects_stale_baseline(self):
+        self.assertIn("旧差异", play(Policies(), "checkpoint-rebase-demo")[-1])
+        policy = Policies(rebase_audit_diffs=Mock(return_value=((8, "missing"),)))
+        with self.assertRaisesRegex(ValueError, "重算"):
+            play(policy, "checkpoint-rebase-refresh")
+
     def test_review_keeps_original_until_a_safe_revision(self):
         evidence = ((8, "legacy"), (9, "drift"), (10, "pending"))
         original = ((8, "legacy"), (9, "pending"))

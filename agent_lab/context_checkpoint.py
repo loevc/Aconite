@@ -88,7 +88,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-repair-demo": (), "checkpoint-repair-cycle": (456,),
          "checkpoint-repair-flow": (454, 455, 456),
          "checkpoint-review-demo": (), "checkpoint-review-regression": (457,),
-         "checkpoint-review-flow": (454, 457)}
+         "checkpoint-review-flow": (454, 457),
+         "checkpoint-rebase-demo": (), "checkpoint-rebase-refresh": (458,),
+         "checkpoint-rebase-flow": (454, 457, 458)}
 
 
 def checkpoint_edges():
@@ -1428,7 +1430,43 @@ def review_scene(policy, case):
     return ("首轮拒绝漏报 8 的修订稿。第二轮保留修好的 9，只反馈 10。第三轮清单通过核对。",)
 
 
+def rebase_scene(policy, case):
+    if case == "checkpoint-rebase-demo":
+        return ("原稿漏报 8，版本 9 当时已核实。新证据显示 9 存在错配，修订稿只补了 8。",
+                "若直接沿用原稿的旧差异，版本 9 的漏报会被归到谁头上？")
+    rebase = policy.rebase_audit_diffs
+    if rebase is None:
+        raise ValueError("需要 LAB-458")
+    old = ((7, "legacy"), (8, "pending"), (9, "verified"))
+    new = (*old[:2], (9, "mismatch"))
+    original, candidate = old[:1], old[:2]
+    cached = ((8, "missing"),)
+    delta = ((9, "missing"),)
+    flow = case == "checkpoint-rebase-flow"
+    compare, review = policy.compare_audit_findings, policy.review_audit_revision
+    if flow and (compare is None or review is None):
+        raise ValueError("需要 LAB-454 和 LAB-457")
+    calls = []
+
+    def refresh(evidence, findings):
+        left, right = tuple(evidence), tuple(findings)
+        calls.append((left, right))
+        return compare(iter(left), iter(right)) if flow else delta
+
+    before = rebase(old, new, original, cached, refresh)
+    if calls != [(new[2:], ())] or before != cached + delta:
+        raise ValueError("只重算版本 9，保留版本 8 的旧差异")
+    if flow:
+        after = compare(iter(new), iter(candidate))
+        if after != delta or review(original, candidate, before, after) != ("partial", candidate, (9,)):
+            raise ValueError("使用新快照上的两份差异审查修订稿")
+        return ("原稿在新快照下漏报 8 和 9。修订稿补回 8，接受部分修复，下一轮只反馈 9。",)
+    return ("仅重算版本 9。原稿在新证据下漏报 8 和 9。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rebase-"):
+        return rebase_scene(policy, case)
     if case.startswith("checkpoint-review-"):
         return review_scene(policy, case)
     if case.startswith("checkpoint-repair-"):

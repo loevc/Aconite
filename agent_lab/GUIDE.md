@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–457 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–458 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -346,6 +346,7 @@
 | [455](lab455_parse_audit_findings.py) | checkpoint-parse-demo、checkpoint-parse-errors、checkpoint-parse-flow | 校验模型清单的 JSON 结构、字段类型和版本顺序 |
 | [456](lab456_repair_audit_findings.py) | checkpoint-repair-demo、checkpoint-repair-cycle、checkpoint-repair-flow | 按首错位置和错误码识别修订循环，限制重试次数 |
 | [457](lab457_review_audit_revision.py) | checkpoint-review-demo、checkpoint-review-regression、checkpoint-review-flow | 按版本审查修订稿，防止改坏已核实的记录 |
+| [458](lab458_rebase_audit_diffs.py) | checkpoint-rebase-demo、checkpoint-rebase-refresh、checkpoint-rebase-flow | 证据刷新后增量重算原稿差异，避免误判修订退步 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
