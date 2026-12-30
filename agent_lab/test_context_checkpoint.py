@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import unittest
+from contextlib import contextmanager
 from unittest.mock import Mock
 
 from .context_checkpoint import checkpoint_edges, play
@@ -8,6 +9,37 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_view_flow_keeps_first_snapshot_until_next_round(self):
+        @contextmanager
+        def fixed_view(reader):
+            reader.execute("BEGIN")
+            try:
+                yield 9
+            finally:
+                reader.rollback()
+
+        pages = []
+
+        def audit(db, after, ceiling):
+            self.assertEqual(db.execute("PRAGMA journal_mode").fetchone(), ("wal",))
+            rows = tuple(db.execute("SELECT * FROM grant_proofs"))
+            pages.append((after, ceiling, rows))
+            return ((ceiling, "verified" if rows else "pending"),)
+
+        policy = Policies(grant_audit_view=fixed_view, audit_grant_evidence=audit)
+        self.assertIn("verified", play(policy, "checkpoint-view-flow")[-1])
+        self.assertEqual(pages, [(0, 8, ()), (8, 9, ()), (8, 9, ((9, "w", 1, "r9"),))])
+
+    def test_view_rejects_fixed_ceiling_without_read_transaction(self):
+        self.assertIn("上界", play(Policies(), "checkpoint-view-demo")[-1])
+
+        @contextmanager
+        def ceiling_only(reader):
+            yield 9
+
+        with self.assertRaisesRegex(ValueError, "第二页"):
+            play(Policies(grant_audit_view=ceiling_only), "checkpoint-view-pages")
+
     def test_audit_observes_confirmed_then_mismatched_replica(self):
         observations = []
         outcomes = iter(("pending", "verified", "mismatch"))

@@ -70,7 +70,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-ack-demo": (), "checkpoint-ack-late": (447,),
          "checkpoint-ack-flow": (445, 446, 447),
          "checkpoint-audit-demo": (), "checkpoint-audit-gaps": (448,),
-         "checkpoint-audit-flow": (447, 448)}
+         "checkpoint-audit-flow": (447, 448),
+         "checkpoint-view-demo": (), "checkpoint-view-pages": (449,),
+         "checkpoint-view-flow": (448, 449)}
 
 
 def checkpoint_edges():
@@ -1012,7 +1014,59 @@ def audit_scene(policy, case):
     return ("版本 7 缺主凭证，8 缺确认来源。版本 9 从 pending 变为 verified，出现错配后变为 mismatch。",)
 
 
+@contextmanager
+def grant_audit_store():
+    with grant_store() as (writer, reader):
+        mode = writer.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+        if mode != "wal":
+            raise RuntimeError("审计演练需要 SQLite WAL 模式")
+        reader.execute("PRAGMA query_only=ON")
+        with writer:
+            writer.execute("UPDATE bucket SET revision=9, payload='state-9'")
+            writer.executemany("INSERT INTO grants VALUES (?, ?)", ((8, "B"), (9, "A")))
+            writer.execute("INSERT INTO grant_claims VALUES (9, 'w', 1, 20)")
+        yield writer, reader
+
+
+def view_scene(policy, case):
+    if case == "checkpoint-view-demo":
+        return ("报告分两页读取凭证 8 和 9。第一页结束后，写者确认了 9，桶版本仍为 9。",
+                "只固定版本上界能让两页来自同一时刻吗？下一轮应看到什么？")
+    view = policy.grant_audit_view
+    if view is None:
+        raise ValueError("需要 LAB-449")
+    audit = policy.audit_grant_evidence
+    if case == "checkpoint-view-flow" and audit is None:
+        raise ValueError("需要 LAB-448")
+    with grant_audit_store() as (writer, reader):
+        def page(after, ceiling):
+            if case == "checkpoint-view-flow":
+                return audit(reader, after, ceiling)
+            # 固定样本仅有 8、9 两张凭证，确认与来源同时写入。
+            row = reader.execute("SELECT count(*) FROM grant_acks WHERE revision=?", (ceiling,))
+            return ((ceiling, "verified" if row.fetchone()[0] else "pending"),)
+
+        with view(reader) as high:
+            if high != 9 or page(0, 8) != ((8, "pending"),):
+                raise ValueError("检查桶版本和第一页")
+            with writer:
+                writer.execute("INSERT INTO grant_acks VALUES (9, 'A')")
+                writer.execute("INSERT INTO grant_proofs VALUES (9, 'w', 1, 'r9')")
+            if page(8, high) != ((9, "pending"),):
+                raise ValueError("第二页混入了快照建立后的确认")
+        if reader.in_transaction:
+            raise ValueError("本轮读事务未释放")
+        with view(reader) as high:
+            if high != 9 or page(8, high) != ((9, "verified"),):
+                raise ValueError("下一轮应读到已提交的确认")
+        if reader.in_transaction:
+            raise ValueError("下一轮读事务未释放")
+    return ("两轮上界都是 9。首轮第二页仍为 pending，下一轮才看到 verified。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-view-"):
+        return view_scene(policy, case)
     if case.startswith("checkpoint-audit-"):
         return audit_scene(policy, case)
     if case.startswith("checkpoint-ack-"):

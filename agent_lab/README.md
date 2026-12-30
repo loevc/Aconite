@@ -473,6 +473,7 @@
 | 446 | [原子领取待投凭证](lab446_claim_pending_grant.py) | 写入时复核确认记录和租约，接管时递增代号 |
 | 447 | [核对凭证交付确认](lab447_acknowledge_grant.py) | 核对领取代号，原子保存确认及来源 |
 | 448 | [审计凭证交付证据](lab448_audit_grant_evidence.py) | 按版本核对四张表，识别缺失与冲突 |
+| 449 | [固定跨页审计快照](lab449_grant_audit_view.py) | 用上下文管理器控制读事务的生命周期 |
 
 ## 故障演练
 
@@ -2233,6 +2234,9 @@
 | checkpoint-audit-demo | 无 | 找出只查主凭证表时遗漏的记录 |
 | checkpoint-audit-gaps | 448 | 比较正常确认与额外错配确认对审计结果的影响 |
 | checkpoint-audit-flow | 447、448 | 在交付确认前后用只读连接核对证据 |
+| checkpoint-view-demo | 无 | 比较固定版本上界和固定读快照 |
+| checkpoint-view-pages | 449 | 在两页之间提交新确认，再开启下一轮读取 |
+| checkpoint-view-flow | 448、449 | 用同一份读快照完成两页四表审计 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3486,6 +3490,11 @@ SQLite 数据库和回滚日志，回调控制释放读锁的时机，无需实�
 用 `python -m agent_lab 448` 独立验收，再运行 `python -m agent_lab practice checkpoint-audit-gaps`。
 完成 447 后运行 `python -m agent_lab practice checkpoint-audit-flow`，对比三次查询的结果。
 练习只审计本地临时 SQLite 数据，不执行清理。
+
+运行 `python -m agent_lab practice checkpoint-view-demo`，预测版本 9 在两轮审计中的状态。
+用 `python -m agent_lab 449` 单练，再运行 `python -m agent_lab practice checkpoint-view-pages`。
+补完 448 后运行 `python -m agent_lab practice checkpoint-view-flow`。两个连接使用本地临时
+SQLite 数据库，WAL 模式允许写者在读者保留快照期间提交确认。
 
 ### 用户说“只改这一次”
 

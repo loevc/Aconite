@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–448 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–449 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -337,6 +337,7 @@
 | [446](lab446_claim_pending_grant.py) | checkpoint-claim-demo、checkpoint-claim-expiry、checkpoint-claim-flow | 用单条 SQLite 写语句领取凭证并处理租约到期 |
 | [447](lab447_acknowledge_grant.py) | checkpoint-ack-demo、checkpoint-ack-late、checkpoint-ack-flow | 区分同名旧实例的迟到确认和成功回执的重试 |
 | [448](lab448_audit_grant_evidence.py) | checkpoint-audit-demo、checkpoint-audit-gaps、checkpoint-audit-flow | 跨四张表只读核对交付证据，识别残留记录和错配确认 |
+| [449](lab449_grant_audit_view.py) | checkpoint-view-demo、checkpoint-view-pages、checkpoint-view-flow | 用 SQLite WAL 读快照保持跨页审计一致 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
