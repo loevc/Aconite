@@ -10,6 +10,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_index_preserves_whole_block_metadata_for_partial_reads(self):
+        def locate(size, lookup, first, last):
+            self.assertEqual((size, first, last), (2, 3, 5))
+            a, b = lookup(0), lookup(1)
+            self.assertEqual((a[:3], b[:3]), (("z", 1, 3), ("a", 4, 3)))
+            return ((*a, 3, 3), (*b, 4, 5))
+
+        def decode(block, base, count, checksum, first, last):
+            self.assertEqual((len(block), count, checksum), (75, 3, zlib.crc32(block)))
+            self.assertEqual(int.from_bytes(block[:8], "big"), base)
+            return tuple((v, (2, "running", v)) for v in range(first, last + 1))
+
+        decoder = Mock(side_effect=decode)
+        policy = Policies(locate_receipt_blocks=locate, decode_receipt_block=decoder)
+        self.assertIn("交付版本 3、4、5", play(policy, "checkpoint-index-flow")[0])
+        self.assertEqual([c.args[-2:] for c in decoder.call_args_list], [(3, 3), (4, 5)])
+
+    def test_index_gap_stops_before_decoding(self):
+        def locate(size, lookup, first, last):
+            self.assertEqual((lookup(0)[1:3], lookup(1)[1:3]), ((1, 3), (5, 3)))
+            return None
+
+        decoder = Mock()
+        policy = Policies(locate_receipt_blocks=locate, decode_receipt_block=decoder)
+        self.assertIn("版本 4 缺失", play(policy, "checkpoint-index-gap")[0])
+        decoder.assert_not_called()
+
     def test_block_detects_damage_outside_requested_slice(self):
         rows = ((2, (2, "running", 2)), (3, (2, "running", 3)))
         decode = Mock(side_effect=[rows, ValueError("crc")])

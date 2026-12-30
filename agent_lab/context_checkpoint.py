@@ -144,7 +144,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-bridge-demo": (), "checkpoint-bridge-conflict": (482,),
          "checkpoint-bridge-flow": (481, 482),
          "checkpoint-block-demo": (), "checkpoint-block-corrupt": (483,),
-         "checkpoint-block-flow": (482, 483)}
+         "checkpoint-block-flow": (482, 483),
+         "checkpoint-index-demo": (), "checkpoint-index-gap": (484,),
+         "checkpoint-index-flow": (483, 484)}
 
 
 def checkpoint_edges():
@@ -2414,7 +2416,41 @@ def receipt_block_scene(policy, case):
     return ("校验四条归档记录，取出版本 2、3，与内存合并后连续交付版本 2 到 5。",)
 
 
+def receipt_index_scene(policy, case):
+    if case == "checkpoint-index-demo":
+        return ("请求版本 3 到 5。甲块保存 1 到 3，乙块保存 4 到 6。",
+                "哪些记录需要校验，哪些可以交付？若乙块从版本 5 开始呢？")
+    locate = policy.locate_receipt_blocks
+    if locate is None:
+        raise ValueError("需要 LAB-484")
+    gap = case == "checkpoint-index-gap"
+    blocks = {}
+    index = []
+    for key, base in (("z", 1), ("a", 5 if gap else 4)):
+        block = b"".join(RECEIPT_RECORD.pack(v, 2, 0, v) for v in range(base, base + 3))
+        blocks[key] = block
+        index.append((key, base, 3, zlib.crc32(block)))
+    plan = locate(len(index), index.__getitem__, 3, 5)
+    if gap:
+        if plan is not None:
+            raise ValueError("版本 4 缺失，不应交付部分计划")
+        return ("索引显示版本 4 缺失，未解码任何块。",)
+    if plan != ((*index[0], 3, 3), (*index[1], 4, 5)):
+        raise ValueError("保留整块元数据，单独标出各块交付范围")
+    decode = policy.decode_receipt_block
+    if decode is None:
+        raise ValueError("需要 LAB-483")
+    delivered = []
+    for key, base, count, checksum, first, last in plan:
+        delivered.extend(decode(blocks[key], base, count, checksum, first, last))
+    if delivered != [(v, (2, "running", v)) for v in (3, 4, 5)]:
+        raise ValueError("跨块交付必须连续且无重复")
+    return ("两块共校验六条记录，按顺序交付版本 3、4、5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-index-"):
+        return receipt_index_scene(policy, case)
     if case.startswith("checkpoint-block-"):
         return receipt_block_scene(policy, case)
     if case.startswith("checkpoint-bridge-"):

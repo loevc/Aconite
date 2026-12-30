@@ -508,6 +508,7 @@
 | 481 | [读取环形回执缓冲区](lab481_read_receipt_ring.py) | 按消费者进度识别覆盖，跨槽位读取一致快照 |
 | 482 | [从归档补齐回执缺口](lab482_bridge_receipt_gap.py) | 固定恢复上界，核对归档与内存交界处的版本和内容 |
 | 483 | [校验回执归档块](lab483_decode_receipt_block.py) | 验证整块长度、校验值和记录格式，按版本取出请求区间 |
+| 484 | [定位跨块回执请求](lab484_locate_receipt_blocks.py) | 在有序索引中定位归档块，区分整块范围与交付范围 |
 
 ## 故障演练
 
@@ -2373,6 +2374,9 @@
 | checkpoint-block-demo | 无 | 重叠点相同时能否发现其他位置的损坏 |
 | checkpoint-block-corrupt | 483 | 对照完整块和请求范围外单字节损坏的块 |
 | checkpoint-block-flow | 482、483 | 将校验后的归档切片交给回执恢复流程 |
+| checkpoint-index-demo | 无 | 跨块请求中哪些记录需要校验和交付 |
+| checkpoint-index-gap | 484 | 发现块间缺口后停止解码 |
+| checkpoint-index-flow | 483、484 | 按计划校验两个完整块，连续交付三个版本 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3801,6 +3805,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 483` 单练，再运行 `python -m agent_lab practice checkpoint-block-corrupt`。
 完成 482 后运行 `python -m agent_lab practice checkpoint-block-flow`，说明整块校验和重叠点核对
 分别能发现哪些问题。二进制样本和清单均在内存中生成。
+
+运行 `python -m agent_lab practice checkpoint-index-demo`，把请求区间画在两块归档上。
+用 `python -m agent_lab 484` 单练，再运行 `python -m agent_lab practice checkpoint-index-gap`。
+完成 483 后运行 `python -m agent_lab practice checkpoint-index-flow`，比较校验条数和交付条数。
+单题用回调模拟十亿项索引，只按需生成访问到的元数据。
 
 ### 用户说“只改这一次”
 
