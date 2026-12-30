@@ -488,6 +488,7 @@
 | 461 | [追溯裁决后的变更](lab461_trace_choice_history.py) | 核对修订区间，区分已变更、历史不足和可复用 |
 | 462 | [翻页时日志被清理](lab462_read_history_suffix.py) | 保留缺口之后直至本轮上界的连续历史 |
 | 463 | [按完整修订分页](lab463_read_revision_page.py) | 在 SQLite 快照内读取同一次修订的全部凭证变更 |
+| 464 | [流式拆分大修订](lab464_chunk_revisions.py) | 限制预读行数，识别修订的最后一块 |
 
 ## 故障演练
 
@@ -2293,6 +2294,9 @@
 | checkpoint-revision-demo | 无 | 找出按行截断遗漏的凭证 |
 | checkpoint-revision-group | 463 | 一个修订的预算读回三行变更 |
 | checkpoint-revision-flow | 462、463 | 页间推进清理边界，再合并两个快照中的日志 |
+| checkpoint-chunk-demo | 无 | 推演块满时提前保存进度的后果 |
+| checkpoint-chunk-stop | 464 | 首块后暂停并检查 SQLite 游标的预读量 |
+| checkpoint-chunk-flow | 461、464 | 按需读取后续块并复核凭证裁决 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3621,6 +3625,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 463` 单练，再用 `python -m agent_lab practice checkpoint-revision-group`
 验证同一修订的明细是否齐全。完成 462 后运行 `python -m agent_lab practice checkpoint-revision-flow`，
 观察内存 SQLite 中清理边界追上游标后，第二页为何可以直接读到本轮上界。
+
+运行 `python -m agent_lab practice checkpoint-chunk-demo`，标出每块的末行和每次修订的末行。
+用 `python -m agent_lab 464` 单练，再运行 `python -m agent_lab practice checkpoint-chunk-stop`。
+完成 461 后运行 `python -m agent_lab practice checkpoint-chunk-flow`，观察第二块怎样影响旧裁决。
+这里直接消费 SQLite 游标，无需先将整次修订读入内存。
 
 ### 用户说“只改这一次”
 

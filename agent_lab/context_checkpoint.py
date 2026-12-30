@@ -100,7 +100,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-suffix-demo": (), "checkpoint-suffix-gap": (462,),
          "checkpoint-suffix-flow": (461, 462),
          "checkpoint-revision-demo": (), "checkpoint-revision-group": (463,),
-         "checkpoint-revision-flow": (462, 463)}
+         "checkpoint-revision-flow": (462, 463),
+         "checkpoint-chunk-demo": (), "checkpoint-chunk-stop": (464,),
+         "checkpoint-chunk-flow": (461, 464)}
 
 
 def checkpoint_edges():
@@ -1634,7 +1636,51 @@ def revision_scene(policy, case):
     return ("两页共四行。清理到修订 6 时第一页已读完，第二页覆盖到修订 13。",)
 
 
+def chunk_scene(policy, case):
+    if case == "checkpoint-chunk-demo":
+        return ("修订 6 修改了凭证 8、9、10，修订 11 修改了凭证 7。每块最多两行。",
+                "第一块刚装满时消费者暂停。此刻若把进度记到修订 6，重启会跳过谁？")
+    chunk = policy.chunk_revisions
+    if chunk is None:
+        raise ValueError("需要 LAB-464")
+    rows = ((6, 8), (6, 9), (6, 10), (11, 7))
+    with closing(revision_store(3, rows)) as db:
+        query = "SELECT revision, version FROM history_changes ORDER BY revision, seq"
+        with closing(db.execute(query)) as cursor:
+            chunks = chunk(cursor, 2)
+            first = next(chunks, None)
+            if first != (6, (8, 9), False):
+                raise ValueError("第一块尚未覆盖修订 6")
+            if case == "checkpoint-chunk-stop":
+                if cursor.fetchone() != (11, 7):
+                    raise ValueError("确认块边界只需预读一行")
+                return ("消费者暂停，修订 6 尚未完成，恢复进度仍为 3。",)
+            trace = policy.trace_choice_history
+            if trace is None:
+                raise ValueError("需要 LAB-461")
+
+            def changes():
+                for version in first[1]:
+                    yield first[0], version
+                for expected in ((6, (10,), True), (11, (7,), True)):
+                    block = next(chunks, None)
+                    if block != expected:
+                        raise ValueError("检查跨块凭证与末块标记")
+                    for version in block[1]:
+                        yield block[0], version
+                if next(chunks, None) is not None:
+                    raise ValueError("日志结束后不应产生多余块")
+
+            stream = changes()
+            result = trace({10: 3, 7: 11}, 3, 11, stream)
+            if next(stream, None) is not None or result != ((7, "keep"), (10, "changed")):
+                raise ValueError("复核时不能遗漏第二块的变更")
+    return ("第二块补齐修订 6，凭证 10 需要重审。凭证 7 已在修订 11 审阅。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-chunk-"):
+        return chunk_scene(policy, case)
     if case.startswith("checkpoint-revision-"):
         return revision_scene(policy, case)
     if case.startswith("checkpoint-suffix-"):

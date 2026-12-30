@@ -484,6 +484,7 @@ class Policies:
     trace_choice_history: Callable | None = None
     read_history_suffix: Callable | None = None
     read_revision_page: Callable | None = None
+    chunk_revisions: Callable | None = None
 
 
 class SelectionStopped(Exception):

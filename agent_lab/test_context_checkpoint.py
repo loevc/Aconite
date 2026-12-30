@@ -9,6 +9,36 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_chunk_flow_reads_tail_on_demand(self):
+        def chunk(cursor, limit):
+            self.assertEqual(limit, 2)
+            self.assertEqual(cursor.fetchmany(3), [(6, 8), (6, 9), (6, 10)])
+            yield 6, (8, 9), False
+            self.assertTrue(trace.called)
+            yield 6, (10,), True
+            self.assertEqual(cursor.fetchone(), (11, 7))
+            yield 11, (7,), True
+
+        def review(reviewed, floor, head, changes):
+            self.assertEqual((reviewed, floor, head), ({10: 3, 7: 11}, 3, 11))
+            self.assertEqual(tuple(changes), ((6, 8), (6, 9), (6, 10), (11, 7)))
+            return ((7, "keep"), (10, "changed"))
+
+        trace = Mock(side_effect=review)
+        policy = Policies(chunk_revisions=chunk, trace_choice_history=trace)
+        self.assertIn("仍为 3", play(policy, "checkpoint-chunk-stop")[0])
+        trace.assert_not_called()
+        self.assertIn("需要重审", play(policy, "checkpoint-chunk-flow")[0])
+        trace.assert_called_once()
+
+    def test_chunk_stop_rejects_eager_read(self):
+        def eager(cursor, limit):
+            cursor.fetchall()
+            yield 6, (8, 9), False
+
+        with self.assertRaisesRegex(ValueError, "预读"):
+            play(Policies(chunk_revisions=eager), "checkpoint-chunk-stop")
+
     def test_revision_pages_use_fresh_snapshots(self):
         first = ((6, 8), (6, 9), (6, 10))
         second = ((11, 7),)
