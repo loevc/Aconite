@@ -9,6 +9,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_transfer_reuses_only_evidence_from_same_snapshot(self):
+        def run(costs, rounds, budget, plan, probe):
+            self.assertEqual((costs, rounds, budget), ((1, 2, 3, 4), 3, 7))
+            self.assertEqual(plan(costs, rounds), (7, 3))
+            self.assertIs(probe(3), True)
+            self.assertEqual(plan((4,), 2), (4, 1))
+            self.assertIsNone(probe(4))
+            self.assertEqual(plan((4,), 1), (4, 1))
+            return 3, 4, 7
+
+        transfer = Mock(side_effect=[(1, 4, 7), (0, 4, 7)])
+        policy = Policies(run_revision_probes=run, transfer_probe_evidence=transfer)
+        self.assertIn("只确认首行", play(policy, "checkpoint-transfer-flow")[0])
+        old = ((6, 0, 8), (6, 1, 9), (6, 2, 9), (6, 3, 7))
+        new = (old[0], (6, 1, 11), *old[2:])
+        self.assertEqual([call.args for call in transfer.call_args_list],
+                         [(old, new, 12, current, (3, 4, 7)) for current in (12, 13)])
+
+    def test_transfer_rejects_refunding_timeout(self):
+        transfer = Mock(side_effect=[(1, 4, 7), (0, 4, 0)])
+        with self.assertRaisesRegex(ValueError, "旧费用"):
+            play(Policies(transfer_probe_evidence=transfer), "checkpoint-transfer-edit")
+
     def test_replan_charges_timeout_before_retry(self):
         def run(costs, rounds, budget, plan, probe):
             self.assertEqual((costs, rounds), (tuple(range(1, 8)), 4))

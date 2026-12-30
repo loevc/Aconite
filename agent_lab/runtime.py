@@ -490,6 +490,7 @@ class Policies:
     probe_revision_batch: Callable | None = None
     plan_revision_probes: Callable | None = None
     run_revision_probes: Callable | None = None
+    transfer_probe_evidence: Callable | None = None
 
 
 class SelectionStopped(Exception):

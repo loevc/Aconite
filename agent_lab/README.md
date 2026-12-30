@@ -494,6 +494,7 @@
 | 467 | [定位批次中第一条错误记录](lab467_probe_revision_batch.py) | 限制前缀试写次数，用保存点隔离每次尝试 |
 | 468 | [规划试写预算](lab468_plan_revision_probes.py) | 根据前缀费用和剩余次数规划最坏情况下的开销 |
 | 469 | [超时后重新规划试写](lab469_run_revision_probes.py) | 区分已付费用与已获证据，决定能否继续定位 |
+| 470 | [批次编辑后复用试写证据](lab470_transfer_probe_evidence.py) | 判断首错范围还能保留多少，延续同一诊断的费用 |
 
 ## 故障演练
 
@@ -2317,6 +2318,9 @@
 | checkpoint-replan-demo | 无 | 整批试写超时后还能确认什么 |
 | checkpoint-replan-timeout | 469 | 预算不足时保留首错与全部成功两种可能 |
 | checkpoint-replan-flow | 468、469 | 预算充足时按剩余候选范围重新规划并确认首错 |
+| checkpoint-transfer-demo | 无 | 替换第二行会怎样影响后续未改动的行 |
+| checkpoint-transfer-edit | 470 | 对比原快照和新快照下可沿用的试写结论 |
+| checkpoint-transfer-flow | 469、470 | 将超时后的首错范围和费用带入批次编辑场景 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3675,6 +3679,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 469` 单练，再运行 `python -m agent_lab practice checkpoint-replan-timeout`。
 完成 468 后运行 `python -m agent_lab practice checkpoint-replan-flow`，比较初始预算为 15 和 20
 时的停止原因。试写结果由离线回调提供。
+
+运行 `python -m agent_lab practice checkpoint-transfer-demo`，圈出新旧批次从头连续相同的行。
+用 `python -m agent_lab 470` 单练，再运行 `python -m agent_lab practice checkpoint-transfer-edit`。
+完成 469 后运行 `python -m agent_lab practice checkpoint-transfer-flow`，解释为什么快照变化会
+影响可复用的证据，却不改变之前的试写账单。
 
 ### 用户说“只改这一次”
 

@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–469 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–470 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -358,6 +358,7 @@
 | [467](lab467_probe_revision_batch.py) | checkpoint-probe-demo、checkpoint-probe-duplicate、checkpoint-probe-flow | 用有限次前缀试写定位首错，撤销每次试写 |
 | [468](lab468_plan_revision_probes.py) | checkpoint-minimax-demo、checkpoint-minimax-plan、checkpoint-minimax-flow | 在试写次数限制下最小化最坏总费用 |
 | [469](lab469_run_revision_probes.py) | checkpoint-replan-demo、checkpoint-replan-timeout、checkpoint-replan-flow | 超时扣费后重新规划，保留未排除的首错位置 |
+| [470](lab470_transfer_probe_evidence.py) | checkpoint-transfer-demo、checkpoint-transfer-edit、checkpoint-transfer-flow | 批次编辑后按共同前缀和快照复核试写证据 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

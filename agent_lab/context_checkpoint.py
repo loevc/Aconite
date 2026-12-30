@@ -112,7 +112,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-minimax-demo": (), "checkpoint-minimax-plan": (468,),
          "checkpoint-minimax-flow": (467, 468),
          "checkpoint-replan-demo": (), "checkpoint-replan-timeout": (469,),
-         "checkpoint-replan-flow": (468, 469)}
+         "checkpoint-replan-flow": (468, 469),
+         "checkpoint-transfer-demo": (), "checkpoint-transfer-edit": (470,),
+         "checkpoint-transfer-flow": (469, 470)}
 
 
 def checkpoint_edges():
@@ -1884,7 +1886,41 @@ def replan_scene(policy, case):
     return ("已花 13，余下 2 不够重试。第七行出错与全部成功仍有可能。",)
 
 
+def transfer_scene(policy, case):
+    if case == "checkpoint-transfer-demo":
+        return ("前三行试写成功，整批四行试写超时。用户只替换第二行，第三、四行内容未变。",
+                "旧结论能覆盖新批次的前三行吗？如果数据库快照也已变化呢？")
+    transfer = policy.transfer_probe_evidence
+    if transfer is None:
+        raise ValueError("需要 LAB-470")
+    rows = tuple((6, i, v) for i, v in enumerate((8, 9, 9, 7)))
+    edited = (rows[0], (6, 1, 11), *rows[2:])
+    state = (3, 4, 7)
+    if case == "checkpoint-transfer-flow":
+        run = policy.run_revision_probes
+        if run is None:
+            raise ValueError("需要 LAB-469")
+        events = [((1, 2, 3, 4), 3, (7, 3)), (3, True), ((4,), 2, (4, 1)), (4, None),
+                  ((4,), 1, (4, 1))]
+
+        def step(*args):
+            if not events or events[0][:-1] != args:
+                raise ValueError("核对试写长度与超时后的剩余次数")
+            return events.pop(0)[-1]
+
+        state = run((1, 2, 3, 4), 3, 7, lambda costs, left: step(costs, left), lambda k: step(k))
+        if events or state != (3, 4, 7):
+            raise ValueError("整批超时后应保留两种可能并计费")
+    if transfer(rows, edited, 12, 12, state) != (1, 4, 7):
+        raise ValueError("替换第二行后不能跳过该行继续复用")
+    if transfer(rows, edited, 12, 13, state) != (0, 4, 7):
+        raise ValueError("新快照要重验，旧费用仍计入账单")
+    return ("同一快照下只确认首行成功。换快照后全部重验，两种情况都已花费 7。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-transfer-"):
+        return transfer_scene(policy, case)
     if case.startswith("checkpoint-replan-"):
         return replan_scene(policy, case)
     if case.startswith("checkpoint-minimax-"):
