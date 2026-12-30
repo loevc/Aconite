@@ -9,6 +9,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rank_flow_stops_consuming_after_shared_snapshot(self):
+        def rank(costs, limit):
+            self.assertEqual(costs, {"shared": 5, "a": 3, "b": 3})
+            self.assertEqual(limit, 8)
+            yield from ((0, ()), (3, ("a",)), (3, ("b",)), (5, ("shared",)))
+            self.fail("找到共享快照后不应再读")
+
+        def select(costs, targets, supported):
+            self.assertEqual(targets, {"left", "right"})
+            self.assertEqual(supported(frozenset()), set())
+            self.assertEqual(supported(frozenset({"a"})), {"left"})
+            self.assertEqual(supported(frozenset({"b"})), {"right"})
+            self.assertEqual(supported(frozenset({"shared"})), targets)
+            return 5, ("shared",)
+
+        policy = Policies(rank_review_sources=rank, select_review_sources=select)
+        self.assertIn("第 4 项", play(policy, "checkpoint-rank-flow")[0])
+
+    def test_rank_limit_preserves_uncertainty_and_tie_order(self):
+        rank = Mock(return_value=iter(((0, ()), (3, ("a",)), (3, ("b",)))))
+        policy = Policies(rank_review_sources=rank)
+        self.assertIn("尚未检查", play(policy, "checkpoint-rank-limit")[0])
+        rank.assert_called_once_with({"shared": 5, "a": 3, "b": 3}, 3)
+        rank.return_value = iter(((0, ()), (3, ("b",)), (3, ("a",))))
+        with self.assertRaisesRegex(ValueError, "名称排序"):
+            play(policy, "checkpoint-rank-limit")
+
     def test_shared_source_supports_both_targets(self):
         def select(costs, targets, supported):
             self.assertEqual(costs, {"shared": 5, "a": 3, "b": 3})

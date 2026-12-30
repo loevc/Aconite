@@ -120,7 +120,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-ground-demo": (), "checkpoint-ground-cycle": (472,),
          "checkpoint-ground-flow": (471, 472),
          "checkpoint-sources-demo": (), "checkpoint-sources-share": (473,),
-         "checkpoint-sources-flow": (472, 473)}
+         "checkpoint-sources-flow": (472, 473),
+         "checkpoint-rank-demo": (), "checkpoint-rank-limit": (474,),
+         "checkpoint-rank-flow": (473, 474)}
 
 
 def checkpoint_edges():
@@ -2010,7 +2012,41 @@ def review_sources_scene(policy, case):
     return ("两份报告共用一份快照，复核费用为 5，比各自复核节省 1。",)
 
 
+def rank_sources_scene(policy, case):
+    if case == "checkpoint-rank-demo":
+        return ("两个独立来源 a、b 各花 3，共享快照花 5。空集也占一次检查。",
+                "只能检查三个组合时，能否证明没有同时支持甲乙的组合？")
+    rank = policy.rank_review_sources
+    if rank is None:
+        raise ValueError("需要 LAB-474")
+    costs = {"shared": 5, "a": 3, "b": 3}
+    if case == "checkpoint-rank-limit":
+        if tuple(rank(costs, 3)) != ((0, ()), (3, ("a",)), (3, ("b",))):
+            raise ValueError("空集也占名额，同价来源按名称排序")
+        return ("前三项都不满足目标。搜索达到上限，仍有组合尚未检查。",)
+    select = policy.select_review_sources
+    if select is None:
+        raise ValueError("需要 LAB-473")
+    stream = rank(costs, 8)
+    checked = []
+
+    def supported(chosen):
+        item = next(stream, None)
+        if item != (sum(costs[name] for name in chosen), tuple(sorted(chosen))):
+            raise ValueError("生成顺序与实际复核顺序不一致")
+        checked.append(item)
+        return {name for name, source in (("left", "a"), ("right", "b"))
+                if source in chosen or "shared" in chosen}
+
+    result = select(costs, {"left", "right"}, supported)
+    if result != (5, ("shared",)) or checked != [(0, ()), (3, ("a",)), (3, ("b",)), result]:
+        raise ValueError("应在首次覆盖两个目标时停止")
+    return ("第 4 项共享快照支持两个目标，停止读取其余 4 项。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rank-"):
+        return rank_sources_scene(policy, case)
     if case.startswith("checkpoint-sources-"):
         return review_sources_scene(policy, case)
     if case.startswith("checkpoint-ground-"):

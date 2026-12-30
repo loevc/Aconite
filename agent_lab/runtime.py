@@ -494,6 +494,7 @@ class Policies:
     reconcile_probe_reports: Callable | None = None
     ground_probe_reports: Callable | None = None
     select_review_sources: Callable | None = None
+    rank_review_sources: Callable | None = None
 
 
 class SelectionStopped(Exception):
