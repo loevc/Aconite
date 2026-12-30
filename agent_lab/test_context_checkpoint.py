@@ -13,6 +13,39 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_precision_flow_uses_original_values_at_every_precision(self):
+        samples = (("0", "-1", "1"), ("0.4", "-1.0", "1.4"),
+                   ("0.44", "-0.95", "1.39"), ("0.444", "-0.945", "1.389"))
+        render = Mock(side_effect=samples)
+
+        def select(values, rules, limit, display):
+            self.assertEqual(values, (Fraction(4, 9), Fraction(-17, 18), Fraction(25, 18)))
+            self.assertEqual(rules, ((0, ">", Fraction("0.44")), (1, "<", Fraction("-0.94"))))
+            for digits in range(3):
+                self.assertEqual(display(values, digits), samples[digits])
+            if limit == 2:
+                return None
+            self.assertEqual(limit, 6)
+            return 3, display(values, 3)
+
+        policy = Policies(select_receipt_precision=select, round_receipt_effects=render)
+        self.assertIn("不足", play(policy, "checkpoint-precision-limit")[0])
+        render.assert_not_called()
+        self.assertIn("0.444", play(policy, "checkpoint-precision-flow")[0])
+        self.assertEqual([c.args[1] for c in render.call_args_list], [0, 1, 2, 3])
+        for digits, row in enumerate(samples):
+            total, metric, weight = map(Fraction, row)
+            self.assertEqual(total, metric + weight)
+            self.assertEqual(total > Fraction("0.44") and metric < Fraction("-0.94"), digits == 3)
+
+    def test_precision_rejects_using_last_available_but_misleading_display(self):
+        def fallback(values, rules, limit, render):
+            rows = [render(values, digits) for digits in range(limit + 1)]
+            return limit, rows[-1]
+
+        with self.assertRaisesRegex(ValueError, "严格大于"):
+            play(Policies(select_receipt_precision=fallback), "checkpoint-precision-limit")
+
     def test_round_flow_uses_exact_decomposition(self):
         f = Fraction
         values = (f(4, 9), f(-17, 18), f(25, 18))

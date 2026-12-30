@@ -542,6 +542,7 @@
 | 515 | [合并多个风险变化场景](lab515_mix_receipt_shifts.py) | 区分实验开始前的权重和检出后的场景占比 |
 | 516 | [分解总体检出延迟变化](lab516_decompose_receipt_delay.py) | 按场景名对齐两轮评估，区分指标与权重的贡献 |
 | 517 | [核对报告中的舍入尾差](lab517_round_receipt_effects.py) | 先核对精确总量，再按最小误差分配显示单位 |
+| 518 | [选择保持阈值判断的报告精度](lab518_select_receipt_precision.py) | 比较舍入前后的规则结果，处理精度不足和非单调变化 |
 
 ## 故障演练
 
@@ -2509,6 +2510,9 @@
 | checkpoint-round-demo | 无 | 各项独立舍入后为什么与总量相差 0.01 |
 | checkpoint-round-tie | 517 | 三项误差相同时按输入顺序分配尾差 |
 | checkpoint-round-flow | 516、517 | 将含负贡献的精确分解转换为合计一致的报告 |
+| checkpoint-precision-demo | 无 | 显示值等于阈值时，精确值是否可能已经越界 |
+| checkpoint-precision-limit | 518 | 两位小数仍有歧义时暂缓展示 |
+| checkpoint-precision-flow | 517、518 | 逐档平衡舍入并复核总量与贡献项上的判断 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4103,6 +4107,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 517` 单练，再运行 `python -m agent_lab practice checkpoint-round-tie`。
 完成 516 后运行 `python -m agent_lab practice checkpoint-round-flow`，核对报告显示的两项贡献之和。
 继续计算时使用原始分数，保留小数仅用于展示。
+
+运行 `python -m agent_lab practice checkpoint-precision-demo`，分别用精确值和显示值判断告警条件。
+用 `python -m agent_lab 518` 单练，再运行 `python -m agent_lab practice checkpoint-precision-limit`。
+完成 517 后运行 `python -m agent_lab practice checkpoint-precision-flow`，核对每档显示值是否同时保持两条规则的结果。
 
 ### 用户说“只改这一次”
 

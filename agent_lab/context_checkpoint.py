@@ -214,7 +214,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-decompose-demo": (), "checkpoint-decompose-reversal": (516,),
          "checkpoint-decompose-flow": (515, 516),
          "checkpoint-round-demo": (), "checkpoint-round-tie": (517,),
-         "checkpoint-round-flow": (516, 517)}
+         "checkpoint-round-flow": (516, 517),
+         "checkpoint-precision-demo": (), "checkpoint-precision-limit": (518,),
+         "checkpoint-precision-flow": (517, 518)}
 
 
 def checkpoint_edges():
@@ -3618,7 +3620,41 @@ def receipt_round_scene(policy, case):
     return (f"总体检出延迟变化 {total} 次，指标贡献 {metric} 次，权重贡献 {weight} 次。",)
 
 
+def receipt_precision_scene(policy, case):
+    if case == "checkpoint-precision-demo":
+        return ("总变化 4/9 次，告警条件为严格大于 0.44 次。若报告显示 0.44，"
+                "读者和使用精确值的运行时会得出相同结论吗？",)
+    select = policy.select_receipt_precision
+    if select is None:
+        raise ValueError("需要 LAB-518")
+    values = (Fraction(4, 9), Fraction(-17, 18), Fraction(25, 18))
+    rules = ((0, ">", Fraction("0.44")), (1, "<", Fraction("-0.94")))
+    samples = (("0", "-1", "1"), ("0.4", "-1.0", "1.4"),
+               ("0.44", "-0.95", "1.39"), ("0.444", "-0.945", "1.389"))
+    calls = []
+    flow = case == "checkpoint-precision-flow"
+    if flow and policy.round_receipt_effects is None:
+        raise ValueError("需要 LAB-517")
+
+    def render(data, digits):
+        if data != values or digits != len(calls) or digits >= len(samples):
+            raise ValueError("请用原始分数逐档渲染，满足条件后立即停止")
+        calls.append(digits)
+        return policy.round_receipt_effects(data, digits) if flow else samples[digits]
+
+    result = select(values, rules, 6 if flow else 2, render)
+    if not flow:
+        if result is not None or calls != [0, 1, 2]:
+            raise ValueError("两位小数仍会改变严格大于的判断")
+        return ("两位小数不足以保持阈值判断，暂不展示舍入结果。",)
+    if result != (3, samples[3]) or calls != [0, 1, 2, 3]:
+        raise ValueError("应选择首个同时保持两条判断的精度")
+    return ("保留三位小数，−0.945 加 1.389 得 0.444，两条阈值判断均与原值一致。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-precision-"):
+        return receipt_precision_scene(policy, case)
     if case.startswith("checkpoint-round-"):
         return receipt_round_scene(policy, case)
     if case.startswith("checkpoint-decompose-"):
