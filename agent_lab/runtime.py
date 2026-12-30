@@ -491,6 +491,7 @@ class Policies:
     plan_revision_probes: Callable | None = None
     run_revision_probes: Callable | None = None
     transfer_probe_evidence: Callable | None = None
+    reconcile_probe_reports: Callable | None = None
 
 
 class SelectionStopped(Exception):

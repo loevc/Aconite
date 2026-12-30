@@ -495,6 +495,7 @@
 | 468 | [规划试写预算](lab468_plan_revision_probes.py) | 根据前缀费用和剩余次数规划最坏情况下的开销 |
 | 469 | [超时后重新规划试写](lab469_run_revision_probes.py) | 区分已付费用与已获证据，决定能否继续定位 |
 | 470 | [批次编辑后复用试写证据](lab470_transfer_probe_evidence.py) | 判断首错范围还能保留多少，延续同一诊断的费用 |
+| 471 | [合并并行试写报告](lab471_reconcile_probe_reports.py) | 追踪冲突边界的来源，按试写编号去重计费 |
 
 ## 故障演练
 
@@ -2321,6 +2322,9 @@
 | checkpoint-transfer-demo | 无 | 替换第二行会怎样影响后续未改动的行 |
 | checkpoint-transfer-edit | 470 | 对比原快照和新快照下可沿用的试写结论 |
 | checkpoint-transfer-flow | 469、470 | 将超时后的首错范围和费用带入批次编辑场景 |
+| checkpoint-reconcile-demo | 无 | 两个分支继承同一张账单后如何计算总费用 |
+| checkpoint-reconcile-conflict | 471 | 找出无法同时成立的两份报告，保留费用 |
+| checkpoint-reconcile-flow | 470、471 | 先把旧证据转换到新批次，再合并并行报告 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3684,6 +3688,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 470` 单练，再运行 `python -m agent_lab practice checkpoint-transfer-edit`。
 完成 469 后运行 `python -m agent_lab practice checkpoint-transfer-flow`，解释为什么快照变化会
 影响可复用的证据，却不改变之前的试写账单。
+
+运行 `python -m agent_lab practice checkpoint-reconcile-demo`，分别列出两条分支的试写编号。
+用 `python -m agent_lab 471` 单练，再运行 `python -m agent_lab practice checkpoint-reconcile-conflict`。
+完成 470 后运行 `python -m agent_lab practice checkpoint-reconcile-flow`，比较两种场景中
+首错范围的差异，解释为什么总费用保持一致。
 
 ### 用户说“只改这一次”
 

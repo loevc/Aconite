@@ -9,6 +9,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_reconcile_transfers_before_merging_shared_bill(self):
+        transfer = Mock(return_value=(1, 4, 7))
+        reconcile = Mock(side_effect=[(None, 11, ("left", "right")), ((1, 2), 11, None)])
+        policy = Policies(transfer_probe_evidence=transfer, reconcile_probe_reports=reconcile)
+        self.assertIn("暂停定位", play(policy, "checkpoint-reconcile-conflict")[0])
+        transfer.assert_not_called()
+        self.assertIn("总费用 11", play(policy, "checkpoint-reconcile-flow")[0])
+        transfer.assert_called_once()
+        old, new, base, current, state = transfer.call_args.args
+        self.assertEqual((old[1], new[1]), ((6, 1, 9), (6, 1, 11)))
+        self.assertEqual((base, current, state), (12, 12, (3, 4, 7)))
+        for call, lower in zip(reconcile.call_args_list, (3, 1), strict=True):
+            size, reports = call.args
+            self.assertEqual(size, 4)
+            self.assertIs(iter(reports), reports)
+            self.assertEqual(tuple(reports), (
+                ("left", lower, 4, ((10, 3), (11, 4))), ("right", 0, 2, ((10, 3), (12, 4)))))
+
+    def test_reconcile_rejects_double_billing(self):
+        reconcile = Mock(return_value=(None, 14, ("left", "right")))
+        with self.assertRaisesRegex(ValueError, "共享费用"):
+            play(Policies(reconcile_probe_reports=reconcile), "checkpoint-reconcile-conflict")
+
     def test_transfer_reuses_only_evidence_from_same_snapshot(self):
         def run(costs, rounds, budget, plan, probe):
             self.assertEqual((costs, rounds, budget), ((1, 2, 3, 4), 3, 7))

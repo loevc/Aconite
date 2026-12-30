@@ -114,7 +114,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-replan-demo": (), "checkpoint-replan-timeout": (469,),
          "checkpoint-replan-flow": (468, 469),
          "checkpoint-transfer-demo": (), "checkpoint-transfer-edit": (470,),
-         "checkpoint-transfer-flow": (469, 470)}
+         "checkpoint-transfer-flow": (469, 470),
+         "checkpoint-reconcile-demo": (), "checkpoint-reconcile-conflict": (471,),
+         "checkpoint-reconcile-flow": (470, 471)}
 
 
 def checkpoint_edges():
@@ -1918,7 +1920,38 @@ def transfer_scene(policy, case):
     return ("同一快照下只确认首行成功。换快照后全部重验，两种情况都已花费 7。",)
 
 
+def reconcile_scene(policy, case):
+    if case == "checkpoint-reconcile-demo":
+        return ("甲乙都继承了编号 10 的试写，费用为 3。随后各自试写一次，各花 4，编号分别为 11、12。",
+                "若只保留两张总额为 7 的账单，怎样判断哪些费用重复？")
+    reconcile = policy.reconcile_probe_reports
+    if reconcile is None:
+        raise ValueError("需要 LAB-471")
+    left = (3, 4)
+    if case == "checkpoint-reconcile-flow":
+        transfer = policy.transfer_probe_evidence
+        if transfer is None:
+            raise ValueError("需要 LAB-470")
+        old = ((6, 0, 8), (6, 1, 9), (6, 2, 9), (6, 3, 7))
+        new = (old[0], (6, 1, 11), *old[2:])
+        state = transfer(old, new, 12, 12, (3, 4, 7))
+        if state != (1, 4, 7):
+            raise ValueError("先把旧分支证据转换到新批次")
+        left = state[:2]
+    reports = (("left", *left, ((10, 3), (11, 4))), ("right", 0, 2, ((10, 3), (12, 4))))
+    result = reconcile(4, iter(reports))
+    if case == "checkpoint-reconcile-conflict":
+        if result != (None, 11, ("left", "right")):
+            raise ValueError("保留冲突边界的出处，并核对共享费用")
+        return ("左分支要求首错至少为 3，右分支要求至多为 2。暂停定位，总费用 11。",)
+    if result != ((1, 2), 11, None):
+        raise ValueError("核对转换后的共同区间和试写编号")
+    return ("转换后首错候选为 1 到 2，编号 10 只计一次，总费用 11。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-reconcile-"):
+        return reconcile_scene(policy, case)
     if case.startswith("checkpoint-transfer-"):
         return transfer_scene(policy, case)
     if case.startswith("checkpoint-replan-"):
