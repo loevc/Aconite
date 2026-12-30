@@ -4,11 +4,43 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import Mock
 
-from .context_checkpoint import audit_line, checkpoint_edges, play
+from .context_checkpoint import IncompleteAudit, audit_line, checkpoint_edges, play
 from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_consumption_flow_compares_short_and_exact_reads(self):
+        streams = []
+
+        def spool(source, memory, limit, factory, render):
+            with factory(memory) as stream:
+                streams.append(stream)
+                with source as (high, rows):
+                    stream.writelines(map(audit_line, rows))
+                stream.seek(0)
+                return "ready", render(high, stream)
+
+        def scripted(high, stream, generate):
+            self.assertEqual(high, 9)
+            data = tuple(stream)
+            self.assertEqual(data[:2], (audit_line((7, "verified")), audit_line((8, "verified"))))
+            text = generate(high, iter(((7, "verified"), (8, "verified"))))
+            if len(streams) == 1:
+                self.assertEqual(data[2:], (audit_line((9, "mismatch")),))
+                raise IncompleteAudit()
+            self.assertEqual(len(data), 2)
+            return text
+
+        policy = Policies(spool_audit_report=spool, require_audit_consumption=scripted)
+        self.assertIn("恰好读完", play(policy, "checkpoint-consume-flow")[-1])
+        self.assertEqual([stream.closed for stream in streams], [True, True])
+
+    def test_consumption_rejects_ignored_tail(self):
+        self.assertIn("错配", play(Policies(), "checkpoint-consume-demo")[0])
+        policy = Policies(require_audit_consumption=Mock(return_value="前两条凭证已核实"))
+        with self.assertRaisesRegex(ValueError, "第三行"):
+            play(policy, "checkpoint-consume-short")
+
     def test_spool_flow_uses_two_pages_and_closes_before_render(self):
         @contextmanager
         def view(db):

@@ -78,7 +78,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-detach-demo": (), "checkpoint-detach-limit": (451,),
          "checkpoint-detach-flow": (448, 449, 451),
          "checkpoint-spool-demo": (), "checkpoint-spool-limit": (452,),
-         "checkpoint-spool-flow": (448, 449, 452)}
+         "checkpoint-spool-flow": (448, 449, 452),
+         "checkpoint-consume-demo": (), "checkpoint-consume-short": (453,),
+         "checkpoint-consume-flow": (452, 453)}
 
 
 def checkpoint_edges():
@@ -1228,7 +1230,56 @@ def spool_scene(policy, case):
     return (f"上限 {total - 1} 字节时停止生成。上限 {total} 字节时转存并读回两行，临时流已关闭。",)
 
 
+class IncompleteAudit(ValueError):
+    """生成器提前返回，仍有未读证据。"""
+
+
+def consume_scene(policy, case):
+    if case == "checkpoint-consume-demo":
+        return ("前两行凭证都已核实，第三行却有副本错配。生成器只读前两行就返回了报告。",
+                "如果输入恰好只有两行，同样的读取动作还应被拒绝吗？")
+    consume = policy.require_audit_consumption
+    if consume is None:
+        raise ValueError("需要 LAB-453")
+    rows = ((7, "verified"), (8, "verified"), (9, "mismatch"))
+
+    def generate(high, source):
+        if high != 9 or (next(source), next(source)) != rows[:2]:
+            raise ValueError("检查版本上界及逐行解码结果")
+        return "前两条凭证已核实"
+
+    def run(batch):
+        @contextmanager
+        def source():
+            yield 9, iter(batch)
+
+        def render(high, stream):
+            return consume(high, stream, generate)
+
+        if case == "checkpoint-consume-flow":
+            spool = policy.spool_audit_report
+            if spool is None:
+                raise ValueError("需要 LAB-452")
+            return spool(source(), 8, 256, SpooledTemporaryFile, render)
+        with SpooledTemporaryFile(max_size=8, mode="w+b") as stream:
+            stream.writelines(map(audit_line, batch))
+            stream.seek(0)
+            return "ready", render(9, stream)
+
+    try:
+        run(rows)
+    except IncompleteAudit:
+        pass
+    else:
+        raise ValueError("第三行尚未读取，必须拒绝交付")
+    if run(rows[:2]) != ("ready", "前两条凭证已核实"):
+        raise ValueError("恰好读完时应交付原文本")
+    return ("三行输入时拦截漏读的错配记录。两行输入时生成器恰好读完，报告可交付。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-consume-"):
+        return consume_scene(policy, case)
     if case.startswith("checkpoint-spool-"):
         return spool_scene(policy, case)
     if case.startswith("checkpoint-detach-"):

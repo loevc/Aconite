@@ -473,6 +473,7 @@ class Policies:
     gate_audit_pressure: Callable | None = None
     detach_audit_report: Callable | None = None
     spool_audit_report: Callable | None = None
+    require_audit_consumption: Callable | None = None
 
 
 class SelectionStopped(Exception):

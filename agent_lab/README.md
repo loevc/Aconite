@@ -477,6 +477,7 @@
 | 450 | [按 WAL 积压控制审计准入](lab450_gate_audit_pressure.py) | 用高低阈值避免频繁启停，处理采样缺失 |
 | 451 | [释放快照后生成报告](lab451_detach_audit_report.py) | 限制读取量，避免交付截断的证据 |
 | 452 | [为审计证据分配临时流](lab452_spool_audit_report.py) | 区分内存阈值和字节总上限，异常时释放资源 |
+| 453 | [检查生成器是否读完证据](lab453_require_audit_consumption.py) | 区分提前返回与恰好读完最后一行 |
 
 ## 故障演练
 
@@ -2249,6 +2250,9 @@
 | checkpoint-spool-demo | 无 | 比较两档总字节上限 |
 | checkpoint-spool-limit | 452 | 在转存后验证完整读取和临时流关闭 |
 | checkpoint-spool-flow | 448、449、452 | 将两页审计证据逐行写入同一临时流 |
+| checkpoint-consume-demo | 无 | 比较同一生成器面对两行和三行证据时的风险 |
+| checkpoint-consume-short | 453 | 检查临时流中是否还有未读的错配记录 |
+| checkpoint-consume-flow | 452、453 | 验证转存后的提前返回与正常交付 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3522,6 +3526,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 452` 单练，再运行 `python -m agent_lab practice checkpoint-spool-limit`。
 完成 448、449 后运行 `python -m agent_lab practice checkpoint-spool-flow`。观察本地临时流
 如何跨过读事务的结束时刻，并在报告生成后关闭。
+
+运行 `python -m agent_lab practice checkpoint-consume-demo`，比较生成器取走的记录与实际输入。
+用 `python -m agent_lab 453` 独立验收，再运行 `python -m agent_lab practice checkpoint-consume-short`。
+完成 452 后运行 `python -m agent_lab practice checkpoint-consume-flow`。生成器固定读取两行，
+观察第三行存在时报告能否交付。读完输入只能证明消费完整，报告内容仍需单独核对。
 
 ### 用户说“只改这一次”
 
