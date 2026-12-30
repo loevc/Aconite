@@ -485,6 +485,7 @@ class Policies:
     read_history_suffix: Callable | None = None
     read_revision_page: Callable | None = None
     chunk_revisions: Callable | None = None
+    resume_revision: Callable | None = None
 
 
 class SelectionStopped(Exception):

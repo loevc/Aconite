@@ -489,6 +489,7 @@
 | 462 | [翻页时日志被清理](lab462_read_history_suffix.py) | 保留缺口之后直至本轮上界的连续历史 |
 | 463 | [按完整修订分页](lab463_read_revision_page.py) | 在 SQLite 快照内读取同一次修订的全部凭证变更 |
 | 464 | [流式拆分大修订](lab464_chunk_revisions.py) | 限制预读行数，识别修订的最后一块 |
+| 465 | [重新分块后按行恢复](lab465_resume_revision.py) | 核对已生效前缀，按行偏移恢复或补记完成 |
 
 ## 故障演练
 
@@ -2297,6 +2298,9 @@
 | checkpoint-chunk-demo | 无 | 推演块满时提前保存进度的后果 |
 | checkpoint-chunk-stop | 464 | 首块后暂停并检查 SQLite 游标的预读量 |
 | checkpoint-chunk-flow | 461、464 | 按需读取后续块并复核凭证裁决 |
+| checkpoint-rechunk-demo | 无 | 推演按旧块数跳过新块会遗漏的行 |
+| checkpoint-rechunk-seal | 465 | 所有行已生效时只补完成标记 |
+| checkpoint-rechunk-flow | 464、465 | 在新块中间恢复，保留下一修订 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3630,6 +3634,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 464` 单练，再运行 `python -m agent_lab practice checkpoint-chunk-stop`。
 完成 461 后运行 `python -m agent_lab practice checkpoint-chunk-flow`，观察第二块怎样影响旧裁决。
 这里直接消费 SQLite 游标，无需先将整次修订读入内存。
+
+运行 `python -m agent_lab practice checkpoint-rechunk-demo`，分别按两行和三行给同一修订分块。
+用 `python -m agent_lab 465` 单练，再运行 `python -m agent_lab practice checkpoint-rechunk-seal`。
+完成 464 后运行 `python -m agent_lab practice checkpoint-rechunk-flow`，解释为何凭证 9 出现两次，
+恢复时只需处理其中一次。
 
 ### 用户说“只改这一次”
 

@@ -102,7 +102,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-revision-demo": (), "checkpoint-revision-group": (463,),
          "checkpoint-revision-flow": (462, 463),
          "checkpoint-chunk-demo": (), "checkpoint-chunk-stop": (464,),
-         "checkpoint-chunk-flow": (461, 464)}
+         "checkpoint-chunk-flow": (461, 464),
+         "checkpoint-rechunk-demo": (), "checkpoint-rechunk-seal": (465,),
+         "checkpoint-rechunk-flow": (464, 465)}
 
 
 def checkpoint_edges():
@@ -1678,7 +1680,35 @@ def chunk_scene(policy, case):
     return ("第二块补齐修订 6，凭证 10 需要重审。凭证 7 已在修订 11 审阅。",)
 
 
+def rechunk_scene(policy, case):
+    if case == "checkpoint-rechunk-demo":
+        return ("修订 6 的四行依次是 8、9、9、10。旧块大小为 2，第一块已生效。",
+                "重启后每块读 3 行。跳过一个新块会遗漏哪一行？")
+    resume = policy.resume_revision
+    if resume is None:
+        raise ValueError("需要 LAB-465")
+    versions = (8, 9, 9, 10)
+    if case == "checkpoint-rechunk-seal":
+        chunks = iter(((6, (8, 9, 9), False), (6, (10,), True)))
+        if tuple(resume(6, versions, chunks)) != ((4, (), True),):
+            raise ValueError("四行都已生效，只需补完成标记")
+        return ("偏移 4 处补记修订完成，不重复执行任何一行。",)
+    chunk = policy.chunk_revisions
+    if chunk is None:
+        raise ValueError("需要 LAB-464")
+    rows = tuple((6, v) for v in versions) + ((11, 7),)
+    chunks = chunk(iter(rows), 3)
+    pending = tuple(resume(6, versions[:2], chunks))
+    if pending != ((2, (9,), False), (3, (10,), True)):
+        raise ValueError("第二次出现的凭证 9 仍需处理，检查偏移和末块标记")
+    if next(chunks, None) != (11, (7,), True):
+        raise ValueError("恢复修订 6 时不能消费下一修订的块")
+    return ("从偏移 2 继续处理凭证 9 和 10，修订 11 留给下一轮。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rechunk-"):
+        return rechunk_scene(policy, case)
     if case.startswith("checkpoint-chunk-"):
         return chunk_scene(policy, case)
     if case.startswith("checkpoint-revision-"):

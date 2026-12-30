@@ -9,6 +9,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rechunk_resumes_inside_new_block(self):
+        def split(rows, limit):
+            self.assertEqual(limit, 3)
+            self.assertEqual(tuple(rows), ((6, 8), (6, 9), (6, 9), (6, 10), (11, 7)))
+            return iter(((6, (8, 9, 9), False), (6, (10,), True), (11, (7,), True)))
+
+        def resume(revision, saved, chunks):
+            self.assertEqual((revision, saved), (6, (8, 9)))
+            self.assertEqual(next(chunks), (6, (8, 9, 9), False))
+            self.assertEqual(next(chunks), (6, (10,), True))
+            return iter(((2, (9,), False), (3, (10,), True)))
+
+        policy = Policies(chunk_revisions=split, resume_revision=resume)
+        self.assertIn("偏移 2", play(policy, "checkpoint-rechunk-flow")[0])
+        policy = Policies(chunk_revisions=split, resume_revision=lambda *args: iter(((3, (10,), True),)))
+        with self.assertRaisesRegex(ValueError, "第二次"):
+            play(policy, "checkpoint-rechunk-flow")
+
+    def test_rechunk_only_seals_completed_rows(self):
+        resume = Mock(return_value=iter(((4, (), True),)))
+        self.assertIn("补记", play(Policies(resume_revision=resume), "checkpoint-rechunk-seal")[0])
+        revision, saved, chunks = resume.call_args.args
+        self.assertEqual((revision, saved), (6, (8, 9, 9, 10)))
+        self.assertEqual(tuple(chunks), ((6, (8, 9, 9), False), (6, (10,), True)))
+
     def test_chunk_flow_reads_tail_on_demand(self):
         def chunk(cursor, limit):
             self.assertEqual(limit, 2)
