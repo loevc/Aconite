@@ -6,6 +6,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_receipt_query_uses_publication_history_after_lag(self):
+        result = {"tools": (5, 3), "analysis": (2, 1), "report": (3, 1)}
+        visible = {name: (*state, {}) for name, state in result.items()}
+        publish = Mock(return_value=("published", visible))
+        resolve = Mock(side_effect=[("expired", None), ("unpublished", None), ("pending", None),
+                                    ("confirmed", result), ("expired", None)])
+        policy = Policies(publish_replay_restore=publish, resolve_restore_receipt=resolve)
+        self.assertIn("第 5 代", play(policy, "checkpoint-receipt-flow")[-1])
+        publish.assert_called_once()
+        calls = [call.args for call in resolve.call_args_list]
+        self.assertEqual([(lo, hi, seq) for lo, hi, _, seq, _ in calls],
+                         [(8, 11, 8), (8, 11, 10), (8, 11, 12), (8, 13, 12), (12, 13, 12)])
+        self.assertEqual(set(calls[2][2]), {13})
+        self.assertEqual(calls[3][2][12], ({"tools": 3, "analysis": 1, "report": 1}, result))
+        self.assertEqual(calls[4][2], calls[3][2])
+
+    def test_receipt_missing_above_closed_is_not_failure(self):
+        self.assertIn("封账", play(Policies(), "checkpoint-receipt-demo")[0])
+        resolve = Mock(side_effect=[("expired", None), ("unpublished", None), ("unpublished", None)])
+        with self.assertRaisesRegex(ValueError, "连续封账"):
+            play(Policies(resolve_restore_receipt=resolve), "checkpoint-receipt-lag")
+
     def test_publish_checks_candidates_and_receipt_race(self):
         base = {"tools": (4, 5, {}), "analysis": (1, 3, {}), "report": (2, 2, {})}
         raced = {**base, "report": (2, 2, {("R", 1, 0): (1, 1)})}

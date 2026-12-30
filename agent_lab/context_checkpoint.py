@@ -43,7 +43,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-fence-demo": (), "checkpoint-fence-aba": (436,),
          "checkpoint-fence-flow": (435, 436),
          "checkpoint-publish-demo": (), "checkpoint-publish-race": (437,),
-         "checkpoint-publish-flow": (421, 436, 437)}
+         "checkpoint-publish-flow": (421, 436, 437),
+         "checkpoint-receipt-demo": (), "checkpoint-receipt-lag": (438,),
+         "checkpoint-receipt-flow": (437, 438)}
 
 
 def checkpoint_edges():
@@ -556,7 +558,41 @@ def publish_scene(policy, case):
     return ("依赖断裂和新增回执都阻止了发布。独立的无竞争分支一次切换到工具 3、分析 1、报告 1。",)
 
 
+def receipt_scene(policy, case):
+    if case == "checkpoint-receipt-demo":
+        return ("恢复 12 的响应丢失。副本已清理到 8，连续封账到 11，却提前收到了 13 的回执。",
+                "查询 8、10、12 都没有回执。哪个序号可以确定未发布？")
+    resolve = policy.resolve_restore_receipt
+    if resolve is None:
+        raise ValueError("需要 LAB-438")
+    targets = {"tools": 3, "analysis": 1, "report": 1}
+    result = {"tools": (5, 3), "analysis": (2, 1), "report": (3, 1)}
+    if case == "checkpoint-receipt-flow":
+        publish = policy.publish_replay_restore
+        if publish is None:
+            raise ValueError("需要 LAB-437")
+        base = {"tools": (4, 5, {}), "analysis": (1, 3, {}), "report": (2, 2, {})}
+        ready = {name: ("restored", epoch, cursor, {}) for name, (epoch, cursor) in result.items()}
+        status, visible = publish(base.copy(), base, ready, checkpoint_edges())
+        if status != "published" or visible != {name: state[1:] for name, state in ready.items()}:
+            raise ValueError("只有成功发布的快照才有成功回执")
+        result = {name: state[:2] for name, state in visible.items()}
+    later = {"tools": (6, 3), "analysis": (3, 1), "report": (4, 1)}
+    replica = {13: (targets, later)}
+    for sequence, expected in ((8, "expired"), (10, "unpublished"), (12, "pending")):
+        if resolve(8, 11, replica.copy(), sequence, targets.copy()) != (expected, None):
+            raise ValueError("根据清理位置和连续封账位置判断缺失回执")
+    replica[12] = (targets, result)
+    if resolve(8, 13, replica.copy(), 12, targets.copy()) != ("confirmed", result):
+        raise ValueError("目标相同也要返回 12 当时的代号")
+    if resolve(12, 13, replica.copy(), 12, targets.copy()) != ("expired", None):
+        raise ValueError("清理后不能使用缓存中的旧回执")
+    return ("只有 10 能确定未发布。12 先等待同步，再确认工具流第 5 代，清理后无法再确认。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-receipt-"):
+        return receipt_scene(policy, case)
     if case.startswith("checkpoint-publish-"):
         return publish_scene(policy, case)
     if case.startswith("checkpoint-fence-"):

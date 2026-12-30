@@ -462,6 +462,7 @@
 | 435 | [并发提交消费计划](lab435_commit_replay_delivery.py) | 分辨游标推进和只新增回执的并发写入 |
 | 436 | [恢复后隔离旧计划](lab436_fence_replay_restore.py) | 用恢复代号识别回到同一游标的旧请求 |
 | 437 | [原子发布多流恢复快照](lab437_publish_replay_restore.py) | 避免暴露部分恢复的上下文或覆盖新回执 |
+| 438 | [响应丢失后查询恢复回执](lab438_resolve_restore_receipt.py) | 区分等待同步、未发布和历史过期 |
 
 ## 故障演练
 
@@ -2189,6 +2190,9 @@
 | checkpoint-publish-demo | 无 | 追踪工具记录回退对报告依据的影响 |
 | checkpoint-publish-race | 437 | 对比依赖断裂、回执竞争和整体发布 |
 | checkpoint-publish-flow | 421、436、437 | 从一致前缀生成各流候选并统一发布 |
+| checkpoint-receipt-demo | 无 | 对比三个查不到回执的请求 |
+| checkpoint-receipt-lag | 438 | 追踪同一序号在同步前、同步后和清理后的查询结果 |
+| checkpoint-receipt-flow | 437、438 | 模拟发布响应丢失，从副本确认原始恢复代号 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3387,6 +3391,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 437` 独立验收，再运行 `python -m agent_lab practice checkpoint-publish-race`。
 补完 421 和 436 后运行 `python -m agent_lab practice checkpoint-publish-flow`。
 三个分支从同一快照出发，比较各分支最终可见的上下文。这里在内存中模拟整批切换。
+
+运行 `python -m agent_lab practice checkpoint-receipt-demo`，画出清理和连续封账两条边界。
+用 `python -m agent_lab 438` 单练，再运行 `python -m agent_lab practice checkpoint-receipt-lag`。
+完成 437 后运行 `python -m agent_lab practice checkpoint-receipt-flow`。比较目标相同的
+两次恢复，解释为什么不能用最新代号代替原请求的结果。副本同步和清理均用内存数据模拟。
 
 ### 用户说“只改这一次”
 
