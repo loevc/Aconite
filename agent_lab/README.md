@@ -475,6 +475,7 @@
 | 448 | [审计凭证交付证据](lab448_audit_grant_evidence.py) | 按版本核对四张表，识别缺失与冲突 |
 | 449 | [固定跨页审计快照](lab449_grant_audit_view.py) | 用上下文管理器控制读事务的生命周期 |
 | 450 | [按 WAL 积压控制审计准入](lab450_gate_audit_pressure.py) | 用高低阈值避免频繁启停，处理采样缺失 |
+| 451 | [释放快照后生成报告](lab451_detach_audit_report.py) | 限制读取量，避免交付截断的证据 |
 
 ## 故障演练
 
@@ -2241,6 +2242,9 @@
 | checkpoint-pressure-demo | 无 | 实测快照释放前后的 WAL 回写进度 |
 | checkpoint-pressure-band | 450 | 比较相同积压在暂停前后的准入动作 |
 | checkpoint-pressure-flow | 449、450 | 从真实读快照采样并回放三次准入决策 |
+| checkpoint-detach-demo | 无 | 比较报告所需的证据量和缓存上限 |
+| checkpoint-detach-limit | 451 | 对比超限与刚好满额时的生成行为 |
+| checkpoint-detach-flow | 448、449、451 | 释放 SQLite 快照后生成报告，再与最新确认对照 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3504,6 +3508,11 @@ SQLite 数据库，WAL 模式允许写者在读者保留快照期间提交确认
 用 `python -m agent_lab 450` 独立验收，再运行 `python -m agent_lab practice checkpoint-pressure-band`。
 完成 449 后运行 `python -m agent_lab practice checkpoint-pressure-flow`。演示和联练使用临时
 SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学，回写完成不代表文件已缩小。
+
+运行 `python -m agent_lab practice checkpoint-detach-demo`，标出读取、退出快照和生成报告的时刻。
+用 `python -m agent_lab 451` 单练，再运行 `python -m agent_lab practice checkpoint-detach-limit`。
+完成 448、449 后运行 `python -m agent_lab practice checkpoint-detach-flow`。生成回调使用固定文本，
+并通过本地临时数据库模拟新增确认。对比报告中的历史状态与下一次查询的结果。
 
 ### 用户说“只改这一次”
 

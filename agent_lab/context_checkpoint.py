@@ -74,7 +74,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-view-demo": (), "checkpoint-view-pages": (449,),
          "checkpoint-view-flow": (448, 449),
          "checkpoint-pressure-demo": (), "checkpoint-pressure-band": (450,),
-         "checkpoint-pressure-flow": (449, 450)}
+         "checkpoint-pressure-flow": (449, 450),
+         "checkpoint-detach-demo": (), "checkpoint-detach-limit": (451,),
+         "checkpoint-detach-flow": (448, 449, 451)}
 
 
 def checkpoint_edges():
@@ -1125,7 +1127,57 @@ def pressure_scene(policy, case):
         return tuple(trace)
 
 
+def detach_scene(policy, case):
+    if case == "checkpoint-detach-demo":
+        return ("版本 8、9 的证据各占一行。报告生成前，版本 9 收到了确认。",
+                "只缓存一行能否交付完整报告？缓存两行后，报告应引用哪个时刻的证据？")
+    detach = policy.detach_audit_report
+    if detach is None:
+        raise ValueError("需要 LAB-451")
+    flow = case == "checkpoint-detach-flow"
+    view, audit = policy.grant_audit_view, policy.audit_grant_evidence
+    if flow and (view is None or audit is None):
+        raise ValueError("需要 LAB-448 和 LAB-449")
+    rows = ((8, "pending"), (9, "pending"))
+    with grant_audit_store() as (writer, reader):
+        events = []
+
+        @contextmanager
+        def source():
+            events.append("进入")
+            if flow:
+                with view(reader) as high:
+                    pages = ((0, 8), (8, high))
+                    yield high, (row for lo, hi in pages for row in audit(reader, lo, hi))
+            else:
+                yield 9, iter(rows)
+            events.append("退出")
+
+        def render(high, evidence):
+            if events[-1] != "退出" or reader.in_transaction:
+                raise ValueError("报告生成前必须释放读快照")
+            events.append("生成")
+            with writer:
+                writer.execute("INSERT INTO grant_acks VALUES (9, 'A')")
+                writer.execute("INSERT INTO grant_proofs VALUES (9, 'w', 1, 'r9')")
+            if high != 9 or evidence != rows:
+                raise ValueError("报告必须使用读取时的完整证据")
+            return "快照中版本 8、9 均待确认"
+
+        if detach(source(), 1, render) != ("overflow", None) or events != ["进入", "退出"]:
+            raise ValueError("超限时应释放快照并放弃生成")
+        events.clear()
+        result = detach(source(), 2, render)
+        if result != ("ready", "快照中版本 8、9 均待确认") or events != ["进入", "退出", "生成"]:
+            raise ValueError("检查快照释放和报告生成顺序")
+        if flow and audit(reader, 8, 9) != ((9, "verified"),):
+            raise ValueError("新查询应看到生成期间写入的确认")
+    return ("一行预算触发 overflow。两行预算下先释放快照，再生成报告。报告保留版本 9 当时的待确认状态。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-detach-"):
+        return detach_scene(policy, case)
     if case.startswith("checkpoint-pressure-"):
         return pressure_scene(policy, case)
     if case.startswith("checkpoint-view-"):

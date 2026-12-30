@@ -9,6 +9,43 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_detach_flow_preserves_snapshot_while_live_evidence_changes(self):
+        @contextmanager
+        def view(db):
+            db.execute("BEGIN")
+            try:
+                yield db.execute("SELECT revision FROM bucket").fetchone()[0]
+            finally:
+                db.rollback()
+
+        reads = []
+
+        def audit(db, lo, hi):
+            reads.append((db.in_transaction, lo, hi))
+            proof = db.execute("SELECT receipt FROM grant_proofs WHERE revision=?", (hi,)).fetchone()
+            return ((hi, "verified" if proof else "pending"),)
+
+        def scripted(source, limit, render):
+            with source as (high, stream):
+                self.assertEqual(tuple(stream), ((8, "pending"), (9, "pending")))
+            if limit == 1:
+                return "overflow", None
+            return "ready", render(high, ((8, "pending"), (9, "pending")))
+
+        policy = Policies(grant_audit_view=view, audit_grant_evidence=audit, detach_audit_report=scripted)
+        self.assertIn("释放快照", play(policy, "checkpoint-detach-flow")[-1])
+        self.assertEqual(reads, [(True, 0, 8), (True, 8, 9)] * 2 + [(False, 8, 9)])
+
+    def test_detach_rejects_render_inside_snapshot(self):
+        self.assertIn("缓存", play(Policies(), "checkpoint-detach-demo")[-1])
+
+        def early(source, limit, render):
+            with source as (high, stream):
+                return "ready", render(high, tuple(stream))
+
+        with self.assertRaisesRegex(ValueError, "释放读快照"):
+            play(Policies(detach_audit_report=early), "checkpoint-detach-limit")
+
     def test_pressure_observes_wal_backlog_until_reader_exits(self):
         @contextmanager
         def fixed_view(db):
