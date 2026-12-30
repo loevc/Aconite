@@ -13,6 +13,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_explanation_follows_rendered_precision_limits(self):
+        def select(values, rules, limit, render):
+            for digits in range(limit + 1):
+                shown = render(values, digits)
+                if rules[0][2] < Fraction(shown[0]) < rules[1][2]:
+                    return digits, shown
+            return None
+
+        def explain(limit, rows):
+            self.assertEqual(tuple(rows), ((1, frozenset({0, 2})), (2, frozenset({1}))))
+            return (1, 2) if limit == 2 else None
+
+        policy = Policies(select_receipt_precision=select, explain_receipt_precision=Mock(side_effect=explain))
+        self.assertIn("允许三位", play(policy, "checkpoint-explain-flow")[0])
+        self.assertEqual([c.args[0] for c in policy.explain_receipt_precision.call_args_list], [2, 3])
+
+    def test_explanation_rejects_nonminimal_cover(self):
+        explain = Mock(side_effect=[(1, 3, 8), (3, 8)])
+        policy = Policies(explain_receipt_precision=explain)
+        with self.assertRaisesRegex(ValueError, "额外引用"):
+            play(policy, "checkpoint-explain-greedy")
+        self.assertIn("可以省略", play(policy, "checkpoint-explain-greedy")[0])
+
     def test_precision_flow_uses_original_values_at_every_precision(self):
         samples = (("0", "-1", "1"), ("0.4", "-1.0", "1.4"),
                    ("0.44", "-0.95", "1.39"), ("0.444", "-0.945", "1.389"))

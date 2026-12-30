@@ -543,6 +543,7 @@
 | 516 | [分解总体检出延迟变化](lab516_decompose_receipt_delay.py) | 按场景名对齐两轮评估，区分指标与权重的贡献 |
 | 517 | [核对报告中的舍入尾差](lab517_round_receipt_effects.py) | 先核对精确总量，再按最小误差分配显示单位 |
 | 518 | [选择保持阈值判断的报告精度](lab518_select_receipt_precision.py) | 比较舍入前后的规则结果，处理精度不足和非单调变化 |
+| 519 | [用最少规则解释精度不足](lab519_explain_receipt_precision.py) | 从各档失真记录中选出最短解释，精度放宽后重新核验 |
 
 ## 故障演练
 
@@ -2513,6 +2514,9 @@
 | checkpoint-precision-demo | 无 | 显示值等于阈值时，精确值是否可能已经越界 |
 | checkpoint-precision-limit | 518 | 两位小数仍有歧义时暂缓展示 |
 | checkpoint-precision-flow | 517、518 | 逐档平衡舍入并复核总量与贡献项上的判断 |
+| checkpoint-explain-demo | 无 | 两条规则如何共同排除三档显示精度 |
+| checkpoint-explain-greedy | 519 | 验证优先选择覆盖最多档位的规则可能多引证据 |
+| checkpoint-explain-flow | 518、519 | 从渲染结果收集失真档位，允许三位后撤回失败解释 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4111,6 +4115,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-precision-demo`，分别用精确值和显示值判断告警条件。
 用 `python -m agent_lab 518` 单练，再运行 `python -m agent_lab practice checkpoint-precision-limit`。
 完成 517 后运行 `python -m agent_lab practice checkpoint-precision-flow`，核对每档显示值是否同时保持两条规则的结果。
+
+运行 `python -m agent_lab practice checkpoint-explain-demo`，按小数位数列出每条判断发生变化的位置。
+用 `python -m agent_lab 519` 单练，再运行 `python -m agent_lab practice checkpoint-explain-greedy`。
+完成 518 后运行 `python -m agent_lab practice checkpoint-explain-flow`，比较两位和三位精度上限下的解释。
+精简引用不会删除任何判断规则。
 
 ### 用户说“只改这一次”
 

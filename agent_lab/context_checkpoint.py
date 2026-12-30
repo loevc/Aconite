@@ -216,7 +216,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-round-demo": (), "checkpoint-round-tie": (517,),
          "checkpoint-round-flow": (516, 517),
          "checkpoint-precision-demo": (), "checkpoint-precision-limit": (518,),
-         "checkpoint-precision-flow": (517, 518)}
+         "checkpoint-precision-flow": (517, 518),
+         "checkpoint-explain-demo": (), "checkpoint-explain-greedy": (519,),
+         "checkpoint-explain-flow": (518, 519)}
 
 
 def checkpoint_edges():
@@ -3652,7 +3654,49 @@ def receipt_precision_scene(policy, case):
     return ("保留三位小数，−0.945 加 1.389 得 0.444，两条阈值判断均与原值一致。",)
 
 
+def receipt_explain_scene(policy, case):
+    if case == "checkpoint-explain-demo":
+        return ("精确值 0.451 同时大于 0.45 且小于 0.48。显示为 0、0.5 或 0.45 时，"
+                "哪条判断改变了？只引用一条能解释全部失败吗？",)
+    explain = policy.explain_receipt_precision
+    if explain is None:
+        raise ValueError("需要 LAB-519")
+    if case == "checkpoint-explain-greedy":
+        rows = ((1, frozenset({0, 1, 2, 3})), (8, frozenset({0, 1, 4})),
+                (3, frozenset({2, 3, 5})))
+        if explain(5, iter(rows)) != (3, 8):
+            raise ValueError("优先选择覆盖四档的规则 1 会额外引用一条规则")
+        return ("规则 3 和 8 足以排除全部六档，规则 1 可以省略。",)
+    select = policy.select_receipt_precision
+    if select is None:
+        raise ValueError("需要 LAB-518")
+    values = (Fraction("0.451"),) * 2
+    rules = ((0, ">", Fraction("0.45")), (0, "<", Fraction("0.48")))
+    samples = ("0", "0.5", "0.45", "0.451")
+    failed = (set(), set())
+
+    def render(data, digits):
+        shown = Fraction(samples[digits])
+        if shown <= rules[0][2]:
+            failed[0].add(digits)
+        if shown >= rules[1][2]:
+            failed[1].add(digits)
+        return (samples[digits],) * 2
+
+    for limit, display, evidence in ((2, None, (1, 2)), (3, (3, ("0.451", "0.451")), None)):
+        failed[0].clear()
+        failed[1].clear()
+        if select(values, rules, limit, render) != display:
+            raise ValueError("仅三位小数能同时保持两条判断")
+        rows = ((i, frozenset(digits)) for i, digits in enumerate(failed, 1))
+        if explain(limit, rows) != evidence:
+            raise ValueError("两位时需共同引用两条规则，三位时应撤回失败解释")
+    return ("规则 1 排除零位和两位，规则 2 排除一位。允许三位后两条判断都保留。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-explain-"):
+        return receipt_explain_scene(policy, case)
     if case.startswith("checkpoint-precision-"):
         return receipt_precision_scene(policy, case)
     if case.startswith("checkpoint-round-"):
