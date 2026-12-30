@@ -547,6 +547,7 @@ class Policies:
     locate_receipt_omission: Callable | None = None
     audit_receipt_steps: Callable | None = None
     plan_receipt_samples: Callable | None = None
+    bound_receipt_outages: Callable | None = None
 
 
 class SelectionStopped(Exception):

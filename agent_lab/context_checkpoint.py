@@ -232,7 +232,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-tally-demo": (), "checkpoint-tally-clash": (525,),
          "checkpoint-tally-flow": (524, 525),
          "checkpoint-batchcut-demo": (), "checkpoint-batchcut-sparse": (526,),
-         "checkpoint-batchcut-flow": (525, 526)}
+         "checkpoint-batchcut-flow": (525, 526),
+         "checkpoint-dropcut-demo": (), "checkpoint-dropcut-tail": (527,),
+         "checkpoint-dropcut-flow": (526, 527)}
 
 
 def checkpoint_edges():
@@ -3927,7 +3929,37 @@ def receipt_batchcut_scene(policy, case):
     return ("并行查前 4 和前 6 步，读数为 4 和 5。仍可能跳过下标 4 或 5。",)
 
 
+def receipt_dropcut_scene(policy, case):
+    if case == "checkpoint-dropcut-demo":
+        return ("六种解释被两次查询分成三组，每组两种。若两个读数都来自同一节点，"
+                "该节点离线后还能排除几种解释？分开存放会怎样？",)
+    bound = policy.bound_receipt_outages
+    if bound is None:
+        raise ValueError("需要 LAB-527")
+    if case == "checkpoint-dropcut-tail":
+        state = (True, (2, 3))
+        if bound(state, ((4, "a"), (8, "b")), 1) != 2:
+            raise ValueError("任一节点在线都能区分仅漏记和实际跳步")
+        if bound(state, ((4, "a"), (8, "a")), 1) != 3:
+            raise ValueError("同一节点上的两个读数会一起丢失")
+        return ("两次查询区分的解释相同，分开存放后仍能承受单节点离线。",)
+    plan = policy.plan_receipt_samples
+    if plan is None:
+        raise ValueError("需要 LAB-526")
+    state = (True, (2, 6))
+    sites = plan(state, (3, 4, 5, 6, 7), 2)
+    if sites != (4, 6):
+        raise ValueError("请先核对无故障时的查询计划")
+    shared = tuple((k, "a") for k in sites)
+    split = tuple(zip(sites, ("a", "b")))
+    if (bound(state, shared, 0), bound(state, shared, 1), bound(state, split, 1)) != (2, 6, 4):
+        raise ValueError("请按离线节点数核算同时丢失的查询")
+    return ("正常时最多剩两种解释。单节点离线时，集中存放最多剩六种，分开存放最多剩四种。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-dropcut-"):
+        return receipt_dropcut_scene(policy, case)
     if case.startswith("checkpoint-batchcut-"):
         return receipt_batchcut_scene(policy, case)
     if case.startswith("checkpoint-tally-"):

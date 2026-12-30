@@ -551,6 +551,7 @@
 | 524 | [定位复核轨迹的漏记区间](lab524_locate_receipt_omission.py) | 比较有序事件，保留重复事件造成的位置歧义 |
 | 525 | [用独立计数核对执行步骤](lab525_audit_receipt_steps.py) | 从乱序前缀计数中排除不可能的跳步位置，识别证据矛盾 |
 | 526 | [规划一批历史计数查询](lab526_plan_receipt_samples.py) | 在稀疏采样点中选出最少的并行查询，控制剩余解释数 |
+| 527 | [核算归档节点离线的影响](lab527_bound_receipt_outages.py) | 同一节点上的查询一起丢失，求剩余解释数的最坏上界 |
 
 ## 故障演练
 
@@ -2545,6 +2546,9 @@
 | checkpoint-batchcut-demo | 无 | 比较跳步和仅漏记在同一采样点的读数 |
 | checkpoint-batchcut-sparse | 526 | 判断历史采样点是否足以拆分候选区间 |
 | checkpoint-batchcut-flow | 525、526 | 根据首次核验结果安排查询，再用查到的计数复核 |
+| checkpoint-dropcut-demo | 无 | 比较两次查询共用节点和分开存放的风险 |
+| checkpoint-dropcut-tail | 527 | 检查等效查询在不同节点上能否互为备份 |
+| checkpoint-dropcut-flow | 526、527 | 用同一批查询评估两种归档布局的单节点故障影响 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4176,6 +4180,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-batchcut-demo`，按读数给候选解释分组。
 用 `python -m agent_lab 526` 单练，再运行 `python -m agent_lab practice checkpoint-batchcut-sparse`。
 完成 525 后运行 `python -m agent_lab practice checkpoint-batchcut-flow`，核对补查后还剩几种解释。
+
+运行 `python -m agent_lab practice checkpoint-dropcut-demo`，按节点划掉会一起丢失的读数。
+用 `python -m agent_lab 527` 单练，再运行 `python -m agent_lab practice checkpoint-dropcut-tail`。
+完成 526 后运行 `python -m agent_lab practice checkpoint-dropcut-flow`，比较相同查询在两种布局下能保留的区分能力。
 
 ### 用户说“只改这一次”
 

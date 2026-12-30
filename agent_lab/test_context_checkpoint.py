@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_dropcut_flow_compares_archive_placements(self):
+        plan = Mock(return_value=(4, 6))
+        bound = Mock(side_effect=[2, 6, 4])
+        policy = Policies(plan_receipt_samples=plan, bound_receipt_outages=bound)
+        self.assertIn("最多剩四种", play(policy, "checkpoint-dropcut-flow")[0])
+        state = (True, (2, 6))
+        plan.assert_called_once_with(state, (3, 4, 5, 6, 7), 2)
+        shared = ((4, "a"), (6, "a"))
+        self.assertEqual([c.args for c in bound.call_args_list],
+                         [(state, shared, 0), (state, shared, 1), (state, ((4, "a"), (6, "b")), 1)])
+
+    def test_dropcut_tail_rejects_independent_query_losses(self):
+        policy = Policies(bound_receipt_outages=Mock(side_effect=[2, 2]))
+        with self.assertRaisesRegex(ValueError, "一起丢失"):
+            play(policy, "checkpoint-dropcut-tail")
+
     def test_batchcut_flow_reaudits_selected_samples(self):
         audit = Mock(side_effect=[(True, (2, 6)), (False, (4, 5))])
         plan = Mock(return_value=(4, 6))
