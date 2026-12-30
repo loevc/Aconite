@@ -193,7 +193,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-volume-demo": (), "checkpoint-volume-tighten": (506,),
          "checkpoint-volume-flow": (505, 506),
          "checkpoint-layout-demo": (), "checkpoint-layout-forged": (507,),
-         "checkpoint-layout-flow": (506, 507)}
+         "checkpoint-layout-flow": (506, 507),
+         "checkpoint-construct-demo": (), "checkpoint-construct-order": (508,),
+         "checkpoint-construct-flow": (507, 508)}
 
 
 def checkpoint_edges():
@@ -3320,7 +3322,35 @@ def receipt_layout_scene(policy, case):
     return ("两份分布都符合统计，分别需要迁移 8 张和 10 张账单。",)
 
 
+def receipt_construct_scene(policy, case):
+    if case == "checkpoint-construct-demo":
+        return ("两批各有一张账单，每批可选键 0 至 3，只有 2、3 要迁移。"
+                "总共迁移一张时，怎样让按批号排列的占用键序列最小？",)
+    build = policy.build_receipt_layout
+    if build is None:
+        raise ValueError("需要 LAB-508")
+    if case == "checkpoint-construct-order":
+        moves = ((1, 1, 2, "1", 2), (2, 1, 2, "1", 2))
+        layout = build(2, moves, ((2, "", 1), (1, "", 1)), 1)
+        if layout != ((1, 0, 1), (2, 2, 3)):
+            raise ValueError("按批号和占用键比较，第一批可以保留键 0")
+        return ("第一批选键 0，第二批选键 2，恰好迁移一张。",)
+    verify = policy.verify_receipt_layout
+    if verify is None:
+        raise ValueError("需要 LAB-507")
+    moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
+    counts = ((5, "", 11), (5, "0", 6), (5, "110", 1))
+    layout = build(4, moves, counts, 9)
+    if layout is None or verify(4, moves, counts, 9, iter(layout)) is not True:
+        raise ValueError("迁移 9 张的候选分布未通过统计核验")
+    if layout != ((5, 0, 6), (5, 8, 11), (5, 12, 13), (5, 14, 15)):
+        raise ValueError("分布可行，仍需检查最小占用键序列和相邻区间合并")
+    return ("已构造并核验四段占用区间，11 张账单中恰有 9 张需要迁移。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-construct-"):
+        return receipt_construct_scene(policy, case)
     if case.startswith("checkpoint-layout-"):
         return receipt_layout_scene(policy, case)
     if case.startswith("checkpoint-volume-"):

@@ -12,6 +12,35 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_construct_flow_uses_first_feasible_key_sequence(self):
+        from itertools import combinations, groupby
+
+        keys = next(keys for keys in combinations(range(16), 11)
+                    if sum(k < 8 for k in keys) == 6
+                    and sum(12 <= k < 14 for k in keys) == 1
+                    and sum(k < 12 for k in keys) == 9)
+        layout = []
+        for _, group in groupby(enumerate(keys), key=lambda pair: pair[1] - pair[0]):
+            run = [key for _, key in group]
+            layout.append((5, run[0], run[-1] + 1))
+        build = Mock(return_value=tuple(layout))
+        verify = Mock(return_value=True)
+        policy = Policies(build_receipt_layout=build, verify_receipt_layout=verify)
+        self.assertIn("四段", play(policy, "checkpoint-construct-flow")[0])
+        self.assertEqual(verify.call_args.args[:4], build.call_args.args)
+        self.assertEqual(tuple(verify.call_args.args[4]), tuple(layout))
+
+    def test_construct_rejects_valid_but_later_keys(self):
+        build = Mock(return_value=((5, 1, 7), (5, 8, 11), (5, 12, 13), (5, 14, 15)))
+        policy = Policies(build_receipt_layout=build, verify_receipt_layout=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "最小占用键"):
+            play(policy, "checkpoint-construct-flow")
+
+    def test_construct_order_reserves_move_for_second_batch(self):
+        build = Mock(return_value=((1, 0, 1), (2, 2, 3)))
+        self.assertIn("第二批选键 2", play(Policies(build_receipt_layout=build),
+                                           "checkpoint-construct-order")[0])
+
     def test_layout_samples_match_totals_but_differ_inside_prefix(self):
         bound = Mock(return_value=(8, 10))
         observed = []

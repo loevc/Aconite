@@ -528,6 +528,7 @@ class Policies:
     diff_receipt_routes: Callable | None = None
     bound_receipt_moves: Callable | None = None
     verify_receipt_layout: Callable | None = None
+    build_receipt_layout: Callable | None = None
 
 
 class SelectionStopped(Exception):
