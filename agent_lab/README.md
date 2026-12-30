@@ -506,6 +506,7 @@
 | 479 | [跨时间片暂停与恢复轮询](lab479_resume_receipt_poll.py) | 记录已尝试的等待者，队列没有变化时避免忙等 |
 | 480 | [等待回执版本变化](lab480_await_receipt_signal.py) | 用条件变量避免丢失唤醒，按绝对截止时间处理虚假唤醒 |
 | 481 | [读取环形回执缓冲区](lab481_read_receipt_ring.py) | 按消费者进度识别覆盖，跨槽位读取一致快照 |
+| 482 | [从归档补齐回执缺口](lab482_bridge_receipt_gap.py) | 固定恢复上界，核对归档与内存交界处的版本和内容 |
 
 ## 故障演练
 
@@ -2365,6 +2366,9 @@
 | checkpoint-ring-demo | 无 | 广播后又写入一条，哪位消费者需要补缺 |
 | checkpoint-ring-wrap | 481 | 检查覆盖边界，关闭后分批读取剩余回执 |
 | checkpoint-ring-flow | 480、481 | 区分唤醒时的版本和读取时的最新版本 |
+| checkpoint-bridge-demo | 无 | 归档读取期间发生覆盖时先保留哪段回执 |
+| checkpoint-bridge-conflict | 482 | 重叠版本的回执内容不一致时停止交付 |
+| checkpoint-bridge-flow | 481、482 | 归档回调触发新写入后仍按原定上界恢复 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3783,6 +3787,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 481` 单练，再运行 `python -m agent_lab practice checkpoint-ring-wrap`。
 完成 480 后运行 `python -m agent_lab practice checkpoint-ring-flow`，解释为什么两个消费者
 收到同一版本通知，却只有一位能够连续读取。
+
+运行 `python -m agent_lab practice checkpoint-bridge-demo`，标出缺少的版本和两段记录的重叠点。
+用 `python -m agent_lab 482` 单练，再运行 `python -m agent_lab practice checkpoint-bridge-conflict`。
+完成 481 后运行 `python -m agent_lab practice checkpoint-bridge-flow`，观察版本 6 覆盖旧槽位后，
+本轮为什么仍能完整交付版本 2 到 5。归档由内存样本模拟。
 
 ### 用户说“只改这一次”
 

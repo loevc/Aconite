@@ -9,6 +9,37 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_bridge_captures_ring_before_archive_overwrites_it(self):
+        rows = tuple((v, (2, "running", v)) for v in range(1, 7))
+        rings = []
+
+        def read(ring, cursor, limit):
+            self.assertEqual((cursor, limit, ring.signal.version), (2, 3, 5))
+            self.assertEqual(ring.slots[2], rows[2])
+            rings.append(ring)
+            return "data", 5, rows[2:5]
+
+        def bridge(after, head, capacity, snapshot, archive):
+            self.assertEqual((after, head, capacity), (1, 5, 3))
+            self.assertEqual(snapshot(2, 3), ("data", 5, rows[2:5]))
+            self.assertEqual(tuple(archive(2, 3)), rows[1:3])
+            self.assertEqual(rings[0].slots[2], rows[5])
+            return "ok", rows[1:5]
+
+        policy = Policies(bridge_receipt_gap=bridge, read_receipt_ring=read)
+        self.assertIn("版本 6 留给下一轮", play(policy, "checkpoint-bridge-flow")[0])
+
+    def test_bridge_rejects_partial_delivery_on_conflict(self):
+        def bridge(after, head, capacity, read, archive):
+            memory = read(2, 3)[2]
+            saved = tuple(archive(2, 3))
+            self.assertEqual(saved[-1][0], memory[0][0])
+            self.assertNotEqual(saved[-1][1], memory[0][1])
+            return "conflict", saved[:1]
+
+        with self.assertRaisesRegex(ValueError, "不得交付"):
+            play(Policies(bridge_receipt_gap=bridge), "checkpoint-bridge-conflict")
+
     def test_ring_overwrites_oldest_and_rejects_late_append(self):
         with self.assertRaises(ValueError):
             ReceiptRing(0)

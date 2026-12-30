@@ -138,7 +138,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-signal-demo": (), "checkpoint-signal-close": (480,),
          "checkpoint-signal-flow": (479, 480),
          "checkpoint-ring-demo": (), "checkpoint-ring-wrap": (481,),
-         "checkpoint-ring-flow": (480, 481)}
+         "checkpoint-ring-flow": (480, 481),
+         "checkpoint-bridge-demo": (), "checkpoint-bridge-conflict": (482,),
+         "checkpoint-bridge-flow": (481, 482)}
 
 
 def checkpoint_edges():
@@ -2331,7 +2333,48 @@ def receipt_ring_scene(policy, case):
     return ("甲需补回版本 2。乙分两次读到版本 3、4、5，终态没有遗漏。",)
 
 
+def receipt_bridge_scene(policy, case):
+    if case == "checkpoint-bridge-demo":
+        return ("已处理版本 1，内存只剩版本 3 到 5。读取归档期间版本 6 到达，覆盖版本 3。",
+                "先读哪一段才能恢复到版本 5？归档要多读哪一条来核对交界？")
+    bridge = policy.bridge_receipt_gap
+    if bridge is None:
+        raise ValueError("需要 LAB-482")
+    ring = ReceiptRing(3)
+    rows = tuple((v, (2, "running", v)) for v in range(1, 7))
+    for _, receipt in rows[:5]:
+        ring.append(receipt)
+    flow = case == "checkpoint-bridge-flow"
+    calls = []
+
+    def read(cursor, limit):
+        calls.append(("ring", cursor, limit))
+        if not flow:
+            return "data", 5, rows[2:5]
+        if policy.read_receipt_ring is None:
+            raise ValueError("需要 LAB-481")
+        return policy.read_receipt_ring(ring, cursor, limit)
+
+    def archive(first, last):
+        calls.append(("archive", first, last))
+        ring.append(rows[5][1])
+        return iter(rows[1:3] if flow else (rows[1], (3, (2, "done", 3))))
+
+    result = bridge(1, 5, 3, read, archive)
+    if calls != [("ring", 2, 3), ("archive", 2, 3)]:
+        raise ValueError("先复制内存回执，再补缺并核对版本 3")
+    if flow:
+        if result != ("ok", rows[1:5]):
+            raise ValueError("恢复到原定版本 5，版本 6 留给下一轮")
+        return ("已连续恢复版本 2 到 5。版本 3 只交付一次，版本 6 留给下一轮。",)
+    if result != ("conflict", ()):
+        raise ValueError("版本 3 的两份回执不同，不得交付")
+    return ("版本 3 一份仍在运行，一份已完成。停止合并，消费进度仍为 1。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-bridge-"):
+        return receipt_bridge_scene(policy, case)
     if case.startswith("checkpoint-ring-"):
         return receipt_ring_scene(policy, case)
     if case.startswith("checkpoint-signal-"):
