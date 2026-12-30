@@ -6,6 +6,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_wake_flow_checks_expiry_then_reschedules(self):
+        wake = Mock(side_effect=[16, 20])
+        pending = Mock(side_effect=[(), (("tools", 6, 8),)])
+        policy = Policies(next_replay_wakeup=wake, pending_replay_spans=pending)
+        self.assertIn("改到 20", play(policy, "checkpoint-wake-flow")[0])
+        initial, updated = [call.args for call in wake.call_args_list]
+        self.assertEqual([call.args for call in pending.call_args_list],
+                         [(*initial[:-1], 15), (*initial[:-1], 16)])
+        self.assertEqual(updated[2], (*initial[2], ("tools", 2, 6, 8)))
+        self.assertEqual(updated[-1], 11)
+
+    def test_wake_rejects_first_expiry_without_work(self):
+        self.assertIn("最早", play(Policies(), "checkpoint-wake-demo")[-1])
+        policy = Policies(next_replay_wakeup=Mock(return_value=12))
+        with self.assertRaisesRegex(ValueError, "仍有其他租约"):
+            play(policy, "checkpoint-wake-overlap")
+
     def test_lease_flow_waits_for_receipt_after_expiry(self):
         pending = Mock(side_effect=[(), (("tools", 6, 8),)])
         seal = Mock(side_effect=[("wait", {"tools": 3}), ("sealed", {"tools": 10})])

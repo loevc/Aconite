@@ -23,7 +23,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-seal-demo": (), "checkpoint-seal-retry": (426,),
          "checkpoint-seal-flow": (425, 426),
          "checkpoint-lease-demo": (), "checkpoint-lease-expiry": (427,),
-         "checkpoint-lease-flow": (426, 427)}
+         "checkpoint-lease-flow": (426, 427),
+         "checkpoint-wake-demo": (), "checkpoint-wake-overlap": (428,),
+         "checkpoint-wake-flow": (427, 428)}
 
 
 def checkpoint_edges():
@@ -206,7 +208,36 @@ def lease_scene(policy, case):
     return ("时刻 19 无需派发。时刻 20 租约到期，只补派第 6 至 8 条。",)
 
 
+def wake_scene(policy, case):
+    if case == "checkpoint-wake-demo":
+        return ("当前时刻 10，工具流第 1 至 8 条中前两条已完成。第 3 至 8 条的租约在 12 到期。",
+                "第 3 至 5 条另有租约到 20，第 6 至 8 条另有租约到 16。最早何时有任务可补派？")
+    wake = policy.next_replay_wakeup
+    if wake is None:
+        raise ValueError("需要 LAB-428")
+    spans = (("tools", 1, 8),)
+    receipts = (("tools", 2, 1, 2),)
+    leases = (("tools", 2, 3, 8, 12), ("tools", 2, 3, 5, 20),
+              ("tools", 2, 6, 8, 16), ("tools", 1, 1, 8, 30))
+    args = (spans, {"tools": 2}, receipts, leases)
+    when = wake(*args, 10)
+    if when != 16:
+        raise ValueError("时刻 12 仍有其他租约覆盖，请逐段检查最后到期的有效租约")
+    if case == "checkpoint-wake-flow":
+        pending = policy.pending_replay_spans
+        if pending is None:
+            raise ValueError("需要 LAB-427")
+        if pending(*args, when - 1) != () or pending(*args, when) != (("tools", 6, 8),):
+            raise ValueError("请核对唤醒前一刻和到期时刻的待派发区间")
+    updated = (*receipts, ("tools", 2, 6, 8))
+    if wake(spans, {"tools": 2}, updated, leases, 11) != 20:
+        raise ValueError("新回执已覆盖第 6 至 8 条，应重新计算定时器")
+    return ("原定时器应设在 16。若时刻 11 收到第 6 至 8 条的成功回执，则改到 20。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-wake-"):
+        return wake_scene(policy, case)
     if case.startswith("checkpoint-lease-"):
         return lease_scene(policy, case)
     if case.startswith("checkpoint-seal-"):

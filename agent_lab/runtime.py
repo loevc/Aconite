@@ -448,6 +448,7 @@ class Policies:
     schedule_prefix_replay: Callable | None = None
     seal_replay_round: Callable | None = None
     pending_replay_spans: Callable | None = None
+    next_replay_wakeup: Callable | None = None
 
 
 class SelectionStopped(Exception):

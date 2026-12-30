@@ -452,6 +452,7 @@
 | 425 | [分轮并行回放上下文](lab425_schedule_prefix_replay.py) | 按跨流依赖生成连续的回放区间 |
 | 426 | [回放重试与整轮提交](lab426_seal_replay_round.py) | 核对尝试编号、回执覆盖与可见进度 |
 | 427 | [租约到期后的回放补派](lab427_pending_replay_spans.py) | 区分已完成、处理中与待派发的位置 |
+| 428 | [计算下一次回放唤醒时间](lab428_next_replay_wakeup.py) | 避免重叠租约导致无效唤醒 |
 
 ## 故障演练
 
@@ -2149,6 +2150,9 @@
 | checkpoint-lease-demo | 无 | 暂无可派发任务时，整轮能否提交 |
 | checkpoint-lease-expiry | 427 | 比较租约到期前后的补派范围 |
 | checkpoint-lease-flow | 426、427 | 补派后等待当前尝试的成功回执，再提交进度 |
+| checkpoint-wake-demo | 无 | 最早到期的租约会释放任务吗 |
+| checkpoint-wake-overlap | 428 | 比较收到新回执前后的唤醒时刻 |
+| checkpoint-wake-flow | 427、428 | 复核定时器触发前一刻和触发时的补派范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3283,6 +3287,12 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 已完成、处理中与待派发的区间。补完后运行 `python -m agent_lab 427` 和
 `python -m agent_lab practice checkpoint-lease-expiry`。完成 426 后再运行
 `python -m agent_lab practice checkpoint-lease-flow`，观察补派前后还缺哪份回执。
+
+运行 `python -m agent_lab practice checkpoint-wake-demo`，在每段未完成的位置旁
+标出覆盖它的租约分别何时到期。补完后运行 `python -m agent_lab 428` 和
+`python -m agent_lab practice checkpoint-wake-overlap`。完成 427 后再用
+`python -m agent_lab practice checkpoint-wake-flow` 检查定时器是否提前唤醒。
+这里使用模拟时钟，只计算时刻，不启动后台任务。
 
 ### 用户说“只改这一次”
 
