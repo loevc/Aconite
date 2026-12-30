@@ -9,6 +9,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_race_waits_for_higher_priority_candidates(self):
+        def rank(costs, limit):
+            self.assertEqual((costs, limit), ({"shared": 5, "a": 3, "b": 3}, 8))
+            yield from ((0, ()), (3, ("a",)), (3, ("b",)), (5, ("shared",)))
+            self.fail("已有通过项时不能继续读")
+
+        def race(items, window, start, receive, cancel):
+            self.assertEqual(window, 4)
+            for i in range(window):
+                start(i, next(items))
+            self.assertEqual(receive((0, 1, 2, 3)), (3, True))
+            self.assertEqual(receive((0, 1, 2)), (1, True))
+            cancel(2)
+            self.assertEqual(receive((0,)), (0, False))
+            return 3, ("a",)
+
+        policy = Policies(rank_review_sources=rank, race_review_sources=race)
+        for case in ("checkpoint-race-early", "checkpoint-race-flow"):
+            self.assertIn("选择 a", play(policy, case)[0])
+
+    def test_race_rejects_first_completion(self):
+        race = Mock(return_value=(5, ("shared",)))
+        with self.assertRaisesRegex(ValueError, "更早"):
+            play(Policies(race_review_sources=race), "checkpoint-race-early")
+
     def test_rank_flow_stops_consuming_after_shared_snapshot(self):
         def rank(costs, limit):
             self.assertEqual(costs, {"shared": 5, "a": 3, "b": 3})

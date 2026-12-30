@@ -122,7 +122,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-sources-demo": (), "checkpoint-sources-share": (473,),
          "checkpoint-sources-flow": (472, 473),
          "checkpoint-rank-demo": (), "checkpoint-rank-limit": (474,),
-         "checkpoint-rank-flow": (473, 474)}
+         "checkpoint-rank-flow": (473, 474),
+         "checkpoint-race-demo": (), "checkpoint-race-early": (475,),
+         "checkpoint-race-flow": (474, 475)}
 
 
 def checkpoint_edges():
@@ -2044,7 +2046,41 @@ def rank_sources_scene(policy, case):
     return ("第 4 项共享快照支持两个目标，停止读取其余 4 项。",)
 
 
+def review_race_scene(policy, case):
+    if case == "checkpoint-race-demo":
+        return ("空集、a、b、共享快照依次派发，费用为 0、3、3、5。共享快照先通过，随后 a 也通过。",
+                "此时谁还能改变答案？哪项任务可以立即撤销？")
+    race = policy.race_review_sources
+    if race is None:
+        raise ValueError("需要 LAB-475")
+    rows = ((0, ()), (3, ("a",)), (3, ("b",)), (5, ("shared",)))
+    items = iter((*rows, (6, ("a", "b"))))
+    if case == "checkpoint-race-flow":
+        if policy.rank_review_sources is None:
+            raise ValueError("需要 LAB-474")
+        items = policy.rank_review_sources({"shared": 5, "a": 3, "b": 3}, 8)
+    events = [("start", i, row) for i, row in enumerate(rows)]
+    events.extend([("wait", (0, 1, 2, 3)), ("wait", (0, 1, 2)), ("cancel", 2), ("wait", (0,))])
+    replies = iter(((3, True), (1, True), (0, False)))
+
+    def record(*event):
+        if not events or events.pop(0) != event:
+            raise ValueError("检查派发顺序、仍在运行的任务和撤销时机")
+
+    def receive(active):
+        record("wait", active)
+        return next(replies)
+
+    result = race(items, 4, lambda i, item: record("start", i, item),
+                  receive, lambda i: record("cancel", i))
+    if events or result != rows[1]:
+        raise ValueError("首个通过的快照仍可能被更早的候选替代")
+    return ("撤销 b，等空集失败后选择 a。所选方案报价为 3，先通过的共享快照报价为 5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-race-"):
+        return review_race_scene(policy, case)
     if case.startswith("checkpoint-rank-"):
         return rank_sources_scene(policy, case)
     if case.startswith("checkpoint-sources-"):

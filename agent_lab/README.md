@@ -499,6 +499,7 @@
 | 472 | [撤回证据后复核报告](lab472_ground_probe_reports.py) | 识别失去独立依据的循环引用，保留原始账单 |
 | 473 | [选择共享复核来源](lab473_select_review_sources.py) | 按总费用、来源数量和名称排序，验证组合能否支持全部目标 |
 | 474 | [按需生成复核候选](lab474_rank_review_sources.py) | 用优先队列限制待查组合数量，按费用顺序逐项交付 |
+| 475 | [并行复核时按优先级选结果](lab475_race_review_sources.py) | 等待更优候选，撤销不再可能胜出的任务 |
 
 ## 故障演练
 
@@ -2337,6 +2338,9 @@
 | checkpoint-rank-demo | 无 | 检查三个组合后能否排除其他方案 |
 | checkpoint-rank-limit | 474 | 名额用尽时区分尚未检查和无解 |
 | checkpoint-rank-flow | 473、474 | 对照候选生成与复核顺序，首次满足目标即停止 |
+| checkpoint-race-demo | 无 | 共享快照先通过，是否应该立即采用 |
+| checkpoint-race-early | 475 | 更优结果到达后撤销排在后面的任务 |
+| checkpoint-race-flow | 474、475 | 从有序候选流按窗口派发，按优先级收尾 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3720,6 +3724,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 474` 单练，再运行 `python -m agent_lab practice checkpoint-rank-limit`。
 完成 473 后运行 `python -m agent_lab practice checkpoint-rank-flow`，比较达到检查上限和找到
 最优方案时的停止条件。单题还会从 500 个免费来源中只读取靠前的候选。
+
+运行 `python -m agent_lab practice checkpoint-race-demo`，分别画出派发顺序和完成顺序。
+用 `python -m agent_lab 475` 单练，再运行 `python -m agent_lab practice checkpoint-race-early`。
+完成 474 后运行 `python -m agent_lab practice checkpoint-race-flow`，解释为何 a 通过后仍需等待
+空集的结果。并行过程由固定回调模拟，方案报价不包含并行检查本身的开销。
 
 ### 用户说“只改这一次”
 
