@@ -212,7 +212,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-mixture-demo": (), "checkpoint-mixture-delay": (515,),
          "checkpoint-mixture-flow": (514, 515),
          "checkpoint-decompose-demo": (), "checkpoint-decompose-reversal": (516,),
-         "checkpoint-decompose-flow": (515, 516)}
+         "checkpoint-decompose-flow": (515, 516),
+         "checkpoint-round-demo": (), "checkpoint-round-tie": (517,),
+         "checkpoint-round-flow": (516, 517)}
 
 
 def checkpoint_edges():
@@ -3560,7 +3562,12 @@ def receipt_mixture_scene(policy, case):
 def receipt_decompose_scene(policy, case):
     if case == "checkpoint-decompose-demo":
         return ("快场景检出延迟从 2 降至 1，慢场景从 5 降至 3。两类实验权重从 4 比 1"
-                "变为 1 比 4。仅凭总体平均延迟变大，能判断两类场景都变慢了吗？",)
+                " 变为 1 比 4。仅凭总体平均延迟变大，能判断两类场景都变慢了吗？",)
+    run_receipt_decomposition(policy, case == "checkpoint-decompose-flow")
+    return ("总体检出延迟增加 4/9 次。场景内指标贡献为 −17/18 次，权重变化贡献为 +25/18 次。",)
+
+
+def run_receipt_decomposition(policy, integrated):
     decompose = policy.decompose_receipt_delay
     if decompose is None:
         raise ValueError("需要 LAB-516")
@@ -3578,7 +3585,7 @@ def receipt_decompose_scene(policy, case):
         if index >= 4 or rows != expected[index]:
             raise ValueError("检查场景名对齐和四组权重、指标的组合顺序")
         calls.append(rows)
-        if case == "checkpoint-decompose-flow":
+        if integrated:
             if policy.mix_receipt_shifts is None:
                 raise ValueError("需要 LAB-515")
             return policy.mix_receipt_shifts(iter(rows))
@@ -3588,10 +3595,32 @@ def receipt_decompose_scene(policy, case):
     result = decompose(old, new, mix)
     if len(calls) != 4 or result != (f(4, 9), f(-17, 18), f(25, 18)):
         raise ValueError("两条切换路径取平均后，两项贡献应还原总变化")
-    return ("总体检出延迟增加 4/9 次。场景内指标贡献为 −17/18 次，权重变化贡献为 +25/18 次。",)
+    return result
+
+
+def receipt_round_scene(policy, case):
+    if case == "checkpoint-round-demo":
+        return ("总变化 4/9 次，两项贡献为 −17/18 和 25/18 次。分别保留两位小数后，"
+                "总数显示 0.44，贡献却相加得 0.45。调整哪一项的误差更小？",)
+    render = policy.round_receipt_effects
+    if render is None:
+        raise ValueError("需要 LAB-517")
+    if case == "checkpoint-round-tie":
+        thirds = (Fraction(1),) + (Fraction(1, 3),) * 3
+        if render(thirds, 2) != ("1.00", "0.34", "0.33", "0.33"):
+            raise ValueError("同等误差时应按输入顺序分配尾差")
+        return ("三项显示为 0.34、0.33、0.33，合计 1.00。",)
+    values = run_receipt_decomposition(policy, False)
+    result = render(values, 2)
+    if result != ("0.44", "-0.95", "1.39"):
+        raise ValueError("核对负贡献的向下取整与总绝对误差")
+    total, metric, weight = result
+    return (f"总体检出延迟变化 {total} 次，指标贡献 {metric} 次，权重贡献 {weight} 次。",)
 
 
 def play(policy, case):
+    if case.startswith("checkpoint-round-"):
+        return receipt_round_scene(policy, case)
     if case.startswith("checkpoint-decompose-"):
         return receipt_decompose_scene(policy, case)
     if case.startswith("checkpoint-mixture-"):

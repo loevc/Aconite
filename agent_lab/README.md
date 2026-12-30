@@ -541,6 +541,7 @@
 | 514 | [评估风险变化后的告警表现](lab514_evaluate_receipt_shift.py) | 比较检出概率、检出时的平均延迟和全部路径的回放成本 |
 | 515 | [合并多个风险变化场景](lab515_mix_receipt_shifts.py) | 区分实验开始前的权重和检出后的场景占比 |
 | 516 | [分解总体检出延迟变化](lab516_decompose_receipt_delay.py) | 按场景名对齐两轮评估，区分指标与权重的贡献 |
+| 517 | [核对报告中的舍入尾差](lab517_round_receipt_effects.py) | 先核对精确总量，再按最小误差分配显示单位 |
 
 ## 故障演练
 
@@ -2505,6 +2506,9 @@
 | checkpoint-decompose-demo | 无 | 各场景都更快时总体平均延迟为何仍可能增加 |
 | checkpoint-decompose-reversal | 516 | 对比先换权重与先换指标的两条路径 |
 | checkpoint-decompose-flow | 515、516 | 重新混合四组数据并核对两项贡献 |
+| checkpoint-round-demo | 无 | 各项独立舍入后为什么与总量相差 0.01 |
+| checkpoint-round-tie | 517 | 三项误差相同时按输入顺序分配尾差 |
+| checkpoint-round-flow | 516、517 | 将含负贡献的精确分解转换为合计一致的报告 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4094,6 +4098,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 516` 单练，再运行 `python -m agent_lab practice checkpoint-decompose-reversal`。
 完成 515 后运行 `python -m agent_lab practice checkpoint-decompose-flow`，核对各场景都变快时总体延迟的变化。
 分解结果描述指标和权重的贡献，不能据此认定因果关系。
+
+运行 `python -m agent_lab practice checkpoint-round-demo`，比较调整两项贡献各自带来的绝对误差。
+用 `python -m agent_lab 517` 单练，再运行 `python -m agent_lab practice checkpoint-round-tie`。
+完成 516 后运行 `python -m agent_lab practice checkpoint-round-flow`，核对报告显示的两项贡献之和。
+继续计算时使用原始分数，保留小数仅用于展示。
 
 ### 用户说“只改这一次”
 

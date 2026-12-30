@@ -13,6 +13,32 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_round_flow_uses_exact_decomposition(self):
+        f = Fraction
+        values = (f(4, 9), f(-17, 18), f(25, 18))
+
+        def decompose(old, new, mix):
+            mix(old)
+            mix((("快", 4, new[1][2]), ("慢", 1, new[0][2])))
+            mix((("快", 1, old[0][2]), ("慢", 4, old[1][2])))
+            mix(tuple(reversed(new)))
+            return values
+
+        render = Mock(side_effect=[("1.00", "0.34", "0.33", "0.33"), ("0.44", "-0.95", "1.39")])
+        policy = Policies(decompose_receipt_delay=Mock(side_effect=decompose), round_receipt_effects=render)
+        self.assertIn("合计 1.00", play(policy, "checkpoint-round-tie")[0])
+        policy.decompose_receipt_delay.assert_not_called()
+        self.assertIn("指标贡献 -0.95", play(policy, "checkpoint-round-flow")[0])
+        render.assert_called_with(values, 2)
+        candidates = [(-95, 139), (-94, 138)]
+        errors = [abs(f(a, 100) - values[1]) + abs(f(b, 100) - values[2]) for a, b in candidates]
+        self.assertLess(errors[0], errors[1])
+
+    def test_round_tie_rejects_balanced_but_unstable_order(self):
+        render = Mock(return_value=("1.00", "0.33", "0.33", "0.34"))
+        with self.assertRaisesRegex(ValueError, "输入顺序"):
+            play(Policies(round_receipt_effects=render), "checkpoint-round-tie")
+
     def test_decompose_flow_reweights_detected_samples_by_name(self):
         f = Fraction
 

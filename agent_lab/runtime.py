@@ -537,6 +537,7 @@ class Policies:
     evaluate_receipt_shift: Callable | None = None
     mix_receipt_shifts: Callable | None = None
     decompose_receipt_delay: Callable | None = None
+    round_receipt_effects: Callable | None = None
 
 
 class SelectionStopped(Exception):
