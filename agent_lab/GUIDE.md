@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–519 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–520 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -408,6 +408,7 @@
 | [517](lab517_round_receipt_effects.py) | checkpoint-round-demo、checkpoint-round-tie、checkpoint-round-flow | 调整报告舍入尾差，使显示值合计一致且绝对误差最小 |
 | [518](lab518_select_receipt_precision.py) | checkpoint-precision-demo、checkpoint-precision-limit、checkpoint-precision-flow | 选择保持阈值判断的最少小数位，精度不足时暂缓展示 |
 | [519](lab519_explain_receipt_precision.py) | checkpoint-explain-demo、checkpoint-explain-greedy、checkpoint-explain-flow | 找到足以排除全部显示精度的最少规则 |
+| [520](lab520_verify_receipt_explanation.py) | checkpoint-proof-demo、checkpoint-proof-gap、checkpoint-proof-flow | 记录缺失时区分解释成立、存在反例与证据不足 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -218,7 +218,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-precision-demo": (), "checkpoint-precision-limit": (518,),
          "checkpoint-precision-flow": (517, 518),
          "checkpoint-explain-demo": (), "checkpoint-explain-greedy": (519,),
-         "checkpoint-explain-flow": (518, 519)}
+         "checkpoint-explain-flow": (518, 519),
+         "checkpoint-proof-demo": (), "checkpoint-proof-gap": (520,),
+         "checkpoint-proof-flow": (519, 520)}
 
 
 def checkpoint_edges():
@@ -3694,7 +3696,36 @@ def receipt_explain_scene(policy, case):
     return ("规则 1 排除零位和两位，规则 2 排除一位。允许三位后两条判断都保留。",)
 
 
+def receipt_proof_scene(policy, case):
+    if case == "checkpoint-proof-demo":
+        return ("零位时规则 3 的记录丢失，规则 8 确认失真。一位时两条规则都未失真。"
+                "哪一档能推翻这份解释？",)
+    verify = policy.verify_receipt_explanation
+    if verify is None:
+        raise ValueError("需要 LAB-520")
+    if case == "checkpoint-proof-gap":
+        records = ((None, False), (False, False))
+        if verify(1, (3, 8), lambda r, d: records[d][(3, 8).index(r)]) != ("gap", 1):
+            raise ValueError("零位证据不全，一位却已确定存在缺口")
+        return ("一位时两条引用均未失真，不能据此排除一位。",)
+    explain = policy.explain_receipt_precision
+    if explain is None:
+        raise ValueError("需要 LAB-519")
+    failures = {3: frozenset({0, 1}), 8: frozenset({1, 2}), 9: frozenset({2})}
+    ids = explain(2, iter(failures.items()))
+    if ids != (3, 8):
+        raise ValueError("请核对 LAB-519 的同长解释排序")
+    records = {(r, d): d in failed for r, failed in failures.items() for d in range(3)}
+    for missing, expected in (((3, 1), ("verified", None)), ((8, 2), ("unknown", 2))):
+        del records[missing]
+        if verify(2, ids, lambda r, d: records.get((r, d))) != expected:
+            raise ValueError("只能使用已引用的证据，不能让规则 9 替代缺失的规则 8")
+    return ("一位仍有规则 8 作证。两位的规则 8 记录丢失后，原解释暂时无法核实。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-proof-"):
+        return receipt_proof_scene(policy, case)
     if case.startswith("checkpoint-explain-"):
         return receipt_explain_scene(policy, case)
     if case.startswith("checkpoint-precision-"):

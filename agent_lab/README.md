@@ -544,6 +544,7 @@
 | 517 | [核对报告中的舍入尾差](lab517_round_receipt_effects.py) | 先核对精确总量，再按最小误差分配显示单位 |
 | 518 | [选择保持阈值判断的报告精度](lab518_select_receipt_precision.py) | 比较舍入前后的规则结果，处理精度不足和非单调变化 |
 | 519 | [用最少规则解释精度不足](lab519_explain_receipt_precision.py) | 从各档失真记录中选出最短解释，精度放宽后重新核验 |
+| 520 | [记录缺失时复核精度解释](lab520_verify_receipt_explanation.py) | 用三值逻辑逐档复核引用，发现确定反例就停止查询 |
 
 ## 故障演练
 
@@ -2517,6 +2518,9 @@
 | checkpoint-explain-demo | 无 | 两条规则如何共同排除三档显示精度 |
 | checkpoint-explain-greedy | 519 | 验证优先选择覆盖最多档位的规则可能多引证据 |
 | checkpoint-explain-flow | 518、519 | 从渲染结果收集失真档位，允许三位后撤回失败解释 |
+| checkpoint-proof-demo | 无 | 判断同档的其他证据能否弥补缺失记录 |
+| checkpoint-proof-gap | 520 | 在未知档位之后找到确定反例 |
+| checkpoint-proof-flow | 519、520 | 生成最短解释后逐次移除记录，复核原引用是否仍成立 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4120,6 +4124,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 519` 单练，再运行 `python -m agent_lab practice checkpoint-explain-greedy`。
 完成 518 后运行 `python -m agent_lab practice checkpoint-explain-flow`，比较两位和三位精度上限下的解释。
 精简引用不会删除任何判断规则。
+
+运行 `python -m agent_lab practice checkpoint-proof-demo`，思考记录缺失和确认未失真的区别。
+用 `python -m agent_lab 520` 单练，再运行 `python -m agent_lab practice checkpoint-proof-gap`。
+完成 519 后运行 `python -m agent_lab practice checkpoint-proof-flow`，观察为什么不能悄悄换掉报告中的引用。
 
 ### 用户说“只改这一次”
 

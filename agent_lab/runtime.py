@@ -540,6 +540,7 @@ class Policies:
     round_receipt_effects: Callable | None = None
     select_receipt_precision: Callable | None = None
     explain_receipt_precision: Callable | None = None
+    verify_receipt_explanation: Callable | None = None
 
 
 class SelectionStopped(Exception):

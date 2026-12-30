@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_proof_replays_original_citations_after_record_loss(self):
+        def verify(limit, ids, probe):
+            self.assertEqual((limit, ids), (2, (3, 8)))
+            self.assertIsNone(probe(3, 1))
+            self.assertTrue(probe(8, 1))
+            return ("verified", None) if probe(8, 2) else ("unknown", 2)
+
+        explain = Mock(return_value=(3, 8))
+        policy = Policies(explain_receipt_precision=explain, verify_receipt_explanation=verify)
+        self.assertIn("无法核实", play(policy, "checkpoint-proof-flow")[0])
+        explain.assert_called_once()
+        self.assertEqual(dict(explain.call_args.args[1]), {3: {0, 1}, 8: {1, 2}, 9: {2}})
+
+    def test_proof_rejects_premature_unknown(self):
+        policy = Policies(verify_receipt_explanation=Mock(side_effect=[("unknown", 0), ("gap", 1)]))
+        with self.assertRaisesRegex(ValueError, "缺口"):
+            play(policy, "checkpoint-proof-gap")
+        self.assertIn("不能据此", play(policy, "checkpoint-proof-gap")[0])
+
     def test_explanation_follows_rendered_precision_limits(self):
         def select(values, rules, limit, render):
             for digits in range(limit + 1):
