@@ -12,6 +12,34 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_layout_samples_match_totals_but_differ_inside_prefix(self):
+        bound = Mock(return_value=(8, 10))
+        observed = []
+
+        def verify(width, moves, counts, target, layout):
+            self.assertEqual(width, 4)
+            keys = [key for batch, start, stop in layout for key in range(start, stop)]
+            self.assertEqual(len(set(keys)), 11)
+            self.assertEqual(sum(key < 8 for key in keys), 6)
+            self.assertEqual(sum(key < 12 for key in keys), target)
+            nested = sum(key in (12, 13) for key in keys)
+            observed.append((target, nested))
+            return nested == 1
+
+        policy = Policies(bound_receipt_moves=bound, verify_receipt_layout=verify)
+        self.assertIn("8 张", play(policy, "checkpoint-layout-forged")[0])
+        bound.assert_not_called()
+        self.assertEqual(observed, [(8, 2), (8, 1), (10, 1)])
+        observed.clear()
+        self.assertIn("10 张", play(policy, "checkpoint-layout-flow")[0])
+        bound.assert_called_once()
+        self.assertEqual(observed, [(8, 1), (10, 1)])
+
+    def test_layout_rejects_acceptance_by_total_alone(self):
+        policy = Policies(verify_receipt_layout=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "前缀 110"):
+            play(policy, "checkpoint-layout-forged")
+
     def test_volume_bounds_match_all_four_bit_occupancies(self):
         moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
         diff = Mock(return_value=moves)

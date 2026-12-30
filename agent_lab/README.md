@@ -531,6 +531,7 @@
 | 504 | [验证账单分片路由](lab504_validate_receipt_routes.py) | 检查每个可能的键是否恰好归属一条前缀规则 |
 | 505 | [比较两版账单路由](lab505_diff_receipt_routes.py) | 区分规则拆分与归属变化，生成精简的迁移计划 |
 | 506 | [界定账单迁移量](lab506_bound_receipt_moves.py) | 结合键容量和嵌套统计，识别矛盾并收窄迁移量范围 |
+| 507 | [核验迁移量的可行样例](lab507_verify_receipt_layout.py) | 从压缩区间核对账单分布，识别总量吻合但局部不符的样例 |
 
 ## 故障演练
 
@@ -2465,6 +2466,9 @@
 | checkpoint-volume-demo | 无 | 已知账单总数和迁移键数时，至少要移动多少张账单 |
 | checkpoint-volume-tighten | 506 | 逐步加入前缀统计，检查迁移量上下界 |
 | checkpoint-volume-flow | 505、506 | 用两版路由的差异和实际占用统计核算迁移量 |
+| checkpoint-layout-demo | 无 | 总量正确时如何检查局部占用 |
+| checkpoint-layout-forged | 507 | 拒绝违反嵌套统计的分布，再核验两份有效样例 |
+| checkpoint-layout-flow | 506、507 | 分别验证达到迁移量下界和上界的候选分布 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4006,6 +4010,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-volume-demo`，按每键最多一张账单的假设画出两种极端分布。
 用 `python -m agent_lab 506` 单练，再运行 `python -m agent_lab practice checkpoint-volume-tighten`。
 完成 505 后运行 `python -m agent_lab practice checkpoint-volume-flow`，观察哪些前缀统计能确定迁移量。
+
+运行 `python -m agent_lab practice checkpoint-layout-demo`，先把四位键的前缀 110 转成整数区间。
+用 `python -m agent_lab 507` 单练，再运行 `python -m agent_lab practice checkpoint-layout-forged`。
+完成 506 后运行 `python -m agent_lab practice checkpoint-layout-flow`，区分计算上下界和验证端点可达这两步。
 
 ### 用户说“只改这一次”
 

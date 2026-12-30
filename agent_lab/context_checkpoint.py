@@ -191,7 +191,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-route-diff-demo": (), "checkpoint-route-diff-split": (505,),
          "checkpoint-route-diff-flow": (504, 505),
          "checkpoint-volume-demo": (), "checkpoint-volume-tighten": (506,),
-         "checkpoint-volume-flow": (505, 506)}
+         "checkpoint-volume-flow": (505, 506),
+         "checkpoint-layout-demo": (), "checkpoint-layout-forged": (507,),
+         "checkpoint-layout-flow": (506, 507)}
 
 
 def checkpoint_edges():
@@ -3289,7 +3291,38 @@ def receipt_volume_scene(policy, case):
     return ("12 个键换分片。补充统计后，迁移量从 7 至 11 张缩小到 8 至 10 张，最终确定为 9 张。",)
 
 
+def receipt_layout_scene(policy, case):
+    if case == "checkpoint-layout-demo":
+        return ("四位键中，前缀 110 应有一张账单。候选分布占用 [0,6)、[8,10)、"
+                "[12,15)。总数 11，迁移量 8。前缀统计也吻合吗？",)
+    verify = policy.verify_receipt_layout
+    if verify is None:
+        raise ValueError("需要 LAB-507")
+    moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
+    counts = ((5, "", 11), (5, "0", 6), (5, "110", 1))
+    low, high = 8, 10
+    if case == "checkpoint-layout-flow":
+        bound = policy.bound_receipt_moves
+        if bound is None:
+            raise ValueError("需要 LAB-506")
+        low, high = bound(4, moves, counts)
+        if (low, high) != (8, 10):
+            raise ValueError("检查嵌套统计下的迁移量上下界")
+    else:
+        forged = ((5, 0, 6), (5, 8, 10), (5, 12, 15))
+        if verify(4, moves, counts, low, iter(forged)) is not False:
+            raise ValueError("总数与迁移量吻合，但前缀 110 多了一张账单")
+    minimum = ((5, 0, 6), (5, 8, 10), (5, 12, 13), (5, 14, 16))
+    maximum = ((5, 0, 6), (5, 8, 13))
+    for target, layout in ((low, minimum), (high, maximum)):
+        if verify(4, moves, counts, target, iter(layout)) is not True:
+            raise ValueError("应接受满足所有统计的端点分布")
+    return ("两份分布都符合统计，分别需要迁移 8 张和 10 张账单。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-layout-"):
+        return receipt_layout_scene(policy, case)
     if case.startswith("checkpoint-volume-"):
         return receipt_volume_scene(policy, case)
     if case.startswith("checkpoint-route-diff-"):
