@@ -62,7 +62,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-grant-demo": (), "checkpoint-grant-race": (443,),
          "checkpoint-grant-flow": (442, 443),
          "checkpoint-finish-demo": (), "checkpoint-finish-lock": (444,),
-         "checkpoint-finish-flow": (443, 444)}
+         "checkpoint-finish-flow": (443, 444),
+         "checkpoint-scan-demo": (), "checkpoint-scan-pages": (445,),
+         "checkpoint-scan-flow": (444, 445)}
 
 
 def checkpoint_edges():
@@ -754,6 +756,8 @@ def grant_store():
                 sqlite3.connect(path, timeout=0)) as second:
             first.execute("CREATE TABLE bucket(id INTEGER PRIMARY KEY, revision INTEGER, payload TEXT)")
             first.execute("CREATE TABLE grants(revision INTEGER PRIMARY KEY, replica TEXT NOT NULL)")
+            first.execute("CREATE TABLE grant_acks(revision INTEGER NOT NULL, replica TEXT NOT NULL, "
+                          "PRIMARY KEY(revision, replica))")
             initial = ((("A", 2), ("B", 1)), None, (0, 1, 0))
             first.execute("INSERT INTO bucket VALUES (1, 7, ?)", (json.dumps(initial),))
             first.commit()
@@ -849,7 +853,46 @@ def finish_scene(policy, case):
     return ("读者等待期间只看见版本 8。释放读锁后提交成功，版本 9 的凭证只写入一次。",)
 
 
+def scan_scene(policy, case):
+    if case == "checkpoint-scan-demo":
+        return ("重启后读到凭证 8 和 9，本轮上界是 9。第一页只取 8，随后 8 收到确认，10 刚写入。",
+                "第二页若跳过一行会漏掉谁？凭证 10 应在哪一轮出现？")
+    scan = policy.scan_pending_grants
+    if scan is None:
+        raise ValueError("需要 LAB-445")
+    with grant_store() as (writer, reader):
+        with writer:
+            writer.execute("UPDATE bucket SET revision=8, payload='state-8'")
+            writer.execute("INSERT INTO grants VALUES (8, 'B')")
+        if case == "checkpoint-scan-flow":
+            finish = policy.finish_restore_grant
+            if finish is None:
+                raise ValueError("需要 LAB-444")
+            stage_blocked_grant(writer, reader, 9, "A")
+            if finish(writer, 1, lambda attempt: reader.rollback()) != "committed":
+                raise ValueError("凭证 9 应在重启前完成提交")
+        else:
+            with writer:
+                writer.execute("UPDATE bucket SET revision=9, payload='state-9'")
+                writer.execute("INSERT INTO grants VALUES (9, 'A')")
+        ceiling = grant_snapshot(reader)[0][0]
+        page, cursor = scan(reader, 0, ceiling, 1)
+        if (page, cursor) != (((8, "B"),), 8):
+            raise ValueError("首页应留下最后返回的版本作为游标")
+        with writer:
+            writer.execute("INSERT INTO grant_acks VALUES (8, 'B')")
+            writer.execute("UPDATE bucket SET revision=10, payload='state-10'")
+            writer.execute("INSERT INTO grants VALUES (10, 'C')")
+        if scan(reader, cursor, ceiling, 1) != (((9, "A"),), None):
+            raise ValueError("页间确认不能导致漏读，新增凭证留给下轮")
+        if scan(reader, 0, 10, 2) != (((9, "A"), (10, "C")), None):
+            raise ValueError("扫描不等于交付，未确认的凭证下轮仍然可见")
+    return ("本轮依次读到 8、9。只有 8 收到确认，下轮从头扫描得到 9、10。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-scan-"):
+        return scan_scene(policy, case)
     if case.startswith("checkpoint-finish-"):
         return finish_scene(policy, case)
     if case.startswith("checkpoint-grant-"):

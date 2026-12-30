@@ -465,6 +465,7 @@ class Policies:
     share_restore_credit: Callable | None = None
     commit_restore_grant: Callable | None = None
     finish_restore_grant: Callable | None = None
+    scan_pending_grants: Callable | None = None
 
 
 class SelectionStopped(Exception):

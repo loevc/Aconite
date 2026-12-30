@@ -469,6 +469,7 @@
 | 442 | [多个副本共享令牌桶](lab442_share_restore_credit.py) | 比较试算结果，保护被越过的队首 |
 | 443 | [原子发放补取凭证](lab443_commit_restore_grant.py) | 区分写锁竞争和过期试算，避免重复扣费 |
 | 444 | [读锁阻塞时重试提交](lab444_finish_restore_grant.py) | 处理提交阶段的锁竞争和重试耗尽 |
+| 445 | [分页找回未交付凭证](lab445_scan_pending_grants.py) | 固定扫描上界，按版本续页并核对副本确认 |
 
 ## 故障演练
 
@@ -2217,6 +2218,9 @@
 | checkpoint-finish-demo | 无 | 比较读锁释放与持续阻塞两种情况 |
 | checkpoint-finish-lock | 444 | 保持旧快照，观察提交遇忙时的事务状态 |
 | checkpoint-finish-flow | 443、444 | 先发放 B 的凭证，再处理 A 提交时的读锁 |
+| checkpoint-scan-demo | 无 | 推演两页之间新增确认和凭证的影响 |
+| checkpoint-scan-pages | 445 | 对比本轮续页和下轮重扫 |
+| checkpoint-scan-flow | 444、445 | 模拟读锁释放后凭证已提交、交付前进程退出 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3450,6 +3454,11 @@ SQLite 数据库，先释放用于制造竞争的测试锁，再由甲开启自�
 用 `python -m agent_lab 444` 独立验收，再运行 `python -m agent_lab practice checkpoint-finish-lock`。
 完成 443 后运行 `python -m agent_lab practice checkpoint-finish-flow`。两个连接使用本地临时
 SQLite 数据库和回滚日志，回调控制释放读锁的时机，无需实际睡眠。
+
+运行 `python -m agent_lab practice checkpoint-scan-demo`，画出两次查询时的未确认凭证列表。
+用 `python -m agent_lab 445` 独立验收，再运行 `python -m agent_lab practice checkpoint-scan-pages`。
+完成 444 后运行 `python -m agent_lab practice checkpoint-scan-flow`。用另一个 SQLite 连接
+模拟重启后的扫描器，观察同一轮的固定上界与跨轮重扫如何配合。
 
 ### 用户说“只改这一次”
 

@@ -8,6 +8,34 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_scan_keeps_ceiling_while_pending_rows_change(self):
+        def finish(db, retries, pause):
+            pause(1)
+            db.commit()
+            return "committed"
+
+        pages = iter([(((8, "B"),), 8), (((9, "A"),), None), (((9, "A"), (10, "C")), None)])
+        observations = []
+
+        def scan(db, after, ceiling, limit):
+            versions = tuple(row[0] for row in db.execute("SELECT revision FROM grants ORDER BY revision"))
+            acks = tuple(db.execute("SELECT * FROM grant_acks"))
+            observations.append((after, ceiling, limit, versions, acks))
+            return next(pages)
+
+        policy = Policies(finish_restore_grant=finish, scan_pending_grants=scan)
+        self.assertIn("9、10", play(policy, "checkpoint-scan-flow")[-1])
+        self.assertEqual(observations, [
+            (0, 9, 1, (8, 9), ()),
+            (8, 9, 1, (8, 9, 10), ((8, "B"),)),
+            (0, 10, 2, (8, 9, 10), ((8, "B"),))])
+
+    def test_scan_rejects_skipping_after_ack(self):
+        self.assertIn("跳过", play(Policies(), "checkpoint-scan-demo")[-1])
+        scan = Mock(side_effect=[(((8, "B"),), 8), ((), None)])
+        with self.assertRaisesRegex(ValueError, "漏读"):
+            play(Policies(scan_pending_grants=scan), "checkpoint-scan-pages")
+
     def test_finish_retries_real_commit_after_reader_leaves(self):
         def seed(db, revision, replica, payload):
             self.assertEqual((revision, replica, payload), (7, "B", "state-8"))
