@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–508 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–509 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -397,6 +397,7 @@
 | [506](lab506_bound_receipt_moves.py) | checkpoint-volume-demo、checkpoint-volume-tighten、checkpoint-volume-flow | 根据嵌套前缀统计求出账单迁移量的可达上下界 |
 | [507](lab507_verify_receipt_layout.py) | checkpoint-layout-demo、checkpoint-layout-forged、checkpoint-layout-flow | 核验候选分布的占用区间、逐项统计和迁移量 |
 | [508](lab508_build_receipt_layout.py) | checkpoint-construct-demo、checkpoint-construct-order、checkpoint-construct-flow | 给定迁移量构造可行分布，按占用键序列选择并压缩结果 |
+| [509](lab509_count_receipt_layouts.py) | checkpoint-count-demo、checkpoint-count-batches、checkpoint-count-flow | 按迁移量统计可行分布数，合并不同批次的组合 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

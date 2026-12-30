@@ -195,7 +195,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-layout-demo": (), "checkpoint-layout-forged": (507,),
          "checkpoint-layout-flow": (506, 507),
          "checkpoint-construct-demo": (), "checkpoint-construct-order": (508,),
-         "checkpoint-construct-flow": (507, 508)}
+         "checkpoint-construct-flow": (507, 508),
+         "checkpoint-count-demo": (), "checkpoint-count-batches": (509,),
+         "checkpoint-count-flow": (508, 509)}
 
 
 def checkpoint_edges():
@@ -3348,7 +3350,35 @@ def receipt_construct_scene(policy, case):
     return ("已构造并核验四段占用区间，11 张账单中恰有 9 张需要迁移。",)
 
 
+def receipt_count_scene(policy, case):
+    if case == "checkpoint-count-demo":
+        return ("两批各有一张账单，每批四个键中有两个要迁移。恰好一张迁移时，"
+                "由哪一批承担？每种选择又有多少种键组合？",)
+    count = policy.count_receipt_layouts
+    if count is None:
+        raise ValueError("需要 LAB-509")
+    if case == "checkpoint-count-batches":
+        moves = ((1, 1, 2, "1", 2), (2, 1, 2, "0", 2))
+        if count(2, moves, ((2, "", 1), (1, "", 1))) != ((0, 4), (1, 8), (2, 4)):
+            raise ValueError("应累加两种恰好迁移一张的跨批分配")
+        return ("共 16 种分布，其中 8 种恰好迁移一张。",)
+    build = policy.build_receipt_layout
+    if build is None:
+        raise ValueError("需要 LAB-508")
+    moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
+    counts = ((5, "", 11), (5, "0", 6), (5, "110", 1))
+    histogram = count(4, moves, counts)
+    if histogram != ((8, 336), (9, 448), (10, 56)):
+        raise ValueError("检查嵌套统计下的三种迁移量及其分布数")
+    target, ways = max(histogram, key=lambda item: item[1])
+    if build(4, moves, counts, target) != ((5, 0, 6), (5, 8, 11), (5, 12, 13), (5, 14, 15)):
+        raise ValueError("检查方案最多的迁移量对应的最小占用键序列")
+    return (f"迁移 {target} 张有 {ways} 种分布，构造器只展示其中一份。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-count-"):
+        return receipt_count_scene(policy, case)
     if case.startswith("checkpoint-construct-"):
         return receipt_construct_scene(policy, case)
     if case.startswith("checkpoint-layout-"):

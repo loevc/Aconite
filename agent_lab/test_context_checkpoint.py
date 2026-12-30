@@ -12,6 +12,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_count_flow_matches_exhaustive_four_bit_histogram(self):
+        from collections import Counter
+        from itertools import combinations
+
+        def count(width, moves, counts):
+            self.assertEqual(width, 4)
+            self.assertEqual([move[3] for move in moves], ["0", "10"])
+            histogram = Counter()
+            for keys in combinations(range(16), 11):
+                if all(sum(format(k, "04b").startswith(p) for k in keys) == n
+                       for _, p, n in counts):
+                    histogram[sum(k < 12 for k in keys)] += 1
+            self.assertEqual(sum(histogram.values()), 840)
+            return tuple(sorted(histogram.items()))
+
+        build = Mock(return_value=((5, 0, 6), (5, 8, 11), (5, 12, 13), (5, 14, 15)))
+        policy = Policies(count_receipt_layouts=count, build_receipt_layout=build)
+        self.assertIn("448 种", play(policy, "checkpoint-count-flow")[0])
+        self.assertEqual(build.call_args.args[-1], 9)
+
+    def test_count_rejects_missing_cross_batch_choices(self):
+        count = Mock(side_effect=[((0, 4), (1, 4), (2, 4)), ((0, 4), (1, 8), (2, 4))])
+        policy = Policies(count_receipt_layouts=count)
+        with self.assertRaisesRegex(ValueError, "跨批分配"):
+            play(policy, "checkpoint-count-batches")
+        self.assertIn("16 种", play(policy, "checkpoint-count-batches")[0])
+
     def test_construct_flow_uses_first_feasible_key_sequence(self):
         from itertools import combinations, groupby
 

@@ -533,6 +533,7 @@
 | 506 | [界定账单迁移量](lab506_bound_receipt_moves.py) | 结合键容量和嵌套统计，识别矛盾并收窄迁移量范围 |
 | 507 | [核验迁移量的可行样例](lab507_verify_receipt_layout.py) | 从压缩区间核对账单分布，识别总量吻合但局部不符的样例 |
 | 508 | [构造指定迁移量的账单分布](lab508_build_receipt_layout.py) | 在跨批约束下选择最小占用键序列，合并连续区间 |
+| 509 | [统计各迁移量的可行分布数](lab509_count_receipt_layouts.py) | 对嵌套前缀精确计数，累加迁移总量相同的跨批方案 |
 
 ## 故障演练
 
@@ -2473,6 +2474,9 @@
 | checkpoint-construct-demo | 无 | 两批共享迁移目标时如何优先选择较小的键 |
 | checkpoint-construct-order | 508 | 检查跨批分配与字典序 |
 | checkpoint-construct-flow | 507、508 | 为上下界之间的迁移量生成样例并核验 |
+| checkpoint-count-demo | 无 | 两批账单恰好迁移一张时有哪些组合 |
+| checkpoint-count-batches | 509 | 核对跨批分配的方案数和总数 |
+| checkpoint-count-flow | 508、509 | 找到方案最多的迁移量，再构造一份代表样例 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4022,6 +4026,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-construct-demo`，分别写出由第一批或第二批承担迁移时的最小键序列。
 用 `python -m agent_lab 508` 单练，再运行 `python -m agent_lab practice checkpoint-construct-order`。
 完成 507 后运行 `python -m agent_lab practice checkpoint-construct-flow`，核验恰好迁移 9 张的模拟分布。
+
+运行 `python -m agent_lab practice checkpoint-count-demo`，分别统计第一批迁移和第二批迁移的组合数。
+用 `python -m agent_lab 509` 单练，再运行 `python -m agent_lab practice checkpoint-count-batches`。
+完成 508 后运行 `python -m agent_lab practice checkpoint-count-flow`。比较构造器选出的样例与全部可行分布，
+思考还需要什么假设才能把方案占比解释为概率。
 
 ### 用户说“只改这一次”
 
