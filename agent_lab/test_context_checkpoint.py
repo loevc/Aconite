@@ -9,6 +9,35 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_findings_detect_omission_even_after_full_consumption(self):
+        rows = ((7, "verified"), (8, "legacy"), (9, "mismatch"))
+        drafts = []
+
+        def consume(high, stream, generate):
+            self.assertEqual(tuple(stream), tuple(map(audit_line, rows)))
+            return generate(high, iter(rows))
+
+        outcomes = iter([((9, "missing"), (10, "extra")), ((8, "changed"), (9, "duplicate")), ()])
+
+        def compare(evidence, findings):
+            self.assertIs(iter(evidence), evidence)
+            self.assertIs(iter(findings), findings)
+            self.assertEqual(tuple(evidence), rows)
+            drafts.append(tuple(findings))
+            return next(outcomes)
+
+        policy = Policies(require_audit_consumption=consume, compare_audit_findings=compare)
+        self.assertIn("第三稿", play(policy, "checkpoint-findings-flow")[-1])
+        self.assertEqual(drafts, [((8, "legacy"), (10, "mismatch")),
+                                  ((8, "drift"), (9, "mismatch"), (9, "mismatch")), rows[1:]])
+
+    def test_findings_reject_count_only_check(self):
+        self.assertIn("总数", play(Policies(), "checkpoint-findings-demo")[-1])
+        compare = Mock(return_value=())
+        with self.assertRaisesRegex(ValueError, "数量相同"):
+            play(Policies(compare_audit_findings=compare), "checkpoint-findings-diff")
+        compare.assert_called_once()
+
     def test_consumption_flow_compares_short_and_exact_reads(self):
         streams = []
 

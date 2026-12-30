@@ -474,6 +474,7 @@ class Policies:
     detach_audit_report: Callable | None = None
     spool_audit_report: Callable | None = None
     require_audit_consumption: Callable | None = None
+    compare_audit_findings: Callable | None = None
 
 
 class SelectionStopped(Exception):

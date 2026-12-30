@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–453 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–454 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -342,6 +342,7 @@
 | [451](lab451_detach_audit_report.py) | checkpoint-detach-demo、checkpoint-detach-limit、checkpoint-detach-flow | 限量暂存证据，释放读快照后生成完整报告 |
 | [452](lab452_spool_audit_report.py) | checkpoint-spool-demo、checkpoint-spool-limit、checkpoint-spool-flow | 逐行编码证据，超过内存阈值后转存临时文件 |
 | [453](lab453_require_audit_consumption.py) | checkpoint-consume-demo、checkpoint-consume-short、checkpoint-consume-flow | 按需解码证据，拦截生成器提前返回的报告 |
+| [454](lab454_compare_audit_findings.py) | checkpoint-findings-demo、checkpoint-findings-diff、checkpoint-findings-flow | 归并核对证据与报告清单，定位四类披露差异 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

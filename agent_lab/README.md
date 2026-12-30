@@ -478,6 +478,7 @@
 | 451 | [释放快照后生成报告](lab451_detach_audit_report.py) | 限制读取量，避免交付截断的证据 |
 | 452 | [为审计证据分配临时流](lab452_spool_audit_report.py) | 区分内存阈值和字节总上限，异常时释放资源 |
 | 453 | [检查生成器是否读完证据](lab453_require_audit_consumption.py) | 区分提前返回与恰好读完最后一行 |
+| 454 | [核对报告异常清单](lab454_compare_audit_findings.py) | 顺序比对两路数据，识别漏报、误报、错报和重复 |
 
 ## 故障演练
 
@@ -2253,6 +2254,9 @@
 | checkpoint-consume-demo | 无 | 比较同一生成器面对两行和三行证据时的风险 |
 | checkpoint-consume-short | 453 | 检查临时流中是否还有未读的错配记录 |
 | checkpoint-consume-flow | 452、453 | 验证转存后的提前返回与正常交付 |
+| checkpoint-findings-demo | 无 | 判断清单长度能否证明披露完整 |
+| checkpoint-findings-diff | 454 | 对同一份证据核对三版异常清单 |
+| checkpoint-findings-flow | 453、454 | 生成器读完输入后，继续核对报告列出的异常 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3531,6 +3535,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 453` 独立验收，再运行 `python -m agent_lab practice checkpoint-consume-short`。
 完成 452 后运行 `python -m agent_lab practice checkpoint-consume-flow`。生成器固定读取两行，
 观察第三行存在时报告能否交付。读完输入只能证明消费完整，报告内容仍需单独核对。
+
+运行 `python -m agent_lab practice checkpoint-findings-demo`，按版本对齐证据和报告中的异常。
+用 `python -m agent_lab 454` 单练，再运行 `python -m agent_lab practice checkpoint-findings-diff`。
+完成 453 后运行 `python -m agent_lab practice checkpoint-findings-flow`。生成器使用固定样本，
+三版清单共用原始证据。练习只核对结构化字段，不判断报告正文的语义。
 
 ### 用户说“只改这一次”
 

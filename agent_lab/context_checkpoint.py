@@ -80,7 +80,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-spool-demo": (), "checkpoint-spool-limit": (452,),
          "checkpoint-spool-flow": (448, 449, 452),
          "checkpoint-consume-demo": (), "checkpoint-consume-short": (453,),
-         "checkpoint-consume-flow": (452, 453)}
+         "checkpoint-consume-flow": (452, 453),
+         "checkpoint-findings-demo": (), "checkpoint-findings-diff": (454,),
+         "checkpoint-findings-flow": (453, 454)}
 
 
 def checkpoint_edges():
@@ -1277,7 +1279,43 @@ def consume_scene(policy, case):
     return ("三行输入时拦截漏读的错配记录。两行输入时生成器恰好读完，报告可交付。",)
 
 
+def findings_scene(policy, case):
+    if case == "checkpoint-findings-demo":
+        return ("证据中 7 已核实，8 缺确认来源，9 副本错配。生成器读完三行，清单只列出 8 和 10。",
+                "异常总数与清单长度相同。能否据此交付？")
+    compare = policy.compare_audit_findings
+    if compare is None:
+        raise ValueError("需要 LAB-454")
+    rows = ((7, "verified"), (8, "legacy"), (9, "mismatch"))
+    draft = ((8, "legacy"), (10, "mismatch"))
+    if case == "checkpoint-findings-flow":
+        consume = policy.require_audit_consumption
+        if consume is None:
+            raise ValueError("需要 LAB-453")
+
+        def generate(high, source):
+            if high != 10 or tuple(source) != rows:
+                raise ValueError("演练需要生成器读完三条原始证据")
+            return json.dumps(draft)
+
+        with SpooledTemporaryFile(max_size=8, mode="w+b") as stream:
+            stream.writelines(map(audit_line, rows))
+            stream.seek(0)
+            text = consume(10, stream, generate)
+        draft = tuple(map(tuple, json.loads(text)))
+    if compare(iter(rows), iter(draft)) != ((9, "missing"), (10, "extra")):
+        raise ValueError("数量相同仍须核对版本，分别报告漏报和误报")
+    revised = ((8, "drift"), (9, "mismatch"), (9, "mismatch"))
+    if compare(iter(rows), iter(revised)) != ((8, "changed"), (9, "duplicate")):
+        raise ValueError("修订稿仍有状态错报与重复披露")
+    if compare(iter(rows), iter(rows[1:])) != ():
+        raise ValueError("已核实版本无需写进异常清单")
+    return ("初稿漏报 9、误报 10。修订稿错报 8、重复列出 9。第三稿通过结构化清单核对。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-findings-"):
+        return findings_scene(policy, case)
     if case.startswith("checkpoint-consume-"):
         return consume_scene(policy, case)
     if case.startswith("checkpoint-spool-"):
