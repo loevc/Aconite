@@ -12,6 +12,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_tune_replays_selected_grace_only_in_flow(self):
+        choose = Mock(side_effect=[(0, 35, 5), (2, 44, 3)] * 2)
+        defer = Mock(return_value=((6, 4, 2), (6, 8, 3), (12, 4, 2)))
+        policy = Policies(choose_receipt_grace=choose, defer_receipt_unpins=defer)
+        self.assertIn("35 和 44", play(policy, "checkpoint-tune-cost")[0])
+        defer.assert_not_called()
+        self.assertIn("空闲费 14", play(policy, "checkpoint-tune-flow")[0])
+        events, rates, fee, limit = choose.call_args.args
+        self.assertEqual((rates, fee, limit), ({(4, 2): 1, (8, 3): 2}, 10, 10))
+        self.assertEqual([row[0] for row in events], [0, 1, 3, 4, 9, 10])
+        defer.assert_called_once_with(events, 2)
+
+    def test_tune_rejects_tie_and_wrong_replay_with_right_count(self):
+        choose = Mock(side_effect=[(2, 35, 3), (0, 35, 5), (2, 44, 3)])
+        defer = Mock(return_value=((6, 4, 2), (6, 8, 3), (11, 4, 2)))
+        policy = Policies(choose_receipt_grace=choose, defer_receipt_unpins=defer)
+        with self.assertRaisesRegex(ValueError, "更短"):
+            play(policy, "checkpoint-tune-cost")
+        with self.assertRaisesRegex(ValueError, "注销时间表"):
+            play(policy, "checkpoint-tune-flow")
+
     def test_grace_flow_uses_logical_releases_before_delaying_writes(self):
         a, b = (4, 2), (8, 3)
         plan = Mock(return_value=((), (), (b,), (a,), (), (a,)))

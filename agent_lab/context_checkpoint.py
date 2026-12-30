@@ -167,7 +167,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-unpin-demo": (), "checkpoint-unpin-overlap": (493,),
          "checkpoint-unpin-flow": (492, 493),
          "checkpoint-grace-demo": (), "checkpoint-grace-boundary": (494,),
-         "checkpoint-grace-flow": (493, 494)}
+         "checkpoint-grace-flow": (493, 494),
+         "checkpoint-tune-demo": (), "checkpoint-tune-cost": (495,),
+         "checkpoint-tune-flow": (494, 495)}
 
 
 def checkpoint_edges():
@@ -2891,7 +2893,36 @@ def receipt_grace_scene(policy, case):
     return ("宽限期为 3 时注销两次，4/2 复用到时刻 9。缩短为 2 时注销三次。",)
 
 
+def receipt_tune_scene(policy, case):
+    if case == "checkpoint-tune-demo":
+        return ("4/2 的两段复用间隔为 2 和 5，8/3 的一段为 2，最后两块都释放。"
+                "每单位空闲费分别为 1 和 2，每次注销费 10。比较宽限期 0、2、5 的总成本。",)
+    choose = policy.choose_receipt_grace
+    if choose is None:
+        raise ValueError("需要 LAB-495")
+    a, b = (4, 2), (8, 3)
+    events = ((0, (a, b), ()), (1, (), (a, b)), (3, (a, b), ()),
+              (4, (), (a, b)), (9, (a,), ()), (10, (), (a,)))
+    rates = {a: 1, b: 2}
+    if choose(events, rates, 7, 10) != (0, 35, 5):
+        raise ValueError("总成本相同时应选择更短的宽限期")
+    result = choose(events, rates, 10, 10)
+    if result != (2, 44, 3):
+        raise ValueError("检查相同复用间隔、空闲费率和末次释放成本")
+    if case == "checkpoint-tune-flow":
+        defer = policy.defer_receipt_unpins
+        if defer is None:
+            raise ValueError("需要 LAB-494")
+        schedule = defer(events, result[0])
+        if schedule != ((6, 4, 2), (6, 8, 3), (12, 4, 2)):
+            raise ValueError("按所选宽限期回放时注销时间表不符")
+        return ("宽限期 2，时刻 6 注销两块，时刻 12 再注销一块。空闲费 14，注销费 30。",)
+    return ("注销单价从 7 升到 10，最优宽限期从 0 变为 2，总成本分别为 35 和 44。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-tune-"):
+        return receipt_tune_scene(policy, case)
     if case.startswith("checkpoint-grace-"):
         return receipt_grace_scene(policy, case)
     if case.startswith("checkpoint-unpin-"):

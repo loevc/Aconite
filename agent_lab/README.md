@@ -519,6 +519,7 @@
 | 492 | [整批登记归并块读者](lab492_pin_receipt_batch.py) | 检查全部目标代次，失败时仅撤销本批新增引用 |
 | 493 | [规划共享引用的释放顺序](lab493_plan_receipt_unpins.py) | 区分首次登记者和最后使用者，保护外部登记 |
 | 494 | [延迟注销读者登记](lab494_defer_receipt_unpins.py) | 区分逻辑释放与实际注销，处理截止时刻的重新申请 |
+| 495 | [按历史成本选择宽限期](lab495_choose_receipt_grace.py) | 用复用间隔比较空闲费与注销费，处理同成本方案 |
 
 ## 故障演练
 
@@ -2417,6 +2418,9 @@
 | checkpoint-grace-demo | 无 | 重新申请恰好碰上定时器到期时如何处理 |
 | checkpoint-grace-boundary | 494 | 对比两种宽限期内的注销次数和顺序 |
 | checkpoint-grace-flow | 493、494 | 将共享引用的逻辑释放计划转换为实际注销时间表 |
+| checkpoint-tune-demo | 无 | 估算三种宽限期下的总成本 |
+| checkpoint-tune-cost | 495 | 比较注销单价变化前后的最优宽限期 |
+| checkpoint-tune-flow | 494、495 | 按所选宽限期回放事件并核对实际注销时刻 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3900,6 +3904,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 494` 单练，再运行 `python -m agent_lab practice checkpoint-grace-boundary`。
 完成 493 后运行 `python -m agent_lab practice checkpoint-grace-flow`。场景用整数模拟时间，
 不实际等待。比较宽限期从 3 缩短到 2 时，多出的一次注销发生在哪个块上。
+
+运行 `python -m agent_lab practice checkpoint-tune-demo`，分别计算空闲费和注销费，记得计入末次释放后的等待。
+用 `python -m agent_lab 495` 单练，再运行 `python -m agent_lab practice checkpoint-tune-cost`。
+完成 494 后运行 `python -m agent_lab practice checkpoint-tune-flow`，对照注销时间表核算费用。
+价格是教学样本，选出的宽限期只针对这批历史事件。
 
 ### 用户说“只改这一次”
 
