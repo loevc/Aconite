@@ -12,6 +12,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_route_diff_compares_rules_even_with_identical_shard_sets(self):
+        validated = []
+
+        def validate(batches, width, routes):
+            self.assertEqual((batches, width), ((5,), 4))
+            validated.append(tuple(routes))
+            return {5: frozenset({1, 2})}
+
+        def diff(width, old, new):
+            self.assertEqual(width, 4)
+            self.assertEqual([tuple(old), tuple(new)], validated)
+            self.assertEqual([len(rules) for rules in validated], [2, 4])
+            return (5, 1, 2, "0", 8), (5, 2, 1, "10", 4)
+
+        policy = Policies(validate_receipt_routes=validate, diff_receipt_routes=diff)
+        self.assertIn("12 个", play(policy, "checkpoint-route-diff-flow")[0])
+        for key in range(16):
+            bits = format(key, "04b")
+            owners = [[s for _, s, p in rules if bits.startswith(p)] for rules in validated]
+            expected = [[1], [2]] if key < 8 else [[2], [1 if key < 12 else 2]]
+            self.assertEqual(owners, expected)
+
+    def test_route_diff_rejects_rewriting_unchanged_keys(self):
+        diff = Mock(return_value=((5, 1, 1, "0", 8),))
+        with self.assertRaisesRegex(ValueError, "仅拆分"):
+            play(Policies(diff_receipt_routes=diff), "checkpoint-route-diff-split")
+
     def test_routes_pass_validated_manifest_to_shard_assembly(self):
         need = {5: frozenset({1, 2}), 3: frozenset({7})}
 

@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–504 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–505 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -393,6 +393,7 @@
 | [502](lab502_refine_receipt_claims.py) | checkpoint-refine-demo、checkpoint-refine-partial、checkpoint-refine-flow | 合并未知金额的补查，区分零贡献和未完成查询 |
 | [503](lab503_assemble_receipt_shards.py) | checkpoint-shards-demo、checkpoint-shards-repeat、checkpoint-shards-flow | 按批核对分片覆盖，处理重投与迟到冲突 |
 | [504](lab504_validate_receipt_routes.py) | checkpoint-routes-demo、checkpoint-routes-overlap、checkpoint-routes-flow | 验证前缀路由无重叠、无缺口，再生成必需分片清单 |
+| [505](lab505_diff_receipt_routes.py) | checkpoint-route-diff-demo、checkpoint-route-diff-split、checkpoint-route-diff-flow | 比较两版路由的实际归属，合并同向迁移的兄弟前缀 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -525,6 +525,7 @@ class Policies:
     refine_receipt_claims: Callable | None = None
     assemble_receipt_shards: Callable | None = None
     validate_receipt_routes: Callable | None = None
+    diff_receipt_routes: Callable | None = None
 
 
 class SelectionStopped(Exception):

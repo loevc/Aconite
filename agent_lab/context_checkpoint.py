@@ -187,7 +187,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-shards-demo": (), "checkpoint-shards-repeat": (503,),
          "checkpoint-shards-flow": (502, 503),
          "checkpoint-routes-demo": (), "checkpoint-routes-overlap": (504,),
-         "checkpoint-routes-flow": (503, 504)}
+         "checkpoint-routes-flow": (503, 504),
+         "checkpoint-route-diff-demo": (), "checkpoint-route-diff-split": (505,),
+         "checkpoint-route-diff-flow": (504, 505)}
 
 
 def checkpoint_edges():
@@ -3227,7 +3229,34 @@ def receipt_routes_scene(policy, case):
     return ("三个分片回包覆盖两批，第 5 批净贡献 4，第 3 批净贡献 0。",)
 
 
+def receipt_route_diff_scene(policy, case):
+    if case == "checkpoint-route-diff-demo":
+        return ("四位键原来按 0、1 分给分片 1、2。新版把 00、01、11 分给 2，"
+                "把 10 分给 1。分片集合相同，哪些键换了归属？",)
+    diff = policy.diff_receipt_routes
+    if diff is None:
+        raise ValueError("需要 LAB-505")
+    old = ((5, 2, "1"), (5, 1, "0"))
+    new = ((5, 2, "01"), (5, 1, "10"), (5, 2, "11"), (5, 2, "00"))
+    if case == "checkpoint-route-diff-flow":
+        validate = policy.validate_receipt_routes
+        if validate is None:
+            raise ValueError("需要 LAB-504")
+        for routes in (old, new):
+            if validate((5,), 4, iter(routes)) != {5: frozenset({1, 2})}:
+                raise ValueError("检查两版路由的必需分片集合")
+    else:
+        split = ((5, 1, "00"), (5, 1, "01"), (5, 2, "1"))
+        if diff(4, iter(old), iter(split)) != ():
+            raise ValueError("仅拆分规则时没有键换分片")
+    if diff(4, iter(old), iter(new)) != ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4)):
+        raise ValueError("合并同向兄弟前缀，保留反向迁移，跳过未变化的 11")
+    return ("两版均使用分片 1 和 2。前缀 0 和 10 共覆盖 12 个换归属的键，未移动账单。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-route-diff-"):
+        return receipt_route_diff_scene(policy, case)
     if case.startswith("checkpoint-routes-"):
         return receipt_routes_scene(policy, case)
     if case.startswith("checkpoint-shards-"):
