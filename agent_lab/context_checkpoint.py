@@ -163,7 +163,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-delete-demo": (), "checkpoint-delete-rollback": (491,),
          "checkpoint-delete-flow": (490, 491),
          "checkpoint-batchpin-demo": (), "checkpoint-batchpin-stale": (492,),
-         "checkpoint-batchpin-flow": (491, 492)}
+         "checkpoint-batchpin-flow": (491, 492),
+         "checkpoint-unpin-demo": (), "checkpoint-unpin-overlap": (493,),
+         "checkpoint-unpin-flow": (492, 493)}
 
 
 def checkpoint_edges():
@@ -2821,7 +2823,46 @@ def receipt_batchpin_scene(policy, case):
         return ("先回收 8/3，首次登记整批失败。改读 4/2 和 6/3 后，4/2 受到保护。",)
 
 
+def receipt_unpin_scene(policy, case):
+    if case == "checkpoint-unpin-demo":
+        return ("甲新增 4/2、8/3，乙复用 8/3。两者还共用外部登记的 6/3。"
+                "甲先退出，乙后退出，每次能释放什么？",)
+    plan = policy.plan_receipt_unpins
+    if plan is None:
+        raise ValueError("需要 LAB-493")
+    first = ((4, 2), (8, 3), (6, 3))
+    second = ((6, 3), (8, 3), (8, 3))
+    expected = ((), (), ((4, 2),), ((8, 3),))
+    with closing(receipt_block_store()) as db:
+        query = "SELECT * FROM receipt_pin ORDER BY block_id, generation, owner"
+        before = db.execute(query).fetchall()
+        if case == "checkpoint-unpin-flow":
+            pin = policy.pin_receipt_batch
+            if pin is None:
+                raise ValueError("需要 LAB-492")
+            added = pin(db, "A", first), pin(db, "A", second)
+            if added != (first[:2], ()):
+                raise ValueError("检查同一读者两次申请的新增登记")
+        else:
+            added = first[:2], ()
+            db.execute("INSERT INTO receipt_pin VALUES (4, 2, 'A'), (8, 3, 'A')")
+        events = (("甲", first, added[0]), ("乙", second, added[1]),
+                  ("甲", None, ()), ("乙", None, ()))
+        releases = plan(events)
+        if releases != expected:
+            raise ValueError("检查最后使用者和外部登记，甲退出时乙仍需要 8/3")
+        for index, batch in enumerate(releases[2:]):
+            db.executemany("DELETE FROM receipt_pin WHERE block_id=? AND generation=? AND owner='A'",
+                           batch)
+            remaining = before if index else sorted(before + [(8, 3, "A")])
+            if db.execute(query).fetchall() != remaining:
+                raise ValueError("释放后的读者登记与活跃任务不符")
+        return ("甲退出释放 4/2，乙退出释放 8/3，外部登记 6/3 保留。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-unpin-"):
+        return receipt_unpin_scene(policy, case)
     if case.startswith("checkpoint-batchpin-"):
         return receipt_batchpin_scene(policy, case)
     if case.startswith("checkpoint-delete-"):

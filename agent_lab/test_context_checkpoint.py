@@ -12,6 +12,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_unpin_flow_uses_new_registrations_from_both_tasks(self):
+        def pin(db, owner, blocks):
+            self.assertEqual(owner, "A")
+            if blocks[0] == (4, 2):
+                db.execute("INSERT INTO receipt_pin VALUES (4, 2, 'A'), (8, 3, 'A')")
+                return ((4, 2), (8, 3))
+            return ()
+
+        plan = Mock(return_value=((), (), ((4, 2),), ((8, 3),)))
+        policy = Policies(plan_receipt_unpins=plan, pin_receipt_batch=Mock(side_effect=pin))
+        self.assertIn("外部登记", play(policy, "checkpoint-unpin-overlap")[0])
+        policy.pin_receipt_batch.assert_not_called()
+        self.assertIn("乙退出释放", play(policy, "checkpoint-unpin-flow")[0])
+        self.assertEqual(policy.pin_receipt_batch.call_count, 2)
+        self.assertEqual(plan.call_args.args[0], (
+            ("甲", ((4, 2), (8, 3), (6, 3)), ((4, 2), (8, 3))),
+            ("乙", ((6, 3), (8, 3), (8, 3)), ()),
+            ("甲", None, ()), ("乙", None, ())))
+
+    def test_unpin_rejects_early_release_of_shared_block(self):
+        plan = Mock(return_value=((), (), ((4, 2), (8, 3)), ()))
+        with self.assertRaisesRegex(ValueError, "乙仍需要"):
+            play(Policies(plan_receipt_unpins=plan), "checkpoint-unpin-overlap")
+
     def test_batchpin_stale_rejects_partial_registration(self):
         policy = Policies(pin_receipt_batch=Mock(return_value=None))
         self.assertIn("已换代", play(policy, "checkpoint-batchpin-stale")[0])

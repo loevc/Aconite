@@ -517,6 +517,7 @@
 | 490 | [回收崩溃遗留的归并块](lab490_sweep_receipt_blocks.py) | 识别编号复用，区分回收候选和实际删除结果 |
 | 491 | [原子删除空闲归并块](lab491_remove_idle_receipt.py) | 在删除时复核读者登记与代次，验证事务边界 |
 | 492 | [整批登记归并块读者](lab492_pin_receipt_batch.py) | 检查全部目标代次，失败时仅撤销本批新增引用 |
+| 493 | [规划共享引用的释放顺序](lab493_plan_receipt_unpins.py) | 区分首次登记者和最后使用者，保护外部登记 |
 
 ## 故障演练
 
@@ -2409,6 +2410,9 @@
 | checkpoint-batchpin-demo | 无 | 旧代登记能否证明读者需要的块仍存在 |
 | checkpoint-batchpin-stale | 492 | 检查整批申请失败后是否残留部分引用 |
 | checkpoint-batchpin-flow | 491、492 | 对比先回收和先登记时的块与引用清单 |
+| checkpoint-unpin-demo | 无 | 两个任务共用一个读者时，谁能释放引用 |
+| checkpoint-unpin-overlap | 493 | 检查先开始的任务先退出时仍在使用的块 |
+| checkpoint-unpin-flow | 492、493 | 从两次实际登记生成释放计划并逐步核对引用 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3882,6 +3886,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 492` 单练，再运行 `python -m agent_lab practice checkpoint-batchpin-stale`。
 完成 491 后运行 `python -m agent_lab practice checkpoint-batchpin-flow`。在同一个内存事务中依次模拟两种操作顺序，
 观察读者换用有效块后，回收请求的结果如何变化。
+
+运行 `python -m agent_lab practice checkpoint-unpin-demo`，分别写下甲、乙退出后仍需保留的登记。
+用 `python -m agent_lab 493` 单练，再运行 `python -m agent_lab practice checkpoint-unpin-overlap`。
+完成 492 后运行 `python -m agent_lab practice checkpoint-unpin-flow`，观察乙没有新增登记却仍需负责释放的块。
+场景只在内存 SQLite 中删除读者登记，块本身留给回收流程处理。
 
 ### 用户说“只改这一次”
 
