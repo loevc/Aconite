@@ -84,7 +84,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-findings-demo": (), "checkpoint-findings-diff": (454,),
          "checkpoint-findings-flow": (453, 454),
          "checkpoint-parse-demo": (), "checkpoint-parse-errors": (455,),
-         "checkpoint-parse-flow": (454, 455)}
+         "checkpoint-parse-flow": (454, 455),
+         "checkpoint-repair-demo": (), "checkpoint-repair-cycle": (456,),
+         "checkpoint-repair-flow": (454, 455, 456)}
 
 
 def checkpoint_edges():
@@ -1342,7 +1344,53 @@ def parse_scene(policy, case):
     return ("布尔版本、乱序和缺字段均定位到第 2 行。第四份清单保留三行供对账。",)
 
 
+def repair_scene(policy, case):
+    if case == "checkpoint-repair-demo":
+        return ("首个错误依次为第 2 行版本错误、第 2 行状态错误、第 2 行版本错误。",
+                "还剩两次修订机会。若只和上一轮比较，会漏掉什么？")
+    repair = policy.repair_audit_findings
+    if repair is None:
+        raise ValueError("需要 LAB-456")
+    bad = '[[8,"legacy"],[true,"drift"]]'
+    other = '[[8,"legacy"],[9,"unknown"]]'
+    changed = '[[8,"legacy"],[0,"drift"]]'
+    errors = {bad: ("revision", 2, ()), other: ("status", 2, ()), changed: ("revision", 2, ())}
+    if case == "checkpoint-repair-cycle":
+        feedback = []
+        drafts = iter((bad, other, changed))
+
+        def alternate(hint):
+            feedback.append(hint)
+            return next(drafts)
+
+        outcome = repair(alternate, errors.__getitem__, 4)
+        if outcome != ("cycle", 3, ()) or feedback != [None, ("revision", 2), ("status", 2)]:
+            raise ValueError("按错误码和位置识别循环，反馈中不要带原文")
+        return ("第三轮原文发生变化，但第 2 行版本错误再次出现，停止修订。",)
+    parse, compare = policy.parse_audit_findings, policy.compare_audit_findings
+    if parse is None or compare is None:
+        raise ValueError("需要 LAB-454 和 LAB-455")
+    hints = []
+    samples = iter(('[[false,"legacy"],[true,"drift"]]', bad, '[[8,"legacy"],[9,"pending"]]'))
+
+    def generate(hint):
+        hints.append(hint)
+        return next(samples)
+
+    outcome = repair(generate, lambda text: parse(text, 9, 2), 2)
+    if hints != [None, ("revision", 1), ("revision", 2)]:
+        raise ValueError("同一错误移到下一行时仍可修订")
+    if outcome != ("parsed", 3, ((8, "legacy"), (9, "pending"))):
+        raise ValueError("最后一次机会解析成功时应保留完整清单")
+    evidence = ((8, "legacy"), (9, "drift"))
+    if compare(iter(evidence), iter(outcome[2])) != ((9, "changed"),):
+        raise ValueError("修订后仍要根据原始证据核对状态")
+    return ("第三轮格式校验通过，对账发现版本 9 的状态被改写，暂缓交付。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-repair-"):
+        return repair_scene(policy, case)
     if case.startswith("checkpoint-parse-"):
         return parse_scene(policy, case)
     if case.startswith("checkpoint-findings-"):

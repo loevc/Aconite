@@ -9,6 +9,32 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_repair_checks_against_evidence_even_after_parse_success(self):
+        parsed = ((8, "legacy"), (9, "pending"))
+        parse = Mock(side_effect=[("revision", 1, ()), ("revision", 2, ()), ("ok", None, parsed)])
+        compare = Mock(return_value=((9, "changed"),))
+
+        def scripted(generate, validate, retries):
+            self.assertEqual(retries, 2)
+            for hint in (None, ("revision", 1), ("revision", 2)):
+                result = validate(generate(hint))
+            return "parsed", 3, result[2]
+
+        policy = Policies(repair_audit_findings=scripted, parse_audit_findings=parse,
+                          compare_audit_findings=compare)
+        self.assertIn("暂缓交付", play(policy, "checkpoint-repair-flow")[-1])
+        self.assertEqual([call.args[1:] for call in parse.call_args_list], [(9, 2)] * 3)
+        compare.assert_called_once()
+        evidence, findings = compare.call_args.args
+        self.assertEqual(tuple(evidence), ((8, "legacy"), (9, "drift")))
+        self.assertEqual(tuple(findings), parsed)
+
+    def test_repair_rejects_early_cycle_detection(self):
+        self.assertIn("上一轮", play(Policies(), "checkpoint-repair-demo")[-1])
+        policy = Policies(repair_audit_findings=Mock(return_value=("cycle", 2, ())))
+        with self.assertRaisesRegex(ValueError, "循环"):
+            play(policy, "checkpoint-repair-cycle")
+
     def test_parse_passes_only_valid_unmodified_rows_to_comparison(self):
         draft = ((8, "legacy"), (8, "drift"), (9, "drift"))
         parse = Mock(side_effect=[("revision", 2, ()), ("order", 2, ()), ("shape", 2, ()),
