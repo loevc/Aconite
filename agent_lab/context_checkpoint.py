@@ -94,7 +94,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-merge-demo": (), "checkpoint-merge-conflict": (459,),
          "checkpoint-merge-flow": (454, 459),
          "checkpoint-choice-demo": (), "checkpoint-choice-stale": (460,),
-         "checkpoint-choice-flow": (459, 460)}
+         "checkpoint-choice-flow": (459, 460),
+         "checkpoint-history-demo": (), "checkpoint-history-trim": (461,),
+         "checkpoint-history-flow": (460, 461)}
 
 
 def checkpoint_edges():
@@ -1522,7 +1524,37 @@ def choice_scene(policy, case):
     return ("两种情形都可沿用 8 的裁决。9 的旧裁决均作废，只有仍冲突时才重新送审。",)
 
 
+def history_scene(policy, case):
+    if case == "checkpoint-history-demo":
+        return ("凭证 8 和 9 的内容都与审阅时一致。8 曾被删除又恢复，9 的审阅时间早于日志保留边界。",
+                "这两项裁决分别能从日志中确认什么？")
+    trace = policy.trace_choice_history
+    if trace is None:
+        raise ValueError("需要 LAB-461")
+    reviewed = {8: 12, 9: 7, 10: 10, 11: 14}
+    candidates = (8, 9, 10)
+    if case == "checkpoint-history-flow":
+        validate = policy.revalidate_audit_choices
+        if validate is None:
+            raise ValueError("需要 LAB-460")
+        base = tuple((v, "legacy") for v in reviewed)
+        current = tuple((v, "drift" if v != 11 else "pending") for v in reviewed)
+        saved = {v: (("legacy",), ("drift",), (), "current") for v in reviewed}
+        checked = validate(base, current, (), tuple(reviewed), saved.copy())
+        if checked != ({v: saved[v] for v in candidates}, (11,), (11,)):
+            raise ValueError("凭证 11 的内容已变，应先排除旧裁决")
+        candidates = tuple(checked[0])
+    # 凭证 8 在修订 13 被删除，修订 15 恢复。凭证 10 在审阅时已看到修订 10。
+    changes = ((15, 8), (10, 10), (13, 8), (16, 11), (17, 10))
+    result = trace({v: reviewed[v] for v in candidates}, 10, 16, iter(changes))
+    if result != ((8, "changed"), (9, "unknown"), (10, "keep")):
+        raise ValueError("区分已知改动、缺失历史和可证实未变的版本")
+    return ("凭证 8 曾删除再恢复，9 的历史不完整。只有凭证 10 可沿用旧裁决。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-history-"):
+        return history_scene(policy, case)
     if case.startswith("checkpoint-choice-"):
         return choice_scene(policy, case)
     if case.startswith("checkpoint-merge-"):

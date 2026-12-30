@@ -9,6 +9,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_history_checks_only_content_matches(self):
+        kept = {v: (("legacy",), ("drift",), (), "current") for v in (8, 9, 10)}
+        validate = Mock(return_value=(kept, (11,), (11,)))
+        trace = Mock(return_value=((8, "changed"), (9, "unknown"), (10, "keep")))
+        policy = Policies(revalidate_audit_choices=validate, trace_choice_history=trace)
+        self.assertIn("只有凭证 10", play(policy, "checkpoint-history-flow")[-1])
+        validate.assert_called_once()
+        self.assertEqual(validate.call_args.args[1][-1], (11, "pending"))
+        trace.assert_called_once()
+        reviewed, floor, head, changes = trace.call_args.args
+        self.assertEqual((reviewed, floor, head), ({8: 12, 9: 7, 10: 10}, 10, 16))
+        self.assertIs(iter(changes), changes)
+        self.assertEqual(tuple(changes), ((15, 8), (10, 10), (13, 8), (16, 11), (17, 10)))
+
+    def test_history_rejects_reuse_after_compaction(self):
+        self.assertIn("删除", play(Policies(), "checkpoint-history-demo")[0])
+        trace = Mock(return_value=((8, "changed"), (9, "keep"), (10, "keep")))
+        with self.assertRaisesRegex(ValueError, "缺失历史"):
+            play(Policies(trace_choice_history=trace), "checkpoint-history-trim")
+
     def test_choices_distinguish_changed_and_resolved_conflicts(self):
         base = ((8, "legacy"), (9, "pending"))
         proposal = ((9, "drift"),)

@@ -485,6 +485,7 @@
 | 458 | [更新原稿的对账基准](lab458_rebase_audit_diffs.py) | 仅重算证据发生变化的版本，保留其他差异 |
 | 459 | [合并并发修订的审计清单](lab459_merge_audit_drafts.py) | 以共同原稿识别冲突，保留独立修改 |
 | 460 | [复核冲突裁决](lab460_revalidate_audit_choices.py) | 识别可复用、需作废和需重新审阅的版本 |
+| 461 | [追溯裁决后的变更](lab461_trace_choice_history.py) | 核对修订区间，区分已变更、历史不足和可复用 |
 
 ## 故障演练
 
@@ -2281,6 +2282,9 @@
 | checkpoint-choice-demo | 无 | 预测未选中一方的修改如何影响裁决 |
 | checkpoint-choice-stale | 460 | 比较冲突内容变化和冲突消失 |
 | checkpoint-choice-flow | 459、460 | 重新计算冲突后核对同一批旧裁决 |
+| checkpoint-history-demo | 无 | 比较删除后恢复与历史已清理的情况 |
+| checkpoint-history-trim | 461 | 在保留区间内核对乱序变更 |
+| checkpoint-history-flow | 460、461 | 先按三方内容筛选，再按修订日志决定能否沿用 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3594,6 +3598,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 460` 单练，再运行 `python -m agent_lab practice checkpoint-choice-stale`。
 完成 459 后运行 `python -m agent_lab practice checkpoint-choice-flow`。两个分支使用同一批
 模拟裁决，比较旧裁决作废后是否还要重新送审。
+
+运行 `python -m agent_lab practice checkpoint-history-demo`，在时间线上标出审阅时刻和日志保留边界。
+用 `python -m agent_lab 461` 单练，再运行 `python -m agent_lab practice checkpoint-history-trim`。
+完成 460 后运行 `python -m agent_lab practice checkpoint-history-flow`，比较仅核对当前内容和
+追加历史检查后留下的裁决。变更日志使用离线样本。
 
 ### 用户说“只改这一次”
 
