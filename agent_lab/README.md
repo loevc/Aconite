@@ -522,6 +522,7 @@
 | 495 | [按历史成本选择宽限期](lab495_choose_receipt_grace.py) | 用复用间隔比较空闲费与注销费，处理同成本方案 |
 | 496 | [滚动回测宽限期](lab496_backtest_receipt_grace.py) | 隔离历史窗口与评估批次，识别负载变化带来的额外成本 |
 | 497 | [定位连续批次的最大超支](lab497_find_receipt_overrun.py) | 单遍处理回测记录，限制区间长度并识别缺批 |
+| 498 | [按归并块解释超支](lab498_attribute_receipt_overrun.py) | 核对实际与基线账单，汇总跨批净额与榜外金额 |
 
 ## 故障演练
 
@@ -2429,6 +2430,9 @@
 | checkpoint-overrun-demo | 无 | 总体节省时哪段连续批次超支最多 |
 | checkpoint-overrun-gap | 497 | 缺失批次如何改变有效区间 |
 | checkpoint-overrun-flow | 496、497 | 用固定宽限期回测，再从结果流定位局部超支 |
+| checkpoint-attribution-demo | 无 | 榜首金额为何超过区间净超支 |
+| checkpoint-attribution-offset | 498 | 识别实际和基线同时多记的明细，再核对修正结果 |
+| checkpoint-attribution-flow | 497、498 | 定位超支区间后按块核算榜首、其余超支和节省额 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3927,6 +3931,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 497` 单练，再运行 `python -m agent_lab practice checkpoint-overrun-gap`。
 完成 496 后运行 `python -m agent_lab practice checkpoint-overrun-flow`，比较第 4 批缺失和记录完整时的结果。
 注意区分有记录且差额为零的批次和没有记录的批次。
+
+运行 `python -m agent_lab practice checkpoint-attribution-demo`，先按块汇总两批差额，再还原区间净额。
+用 `python -m agent_lab 498` 单练，再运行 `python -m agent_lab practice checkpoint-attribution-offset`。
+完成 497 后运行 `python -m agent_lab practice checkpoint-attribution-flow`，从回测结果选择区间并核对模拟明细。
+榜单反映各块的成本变化，仅凭金额无法确定负载变化的原因。
 
 ### 用户说“只改这一次”
 

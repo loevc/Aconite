@@ -12,6 +12,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_attribution_receives_selected_span_and_all_details(self):
+        def find(rows, low, high):
+            self.assertEqual((low, high), (2, 4))
+            self.assertEqual([r[2] - r[3] for r in rows], [-6, 4, 4, -6])
+            return 3, 4, 8
+
+        def attribute(span, rows, details, k):
+            self.assertEqual((span, k), ((3, 4, 8), 1))
+            self.assertEqual([r[0] for r in rows], [2, 3, 4, 5])
+            self.assertEqual(sorted(details), [(3, 4, 2, 18, 10), (3, 8, 3, 6, 10),
+                                               (4, 4, 2, 12, 10), (4, 6, 1, 12, 10)])
+            return ((4, 2, 10),), 2, 4
+
+        policy = Policies(find_receipt_overrun=find, attribute_receipt_overrun=attribute)
+        self.assertIn("净超支 8", play(policy, "checkpoint-attribution-flow")[0])
+
+    def test_attribution_requires_rejection_and_clean_retry(self):
+        report = (((4, 2, 10),), 2, 4)
+        attribute = Mock(side_effect=[report, ValueError("两列不符"), report])
+        policy = Policies(attribute_receipt_overrun=attribute)
+        with self.assertRaisesRegex(ValueError, "差额相同"):
+            play(policy, "checkpoint-attribution-offset")
+        self.assertIn("抵扣", play(policy, "checkpoint-attribution-offset")[0])
+        self.assertEqual([len(tuple(call.args[2])) for call in attribute.call_args_list], [5, 5, 4])
+
     def test_overrun_flow_passes_independent_batches_and_streams_costs(self):
         costs = (24, 14, 24, 24, 14, 14, 14)
         rows = tuple((i, 2, cost, 20) for i, cost in enumerate(costs, 1))

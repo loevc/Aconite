@@ -173,7 +173,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-backtest-demo": (), "checkpoint-backtest-shift": (496,),
          "checkpoint-backtest-flow": (495, 496),
          "checkpoint-overrun-demo": (), "checkpoint-overrun-gap": (497,),
-         "checkpoint-overrun-flow": (496, 497)}
+         "checkpoint-overrun-flow": (496, 497),
+         "checkpoint-attribution-demo": (), "checkpoint-attribution-offset": (498,),
+         "checkpoint-attribution-flow": (497, 498)}
 
 
 def checkpoint_edges():
@@ -2988,7 +2990,39 @@ def receipt_overrun_scene(policy, case):
     return ("整体节省 12，但第 3 至 4 批合计超支 8。",)
 
 
+def receipt_attribution_scene(policy, case):
+    if case == "checkpoint-attribution-demo":
+        return ("第 3 批中 4/2 多花 8，8/3 节省 4。第 4 批中 4/2 多花 2，"
+                "6/1 多花 2。榜首的金额为何超过两批合计的净超支？",)
+    attribute = policy.attribute_receipt_overrun
+    if attribute is None:
+        raise ValueError("需要 LAB-498")
+    rows = ((2, 2, 14, 20), (3, 2, 24, 20), (4, 2, 24, 20), (5, 2, 14, 20))
+    details = ((4, 6, 1, 12, 10), (3, 8, 3, 6, 10),
+               (4, 4, 2, 12, 10), (3, 4, 2, 18, 10))
+    span = (3, 4, 8)
+    if case == "checkpoint-attribution-offset":
+        try:
+            attribute(span, iter(rows), iter(details + ((3, 7, 1, 1, 1),)), 1)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("实际与基线同时多记 1，差额相同也应拒绝")
+    else:
+        find = policy.find_receipt_overrun
+        if find is None:
+            raise ValueError("需要 LAB-497")
+        span = find(iter(rows), 2, 4)
+        if span != (3, 4, 8):
+            raise ValueError("检查第 3 至 4 批的超支区间")
+    if attribute(span, iter(rows), iter(details), 1) != (((4, 2, 10),), 2, 4):
+        raise ValueError("检查跨批净额、未上榜超支与节省额")
+    return ("4/2 多花 10，其他块多花 2，抵扣节省的 4，净超支 8。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-attribution-"):
+        return receipt_attribution_scene(policy, case)
     if case.startswith("checkpoint-overrun-"):
         return receipt_overrun_scene(policy, case)
     if case.startswith("checkpoint-backtest-"):
