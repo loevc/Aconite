@@ -183,7 +183,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-verdict-demo": (), "checkpoint-verdict-amount": (501,),
          "checkpoint-verdict-flow": (500, 501),
          "checkpoint-refine-demo": (), "checkpoint-refine-partial": (502,),
-         "checkpoint-refine-flow": (501, 502)}
+         "checkpoint-refine-flow": (501, 502),
+         "checkpoint-shards-demo": (), "checkpoint-shards-repeat": (503,),
+         "checkpoint-shards-flow": (502, 503)}
 
 
 def checkpoint_edges():
@@ -3160,7 +3162,42 @@ def receipt_refine_scene(policy, case):
     return ("一次补查核实三条断言，第 4 批未查完，版本 7 的断言也保留未知。",)
 
 
+def receipt_shards_scene(policy, case):
+    if case == "checkpoint-shards-demo":
+        return ("每批都需要分片 0 和 1。第 3 批分别返回 +3 和 −3，第 4 批的分片 0 "
+                "重复返回两次零。两批都收到两个包，哪一批可以确认零贡献？",)
+    assemble = policy.assemble_receipt_shards
+    if assemble is None:
+        raise ValueError("需要 LAB-503")
+    packets = ((8, 3, 1, -3), (8, 4, 0, 0), (8, 5, 1, 1), (8, 4, 0, 0),
+               (7, 4, 1, 6), (8, 5, 0, 3), (8, 3, 0, 3), (8, 5, 0, 3))
+    calls = []
+
+    def fetch(version, identity, batches):
+        calls.append((version, identity, batches))
+        need = {batch: frozenset({0, 1}) for batch in batches}
+        result = assemble(version, need, iter(packets))
+        if result != (8, (5, 3), ((5, 4),)):
+            raise ValueError("检查分片覆盖、重投去重和请求顺序")
+        return result
+
+    if case == "checkpoint-shards-repeat":
+        fetch(8, (4, 2), (5, 3, 4))
+        return ("第 5 批净贡献 4，第 3 批相抵为零，第 4 批缺分片 1。",)
+    refine = policy.refine_receipt_claims
+    if refine is None:
+        raise ValueError("需要 LAB-502")
+    report = (8, (3, 5, 10), (((4, 2, 10),), 0, 0), ())
+    claims = ((8, 5, (4, 2), 6), (8, 3, (4, 2), 10), (8, 4, (4, 2), 10))
+    result = refine(report, claims, ("unknown",) * 3, fetch)
+    if calls != [(8, (4, 2), (5, 3, 4))] or result != ("supported", "supported", "unknown"):
+        raise ValueError("一次补查后仅第 4 批的金额仍未知")
+    return ("已核实第 5 和第 3 批的断言，第 4 批缺片，金额仍未知。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-shards-"):
+        return receipt_shards_scene(policy, case)
     if case.startswith("checkpoint-refine-"):
         return receipt_refine_scene(policy, case)
     if case.startswith("checkpoint-verdict-"):

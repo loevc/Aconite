@@ -527,6 +527,7 @@
 | 500 | [编排同版账单诊断](lab500_diagnose_receipt_cost.py) | 处理版本变化、有限重试和一次性数据流的重放 |
 | 501 | [核验诊断报告中的榜首断言](lab501_verify_receipt_claims.py) | 区分报告支持、报告反驳和缺乏证据的说法 |
 | 502 | [批量补查榜首金额](lab502_refine_receipt_claims.py) | 复用同批证据，按响应版本和完成范围更新裁决 |
+| 503 | [组装分片账单证据](lab503_assemble_receipt_shards.py) | 识别跨版、重投和冲突，仅汇总分片齐全的批次 |
 
 ## 故障演练
 
@@ -2449,6 +2450,9 @@
 | checkpoint-refine-demo | 无 | 两个批次都没有明细，哪一个能按零贡献处理 |
 | checkpoint-refine-partial | 502 | 一次查询部分完成，保留剩余断言的未知状态 |
 | checkpoint-refine-flow | 501、502 | 先根据报告核验，再合并同版金额补查 |
+| checkpoint-shards-demo | 无 | 收包数相同的两批能否都确认零贡献 |
+| checkpoint-shards-repeat | 503 | 检查重投和旧版分片能否填补缺口 |
+| checkpoint-shards-flow | 502、503 | 用完整分片的汇总结果核验榜首金额 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3972,6 +3976,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 502` 单练，再运行 `python -m agent_lab practice checkpoint-refine-partial`。
 完成 501 后运行 `python -m agent_lab practice checkpoint-refine-flow`。补查由内存回调模拟，
 观察第 5 批的同一条证据如何支持一条断言并反驳另一条。
+
+运行 `python -m agent_lab practice checkpoint-shards-demo`，先列出每批收到的不同分片号。
+用 `python -m agent_lab 503` 单练，再运行 `python -m agent_lab practice checkpoint-shards-repeat`。
+完成 502 后运行 `python -m agent_lab practice checkpoint-shards-flow`，比较金额相抵和分片缺失时的裁决。
+所有响应均由内存迭代器乱序提供。
 
 ### 用户说“只改这一次”
 

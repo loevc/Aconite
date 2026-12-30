@@ -523,6 +523,7 @@ class Policies:
     diagnose_receipt_cost: Callable | None = None
     verify_receipt_claims: Callable | None = None
     refine_receipt_claims: Callable | None = None
+    assemble_receipt_shards: Callable | None = None
 
 
 class SelectionStopped(Exception):

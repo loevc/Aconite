@@ -12,6 +12,34 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_shards_flow_passes_sparse_totals_to_refinement(self):
+        def assemble(version, need, packets):
+            self.assertEqual(version, 8)
+            self.assertEqual(tuple(need), (5, 3, 4))
+            self.assertTrue(all(shards == {0, 1} for shards in need.values()))
+            data = tuple(packets)
+            self.assertEqual(data.count((8, 4, 0, 0)), 2)
+            self.assertIn((7, 4, 1, 6), data)
+            self.assertNotIn((8, 4, 1, 6), data)
+            return 8, (5, 3), ((5, 4),)
+
+        def refine(report, claims, prior, fetch):
+            self.assertEqual(prior, ("unknown",) * 3)
+            reply = fetch(report[0], claims[0][2], tuple(c[1] for c in claims))
+            self.assertEqual(reply, (8, (5, 3), ((5, 4),)))
+            return "supported", "supported", "unknown"
+
+        policy = Policies(assemble_receipt_shards=assemble, refine_receipt_claims=Mock(side_effect=refine))
+        self.assertIn("相抵为零", play(policy, "checkpoint-shards-repeat")[0])
+        policy.refine_receipt_claims.assert_not_called()
+        self.assertIn("金额仍未知", play(policy, "checkpoint-shards-flow")[0])
+        policy.refine_receipt_claims.assert_called_once()
+
+    def test_shards_rejects_counting_duplicate_as_coverage(self):
+        assemble = Mock(return_value=(8, (5, 3, 4), ((5, 4),)))
+        with self.assertRaisesRegex(ValueError, "分片覆盖"):
+            play(Policies(assemble_receipt_shards=assemble), "checkpoint-shards-repeat")
+
     def test_refine_flow_shares_one_sparse_response(self):
         prior = ("unknown",) * 5 + ("supported",)
         verify = Mock(return_value=prior)
