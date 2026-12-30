@@ -486,6 +486,7 @@ class Policies:
     read_revision_page: Callable | None = None
     chunk_revisions: Callable | None = None
     resume_revision: Callable | None = None
+    install_revision_trigger: Callable | None = None
 
 
 class SelectionStopped(Exception):

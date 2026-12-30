@@ -104,7 +104,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-chunk-demo": (), "checkpoint-chunk-stop": (464,),
          "checkpoint-chunk-flow": (461, 464),
          "checkpoint-rechunk-demo": (), "checkpoint-rechunk-seal": (465,),
-         "checkpoint-rechunk-flow": (464, 465)}
+         "checkpoint-rechunk-flow": (464, 465),
+         "checkpoint-trigger-demo": (), "checkpoint-trigger-abort": (466,),
+         "checkpoint-trigger-flow": (465, 466)}
 
 
 def checkpoint_edges():
@@ -1706,7 +1708,64 @@ def rechunk_scene(policy, case):
     return ("从偏移 2 继续处理凭证 9 和 10，修订 11 留给下一轮。",)
 
 
+def revision_sink():
+    db = sqlite3.connect(":memory:")
+    db.executescript("""
+        CREATE TABLE revision_progress(revision INTEGER PRIMARY KEY, next_pos INTEGER NOT NULL,
+                                       sealed INTEGER NOT NULL);
+        CREATE TABLE applied_rows(revision INTEGER NOT NULL, pos INTEGER NOT NULL,
+                                  version INTEGER NOT NULL, PRIMARY KEY(revision, pos));
+        CREATE TABLE review_counts(version INTEGER PRIMARY KEY, hits INTEGER NOT NULL);
+    """)
+    return db
+
+
+def trigger_scene(policy, case):
+    if case == "checkpoint-trigger-demo":
+        return ("修订 6 已处理第 0 行。下一条 INSERT 同时写第 1、3 行，中间缺了第 2 行。",
+                "如果第 1 行已经增加了复核次数，拒绝第 3 行时应撤销哪些写入？")
+    install = policy.install_revision_trigger
+    if install is None:
+        raise ValueError("需要 LAB-466")
+    with closing(revision_sink()) as db:
+        db.execute("BEGIN")
+        db.execute("INSERT INTO revision_progress VALUES (6,0,0)")
+        install(db)
+        if not db.in_transaction:
+            raise ValueError("安装触发器不能提交调用方事务")
+        db.execute("INSERT INTO applied_rows VALUES (6,0,9)")
+        if case == "checkpoint-trigger-abort":
+            try:
+                db.execute("INSERT INTO applied_rows VALUES (6,1,9),(6,3,8)")
+            except sqlite3.IntegrityError:
+                pass
+            else:
+                raise ValueError("必须拒绝跳号")
+            expected = ((1,), [(9, 1)], [(0, 9)])
+            message = "整条插入语句已撤销，先前第 0 行和一次复核仍在。"
+        else:
+            resume = policy.resume_revision
+            if resume is None:
+                raise ValueError("需要 LAB-465")
+            saved = tuple(v for v, in db.execute("SELECT version FROM applied_rows ORDER BY pos"))
+            pending = tuple(resume(6, saved, iter(((6, (9, 9, 8), True),))))
+            if pending != ((1, (9, 8), True),):
+                raise ValueError("核对已处理行后再追加剩余两行")
+            start, versions, _ = pending[0]
+            db.executemany("INSERT INTO applied_rows VALUES (6,?,?)", enumerate(versions, start))
+            expected = ((3,), [(8, 1), (9, 2)], [(0, 9), (1, 9), (2, 8)])
+            message = "共处理三行，凭证 9 复核两次，凭证 8 复核一次。"
+        state = (db.execute("SELECT next_pos FROM revision_progress WHERE revision=6").fetchone(),
+                 db.execute("SELECT * FROM review_counts ORDER BY version").fetchall(),
+                 db.execute("SELECT pos, version FROM applied_rows ORDER BY pos").fetchall())
+        if not db.in_transaction or state != expected:
+            raise ValueError("核对外层事务、行记录、进度和复核次数")
+        return (message,)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-trigger-"):
+        return trigger_scene(policy, case)
     if case.startswith("checkpoint-rechunk-"):
         return rechunk_scene(policy, case)
     if case.startswith("checkpoint-chunk-"):

@@ -490,6 +490,7 @@
 | 463 | [按完整修订分页](lab463_read_revision_page.py) | 在 SQLite 快照内读取同一次修订的全部凭证变更 |
 | 464 | [流式拆分大修订](lab464_chunk_revisions.py) | 限制预读行数，识别修订的最后一块 |
 | 465 | [重新分块后按行恢复](lab465_resume_revision.py) | 核对已生效前缀，按行偏移恢复或补记完成 |
+| 466 | [让复核记录和进度一起生效](lab466_install_revision_trigger.py) | 用 SQLite 触发器拒绝跳号，检查语句回滚范围 |
 
 ## 故障演练
 
@@ -2301,6 +2302,9 @@
 | checkpoint-rechunk-demo | 无 | 推演按旧块数跳过新块会遗漏的行 |
 | checkpoint-rechunk-seal | 465 | 所有行已生效时只补完成标记 |
 | checkpoint-rechunk-flow | 464、465 | 在新块中间恢复，保留下一修订 |
+| checkpoint-trigger-demo | 无 | 推演批量追加时第二行跳号的影响 |
+| checkpoint-trigger-abort | 466 | 撤销整条语句并保留外层事务中的原记录 |
+| checkpoint-trigger-flow | 465、466 | 按恢复偏移写入剩余行，核对复核次数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3639,6 +3643,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 465` 单练，再运行 `python -m agent_lab practice checkpoint-rechunk-seal`。
 完成 464 后运行 `python -m agent_lab practice checkpoint-rechunk-flow`，解释为何凭证 9 出现两次，
 恢复时只需处理其中一次。
+
+运行 `python -m agent_lab practice checkpoint-trigger-demo`，画出两条 INSERT 各自影响的行。
+用 `python -m agent_lab 466` 单练，再运行 `python -m agent_lab practice checkpoint-trigger-abort`。
+完成 465 后运行 `python -m agent_lab practice checkpoint-trigger-flow`，解释为什么版本相同的两行
+都应计数。练习仅使用内存 SQLite，提交外层事务仍由调用方负责。
 
 ### 用户说“只改这一次”
 

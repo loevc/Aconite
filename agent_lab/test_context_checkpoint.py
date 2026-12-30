@@ -9,6 +9,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_trigger_scenes_check_statement_boundaries(self):
+        def fixture(db):
+            self.assertTrue(db.in_transaction)
+            # 仅模拟本场景中固定的四个位置，独立验收由题卡负责。
+            db.execute("""CREATE TRIGGER fixture AFTER INSERT ON applied_rows BEGIN
+                SELECT CASE WHEN NEW.pos = 3 THEN RAISE(ABORT, 'gap') END;
+                UPDATE revision_progress SET next_pos = NEW.pos + 1;
+                INSERT OR REPLACE INTO review_counts VALUES (NEW.version,
+                    CASE WHEN NEW.pos = 1 THEN 2 ELSE 1 END);
+            END""")
+
+        resume = Mock(return_value=iter(((1, (9, 8), True),)))
+        policy = Policies(install_revision_trigger=fixture, resume_revision=resume)
+        self.assertIn("撤销", play(policy, "checkpoint-trigger-abort")[0])
+        resume.assert_not_called()
+        self.assertIn("复核两次", play(policy, "checkpoint-trigger-flow")[0])
+        revision, saved, chunks = resume.call_args.args
+        self.assertEqual((revision, saved, tuple(chunks)), (6, (9,), ((6, (9, 9, 8), True),)))
+
+    def test_trigger_rejects_implicit_commit(self):
+        policy = Policies(install_revision_trigger=lambda db: db.commit())
+        with self.assertRaisesRegex(ValueError, "调用方事务"):
+            play(policy, "checkpoint-trigger-abort")
+
     def test_rechunk_resumes_inside_new_block(self):
         def split(rows, limit):
             self.assertEqual(limit, 3)
