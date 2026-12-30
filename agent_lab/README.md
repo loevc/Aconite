@@ -470,6 +470,7 @@
 | 443 | [原子发放补取凭证](lab443_commit_restore_grant.py) | 区分写锁竞争和过期试算，避免重复扣费 |
 | 444 | [读锁阻塞时重试提交](lab444_finish_restore_grant.py) | 处理提交阶段的锁竞争和重试耗尽 |
 | 445 | [分页找回未交付凭证](lab445_scan_pending_grants.py) | 固定扫描上界，按版本续页并核对副本确认 |
+| 446 | [原子领取待投凭证](lab446_claim_pending_grant.py) | 写入时复核确认记录和租约，接管时递增代号 |
 
 ## 故障演练
 
@@ -2221,6 +2222,9 @@
 | checkpoint-scan-demo | 无 | 推演两页之间新增确认和凭证的影响 |
 | checkpoint-scan-pages | 445 | 对比本轮续页和下轮重扫 |
 | checkpoint-scan-flow | 444、445 | 模拟读锁释放后凭证已提交、交付前进程退出 |
+| checkpoint-claim-demo | 无 | 预测租约到期前后两次领取的结果 |
+| checkpoint-claim-expiry | 446 | 演练到期接管与确认后拒绝重领 |
+| checkpoint-claim-flow | 445、446 | 两个连接先扫到同一凭证，再依次竞争领取 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3459,6 +3463,11 @@ SQLite 数据库和回滚日志，回调控制释放读锁的时机，无需实�
 用 `python -m agent_lab 445` 独立验收，再运行 `python -m agent_lab practice checkpoint-scan-pages`。
 完成 444 后运行 `python -m agent_lab practice checkpoint-scan-flow`。用另一个 SQLite 连接
 模拟重启后的扫描器，观察同一轮的固定上界与跨轮重扫如何配合。
+
+运行 `python -m agent_lab practice checkpoint-claim-demo`，画出甲乙的租约有效区间。
+用 `python -m agent_lab 446` 独立验收，再运行 `python -m agent_lab practice checkpoint-claim-expiry`。
+完成 445 后运行 `python -m agent_lab practice checkpoint-claim-flow`。临时 SQLite 数据库中的
+两个连接按固定顺序执行，观察交付确认如何改变旧扫描结果的可用性。
 
 ### 用户说“只改这一次”
 

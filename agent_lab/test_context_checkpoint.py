@@ -8,6 +8,34 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claim_rechecks_after_both_readers_scan(self):
+        scan = Mock(return_value=(((8, "B"),), None))
+        attempts = []
+
+        def scripted(db, grant, owner, now, ttl):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual((grant, ttl), ((8, "B"), 5))
+            attempts.append((owner, now, db.execute("SELECT count(*) FROM grant_acks").fetchone()[0]))
+            if now == 10:
+                db.execute("INSERT INTO grant_claims VALUES (8, '甲', 1, 15)")
+                return 1, 15
+            if now == 15:
+                db.execute("UPDATE grant_claims SET owner='乙', generation=2, expires=20")
+                return 2, 20
+            return None
+
+        policy = Policies(scan_pending_grants=scan, claim_pending_grant=scripted)
+        self.assertIn("接管", play(policy, "checkpoint-claim-flow")[-1])
+        self.assertEqual(scan.call_count, 2)
+        self.assertIsNot(scan.call_args_list[0].args[0], scan.call_args_list[1].args[0])
+        self.assertEqual(attempts, [("甲", 10, 0), ("乙", 14, 0), ("乙", 15, 0), ("甲", 20, 1)])
+
+    def test_claim_rejects_early_takeover(self):
+        self.assertIn("接管", play(Policies(), "checkpoint-claim-demo")[-1])
+        claim = Mock(side_effect=[(1, 15), (2, 19)])
+        with self.assertRaisesRegex(ValueError, "租约边界"):
+            play(Policies(claim_pending_grant=claim), "checkpoint-claim-expiry")
+
     def test_scan_keeps_ceiling_while_pending_rows_change(self):
         def finish(db, retries, pause):
             pause(1)

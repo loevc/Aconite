@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–445 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–446 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -334,6 +334,7 @@
 | [443](lab443_commit_restore_grant.py) | checkpoint-grant-demo、checkpoint-grant-race、checkpoint-grant-flow | 用两个 SQLite 连接区分写锁竞争与额度版本冲突 |
 | [444](lab444_finish_restore_grant.py) | checkpoint-finish-demo、checkpoint-finish-lock、checkpoint-finish-flow | 读锁阻塞提交时保留原事务，限制重试次数 |
 | [445](lab445_scan_pending_grants.py) | checkpoint-scan-demo、checkpoint-scan-pages、checkpoint-scan-flow | 按凭证版本分页，避免页间确认造成漏读 |
+| [446](lab446_claim_pending_grant.py) | checkpoint-claim-demo、checkpoint-claim-expiry、checkpoint-claim-flow | 用单条 SQLite 写语句领取凭证并处理租约到期 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -64,7 +64,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-finish-demo": (), "checkpoint-finish-lock": (444,),
          "checkpoint-finish-flow": (443, 444),
          "checkpoint-scan-demo": (), "checkpoint-scan-pages": (445,),
-         "checkpoint-scan-flow": (444, 445)}
+         "checkpoint-scan-flow": (444, 445),
+         "checkpoint-claim-demo": (), "checkpoint-claim-expiry": (446,),
+         "checkpoint-claim-flow": (445, 446)}
 
 
 def checkpoint_edges():
@@ -758,6 +760,8 @@ def grant_store():
             first.execute("CREATE TABLE grants(revision INTEGER PRIMARY KEY, replica TEXT NOT NULL)")
             first.execute("CREATE TABLE grant_acks(revision INTEGER NOT NULL, replica TEXT NOT NULL, "
                           "PRIMARY KEY(revision, replica))")
+            first.execute("CREATE TABLE grant_claims(revision INTEGER PRIMARY KEY, owner TEXT NOT NULL, "
+                          "generation INTEGER NOT NULL, expires INTEGER NOT NULL)")
             initial = ((("A", 2), ("B", 1)), None, (0, 1, 0))
             first.execute("INSERT INTO bucket VALUES (1, 7, ?)", (json.dumps(initial),))
             first.commit()
@@ -890,7 +894,45 @@ def scan_scene(policy, case):
     return ("本轮依次读到 8、9。只有 8 收到确认，下轮从头扫描得到 9、10。",)
 
 
+def claim_scene(policy, case):
+    if case == "checkpoint-claim-demo":
+        return ("甲乙都扫到凭证 8。甲在第 10 秒领取，有效期 5 秒。乙在第 14 和 15 秒各尝试一次。",
+                "哪次能接管？若第 14 秒已经收到交付确认，答案会怎样变化？")
+    claim = policy.claim_pending_grant
+    if claim is None:
+        raise ValueError("需要 LAB-446")
+    with grant_store() as (first, second):
+        with first:
+            first.execute("UPDATE bucket SET revision=8, payload='state-8'")
+            first.execute("INSERT INTO grants VALUES (8, 'B')")
+        grant = (8, "B")
+        if case == "checkpoint-claim-flow":
+            scan = policy.scan_pending_grants
+            if scan is None:
+                raise ValueError("需要 LAB-445")
+            pages = [scan(db, 0, 8, 1) for db in (first, second)]
+            if pages != [((grant,), None)] * 2:
+                raise ValueError("两个投递者都应在领取前扫到凭证 8")
+            grant = pages[1][0][0]
+        for db, owner, now, expected in (
+            (first, "甲", 10, (1, 15)), (second, "乙", 14, None),
+            (second, "乙", 15, (2, 20)), (first, "甲", 20, None),
+        ):
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if claim(db, grant, owner, now, 5) != expected or not db.in_transaction:
+                    raise ValueError("请复核租约边界、交付确认和事务所有权")
+            if now == 15:
+                with second:
+                    second.execute("INSERT INTO grant_acks VALUES (8, 'B')")
+        if first.execute("SELECT * FROM grant_claims").fetchall() != [(8, "乙", 2, 20)]:
+            raise ValueError("确认后应保留最后一次领取记录")
+    return ("第 14 秒乙被拒绝，第 15 秒接管并确认。第 20 秒甲不能凭旧扫描结果再次领取。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claim-"):
+        return claim_scene(policy, case)
     if case.startswith("checkpoint-scan-"):
         return scan_scene(policy, case)
     if case.startswith("checkpoint-finish-"):
