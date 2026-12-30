@@ -1,6 +1,11 @@
 """并行诊断会话的离线恢复。每条流的位置从 1 开始。"""
 
+import json
+import sqlite3
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 @dataclass(frozen=True)
@@ -53,7 +58,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-credit-demo": (), "checkpoint-credit-wake": (441,),
          "checkpoint-credit-flow": (439, 440, 441),
          "checkpoint-share-demo": (), "checkpoint-share-queue": (442,),
-         "checkpoint-share-flow": (441, 442)}
+         "checkpoint-share-flow": (441, 442),
+         "checkpoint-grant-demo": (), "checkpoint-grant-race": (443,),
+         "checkpoint-grant-flow": (442, 443)}
 
 
 def checkpoint_edges():
@@ -737,7 +744,66 @@ def share_scene(policy, case):
     return tuple(trace)
 
 
+@contextmanager
+def grant_store():
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "grant.db"
+        with closing(sqlite3.connect(path, timeout=0)) as first, closing(
+                sqlite3.connect(path, timeout=0)) as second:
+            first.execute("CREATE TABLE bucket(id INTEGER PRIMARY KEY, revision INTEGER, payload TEXT)")
+            first.execute("CREATE TABLE grants(revision INTEGER PRIMARY KEY, replica TEXT NOT NULL)")
+            initial = ((("A", 2), ("B", 1)), None, (0, 1, 0))
+            first.execute("INSERT INTO bucket VALUES (1, 7, ?)", (json.dumps(initial),))
+            first.commit()
+            yield first, second
+
+
+def grant_snapshot(db):
+    bucket = db.execute("SELECT revision, payload FROM bucket WHERE id=1").fetchone()
+    grants = tuple(db.execute("SELECT revision, replica FROM grants ORDER BY revision"))
+    return bucket, grants
+
+
+def grant_scene(policy, case):
+    if case == "checkpoint-grant-demo":
+        return ("两个调度器都读到版本 7。甲持有写锁，乙尝试写入。随后甲提交版本 8，乙用原计划再试。",
+                "两次失败中，哪次必须丢弃旧试算结果？")
+    commit = policy.commit_restore_grant
+    if commit is None:
+        raise ValueError("需要 LAB-443")
+    with grant_store() as (first, second):
+        before = grant_snapshot(first)
+        revision, raw = before[0]
+        chosen, queue, protected, paid = "B", (("A", 2),), "A", ("ready", (0, 0, 0), None)
+        if case == "checkpoint-grant-flow":
+            share = policy.share_restore_credit
+            if share is None:
+                raise ValueError("需要 LAB-442")
+            entries, guard, _ = json.loads(raw)
+            trials = {1: paid, 2: ("wait", (0, 1, 0), 5)}
+            proposal = share(tuple(map(tuple, entries)), guard, trials.__getitem__)
+            if proposal != (chosen, queue, protected, paid):
+                raise ValueError("先核对队首保护和选中副本")
+            chosen, queue, protected, paid = proposal
+        args = (revision, chosen, json.dumps((queue, protected, paid[1])))
+        first.execute("BEGIN IMMEDIATE")
+        try:
+            if commit(second, *args) != "busy" or second.in_transaction:
+                raise ValueError("锁被占用时应结束本次尝试")
+        finally:
+            first.rollback()
+        if grant_snapshot(second) != before or commit(first, *args) != "granted":
+            raise ValueError("释放测试锁后应能提交一次")
+        if first.in_transaction or commit(second, *args) != "stale" or second.in_transaction:
+            raise ValueError("旧版本不能再次发放额度")
+        if grant_snapshot(first) != ((8, args[2]), ((8, chosen),)):
+            raise ValueError("桶和唯一凭证必须一起提交")
+    return ("乙先遇到 busy。释放测试锁后甲提交版本 8，乙再试得到 stale。B 只有一张凭证。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-grant-"):
+        return grant_scene(policy, case)
     if case.startswith("checkpoint-share-"):
         return share_scene(policy, case)
     if case.startswith("checkpoint-credit-"):

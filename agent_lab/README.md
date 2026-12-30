@@ -467,6 +467,7 @@
 | 440 | [限额补取副本缺口](lab440_plan_restore_refill.py) | 裁剪缓存窗口，用共享预算补齐最长连续前缀 |
 | 441 | [跨轮积攒补取额度](lab441_schedule_restore_credit.py) | 用令牌桶计算最早唤醒时刻，避免无效重试 |
 | 442 | [多个副本共享令牌桶](lab442_share_restore_credit.py) | 比较试算结果，保护被越过的队首 |
+| 443 | [原子发放补取凭证](lab443_commit_restore_grant.py) | 区分写锁竞争和过期试算，避免重复扣费 |
 
 ## 故障演练
 
@@ -2209,6 +2210,9 @@
 | checkpoint-share-demo | 无 | 推演小请求连续插队对双路请求的影响 |
 | checkpoint-share-queue | 442 | 用固定试算结果检查队首保护 |
 | checkpoint-share-flow | 441、442 | 连续三轮传递队列、保护对象和令牌桶状态 |
+| checkpoint-grant-demo | 无 | 判断何时需要丢弃旧试算 |
+| checkpoint-grant-race | 443 | 用两个 SQLite 连接复现写锁和版本冲突 |
+| checkpoint-grant-flow | 442、443 | 将队列、保护对象和桶状态与发放凭证一同提交 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3432,6 +3436,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 442` 独立验收，再运行 `python -m agent_lab practice checkpoint-share-queue`。
 完成 441 后运行 `python -m agent_lab practice checkpoint-share-flow`。在模拟时钟下观察
 同一轮的多个试算如何共用一份快照，记录最后生效的那次决策。
+
+运行 `python -m agent_lab practice checkpoint-grant-demo`，预测乙两次尝试的结果。
+用 `python -m agent_lab 443` 独立验收，再运行 `python -m agent_lab practice checkpoint-grant-race`。
+完成 442 后运行 `python -m agent_lab practice checkpoint-grant-flow`。场景在临时目录创建
+SQLite 数据库，先释放用于制造竞争的测试锁，再由甲开启自己的事务。退出时清理临时文件。
 
 ### 用户说“只改这一次”
 

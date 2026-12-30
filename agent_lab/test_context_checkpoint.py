@@ -1,3 +1,5 @@
+import json
+import sqlite3
 import unittest
 from unittest.mock import Mock
 
@@ -6,6 +8,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_grant_flow_contends_on_real_sqlite_lock(self):
+        share = Mock(return_value=("B", (("A", 2),), "A", ("ready", (0, 0, 0), None)))
+        outcomes = iter(("busy", "granted", "stale"))
+
+        def scripted(db, revision, replica, payload):
+            self.assertEqual((revision, replica), (7, "B"))
+            self.assertEqual(json.loads(payload), [[["A", 2]], "A", [0, 0, 0]])
+            outcome = next(outcomes)
+            if outcome == "busy":
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    db.execute("BEGIN IMMEDIATE")
+                self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+            elif outcome == "granted":
+                with db:
+                    db.execute("UPDATE bucket SET revision=8, payload=?", (payload,))
+                    db.execute("INSERT INTO grants VALUES (8, 'B')")
+            return outcome
+
+        policy = Policies(share_restore_credit=share, commit_restore_grant=scripted)
+        self.assertIn("一张凭证", play(policy, "checkpoint-grant-flow")[-1])
+        self.assertEqual(share.call_args.args[:2], ((("A", 2), ("B", 1)), None))
+
+    def test_grant_rejects_confusing_lock_with_version_change(self):
+        self.assertIn("写锁", play(Policies(), "checkpoint-grant-demo")[0])
+        with self.assertRaisesRegex(ValueError, "锁被占用"):
+            play(Policies(commit_restore_grant=Mock(return_value="stale")), "checkpoint-grant-race")
+
     def test_shared_credit_trials_use_one_snapshot_per_round(self):
         a, b, c = ("A", 2), ("B", 1), ("C", 1)
 
