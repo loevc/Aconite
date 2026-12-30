@@ -500,6 +500,7 @@
 | 473 | [选择共享复核来源](lab473_select_review_sources.py) | 按总费用、来源数量和名称排序，验证组合能否支持全部目标 |
 | 474 | [按需生成复核候选](lab474_rank_review_sources.py) | 用优先队列限制待查组合数量，按费用顺序逐项交付 |
 | 475 | [并行复核时按优先级选结果](lab475_race_review_sources.py) | 等待更优候选，撤销不再可能胜出的任务 |
+| 476 | [撤销后的复核费用结算](lab476_drain_review_cancellations.py) | 按累计回执核对实际消耗和额外预留 |
 
 ## 故障演练
 
@@ -2341,6 +2342,9 @@
 | checkpoint-race-demo | 无 | 共享快照先通过，是否应该立即采用 |
 | checkpoint-race-early | 475 | 更优结果到达后撤销排在后面的任务 |
 | checkpoint-race-flow | 474、475 | 从有序候选流按窗口派发，按优先级收尾 |
+| checkpoint-drain-demo | 无 | 发出撤销请求后能释放多少额度 |
+| checkpoint-drain-pending | 476 | 达到读取上限时保留未退出任务的额度 |
+| checkpoint-drain-flow | 475、476 | 只结算收到撤销请求的任务，迟到完成不改变选择 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3729,6 +3733,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 475` 单练，再运行 `python -m agent_lab practice checkpoint-race-early`。
 完成 474 后运行 `python -m agent_lab practice checkpoint-race-flow`，解释为何 a 通过后仍需等待
 空集的结果。并行过程由固定回调模拟，方案报价不包含并行检查本身的开销。
+
+运行 `python -m agent_lab practice checkpoint-drain-demo`，分别列出任务上限、已知费用和剩余预留。
+用 `python -m agent_lab 476` 单练，再运行 `python -m agent_lab practice checkpoint-drain-pending`。
+完成 475 后运行 `python -m agent_lab practice checkpoint-drain-flow`。调度器发出撤销请求后
+停止等待这些候选，结算器继续核对离线回执。这里仅统计被撤销任务的检查费用。
 
 ### 用户说“只改这一次”
 

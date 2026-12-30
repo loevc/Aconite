@@ -9,6 +9,42 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_drain_settles_only_cancelled_tasks(self):
+        def race(items, window, start, receive, cancel):
+            self.assertEqual(window, 4)
+            rows = list(items)
+            for i, row in enumerate(rows):
+                start(i, row)
+            self.assertEqual(receive((0, 1, 2, 3)), (1, True))
+            cancel(2)
+            cancel(3)
+            self.assertEqual(receive((0,)), (0, False))
+            return rows[1]
+
+        def drain(caps, receipts, limit):
+            self.assertEqual(caps, {2: 5, 3: 7})
+            self.assertEqual([next(receipts) for _ in range(3)],
+                             [(3, "running", 3), (2, "cancelled", 2), (3, "running", 1)])
+            if limit == 3:
+                return 5, 4, (3,)
+            self.assertEqual(limit, 8)
+            self.assertEqual(next(receipts), (3, "done", 6))
+            return 8, 0, ()
+
+        policy = Policies(race_review_sources=Mock(side_effect=race), drain_review_cancellations=drain)
+        self.assertIn("可释放 3", play(policy, "checkpoint-drain-pending")[0])
+        policy.race_review_sources.assert_not_called()
+        self.assertIn("仍选 a", play(policy, "checkpoint-drain-flow")[0])
+        policy.race_review_sources.assert_called_once()
+
+    def test_drain_rejects_reading_beyond_budget(self):
+        def drain(caps, receipts, limit):
+            tuple(receipts)
+            return 5, 4, (3,)
+
+        with self.assertRaisesRegex(ValueError, "读取上限"):
+            play(Policies(drain_review_cancellations=drain), "checkpoint-drain-pending")
+
     def test_race_waits_for_higher_priority_candidates(self):
         def rank(costs, limit):
             self.assertEqual((costs, limit), ({"shared": 5, "a": 3, "b": 3}, 8))

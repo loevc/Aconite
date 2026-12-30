@@ -124,7 +124,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rank-demo": (), "checkpoint-rank-limit": (474,),
          "checkpoint-rank-flow": (473, 474),
          "checkpoint-race-demo": (), "checkpoint-race-early": (475,),
-         "checkpoint-race-flow": (474, 475)}
+         "checkpoint-race-flow": (474, 475),
+         "checkpoint-drain-demo": (), "checkpoint-drain-pending": (476,),
+         "checkpoint-drain-flow": (475, 476)}
 
 
 def checkpoint_edges():
@@ -2078,7 +2080,39 @@ def review_race_scene(policy, case):
     return ("撤销 b，等空集失败后选择 a。所选方案报价为 3，先通过的共享快照报价为 5。",)
 
 
+def drain_review_scene(policy, case):
+    if case == "checkpoint-drain-demo":
+        return ("已向任务 2、3 发出撤销请求，分别预留 5、7。任务 2 确认取消并收费 2，任务 3 已消耗 3。",
+                "任务 3 尚未退出，现在可以释放多少额度？")
+    drain = policy.drain_review_cancellations
+    if drain is None:
+        raise ValueError("需要 LAB-476")
+    caps = {2: 5, 3: 7}
+    receipts = iter(((3, "running", 3), (2, "cancelled", 2), (3, "running", 1),
+                     (3, "done", 6), (8, "done", 1)))
+    if case == "checkpoint-drain-pending":
+        if drain(caps, receipts, 3) != (5, 4, (3,)) or next(receipts, None) != (3, "done", 6):
+            raise ValueError("核对读取上限、乱序进度与尚未结算的额度")
+        return ("已知至少花费 5，任务 3 还要预留 4，本轮可释放 3。",)
+    race = policy.race_review_sources
+    if race is None:
+        raise ValueError("需要 LAB-475")
+    rows = ((0, ()), (3, ("a",)), (3, ("b",)), (5, ("shared",)))
+    started, cancelled = [], []
+    replies = iter(((1, True), (0, False)))
+    chosen = race(iter(rows), 4, lambda i, row: started.append((i, row)),
+                  lambda active: next(replies), cancelled.append)
+    if started != list(enumerate(rows)) or cancelled != [2, 3] or chosen != rows[1]:
+        raise ValueError("先确认胜出方案和实际撤销的任务")
+    result = drain({i: caps[i] for i in cancelled}, receipts, 8)
+    if result != (8, 0, ()) or next(receipts, None) != (8, "done", 1):
+        raise ValueError("迟到完成仍要计费，全部结算后停止读取")
+    return ("仍选 a。撤销任务中一项取消、一项完成，共收费 8，额外预留归零。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-drain-"):
+        return drain_review_scene(policy, case)
     if case.startswith("checkpoint-race-"):
         return review_race_scene(policy, case)
     if case.startswith("checkpoint-rank-"):
