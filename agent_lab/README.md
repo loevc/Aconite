@@ -537,6 +537,7 @@
 | 510 | [按风险上限选择迁移容量](lab510_size_receipt_capacity.py) | 在不同权重假设下精确计算超限概率，说明容量为何不能再减 |
 | 511 | [用独立回放检验风险上界](lab511_test_receipt_risk.py) | 先核对固定样本，再计算超限次数的精确尾概率 |
 | 512 | [核算多次检查的整体误报率](lab512_audit_receipt_stops.py) | 合并未告警路径，避免重复计算已经停止的回放 |
+| 513 | [按累计误报预算校准告警门槛](lab513_calibrate_receipt_stops.py) | 逐点核算已用概率，保留前面未用完的额度 |
 
 ## 故障演练
 
@@ -2489,6 +2490,9 @@
 | checkpoint-stops-demo | 无 | 两次检查共用历史时哪些告警会重叠 |
 | checkpoint-stops-overlap | 512 | 比较首次告警概率与整体误报预算 |
 | checkpoint-stops-flow | 511、512 | 从固定样本检验推导门槛，再核算多次检查的误报率 |
+| checkpoint-calibrate-demo | 无 | 首个检查点预算太小时能否告警 |
+| checkpoint-calibrate-carry | 513 | 累计预算不变时还能否使用先前的剩余额度 |
+| checkpoint-calibrate-flow | 512、513 | 逐点复核已选门槛和降低一档后的误报率 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4058,6 +4062,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 512` 单练，再运行 `python -m agent_lab practice checkpoint-stops-overlap`。
 完成 511 后运行 `python -m agent_lab practice checkpoint-stops-flow`。场景用小样本推导两个固定检验的告警门槛，
 观察每次都按同一显著性水平检验时，整体误报概率是否仍在预算内。
+
+运行 `python -m agent_lab practice checkpoint-calibrate-demo`，分别写下各检查点的累计预算和实际已用概率。
+用 `python -m agent_lab 513` 单练，再运行 `python -m agent_lab practice checkpoint-calibrate-carry`。
+完成 512 后运行 `python -m agent_lab practice checkpoint-calibrate-flow`，固定先前门槛，
+检查当前门槛降低一档后哪些路径会新增告警。
 
 ### 用户说“只改这一次”
 

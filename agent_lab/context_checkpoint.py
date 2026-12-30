@@ -204,7 +204,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-binomial-demo": (), "checkpoint-binomial-late": (511,),
          "checkpoint-binomial-flow": (510, 511),
          "checkpoint-stops-demo": (), "checkpoint-stops-overlap": (512,),
-         "checkpoint-stops-flow": (511, 512)}
+         "checkpoint-stops-flow": (511, 512),
+         "checkpoint-calibrate-demo": (), "checkpoint-calibrate-carry": (513,),
+         "checkpoint-calibrate-flow": (512, 513)}
 
 
 def checkpoint_edges():
@@ -3465,7 +3467,38 @@ def receipt_stops_scene(policy, case):
     return ("两次首次告警的概率分别为 1/4 和 1/16，整体误报概率 5/16 超出预算 1/4。",)
 
 
+def receipt_calibrate_scene(policy, case):
+    if case == "checkpoint-calibrate-demo":
+        return ("每次超限概率为 1/2。第 2、3、5 次检查的累计预算为 1/8、1/4、1/4。"
+                "第 2 次即使两次都超限也有 1/4 的概率，能在此时告警吗？",)
+    calibrate = policy.calibrate_receipt_stops
+    if calibrate is None:
+        raise ValueError("需要 LAB-513")
+    risk = Fraction(1, 2)
+    schedule = ((2, Fraction(1, 8)), (3, Fraction(1, 4)), (5, Fraction(1, 4)))
+    plan = calibrate(risk, schedule)
+    expected = ((2, 3, Fraction(0)), (3, 3, Fraction(1, 8)), (5, 4, Fraction(7, 32)))
+    if plan != expected:
+        raise ValueError("逐点选择最小门槛，按实际累计误报概率核算余量")
+    if case == "checkpoint-calibrate-flow":
+        audit = policy.audit_receipt_stops
+        if audit is None:
+            raise ValueError("需要 LAB-512")
+        looks = tuple((n, k) for n, k, _ in plan)
+        for i, (_, budget) in enumerate(schedule, 1):
+            _, total, within = audit(risk, budget, looks[:i])
+            if total != plan[i - 1][2] or not within:
+                raise ValueError("检查各前缀计划的累计误报概率")
+            n, k = looks[i - 1]
+            lower = looks[:i - 1] + ((n, k - 1),)
+            if audit(risk, budget, lower)[2]:
+                raise ValueError("门槛降低一档后应超出本次累计预算")
+    return ("第 2 次不告警，第 3 次用掉 1/8。第 5 次新增 3/32，累计 7/32，仍低于 1/4。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-calibrate-"):
+        return receipt_calibrate_scene(policy, case)
     if case.startswith("checkpoint-stops-"):
         return receipt_stops_scene(policy, case)
     if case.startswith("checkpoint-binomial-"):

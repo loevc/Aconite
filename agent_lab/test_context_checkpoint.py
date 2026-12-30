@@ -13,6 +13,40 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_calibration_checks_each_prefix_and_lower_threshold(self):
+        from itertools import product
+
+        plan = ((2, 3, Fraction(0)), (3, 3, Fraction(1, 8)), (5, 4, Fraction(7, 32)))
+        calibrate = Mock(return_value=plan)
+        checks = []
+
+        def audit(risk, budget, looks):
+            self.assertEqual(risk, Fraction(1, 2))
+            n = looks[-1][0]
+            checks.append((looks, budget))
+            hits = [0] * len(looks)
+            for path in product((0, 1), repeat=n):
+                for index, (at, threshold) in enumerate(looks):
+                    if sum(path[:at]) >= threshold:
+                        hits[index] += 1
+                        break
+            first = tuple(Fraction(hit, 2**n) for hit in hits)
+            return first, sum(first), sum(first) <= budget
+
+        policy = Policies(calibrate_receipt_stops=calibrate, audit_receipt_stops=audit)
+        self.assertIn("新增 3/32", play(policy, "checkpoint-calibrate-carry")[0])
+        self.assertFalse(checks)
+        self.assertIn("累计 7/32", play(policy, "checkpoint-calibrate-flow")[0])
+        self.assertEqual([looks[-1] for looks, _ in checks],
+                         [(2, 3), (2, 2), (3, 3), (3, 2), (5, 4), (5, 3)])
+        self.assertEqual([budget for _, budget in checks], [Fraction(1, 8)] * 2 + [Fraction(1, 4)] * 4)
+
+    def test_calibration_rejects_skipping_final_look_with_unused_budget(self):
+        plan = ((2, 3, Fraction(0)), (3, 3, Fraction(1, 8)), (5, 6, Fraction(1, 8)))
+        policy = Policies(calibrate_receipt_stops=Mock(return_value=plan))
+        with self.assertRaisesRegex(ValueError, "最小门槛"):
+            play(policy, "checkpoint-calibrate-carry")
+
     def test_stops_flow_derives_fixed_thresholds_and_counts_first_hits(self):
         from itertools import product
 
