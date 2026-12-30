@@ -6,6 +6,7 @@ import zlib
 from collections import deque
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from struct import Struct
 from tempfile import SpooledTemporaryFile, TemporaryDirectory
@@ -197,7 +198,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-construct-demo": (), "checkpoint-construct-order": (508,),
          "checkpoint-construct-flow": (507, 508),
          "checkpoint-count-demo": (), "checkpoint-count-batches": (509,),
-         "checkpoint-count-flow": (508, 509)}
+         "checkpoint-count-flow": (508, 509),
+         "checkpoint-capacity-demo": (), "checkpoint-capacity-skew": (510,),
+         "checkpoint-capacity-flow": (509, 510)}
 
 
 def checkpoint_edges():
@@ -3376,7 +3379,34 @@ def receipt_count_scene(policy, case):
     return (f"迁移 {target} 张有 {ways} 种分布，构造器只展示其中一份。",)
 
 
+def receipt_capacity_scene(policy, case):
+    if case == "checkpoint-capacity-demo":
+        return ("840 种分布中有 56 种需要迁移 10 张，其余最多迁移 9 张。"
+                "若这 56 种的权重都是其余的三倍，容量 9 还能把超限概率控制在 10% 以内吗？",)
+    size = policy.size_receipt_capacity
+    if size is None:
+        raise ValueError("需要 LAB-510")
+    histogram = ((8, 336), (9, 448), (10, 56))
+    if case == "checkpoint-capacity-flow":
+        count = policy.count_receipt_layouts
+        if count is None:
+            raise ValueError("需要 LAB-509")
+        moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
+        counts = ((5, "", 11), (5, "0", 6), (5, "110", 1))
+        histogram = count(4, moves, counts)
+        if histogram != ((8, 336), (9, 448), (10, 56)):
+            raise ValueError("检查各迁移量的分布数")
+    limit = Fraction(1, 10)
+    if size(histogram, 1, limit) != (9, Fraction(1, 15), Fraction(3, 5)):
+        raise ValueError("等权时要按方案数计算，并核对容量减一的风险")
+    if size(histogram, 3, limit) != (10, Fraction(0), Fraction(3, 17)):
+        raise ValueError("权重变化后要重新归一化并检查最小容量")
+    return ("风险上限为 10%。等权时容量 9 足够，权重比可达 3 时容量 9 的最坏风险为 3/17，需预留 10。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-capacity-"):
+        return receipt_capacity_scene(policy, case)
     if case.startswith("checkpoint-count-"):
         return receipt_count_scene(policy, case)
     if case.startswith("checkpoint-construct-"):

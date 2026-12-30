@@ -3,6 +3,7 @@ import sqlite3
 import unittest
 import zlib
 from contextlib import closing, contextmanager
+from fractions import Fraction
 from unittest.mock import Mock
 
 from .context_checkpoint import (
@@ -12,6 +13,38 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_capacity_scenarios_check_risk_under_two_weight_models(self):
+        from itertools import product
+
+        histogram = ((8, 336), (9, 448), (10, 56))
+        count = Mock(return_value=histogram)
+
+        def size(data, ratio, limit):
+            self.assertEqual((data, limit), (histogram, Fraction(1, 10)))
+            risks = []
+            for capacity in (8, 9, 10):
+                tails = []
+                for weights in product((1, ratio), repeat=3):
+                    masses = [(x, n * w) for (x, n), w in zip(data, weights, strict=True)]
+                    tails.append(Fraction(sum(m for x, m in masses if x > capacity),
+                                          sum(m for _, m in masses)))
+                risks.append(max(tails))
+            index = 1 if ratio == 1 else 2
+            self.assertLessEqual(risks[index], limit)
+            self.assertGreater(risks[index - 1], limit)
+            return 8 + index, risks[index], risks[index - 1]
+
+        policy = Policies(count_receipt_layouts=count, size_receipt_capacity=size)
+        self.assertIn("等权", play(policy, "checkpoint-capacity-skew")[0])
+        count.assert_not_called()
+        self.assertIn("3/17", play(policy, "checkpoint-capacity-flow")[0])
+        count.assert_called_once()
+
+    def test_capacity_rejects_missing_normalization(self):
+        size = Mock(side_effect=[(9, Fraction(1, 15), Fraction(3, 5)), (10, 0, Fraction(3, 15))])
+        with self.assertRaisesRegex(ValueError, "归一化"):
+            play(Policies(size_receipt_capacity=size), "checkpoint-capacity-skew")
+
     def test_count_flow_matches_exhaustive_four_bit_histogram(self):
         from collections import Counter
         from itertools import combinations

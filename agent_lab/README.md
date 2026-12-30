@@ -534,6 +534,7 @@
 | 507 | [核验迁移量的可行样例](lab507_verify_receipt_layout.py) | 从压缩区间核对账单分布，识别总量吻合但局部不符的样例 |
 | 508 | [构造指定迁移量的账单分布](lab508_build_receipt_layout.py) | 在跨批约束下选择最小占用键序列，合并连续区间 |
 | 509 | [统计各迁移量的可行分布数](lab509_count_receipt_layouts.py) | 对嵌套前缀精确计数，累加迁移总量相同的跨批方案 |
+| 510 | [按风险上限选择迁移容量](lab510_size_receipt_capacity.py) | 在不同权重假设下精确计算超限概率，说明容量为何不能再减 |
 
 ## 故障演练
 
@@ -2477,6 +2478,9 @@
 | checkpoint-count-demo | 无 | 两批账单恰好迁移一张时有哪些组合 |
 | checkpoint-count-batches | 509 | 核对跨批分配的方案数和总数 |
 | checkpoint-count-flow | 508、509 | 找到方案最多的迁移量，再构造一份代表样例 |
+| checkpoint-capacity-demo | 无 | 权重变化后容量 9 是否仍够用 |
+| checkpoint-capacity-skew | 510 | 比较等权和权重比可达 3 时的最小容量 |
+| checkpoint-capacity-flow | 509、510 | 从前缀统计得到方案数，再核验容量与风险上限 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4031,6 +4035,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 509` 单练，再运行 `python -m agent_lab practice checkpoint-count-batches`。
 完成 508 后运行 `python -m agent_lab practice checkpoint-count-flow`。比较构造器选出的样例与全部可行分布，
 思考还需要什么假设才能把方案占比解释为概率。
+
+运行 `python -m agent_lab practice checkpoint-capacity-demo`，分别列出超限方案和全部方案的权重总和。
+用 `python -m agent_lab 510` 单练，再运行 `python -m agent_lab practice checkpoint-capacity-skew`。
+完成 509 后运行 `python -m agent_lab practice checkpoint-capacity-flow`，对照所选容量与少预留一张时的风险。
+权重范围和风险阈值均为教学假设，结论仅适用于相应模型。
 
 ### 用户说“只改这一次”
 
