@@ -512,6 +512,7 @@
 | 485 | [固定读取中的归档代次](lab485_pin_receipt_archive.py) | 管理读者引用计数，避免索引和正文来自不同代次 |
 | 486 | [流式读取并关闭归档](lab486_stream_receipt_archive.py) | 让代次引用覆盖整个遍历，每次只打开一个块 |
 | 487 | [归并多路回执流](lab487_merge_receipt_streams.py) | 按版本合并重叠归档，发生冲突时关闭所有读取流 |
+| 488 | [规划多轮归并顺序](lab488_plan_receipt_merges.py) | 在输入路数限制下减少中间归档的重复读取 |
 
 ## 故障演练
 
@@ -2389,6 +2390,9 @@
 | checkpoint-multi-demo | 无 | 三份归档在同一版本出现分歧时可以交付到哪里 |
 | checkpoint-multi-conflict | 487 | 两份一致、一份冲突时停止交付 |
 | checkpoint-multi-flow | 486、487 | 按需归并三份归档并释放打开的块 |
+| checkpoint-fanin-demo | 无 | 四路输入、每次最多合并三路，首轮应选几路 |
+| checkpoint-fanin-plan | 488 | 比较不同首轮路数的累计费用 |
+| checkpoint-fanin-flow | 487、488 | 将首轮去重结果交给下轮，核对实际输入条数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3837,6 +3841,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 487` 单练，再运行 `python -m agent_lab practice checkpoint-multi-conflict`。
 完成 486 后运行 `python -m agent_lab practice checkpoint-multi-flow`，观察版本 3 的交付次数，
 并解释为什么归并成功仍不能证明版本 4 存在。
+
+运行 `python -m agent_lab practice checkpoint-fanin-demo`，画出两种归并顺序的中间结果。
+用 `python -m agent_lab 488` 单练，再运行 `python -m agent_lab practice checkpoint-fanin-plan`。
+完成 487 后运行 `python -m agent_lab practice checkpoint-fanin-flow`。场景用内存元组保存中间归档，
+比较计划估算的输入条数和去重后实际读取的条数。
 
 ### 用户说“只改这一次”
 

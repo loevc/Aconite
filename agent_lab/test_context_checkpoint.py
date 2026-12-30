@@ -12,6 +12,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_fanin_flow_feeds_deduplicated_output_to_second_round(self):
+        groups = []
+
+        def merge(sources):
+            groups.append(tuple(tuple(v for v, _ in source()) for source in sources))
+            versions = (7,) if len(groups) == 1 else range(1, 8)
+            return ((v, (2, "running", v)) for v in versions)
+
+        plan = Mock(return_value=(12, ((1, 3), (2, 4, 0))))
+        policy = Policies(plan_receipt_merges=plan, merge_receipt_streams=merge)
+        self.assertIn("14", play(policy, "checkpoint-fanin-plan")[0])
+        plan.assert_called_once_with((6, 1, 2, 1), 3)
+        self.assertEqual(groups, [])
+        self.assertIn("实际输入共 11 条", play(policy, "checkpoint-fanin-flow")[0])
+        self.assertEqual(groups, [((7,), (7,)), ((6, 7), (7,), (1, 2, 3, 4, 5, 6))])
+
+    def test_fanin_rejects_full_first_round_before_opening_streams(self):
+        merge = Mock()
+        plan = Mock(return_value=(14, ((1, 3, 2), (4, 0))))
+        policy = Policies(plan_receipt_merges=plan, merge_receipt_streams=merge)
+        with self.assertRaisesRegex(ValueError, "首轮路数"):
+            play(policy, "checkpoint-fanin-flow")
+        merge.assert_not_called()
+
     def test_multi_receipt_flow_keeps_three_blocks_open_until_needed(self):
         def stream(pin, keys, block):
             with pin() as generation, block(generation, next(keys(generation))) as rows:

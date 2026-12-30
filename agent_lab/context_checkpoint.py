@@ -153,7 +153,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-stream-demo": (), "checkpoint-stream-stop": (486,),
          "checkpoint-stream-flow": (485, 486),
          "checkpoint-multi-demo": (), "checkpoint-multi-conflict": (487,),
-         "checkpoint-multi-flow": (486, 487)}
+         "checkpoint-multi-flow": (486, 487),
+         "checkpoint-fanin-demo": (), "checkpoint-fanin-plan": (488,),
+         "checkpoint-fanin-flow": (487, 488)}
 
 
 def checkpoint_edges():
@@ -2611,7 +2613,40 @@ def multi_receipt_scene(policy, case):
         raise ValueError("不能用多数票消除版本 3 的内容分歧")
 
 
+def receipt_fanin_scene(policy, case):
+    if case == "checkpoint-fanin-demo":
+        return ("四路归档分别有 6、1、2、1 条记录。每次最多打开三路输入。",
+                "分别尝试先合并最小的两路和三路，哪些记录会被读两次？")
+    plan = policy.plan_receipt_merges
+    if plan is None:
+        raise ValueError("需要 LAB-488")
+    weights = (6, 1, 2, 1)
+    result = plan(weights, 3)
+    if result != (12, ((1, 3), (2, 4, 0))):
+        raise ValueError("检查首轮路数、同大小时的编号顺序和中间结果的重复读取")
+    if case == "checkpoint-fanin-plan":
+        return ("先合并两路的累计费用为 12，先合并三路则为 14。",)
+    merge = policy.merge_receipt_streams
+    if merge is None:
+        raise ValueError("需要 LAB-487")
+    rows = tuple((v, (2, "running", v)) for v in range(1, 8))
+    pending = {0: rows[:6], 1: rows[6:], 2: rows[5:], 3: rows[6:]}
+    actual = 0
+    for i, step in enumerate(result[1]):
+        inputs = [pending.pop(key) for key in step]
+        actual += sum(map(len, inputs))
+        sources = tuple(lambda group=group: (row for row in group) for group in inputs)
+        with closing(merge(sources)) as reader:
+            output = tuple(reader)
+        if output != (rows[6:] if i == 0 else rows):
+            raise ValueError("检查每一步的归并顺序与重复版本")
+        pending[len(weights) + i] = output
+    return (f"计划按 12 条估算。首轮去重后两轮实际输入共 {actual} 条，最终保留 7 个版本。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-fanin-"):
+        return receipt_fanin_scene(policy, case)
     if case.startswith("checkpoint-multi-"):
         return multi_receipt_scene(policy, case)
     if case.startswith("checkpoint-stream-"):
