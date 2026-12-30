@@ -461,6 +461,7 @@ class Policies:
     resolve_restore_receipt: Callable | None = None
     advance_restore_watermark: Callable | None = None
     plan_restore_refill: Callable | None = None
+    schedule_restore_credit: Callable | None = None
 
 
 class SelectionStopped(Exception):

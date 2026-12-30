@@ -49,7 +49,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-watermark-demo": (), "checkpoint-watermark-gap": (439,),
          "checkpoint-watermark-flow": (438, 439),
          "checkpoint-refill-demo": (), "checkpoint-refill-budget": (440,),
-         "checkpoint-refill-flow": (439, 440)}
+         "checkpoint-refill-flow": (439, 440),
+         "checkpoint-credit-demo": (), "checkpoint-credit-wake": (441,),
+         "checkpoint-credit-flow": (439, 440, 441)}
 
 
 def checkpoint_edges():
@@ -659,7 +661,47 @@ def refill_scene(policy, case):
     return tuple(trace)
 
 
+def credit_scene(policy, case):
+    if case == "checkpoint-credit-demo":
+        return ("序号 11 两路都缺。空桶每 5 秒补一枚，最多存两枚。调度器在第 3、6、10 秒醒来。",
+                "提前醒来会改变最早可补取的时刻吗？若桶只能存一枚，继续等待有用吗？")
+    schedule = policy.schedule_restore_credit
+    if schedule is None:
+        raise ValueError("需要 LAB-441")
+    state = (0, 0, 0)
+    if schedule(state, 6, 5, 1, 2) != ("blocked", (6, 1, 0), None):
+        raise ValueError("容量不足时不能安排无效唤醒")
+    trace = ["容量为 1 时无法补齐双路缺口。改用容量为 2 的空桶重新演练。"]
+    for now, expected in ((3, ("wait", (3, 0, 3), 10)),
+                          (6, ("wait", (6, 1, 1), 10)),
+                          (10, ("ready", (10, 0, 0), None))):
+        decision = schedule(state, now, 5, 2, 2)
+        if decision != expected:
+            raise ValueError("检查提前唤醒时的累计时长和一次性扣费")
+        status, state, wake = decision
+        if status == "wait":
+            trace.append(f"第 {now} 秒余额 {state[1]}，预计第 {wake} 秒可补取。")
+            continue
+        trace.append(f"第 {now} 秒扣除两枚令牌。")
+        if case == "checkpoint-credit-flow":
+            plan, advance = policy.plan_restore_refill, policy.advance_restore_watermark
+            if plan is None or advance is None:
+                raise ValueError("需要 LAB-439 和 LAB-440")
+            tail = ((12, 13),)
+            batch = plan(10, tail, tail, 3, 2)
+            if batch != (tail, tail, ((11, 11),), ((11, 11),)):
+                raise ValueError("本次预算只补取序号 11 的两路通知")
+            left, right, fetch_left, fetch_right = batch
+            result = advance(10, left + fetch_left, right + fetch_right)
+            if result != (13, (), ()):
+                raise ValueError("补齐后应利用已缓存的 12–13")
+            trace.append(f"补取完成，可查到 {result[0]}。")
+    return tuple(trace)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-credit-"):
+        return credit_scene(policy, case)
     if case.startswith("checkpoint-refill-"):
         return refill_scene(policy, case)
     if case.startswith("checkpoint-watermark-"):

@@ -6,6 +6,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_credit_accumulates_before_requesting_both_channels(self):
+        schedule = Mock(side_effect=[("blocked", (6, 1, 0), None), ("wait", (3, 0, 3), 10),
+                                     ("wait", (6, 1, 1), 10), ("ready", (10, 0, 0), None)])
+        tail, gap = ((12, 13),), ((11, 11),)
+        plan = Mock(return_value=(tail, tail, gap, gap))
+        advance = Mock(return_value=(13, (), ()))
+        policy = Policies(schedule_restore_credit=schedule, plan_restore_refill=plan,
+                          advance_restore_watermark=advance)
+        trace = play(policy, "checkpoint-credit-flow")
+        self.assertIn("可查到 13", trace[-1])
+        self.assertEqual([call.args for call in schedule.call_args_list], [
+            ((0, 0, 0), 6, 5, 1, 2), ((0, 0, 0), 3, 5, 2, 2),
+            ((3, 0, 3), 6, 5, 2, 2), ((6, 1, 1), 10, 5, 2, 2)])
+        plan.assert_called_once_with(10, tail, tail, 3, 2)
+        advance.assert_called_once_with(10, tail + gap, tail + gap)
+
+    def test_credit_rejects_perpetual_retry_when_capacity_is_too_small(self):
+        self.assertIn("空桶", play(Policies(), "checkpoint-credit-demo")[0])
+        schedule = Mock(return_value=("wait", (6, 1, 0), 11))
+        with self.assertRaisesRegex(ValueError, "容量"):
+            play(Policies(schedule_restore_credit=schedule), "checkpoint-credit-wake")
+
     def test_refill_reuses_cached_tail_only_when_both_gaps_close(self):
         kept = ((12, 13), (15, 16))
         applied = ((11, 12), (15, 16))

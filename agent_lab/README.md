@@ -465,6 +465,7 @@
 | 438 | [响应丢失后查询恢复回执](lab438_resolve_restore_receipt.py) | 区分等待同步、未发布和历史过期 |
 | 439 | [推进副本可查上界](lab439_advance_restore_watermark.py) | 合并封账与写入通知，保留缺口之后的进度 |
 | 440 | [限额补取副本缺口](lab440_plan_restore_refill.py) | 裁剪缓存窗口，用共享预算补齐最长连续前缀 |
+| 441 | [跨轮积攒补取额度](lab441_schedule_restore_credit.py) | 用令牌桶计算最早唤醒时刻，避免无效重试 |
 
 ## 故障演练
 
@@ -2201,6 +2202,9 @@
 | checkpoint-refill-demo | 无 | 比较两档预算对双路缺口的影响 |
 | checkpoint-refill-budget | 440 | 检查窗口内保留的进度和补取请求 |
 | checkpoint-refill-flow | 439、440 | 模拟补取完成后重新计算可查上界 |
+| checkpoint-credit-demo | 无 | 判断提前唤醒和容量限制对双路补取的影响 |
+| checkpoint-credit-wake | 441 | 跟踪余额、累计时长和下次唤醒时刻 |
+| checkpoint-credit-flow | 439、440、441 | 攒够额度后补齐双路缺口并推进查询 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3414,6 +3418,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 440` 独立验收，再运行 `python -m agent_lab practice checkpoint-refill-budget`。
 完成 439 后运行 `python -m agent_lab practice checkpoint-refill-flow`。两档预算从同一份缓存出发，
 假设请求都在本轮成功返回。比较多花一个单位的预算能让多少条回执开放查询。
+
+运行 `python -m agent_lab practice checkpoint-credit-demo`，记录每次醒来时的余额和不足一枚的时长。
+用 `python -m agent_lab 441` 独立验收，再运行 `python -m agent_lab practice checkpoint-credit-wake`。
+完成 439、440 后运行 `python -m agent_lab practice checkpoint-credit-flow`。场景使用模拟时钟，
+只在令牌够用时发起一次补取，假设两路都成功返回。
 
 ### 用户说“只改这一次”
 
