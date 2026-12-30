@@ -13,6 +13,20 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_batchcut_flow_reaudits_selected_samples(self):
+        audit = Mock(side_effect=[(True, (2, 6)), (False, (4, 5))])
+        plan = Mock(return_value=(4, 6))
+        policy = Policies(audit_receipt_steps=audit, plan_receipt_samples=plan)
+        self.assertIn("下标 4 或 5", play(policy, "checkpoint-batchcut-flow")[0])
+        plan.assert_called_once_with((True, (2, 6)), (3, 4, 5, 6, 7), 2)
+        self.assertEqual([(c.args[0], tuple(c.args[1])) for c in audit.call_args_list],
+                         [((0, 6), ((2, 2),)), ((0, 6), ((2, 2), (4, 4), (6, 5)))])
+
+    def test_batchcut_rejects_unsplittable_group(self):
+        plan = Mock(side_effect=[(3, 7), (3, 8)])
+        with self.assertRaisesRegex(ValueError, "无法再细分"):
+            play(Policies(plan_receipt_samples=plan), "checkpoint-batchcut-sparse")
+
     def test_tally_flow_keeps_log_loss_until_next_sample(self):
         locate = Mock(return_value=("right", 1, 2))
         audit = Mock(side_effect=[(True, (2, 2)), (False, (2, 2))])

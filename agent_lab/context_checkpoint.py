@@ -230,7 +230,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-omit-demo": (), "checkpoint-omit-repeat": (524,),
          "checkpoint-omit-flow": (523, 524),
          "checkpoint-tally-demo": (), "checkpoint-tally-clash": (525,),
-         "checkpoint-tally-flow": (524, 525)}
+         "checkpoint-tally-flow": (524, 525),
+         "checkpoint-batchcut-demo": (), "checkpoint-batchcut-sparse": (526,),
+         "checkpoint-batchcut-flow": (525, 526)}
 
 
 def checkpoint_edges():
@@ -3893,7 +3895,41 @@ def receipt_tally_scene(policy, case):
     return ("前两步计数只排除了跳过第一次读取。加入第三步计数后，模型仅支持跳过第二次读取。",)
 
 
+def receipt_batchcut_scene(policy, case):
+    if case == "checkpoint-batchcut-demo":
+        return ("可能跳过下标 2 或 3，也可能仅漏记。查前 4 步的计数，"
+                "哪些解释会给出同一个读数？若想完全区分，还需查哪里？",)
+    plan = policy.plan_receipt_samples
+    if plan is None:
+        raise ValueError("需要 LAB-526")
+    if case == "checkpoint-batchcut-sparse":
+        state = (False, (0, 9))
+        if plan(state, (1, 3, 5, 7, 9), 4) != (3, 7):
+            raise ValueError("只允许查询已有的前缀计数，且每组最多四种解释")
+        if plan(state, (1, 3, 8, 9), 4) is not None:
+            raise ValueError("下标 3 到 7 无法再细分")
+        return ("查前 3 和前 7 步即可。若中间缺少采样点，五种解释将无法区分。",)
+    audit = policy.audit_receipt_steps
+    if audit is None:
+        raise ValueError("需要 LAB-525")
+    span = (0, 6)
+    prior = ((2, 2),)
+    state = audit(span, iter(prior))
+    if state != (True, (2, 6)):
+        raise ValueError("前两步全部执行，仍有六种解释")
+    sites = plan(state, (3, 4, 5, 6, 7), 2)
+    if sites != (4, 6):
+        raise ValueError("两次查询应把六种解释分成三组")
+    archive = {4: 4, 6: 5}
+    samples = prior + tuple((k, archive[k]) for k in sites)
+    if audit(span, iter(samples)) != (False, (4, 5)):
+        raise ValueError("请用补查计数重新核验跳步范围")
+    return ("并行查前 4 和前 6 步，读数为 4 和 5。仍可能跳过下标 4 或 5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-batchcut-"):
+        return receipt_batchcut_scene(policy, case)
     if case.startswith("checkpoint-tally-"):
         return receipt_tally_scene(policy, case)
     if case.startswith("checkpoint-omit-"):

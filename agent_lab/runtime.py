@@ -546,6 +546,7 @@ class Policies:
     trace_receipt_conflict: Callable | None = None
     locate_receipt_omission: Callable | None = None
     audit_receipt_steps: Callable | None = None
+    plan_receipt_samples: Callable | None = None
 
 
 class SelectionStopped(Exception):

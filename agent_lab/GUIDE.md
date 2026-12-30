@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–525 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–526 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -414,6 +414,7 @@
 | [523](lab523_trace_receipt_conflict.py) | checkpoint-origin-demo、checkpoint-origin-split、checkpoint-origin-flow | 单次扫描保留可复现最新版本冲突的两条记录 |
 | [524](lab524_locate_receipt_omission.py) | checkpoint-omit-demo、checkpoint-omit-repeat、checkpoint-omit-flow | 对齐冲突记录的执行轨迹，找出一次漏记的全部可能位置 |
 | [525](lab525_audit_receipt_steps.py) | checkpoint-tally-demo、checkpoint-tally-clash、checkpoint-tally-flow | 用独立累计计数区分日志漏记和实际跳步 |
+| [526](lab526_plan_receipt_samples.py) | checkpoint-batchcut-demo、checkpoint-batchcut-sparse、checkpoint-batchcut-flow | 一次选出最少的历史采样点，限制补查后剩余的解释数 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
