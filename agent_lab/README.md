@@ -454,6 +454,7 @@
 | 427 | [租约到期后的回放补派](lab427_pending_replay_spans.py) | 区分已完成、处理中与待派发的位置 |
 | 428 | [计算下一次回放唤醒时间](lab428_next_replay_wakeup.py) | 避免重叠租约导致无效唤醒 |
 | 429 | [改期后的定时器回调](lab429_filter_replay_timers.py) | 区分同一时刻到期的不同代号，防止重复唤醒 |
+| 430 | [唤醒后的回放决策](lab430_decide_replay_action.py) | 综合回执、租约和待派发区间，识别矛盾状态 |
 
 ## 故障演练
 
@@ -2157,6 +2158,9 @@
 | checkpoint-timer-demo | 无 | 到期时刻改回原值后，旧回调是否有效 |
 | checkpoint-timer-race | 429 | 模拟迟到、重复回调和恢复后的重复设置 |
 | checkpoint-timer-flow | 428、429 | 先计算改期时间，再核验回调代号与消费状态 |
+| checkpoint-action-demo | 无 | 回调已入队，成功回执随后到达 |
+| checkpoint-action-race | 430 | 对比全部完成、部分完成和状态矛盾 |
+| checkpoint-action-flow | 426–430 | 从租约到期到重新核验回执，决定是否补派 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3303,6 +3307,17 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab practice checkpoint-timer-race`。完成 428 后再运行
 `python -m agent_lab practice checkpoint-timer-flow`。前两次到期时间来自租约
 计算，第三次模拟调度器主动改回原时刻。观察重启后保留代号的作用。
+
+### LAB-430 回放调度综合验收
+
+运行 `python -m agent_lab practice checkpoint-action-demo`，假设调度器收到有效
+回调后才读取最新回执。分别推演整段完成与只完成首条的情况。补完后运行
+`python -m agent_lab 430` 和 `python -m agent_lab practice checkpoint-action-race`。
+
+用 `python -m agent_lab progress checkpoint-action-flow` 检查 426–430 的进度。
+全部补完后运行 `python -m agent_lab practice checkpoint-action-flow`。
+演练复用同一批定时器消息，分别注入两种回执，最后再检查一份自相矛盾的快照。
+整个过程只在内存中返回调度决策。
 
 ### 用户说“只改这一次”
 

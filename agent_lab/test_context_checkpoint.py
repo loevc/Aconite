@@ -6,6 +6,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_action_flow_rechecks_receipts_after_callback(self):
+        rest = (("tools", 7, 8),)
+        wake = Mock(side_effect=[16, None, 16])
+        timer = Mock(return_value=(5, None, (1,)))
+        seal = Mock(side_effect=[("sealed", {"tools": 8}), ("wait", {"tools": 5})])
+        pending = Mock(side_effect=[(), rest])
+        decide = Mock(side_effect=[("commit", ()), ("dispatch", rest), ("refresh", ())])
+        policy = Policies(next_replay_wakeup=wake, filter_replay_timers=timer,
+                          seal_replay_round=seal, pending_replay_spans=pending,
+                          decide_replay_action=decide)
+        self.assertIn("刷新", play(policy, "checkpoint-action-flow")[-1])
+        self.assertEqual(wake.call_args_list[1:], pending.call_args_list)
+        self.assertEqual([c.args[2] for c in pending.call_args_list],
+                         [(("tools", 2, 6, 8),), (("tools", 2, 6, 6),)])
+        self.assertEqual([c.args for c in decide.call_args_list[:2]],
+                         [(16, "sealed", (), None), (16, "wait", rest, 16)])
+
+    def test_action_rejects_dispatch_after_completion(self):
+        self.assertIn("回执", play(Policies(), "checkpoint-action-demo")[0])
+        decide = Mock(return_value=("dispatch", (("tools", 6, 8),)))
+        with self.assertRaisesRegex(ValueError, "最新快照"):
+            play(Policies(decide_replay_action=decide), "checkpoint-action-race")
+
     def test_timer_flow_persists_consumed_generation(self):
         wake = Mock(side_effect=[16, 20])
         consume = Mock(side_effect=[(9, None, (3,)), (9, None, ())])

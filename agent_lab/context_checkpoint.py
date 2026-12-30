@@ -27,7 +27,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-wake-demo": (), "checkpoint-wake-overlap": (428,),
          "checkpoint-wake-flow": (427, 428),
          "checkpoint-timer-demo": (), "checkpoint-timer-race": (429,),
-         "checkpoint-timer-flow": (428, 429)}
+         "checkpoint-timer-flow": (428, 429),
+         "checkpoint-action-demo": (), "checkpoint-action-race": (430,),
+         "checkpoint-action-flow": (426, 427, 428, 429, 430)}
 
 
 def checkpoint_edges():
@@ -267,7 +269,55 @@ def timer_scene(policy, case):
     return ("只有下标 3 的回调触发一次。保存第 9 代的消费状态后，迟到回调全部失效。",)
 
 
+def action_scene(policy, case):
+    if case == "checkpoint-action-demo":
+        return ("工具第 6 至 8 条租约在时刻 16 到期。回调已入队，此时成功回执也到了。",
+                "若回执先处理，调度器还需要补派吗？若只收到第 6 条的回执呢？")
+    decide = policy.decide_replay_action
+    if decide is None:
+        raise ValueError("需要 LAB-430")
+    flow = case == "checkpoint-action-flow"
+    start = {"tools": 5}
+    spans = (("tools", 6, 8),)
+    leases = (("tools", 2, 6, 8, 16),)
+    now = 16
+    if flow:
+        if None in (policy.seal_replay_round, policy.pending_replay_spans,
+                    policy.next_replay_wakeup, policy.filter_replay_timers):
+            raise ValueError("需要 LAB-426 至 LAB-429")
+        due = policy.next_replay_wakeup(spans, {"tools": 2}, (), leases, 10)
+        if due != 16:
+            raise ValueError("LAB-428 请复核初次唤醒时刻")
+        events = (("fire", 4, 16), ("fire", 5, 16), ("fire", 5, 17))
+        timer = policy.filter_replay_timers(5, due, events)
+        if timer != (5, None, (1,)):
+            raise ValueError("LAB-429 只应接受一次当前代号的回调")
+        now = events[timer[2][0]][2]
+    for last, expected, action in (
+        (8, ("sealed", (), None), ("commit", ())),
+        (6, ("wait", (("tools", 7, 8),), 16), ("dispatch", (("tools", 7, 8),))),
+    ):
+        snapshot = expected
+        if flow:
+            receipts = (("tools", 2, 6, last),)
+            sealed = policy.seal_replay_round(start.copy(), spans, {"tools": 2}, receipts)
+            if sealed != (expected[0], {"tools": 8 if last == 8 else 5}):
+                raise ValueError("LAB-426 请根据最新回执复核可见位置")
+            args = (spans, {"tools": 2}, receipts, leases, now)
+            snapshot = (sealed[0], policy.pending_replay_spans(*args), policy.next_replay_wakeup(*args))
+            if snapshot != expected:
+                raise ValueError("LAB-427、428 的补派范围或时间与最新回执不一致")
+        if decide(now, *snapshot) != action:
+            raise ValueError("回调只负责唤醒，行动要以最新快照为准")
+    if decide(now, "sealed", spans, now) != ("refresh", ()):
+        raise ValueError("结论互相矛盾时，先刷新快照")
+    return ("回执齐全时只提交进度。仅第 6 条完成时只补派第 7 至 8 条。",
+            "若同时收到已完成和待派发两个判断，先刷新快照。演练没有执行真实派发。")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-action-"):
+        return action_scene(policy, case)
     if case.startswith("checkpoint-timer-"):
         return timer_scene(policy, case)
     if case.startswith("checkpoint-wake-"):
