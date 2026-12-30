@@ -86,7 +86,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-parse-demo": (), "checkpoint-parse-errors": (455,),
          "checkpoint-parse-flow": (454, 455),
          "checkpoint-repair-demo": (), "checkpoint-repair-cycle": (456,),
-         "checkpoint-repair-flow": (454, 455, 456)}
+         "checkpoint-repair-flow": (454, 455, 456),
+         "checkpoint-review-demo": (), "checkpoint-review-regression": (457,),
+         "checkpoint-review-flow": (454, 457)}
 
 
 def checkpoint_edges():
@@ -1388,7 +1390,47 @@ def repair_scene(policy, case):
     return ("第三轮格式校验通过，对账发现版本 9 的状态被改写，暂缓交付。",)
 
 
+def review_scene(policy, case):
+    if case == "checkpoint-review-demo":
+        return ("原稿正确披露版本 8，错报 9，漏报 10。修订稿修好了 9 和 10，却漏掉 8。",
+                "错误数从两处降到一处。若拒绝修订稿，下一轮应反馈哪些版本？")
+    review = policy.review_audit_revision
+    if review is None:
+        raise ValueError("需要 LAB-457")
+    evidence = ((8, "legacy"), (9, "drift"), (10, "pending"))
+    original = ((8, "legacy"), (9, "pending"))
+    before = ((9, "changed"), (10, "missing"))
+    if case == "checkpoint-review-flow":
+        compare = policy.compare_audit_findings
+        if compare is None:
+            raise ValueError("需要 LAB-454")
+        initial = compare(iter(evidence), iter(original))
+        if initial != before:
+            raise ValueError("原稿应有一处错报和一处漏报")
+        before = initial
+    rounds = (
+        (evidence[1:], ((8, "missing"),), ("regressed", original, (9, 10))),
+        (evidence[:2], ((10, "missing"),), ("partial", evidence[:2], (10,))),
+        (evidence, (), ("ready", evidence, ())),
+    )
+    for candidate, after, expected in rounds:
+        if case == "checkpoint-review-flow":
+            actual = compare(iter(evidence), iter(candidate))
+            if actual != after:
+                raise ValueError("各稿都应对照同一份证据")
+            after = actual
+        result = review(original, candidate, before, after)
+        if result != expected:
+            raise ValueError("检查退步时保留的原稿与下一轮反馈版本")
+        status, original, _ = result
+        if status in ("partial", "ready"):
+            before = after
+    return ("首轮拒绝漏报 8 的修订稿。第二轮保留修好的 9，只反馈 10。第三轮清单通过核对。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-review-"):
+        return review_scene(policy, case)
     if case.startswith("checkpoint-repair-"):
         return repair_scene(policy, case)
     if case.startswith("checkpoint-parse-"):

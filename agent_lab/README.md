@@ -481,6 +481,7 @@
 | 454 | [核对报告异常清单](lab454_compare_audit_findings.py) | 顺序比对两路数据，识别漏报、误报、错报和重复 |
 | 455 | [校验模型输出的异常清单](lab455_parse_audit_findings.py) | 定位首个错误，完整保留合法清单供对账 |
 | 456 | [限制异常清单的修订次数](lab456_repair_audit_findings.py) | 识别循环和退步，按错误位置反馈 |
+| 457 | [审查异常清单修订稿](lab457_review_audit_revision.py) | 保护已核实的记录，按实际保留稿生成反馈 |
 
 ## 故障演练
 
@@ -2265,6 +2266,9 @@
 | checkpoint-repair-demo | 无 | 判断交替出现的错误是否值得继续重试 |
 | checkpoint-repair-cycle | 456 | 识别原文不同但错误码与位置重复的修订 |
 | checkpoint-repair-flow | 454、455、456 | 限次修订后用原始证据检查状态错报 |
+| checkpoint-review-demo | 无 | 判断错误数下降时是否能接受修订稿 |
+| checkpoint-review-regression | 457 | 用固定差异演练拒绝、部分修复和全部通过 |
+| checkpoint-review-flow | 454、457 | 在同一证据快照上连续对账，跟踪每轮保留稿 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3558,6 +3562,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 456` 单练，再运行 `python -m agent_lab practice checkpoint-repair-cycle`。
 完成 454、455 后运行 `python -m agent_lab practice checkpoint-repair-flow`。观察脚本生成器
 如何修复版本字段却改错状态，区分解析成功和可以交付。
+
+运行 `python -m agent_lab practice checkpoint-review-demo`，按版本列出修订前后各自的错误。
+用 `python -m agent_lab 457` 独立验收，再运行 `python -m agent_lab practice checkpoint-review-regression`。
+完成 454 后运行 `python -m agent_lab practice checkpoint-review-flow`，跟踪三轮中哪些稿件成为
+下一轮的比较基准。所有修订稿均为离线样本。
 
 ### 用户说“只改这一次”
 

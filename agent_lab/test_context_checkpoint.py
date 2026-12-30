@@ -9,6 +9,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_review_keeps_original_until_a_safe_revision(self):
+        evidence = ((8, "legacy"), (9, "drift"), (10, "pending"))
+        original = ((8, "legacy"), (9, "pending"))
+        before = ((9, "changed"), (10, "missing"))
+        missing = ((10, "missing"),)
+        compare = Mock(side_effect=[before, ((8, "missing"),), missing, ()])
+        review = Mock(side_effect=[("regressed", original, (9, 10)),
+                                   ("partial", evidence[:2], (10,)), ("ready", evidence, ())])
+        policy = Policies(compare_audit_findings=compare, review_audit_revision=review)
+        self.assertIn("只反馈 10", play(policy, "checkpoint-review-flow")[-1])
+        self.assertEqual([tuple(call.args[0]) for call in compare.call_args_list], [evidence] * 4)
+        self.assertEqual([tuple(call.args[1]) for call in compare.call_args_list],
+                         [original, evidence[1:], evidence[:2], evidence])
+        self.assertEqual([call.args for call in review.call_args_list], [
+            (original, evidence[1:], before, ((8, "missing"),)),
+            (original, evidence[:2], before, missing),
+            (evidence[:2], evidence, missing, ())])
+
+    def test_review_rejects_lower_count_with_new_omission(self):
+        self.assertIn("错误数", play(Policies(), "checkpoint-review-demo")[-1])
+        review = Mock(return_value=("partial", ((9, "drift"), (10, "pending")), (8,)))
+        with self.assertRaisesRegex(ValueError, "退步"):
+            play(Policies(review_audit_revision=review), "checkpoint-review-regression")
+        review.assert_called_once()
+
     def test_repair_checks_against_evidence_even_after_parse_success(self):
         parsed = ((8, "legacy"), (9, "pending"))
         parse = Mock(side_effect=[("revision", 1, ()), ("revision", 2, ()), ("ok", None, parsed)])

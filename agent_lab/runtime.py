@@ -477,6 +477,7 @@ class Policies:
     compare_audit_findings: Callable | None = None
     parse_audit_findings: Callable | None = None
     repair_audit_findings: Callable | None = None
+    review_audit_revision: Callable | None = None
 
 
 class SelectionStopped(Exception):
