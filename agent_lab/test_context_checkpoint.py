@@ -12,6 +12,36 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_routes_pass_validated_manifest_to_shard_assembly(self):
+        need = {5: frozenset({1, 2}), 3: frozenset({7})}
+
+        def validate(batches, width, routes):
+            rules = tuple(routes)
+            self.assertEqual(width, 4)
+            if batches == (5,):
+                self.assertIn((5, 1, "00"), rules)
+                raise ValueError("重叠")
+            self.assertEqual(batches, (5, 3))
+            self.assertCountEqual(rules, ((3, 7, ""), (5, 1, "10"), (5, 2, "11"), (5, 1, "0")))
+            return need
+
+        def assemble(version, required, packets):
+            self.assertEqual(version, 8)
+            self.assertIs(required, need)
+            self.assertEqual(tuple(packets), ((8, 3, 7, 0), (8, 5, 1, 6), (8, 5, 2, -2)))
+            return 8, (5, 3), ((5, 4),)
+
+        policy = Policies(validate_receipt_routes=validate, assemble_receipt_shards=Mock(side_effect=assemble))
+        self.assertIn("覆盖完整", play(policy, "checkpoint-routes-overlap")[0])
+        policy.assemble_receipt_shards.assert_not_called()
+        self.assertIn("净贡献 4", play(policy, "checkpoint-routes-flow")[0])
+        policy.assemble_receipt_shards.assert_called_once()
+
+    def test_routes_rejects_acceptance_based_only_on_total_size(self):
+        policy = Policies(validate_receipt_routes=Mock(return_value={5: frozenset({1, 2})}))
+        with self.assertRaisesRegex(ValueError, "前缀重叠"):
+            play(policy, "checkpoint-routes-overlap")
+
     def test_shards_flow_passes_sparse_totals_to_refinement(self):
         def assemble(version, need, packets):
             self.assertEqual(version, 8)

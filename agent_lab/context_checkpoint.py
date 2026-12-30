@@ -185,7 +185,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-refine-demo": (), "checkpoint-refine-partial": (502,),
          "checkpoint-refine-flow": (501, 502),
          "checkpoint-shards-demo": (), "checkpoint-shards-repeat": (503,),
-         "checkpoint-shards-flow": (502, 503)}
+         "checkpoint-shards-flow": (502, 503),
+         "checkpoint-routes-demo": (), "checkpoint-routes-overlap": (504,),
+         "checkpoint-routes-flow": (503, 504)}
 
 
 def checkpoint_edges():
@@ -3195,7 +3197,39 @@ def receipt_shards_scene(policy, case):
     return ("已核实第 5 和第 3 批的断言，第 4 批缺片，金额仍未知。",)
 
 
+def receipt_routes_scene(policy, case):
+    if case == "checkpoint-routes-demo":
+        return ("四位路由键的三个前缀为 0、00、11，分别覆盖 8、4、4 个键。"
+                "总数为 16，哪些键会被重复计入？哪些会遗漏？",)
+    validate = policy.validate_receipt_routes
+    if validate is None:
+        raise ValueError("需要 LAB-504")
+    if case == "checkpoint-routes-overlap":
+        bad = ((5, 1, "0"), (5, 1, "00"), (5, 2, "11"))
+        try:
+            validate((5,), 4, iter(bad))
+        except ValueError:
+            pass
+        else:
+            raise ValueError("同一分片内的前缀重叠也应拒绝")
+    routes = ((3, 7, ""), (5, 1, "10"), (5, 2, "11"), (5, 1, "0"))
+    need = validate((5, 3), 4, iter(routes))
+    if tuple(need.items()) != ((5, frozenset({1, 2})), (3, frozenset({7}))):
+        raise ValueError("按请求顺序列出各批分片，同一分片只计一次")
+    if case == "checkpoint-routes-overlap":
+        return ("把 00 改为 10 后覆盖完整，第 5 批只需两个分片回包。",)
+    assemble = policy.assemble_receipt_shards
+    if assemble is None:
+        raise ValueError("需要 LAB-503")
+    packets = ((8, 3, 7, 0), (8, 5, 1, 6), (8, 5, 2, -2))
+    if assemble(8, need, iter(packets)) != (8, (5, 3), ((5, 4),)):
+        raise ValueError("检查按分片汇总的净贡献和完成顺序")
+    return ("三个分片回包覆盖两批，第 5 批净贡献 4，第 3 批净贡献 0。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-routes-"):
+        return receipt_routes_scene(policy, case)
     if case.startswith("checkpoint-shards-"):
         return receipt_shards_scene(policy, case)
     if case.startswith("checkpoint-refine-"):

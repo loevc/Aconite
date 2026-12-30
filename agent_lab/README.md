@@ -528,6 +528,7 @@
 | 501 | [核验诊断报告中的榜首断言](lab501_verify_receipt_claims.py) | 区分报告支持、报告反驳和缺乏证据的说法 |
 | 502 | [批量补查榜首金额](lab502_refine_receipt_claims.py) | 复用同批证据，按响应版本和完成范围更新裁决 |
 | 503 | [组装分片账单证据](lab503_assemble_receipt_shards.py) | 识别跨版、重投和冲突，仅汇总分片齐全的批次 |
+| 504 | [验证账单分片路由](lab504_validate_receipt_routes.py) | 检查每个可能的键是否恰好归属一条前缀规则 |
 
 ## 故障演练
 
@@ -2453,6 +2454,9 @@
 | checkpoint-shards-demo | 无 | 收包数相同的两批能否都确认零贡献 |
 | checkpoint-shards-repeat | 503 | 检查重投和旧版分片能否填补缺口 |
 | checkpoint-shards-flow | 502、503 | 用完整分片的汇总结果核验榜首金额 |
+| checkpoint-routes-demo | 无 | 覆盖总数正确时为何仍会重复和遗漏 |
+| checkpoint-routes-overlap | 504 | 拦截同一分片内的前缀重叠，再验证修正后的清单 |
+| checkpoint-routes-flow | 503、504 | 按验证通过的路由清单组装分片账单 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3981,6 +3985,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 503` 单练，再运行 `python -m agent_lab practice checkpoint-shards-repeat`。
 完成 502 后运行 `python -m agent_lab practice checkpoint-shards-flow`，比较金额相抵和分片缺失时的裁决。
 所有响应均由内存迭代器乱序提供。
+
+运行 `python -m agent_lab practice checkpoint-routes-demo`，按前两位给四位键分组，标出每组命中的规则数。
+用 `python -m agent_lab 504` 单练，再运行 `python -m agent_lab practice checkpoint-routes-overlap`。
+完成 503 后运行 `python -m agent_lab practice checkpoint-routes-flow`，比较前缀规则数和实际需要的回包数。
 
 ### 用户说“只改这一次”
 
