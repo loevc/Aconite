@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_tally_flow_keeps_log_loss_until_next_sample(self):
+        locate = Mock(return_value=("right", 1, 2))
+        audit = Mock(side_effect=[(True, (2, 2)), (False, (2, 2))])
+        policy = Policies(locate_receipt_omission=locate, audit_receipt_steps=audit)
+        self.assertIn("第二次读取", play(policy, "checkpoint-tally-flow")[0])
+        locate.assert_called_once_with(("查", "读", "读", "判"), ("查", "读", "判"))
+        self.assertEqual([(c.args[0], tuple(c.args[1])) for c in audit.call_args_list],
+                         [((1, 2), ((2, 2),)), ((1, 2), ((2, 2), (3, 2)))])
+
+    def test_tally_clash_rejects_log_loss(self):
+        audit = Mock(side_effect=[(True, None), (False, None)])
+        policy = Policies(audit_receipt_steps=audit)
+        with self.assertRaisesRegex(ValueError, "都不成立"):
+            play(policy, "checkpoint-tally-clash")
+        self.assertIn("矛盾", play(policy, "checkpoint-tally-clash")[0])
+
     def test_omit_rejects_false_certainty_and_incompatible_logs(self):
         for answers in ([("left", 2, 2)], [("left", 1, 2), ("left", 2, 2)]):
             policy = Policies(locate_receipt_omission=Mock(side_effect=answers))

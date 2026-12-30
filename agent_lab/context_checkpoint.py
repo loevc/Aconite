@@ -228,7 +228,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-origin-demo": (), "checkpoint-origin-split": (523,),
          "checkpoint-origin-flow": (522, 523),
          "checkpoint-omit-demo": (), "checkpoint-omit-repeat": (524,),
-         "checkpoint-omit-flow": (523, 524)}
+         "checkpoint-omit-flow": (523, 524),
+         "checkpoint-tally-demo": (), "checkpoint-tally-clash": (525,),
+         "checkpoint-tally-flow": (524, 525)}
 
 
 def checkpoint_edges():
@@ -3866,7 +3868,34 @@ def receipt_omit_scene(policy, case):
     return ("记录 5 比记录 1 少一条校验日志。是否实际跳过校验仍需另查。",)
 
 
+def receipt_tally_scene(policy, case):
+    if case == "checkpoint-tally-demo":
+        return ("计划为查、读、读、判，日志为查、读、判。独立计数显示前两步都执行了。"
+                "能排除哪一次跳读？还能排除仅漏记吗？",)
+    audit = policy.audit_receipt_steps
+    if audit is None:
+        raise ValueError("需要 LAB-525")
+    if case == "checkpoint-tally-clash":
+        if audit((1, 2), iter(((4, 4), (2, 1)))) != (False, None):
+            raise ValueError("前两步少执行一步，前四步却全部执行，两种解释都不成立")
+        return ("累计计数互相矛盾，应检查计数来源和单次缺失假设。",)
+    locate = policy.locate_receipt_omission
+    if locate is None:
+        raise ValueError("需要 LAB-524")
+    result = locate(("查", "读", "读", "判"), ("查", "读", "判"))
+    if result != ("right", 1, 2):
+        raise ValueError("先保留两次读取的候选位置")
+    samples = ((2, 2), (3, 2))
+    if audit(result[1:], iter(samples[:1])) != (True, (2, 2)):
+        raise ValueError("前两步执行完毕仍不能排除仅漏记")
+    if audit(result[1:], iter(samples)) != (False, (2, 2)):
+        raise ValueError("第三步计数未增加，需检查第二次读取")
+    return ("前两步计数只排除了跳过第一次读取。加入第三步计数后，模型仅支持跳过第二次读取。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-tally-"):
+        return receipt_tally_scene(policy, case)
     if case.startswith("checkpoint-omit-"):
         return receipt_omit_scene(policy, case)
     if case.startswith("checkpoint-origin-"):

@@ -549,6 +549,7 @@
 | 522 | [合并乱序复核结果](lab522_join_receipt_reviews.py) | 保留同版本冲突，让重复投递与批次分组不影响最终结论 |
 | 523 | [追溯复核冲突的来源](lab523_trace_receipt_conflict.py) | 从乱序记录流中保留至多两条原始证据，供审查人重建摘要 |
 | 524 | [定位复核轨迹的漏记区间](lab524_locate_receipt_omission.py) | 比较有序事件，保留重复事件造成的位置歧义 |
+| 525 | [用独立计数核对执行步骤](lab525_audit_receipt_steps.py) | 从乱序前缀计数中排除不可能的跳步位置，识别证据矛盾 |
 
 ## 故障演练
 
@@ -2537,6 +2538,9 @@
 | checkpoint-omit-demo | 无 | 判断连续两次读取能否区分 |
 | checkpoint-omit-repeat | 524 | 保留所有可行位置，排除一次漏记无法解释的差异 |
 | checkpoint-omit-flow | 523、524 | 按冲突记录编号查轨迹，区分日志缺失与实际跳步 |
+| checkpoint-tally-demo | 无 | 判断前两步计数能排除哪些解释 |
+| checkpoint-tally-clash | 525 | 识别单次跳步或漏记都无法解释的计数 |
+| checkpoint-tally-flow | 524、525 | 对齐重复读取事件，再用两次采样缩小跳步范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4160,6 +4164,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-omit-demo`，分别划掉两次读取中的一次，比较剩余轨迹。
 用 `python -m agent_lab 524` 单练，再运行 `python -m agent_lab practice checkpoint-omit-repeat`。
 完成 523 后运行 `python -m agent_lab practice checkpoint-omit-flow`，思考还需要哪些证据才能确认校验是否执行。
+
+运行 `python -m agent_lab practice checkpoint-tally-demo`，分别列出仅漏记和实际跳步时可能的计数。
+用 `python -m agent_lab 525` 单练，再运行 `python -m agent_lab practice checkpoint-tally-clash`。
+完成 524 后运行 `python -m agent_lab practice checkpoint-tally-flow`，观察哪次采样排除了仅漏记的解释。
 
 ### 用户说“只改这一次”
 
