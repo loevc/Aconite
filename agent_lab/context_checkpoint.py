@@ -131,7 +131,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-route-demo": (), "checkpoint-route-full": (477,),
          "checkpoint-route-flow": (476, 477),
          "checkpoint-waiters-demo": (), "checkpoint-waiters-yield": (478,),
-         "checkpoint-waiters-flow": (477, 478)}
+         "checkpoint-waiters-flow": (477, 478),
+         "checkpoint-park-demo": (), "checkpoint-park-idle": (479,),
+         "checkpoint-park-flow": (478, 479)}
 
 
 def checkpoint_edges():
@@ -2185,7 +2187,42 @@ def receipt_waiters_scene(policy, case):
     return ("第 8 轮腾出空间，第 9 轮重试成功。第 6 轮随后登记，仍能取回自己的回执。",)
 
 
+def receipt_park_scene(policy, case):
+    if case == "checkpoint-park-demo":
+        return ("第 9、8 轮各用一个时间片读到空队列。第三个时间片没有新消息，第四个时间片有新消息。",
+                "哪些时间片应该调用调度器？等待顺序是否需要重置？")
+    resume = policy.resume_receipt_poll
+    if resume is None:
+        raise ValueError("需要 LAB-479")
+    calls = []
+    receipt = (2, "done", 4)
+    orders = [(9, 8), (8, 9), (9, 8)]
+
+    def step(order):
+        if len(calls) >= len(orders) or order != orders[len(calls)]:
+            raise ValueError("检查跨时间片的等待顺序和休眠状态")
+        calls.append(order)
+        if case == "checkpoint-park-flow":
+            schedule = policy.schedule_receipt_waiters
+            if schedule is None:
+                raise ValueError("需要 LAB-478")
+            return schedule(order, 1, lambda epoch: ("ready", receipt)
+                            if len(calls) == 3 and epoch == 9 else ("empty", None))
+        return ((), order[::-1]) if len(calls) < 3 else (((9, receipt),), (8,))
+
+    tick = resume((9, 8), step)
+    for version, status, delivered, waiting, attempts in (
+        (4, "runnable", (), (8, 9), 1), (4, "parked", (), (9, 8), 2),
+        (4, "parked", (), (9, 8), 2), (5, "runnable", ((9, receipt),), (8,), 3),
+    ):
+        if tick(version) != (status, delivered, waiting) or len(calls) != attempts:
+            raise ValueError("两轮都读空后暂停，外部版本变化才恢复")
+    return ("四个时间片只读取三次。第 9 轮收到新回执，第 8 轮继续等待。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-park-"):
+        return receipt_park_scene(policy, case)
     if case.startswith("checkpoint-waiters-"):
         return receipt_waiters_scene(policy, case)
     if case.startswith("checkpoint-route-"):

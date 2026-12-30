@@ -499,6 +499,7 @@ class Policies:
     drain_review_cancellations: Callable | None = None
     route_review_receipts: Callable | None = None
     schedule_receipt_waiters: Callable | None = None
+    resume_receipt_poll: Callable | None = None
 
 
 class SelectionStopped(Exception):

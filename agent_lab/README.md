@@ -503,6 +503,7 @@
 | 476 | [撤销后的复核费用结算](lab476_drain_review_cancellations.py) | 按累计回执核对实际消耗和额外预留 |
 | 477 | [按轮次分发复核回执](lab477_route_review_receipts.py) | 隔离复用的任务编号，暂存满时保留队首消息 |
 | 478 | [调度等待回执的轮次](lab478_schedule_receipt_waiters.py) | 处理队首阻塞，在预算耗尽时保留唤醒顺序 |
+| 479 | [跨时间片暂停与恢复轮询](lab479_resume_receipt_poll.py) | 记录已尝试的等待者，队列没有变化时避免忙等 |
 
 ## 故障演练
 
@@ -2353,6 +2354,9 @@
 | checkpoint-waiters-demo | 无 | 队首所属轮次未登记时谁能释放暂存空间 |
 | checkpoint-waiters-yield | 478 | 最后一次尝试受阻后保存新的等待顺序 |
 | checkpoint-waiters-flow | 477、478 | 让其他等待者先取走暂存消息，再重试原请求 |
+| checkpoint-park-demo | 无 | 两个等待者分别读空后是否需要继续轮询 |
+| checkpoint-park-idle | 479 | 跳过无变化的时间片，收到新版本后恢复 |
+| checkpoint-park-flow | 478、479 | 每次只给调度器一次读取机会，观察跨时间片的交付 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3756,6 +3760,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 478` 单练，再运行 `python -m agent_lab practice checkpoint-waiters-yield`。
 完成 477 后运行 `python -m agent_lab practice checkpoint-waiters-flow`，解释第 6 轮尚未登记时，
 第 9 轮为什么仍然能取到排在它后面的消息。
+
+运行 `python -m agent_lab practice checkpoint-park-demo`，逐个时间片记录队首、版本和已尝试轮次。
+用 `python -m agent_lab 479` 单练，再运行 `python -m agent_lab practice checkpoint-park-idle`。
+完成 478 后运行 `python -m agent_lab practice checkpoint-park-flow`，解释为什么四个时间片
+只需三次读取。这里用固定版本序列模拟消息到达。
 
 ### 用户说“只改这一次”
 

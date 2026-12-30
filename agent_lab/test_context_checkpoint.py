@@ -9,6 +9,45 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_park_skips_unchanged_queue_until_new_version(self):
+        def resume(waiting, step):
+            self.assertEqual(waiting, (9, 8))
+            ticks = iter(((4, waiting), (4, (8, 9)), (4, None), (5, waiting)))
+
+            def tick(version):
+                expected, order = next(ticks)
+                self.assertEqual(version, expected)
+                if order is None:
+                    return "parked", (), waiting
+                delivery, pending = step(order)
+                return ("parked" if pending == waiting else "runnable", delivery, pending)
+
+            return tick
+
+        def schedule(order, limit, pull):
+            self.assertEqual(limit, 1)
+            status, row = pull(order[0])
+            if status == "empty":
+                return (), order[::-1]
+            return ((order[0], row),), order[1:]
+
+        policy = Policies(resume_receipt_poll=resume, schedule_receipt_waiters=Mock(side_effect=schedule))
+        self.assertIn("读取三次", play(policy, "checkpoint-park-idle")[0])
+        policy.schedule_receipt_waiters.assert_not_called()
+        self.assertIn("继续等待", play(policy, "checkpoint-park-flow")[0])
+        self.assertEqual(policy.schedule_receipt_waiters.call_count, 3)
+
+    def test_park_rejects_busy_polling(self):
+        def resume(waiting, step):
+            def tick(version):
+                step(waiting)
+                step(waiting[::-1])
+                return "runnable", (), waiting[::-1]
+            return tick
+
+        with self.assertRaisesRegex(ValueError, "暂停"):
+            play(Policies(resume_receipt_poll=resume), "checkpoint-park-idle")
+
     def test_waiters_release_buffer_without_claiming_absent_epoch(self):
         def route(inbox, capacity):
             self.assertEqual(capacity, 1)
