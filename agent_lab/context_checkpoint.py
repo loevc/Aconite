@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import SpooledTemporaryFile, TemporaryDirectory
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-pressure-demo": (), "checkpoint-pressure-band": (450,),
          "checkpoint-pressure-flow": (449, 450),
          "checkpoint-detach-demo": (), "checkpoint-detach-limit": (451,),
-         "checkpoint-detach-flow": (448, 449, 451)}
+         "checkpoint-detach-flow": (448, 449, 451),
+         "checkpoint-spool-demo": (), "checkpoint-spool-limit": (452,),
+         "checkpoint-spool-flow": (448, 449, 452)}
 
 
 def checkpoint_edges():
@@ -1175,7 +1177,60 @@ def detach_scene(policy, case):
     return ("一行预算触发 overflow。两行预算下先释放快照，再生成报告。报告保留版本 9 当时的待确认状态。",)
 
 
+def audit_line(row):
+    return (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def spool_scene(policy, case):
+    rows = ((8, "pending"), (9, "pending"))
+    first, second = map(audit_line, rows)
+    memory, total = len(first), len(first + second)
+    if case == "checkpoint-spool-demo":
+        return (f"两行证据共 {total} 字节，内存阈值 {memory} 字节，允许转存本地临时文件。",
+                f"若总上限分别是 {total - 1} 和 {total} 字节，哪次可以生成完整报告？")
+    spool = policy.spool_audit_report
+    if spool is None:
+        raise ValueError("需要 LAB-452")
+    flow = case == "checkpoint-spool-flow"
+    view, audit = policy.grant_audit_view, policy.audit_grant_evidence
+    if flow and (view is None or audit is None):
+        raise ValueError("需要 LAB-448 和 LAB-449")
+    with grant_audit_store() as (_, reader):
+        @contextmanager
+        def source():
+            if flow:
+                with view(reader) as high:
+                    yield high, (row for lo, hi in ((0, 8), (8, high)) for row in audit(reader, lo, hi))
+            else:
+                yield 9, iter(rows)
+
+        def factory(size):
+            if size != memory:
+                raise ValueError("请区分内存阈值和总上限")
+            streams.append(SpooledTemporaryFile(max_size=size, mode="w+b"))
+            return streams[-1]
+
+        def render(high, stream):
+            if reader.in_transaction or high != 9 or stream is not streams[-1]:
+                raise ValueError("应在释放快照后借用同一条流")
+            if tuple(stream) != (first, second):
+                raise ValueError("请回到流开头并保留两行完整证据")
+            rendered.append(high)
+            return "两条待确认"
+
+        for limit, expected in ((total - 1, ("overflow", None)), (total, ("ready", "两条待确认"))):
+            streams, rendered = [], []
+            outcome = spool(source(), memory, limit, factory, render)
+            if outcome != expected or rendered != ([] if limit < total else [9]):
+                raise ValueError("只有完整暂存的证据才能交付")
+            if len(streams) != 1 or not streams[0].closed or reader.in_transaction:
+                raise ValueError("检查临时流与快照的释放时机")
+    return (f"上限 {total - 1} 字节时停止生成。上限 {total} 字节时转存并读回两行，临时流已关闭。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-spool-"):
+        return spool_scene(policy, case)
     if case.startswith("checkpoint-detach-"):
         return detach_scene(policy, case)
     if case.startswith("checkpoint-pressure-"):

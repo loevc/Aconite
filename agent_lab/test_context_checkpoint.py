@@ -4,11 +4,42 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import Mock
 
-from .context_checkpoint import checkpoint_edges, play
+from .context_checkpoint import audit_line, checkpoint_edges, play
 from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_spool_flow_uses_two_pages_and_closes_before_render(self):
+        @contextmanager
+        def view(db):
+            db.execute("BEGIN")
+            try:
+                yield 9
+            finally:
+                db.rollback()
+
+        def scripted(source, memory, limit, factory, render):
+            with factory(memory) as stream:
+                with source as (_, rows):
+                    self.assertEqual(tuple(rows), ((8, "pending"), (9, "pending")))
+                    stream.write(audit_line((8, "pending")))
+                    if limit < len(audit_line((8, "pending")) + audit_line((9, "pending"))):
+                        return "overflow", None
+                    stream.write(audit_line((9, "pending")))
+                stream.seek(0)
+                return "ready", render(9, stream)
+
+        audit = Mock(side_effect=[((8, "pending"),), ((9, "pending"),)] * 2)
+        policy = Policies(grant_audit_view=view, audit_grant_evidence=audit, spool_audit_report=scripted)
+        self.assertIn("临时流已关闭", play(policy, "checkpoint-spool-flow")[-1])
+        self.assertEqual([call.args[1:] for call in audit.call_args_list], [(0, 8), (8, 9)] * 2)
+
+    def test_spool_rejects_truncated_report(self):
+        self.assertIn("字节", play(Policies(), "checkpoint-spool-demo")[0])
+        policy = Policies(spool_audit_report=Mock(return_value=("ready", "一条待确认")))
+        with self.assertRaisesRegex(ValueError, "完整暂存"):
+            play(policy, "checkpoint-spool-limit")
+
     def test_detach_flow_preserves_snapshot_while_live_evidence_changes(self):
         @contextmanager
         def view(db):
