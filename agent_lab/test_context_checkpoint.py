@@ -6,6 +6,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_publish_checks_candidates_and_receipt_race(self):
+        base = {"tools": (4, 5, {}), "analysis": (1, 3, {}), "report": (2, 2, {})}
+        raced = {**base, "report": (2, 2, {("R", 1, 0): (1, 1)})}
+        final = {"tools": (5, 3, {}), "analysis": (2, 1, {}), "report": (3, 1, {})}
+        prefixes = Mock(return_value={"tools": 3, "analysis": 1, "report": 1})
+        ready = {name: ("restored", *state) for name, state in final.items()}
+        fence = Mock(side_effect=list(ready.values()))
+        publish = Mock(side_effect=[("broken", base), ("stale", raced), ("published", final)])
+        policy = Policies(consistent_prefixes=prefixes, fence_replay_restore=fence,
+                          publish_replay_restore=publish)
+        self.assertIn("工具 3", play(policy, "checkpoint-publish-flow")[-1])
+        prefixes.assert_called_once_with({"tools": 3, "analysis": 3, "report": 2}, checkpoint_edges())
+        self.assertEqual([call.args for call in fence.call_args_list], [
+            (4, 5, {}, 4, 3), (1, 3, {}, 1, 1), (2, 2, {}, 2, 1)])
+        self.assertEqual(publish.call_args_list[1].args, (raced, base, ready, checkpoint_edges()))
+        publish.assert_called_with(base, base, ready, checkpoint_edges())
+
+    def test_publish_stops_on_partial_restore(self):
+        self.assertIn("工具", play(Policies(), "checkpoint-publish-demo")[0])
+        publish = Mock(return_value=("published", {}))
+        with self.assertRaisesRegex(ValueError, "依赖"):
+            play(Policies(publish_replay_restore=publish), "checkpoint-publish-race")
+        publish.assert_called_once()
+
     def test_restore_fences_previous_generation_before_commit(self):
         b = ("B", 3, 0)
         kept = {("A", 2, 0): (1, 6)}

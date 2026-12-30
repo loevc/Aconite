@@ -461,6 +461,7 @@
 | 434 | [消费重投和重叠区间](lab434_apply_replay_delivery.py) | 同时核对消息标识与日志游标 |
 | 435 | [并发提交消费计划](lab435_commit_replay_delivery.py) | 分辨游标推进和只新增回执的并发写入 |
 | 436 | [恢复后隔离旧计划](lab436_fence_replay_restore.py) | 用恢复代号识别回到同一游标的旧请求 |
+| 437 | [原子发布多流恢复快照](lab437_publish_replay_restore.py) | 避免暴露部分恢复的上下文或覆盖新回执 |
 
 ## 故障演练
 
@@ -2185,6 +2186,9 @@
 | checkpoint-fence-demo | 无 | 观察游标从 6 到 10 再回到 6 的 ABA 问题 |
 | checkpoint-fence-aba | 436 | 核对恢复代号和跨越恢复点的回执 |
 | checkpoint-fence-flow | 435、436 | 拒绝旧计划后提交新代计划 |
+| checkpoint-publish-demo | 无 | 追踪工具记录回退对报告依据的影响 |
+| checkpoint-publish-race | 437 | 对比依赖断裂、回执竞争和整体发布 |
+| checkpoint-publish-flow | 421、436、437 | 从一致前缀生成各流候选并统一发布 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3378,6 +3382,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 用 `python -m agent_lab 436` 独立验收，再运行 `python -m agent_lab practice checkpoint-fence-aba`。
 完成 435 后用 `python -m agent_lab practice checkpoint-fence-flow` 观察哪次提交真正获准。
 本题只在内存中模拟同一临界区内的检查和提交，假设恢复代号不会随快照回退。
+
+运行 `python -m agent_lab practice checkpoint-publish-demo`，画出报告到工具的依赖链。
+用 `python -m agent_lab 437` 独立验收，再运行 `python -m agent_lab practice checkpoint-publish-race`。
+补完 421 和 436 后运行 `python -m agent_lab practice checkpoint-publish-flow`。
+三个分支从同一快照出发，比较各分支最终可见的上下文。这里在内存中模拟整批切换。
 
 ### 用户说“只改这一次”
 

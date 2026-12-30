@@ -41,7 +41,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-commit-demo": (), "checkpoint-commit-race": (435,),
          "checkpoint-commit-flow": (434, 435),
          "checkpoint-fence-demo": (), "checkpoint-fence-aba": (436,),
-         "checkpoint-fence-flow": (435, 436)}
+         "checkpoint-fence-flow": (435, 436),
+         "checkpoint-publish-demo": (), "checkpoint-publish-race": (437,),
+         "checkpoint-publish-flow": (421, 436, 437)}
 
 
 def checkpoint_edges():
@@ -518,7 +520,45 @@ def fence_scene(policy, case):
     return trace
 
 
+def publish_scene(policy, case):
+    if case == "checkpoint-publish-demo":
+        return ("报告第 2 条依赖分析第 3 条，分析第 2 条依赖工具第 4 条。工具准备回退到 3。",
+                "如果只切换工具流，哪些内容失去依据？准备期间新增一条回执又会怎样？")
+    publish = policy.publish_replay_restore
+    if publish is None:
+        raise ValueError("需要 LAB-437")
+    edges = checkpoint_edges()
+    base = {"tools": (4, 5, {}), "analysis": (1, 3, {}), "report": (2, 2, {})}
+    unsafe = {"tools": ("restored", 5, 3, {}), "analysis": ("restored", 2, 3, {}),
+              "report": ("restored", 3, 2, {})}
+    if publish(base.copy(), base, unsafe, edges) != ("broken", base):
+        raise ValueError("单流恢复成功仍须检查候选之间的依赖")
+    ready = {"tools": ("restored", 5, 3, {}), "analysis": ("restored", 2, 1, {}),
+             "report": ("restored", 3, 1, {})}
+    if case == "checkpoint-publish-flow":
+        prefixes, fence = policy.consistent_prefixes, policy.fence_replay_restore
+        if prefixes is None or fence is None:
+            raise ValueError("需要 LAB-421 和 LAB-436")
+        targets = prefixes({"tools": 3, "analysis": 3, "report": 2}, edges)
+        if targets != {"tools": 3, "analysis": 1, "report": 1}:
+            raise ValueError("请沿工具、分析、报告的依赖逐层回退")
+        batch = {name: fence(epoch, cursor, seen.copy(), epoch, targets[name])
+                 for name, (epoch, cursor, seen) in base.items()}
+        if batch != ready:
+            raise ValueError("核对各流独立的恢复代号")
+        ready = batch
+    raced = {**base, "report": (2, 2, {("R", 1, 0): (1, 1)})}
+    if publish(raced, base, ready, edges) != ("stale", raced):
+        raise ValueError("不能覆盖准备期间新增的回执")
+    expected = {"tools": (5, 3, {}), "analysis": (2, 1, {}), "report": (3, 1, {})}
+    if publish(base.copy(), base, ready, edges) != ("published", expected):
+        raise ValueError("无竞争时应整体发布三个候选")
+    return ("依赖断裂和新增回执都阻止了发布。独立的无竞争分支一次切换到工具 3、分析 1、报告 1。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-publish-"):
+        return publish_scene(policy, case)
     if case.startswith("checkpoint-fence-"):
         return fence_scene(policy, case)
     if case.startswith("checkpoint-commit-"):
