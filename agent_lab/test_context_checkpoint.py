@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_outage_replay_compares_two_readings_with_same_bound(self):
+        bound = Mock(return_value=7)
+        replay = Mock(side_effect=[True, False])
+        policy = Policies(bound_receipt_outages=bound, replay_receipt_outage=replay)
+        self.assertIn("仅支持两种", play(policy, "checkpoint-outage-flow")[0])
+        bound.assert_called_once()
+        self.assertEqual(replay.call_count, 2)
+        for call, count in zip(replay.call_args_list, (2, 1)):
+            self.assertEqual(call.args[:3], bound.call_args.args)
+            self.assertEqual(call.args[3], {"b"})
+            self.assertEqual(tuple(call.args[4]), ((9, 8), (2, count)))
+            self.assertEqual(call.args[5], 7)
+
+    def test_outage_duplicate_cannot_replace_missing_reading(self):
+        policy = Policies(replay_receipt_outage=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "重复响应"):
+            play(policy, "checkpoint-outage-duplicate")
+
     def test_dropcut_flow_compares_archive_placements(self):
         plan = Mock(return_value=(4, 6))
         bound = Mock(side_effect=[2, 6, 4])

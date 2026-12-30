@@ -234,7 +234,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-batchcut-demo": (), "checkpoint-batchcut-sparse": (526,),
          "checkpoint-batchcut-flow": (525, 526),
          "checkpoint-dropcut-demo": (), "checkpoint-dropcut-tail": (527,),
-         "checkpoint-dropcut-flow": (526, 527)}
+         "checkpoint-dropcut-flow": (526, 527),
+         "checkpoint-outage-demo": (), "checkpoint-outage-duplicate": (528,),
+         "checkpoint-outage-flow": (527, 528)}
 
 
 def checkpoint_edges():
@@ -3957,7 +3959,36 @@ def receipt_dropcut_scene(policy, case):
     return ("正常时最多剩两种解释。单节点离线时，集中存放最多剩六种，分开存放最多剩四种。",)
 
 
+def receipt_outage_scene(policy, case):
+    if case == "checkpoint-outage-demo":
+        return ("节点 b 离线，节点 a 应返回前 2 和前 9 步的计数。收到了两份前 2 步的"
+                "读数，能凭响应条数认定记录完整吗？",)
+    replay = policy.replay_receipt_outage
+    if replay is None:
+        raise ValueError("需要 LAB-528")
+    state = (False, (0, 9))
+    queries = ((2, "a"), (4, "b"), (7, "b"), (9, "a"))
+    lost = frozenset({"b"})
+    if case == "checkpoint-outage-duplicate":
+        if replay(state, queries, 1, lost, iter(((2, 2), (2, 2))), 8) is not False:
+            raise ValueError("重复响应不能替代缺失的前 9 步计数")
+        return ("响应数量正确，但缺少前 9 步计数，拒绝采信。",)
+    bound = policy.bound_receipt_outages
+    if bound is None:
+        raise ValueError("需要 LAB-527")
+    worst = bound(state, queries, 1)
+    if worst != 7:
+        raise ValueError("先核对单节点离线时的最大解释数")
+    if replay(state, queries, 1, lost, iter(((9, 8), (2, 2))), worst) is not True:
+        raise ValueError("跳过下标 2 至 8 都符合这份记录")
+    if replay(state, queries, 1, lost, iter(((9, 8), (2, 1))), worst) is not False:
+        raise ValueError("同一故障下的另一组读数只能支持两种解释")
+    return ("节点 b 离线时，第一组读数达到七种解释的上界，第二组仅支持两种。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-outage-"):
+        return receipt_outage_scene(policy, case)
     if case.startswith("checkpoint-dropcut-"):
         return receipt_dropcut_scene(policy, case)
     if case.startswith("checkpoint-batchcut-"):

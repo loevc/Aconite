@@ -548,6 +548,7 @@ class Policies:
     audit_receipt_steps: Callable | None = None
     plan_receipt_samples: Callable | None = None
     bound_receipt_outages: Callable | None = None
+    replay_receipt_outage: Callable | None = None
 
 
 class SelectionStopped(Exception):
