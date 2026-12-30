@@ -9,6 +9,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_choices_distinguish_changed_and_resolved_conflicts(self):
+        base = ((8, "legacy"), (9, "pending"))
+        proposal = ((9, "drift"),)
+        changed = ((8, "drift"), (9, "orphan"))
+        resolved = ((8, "drift"), (9, "drift"))
+        merge = Mock(side_effect=[("conflict", changed, (8, 9)), ("conflict", resolved, (8,))])
+        kept = {8: (("legacy",), ("drift",), (), "proposal")}
+        saved = {**kept, 9: (("pending",), ("legacy",), ("drift",), "proposal")}
+        validate = Mock(side_effect=[(kept, (9,), (9,)), (kept, (), (9,))])
+        policy = Policies(merge_audit_drafts=merge, revalidate_audit_choices=validate)
+        self.assertIn("重新送审", play(policy, "checkpoint-choice-flow")[-1])
+        self.assertEqual([call.args for call in merge.call_args_list],
+                         [(base, changed, proposal), (base, resolved, proposal)])
+        self.assertEqual([call.args for call in validate.call_args_list], [
+            (base, changed, proposal, (8, 9), saved), (base, resolved, proposal, (8,), saved)])
+
+    def test_choices_reject_silent_retirement_of_active_conflict(self):
+        self.assertIn("裁决", play(Policies(), "checkpoint-choice-demo")[-1])
+        kept = {8: (("legacy",), ("drift",), (), "proposal")}
+        validate = Mock(return_value=(kept, (), (9,)))
+        with self.assertRaisesRegex(ValueError, "重新审阅"):
+            play(Policies(revalidate_audit_choices=validate), "checkpoint-choice-stale")
+        validate.assert_called_once()
+
     def test_merge_only_reviews_successful_draft_against_latest_evidence(self):
         base = ((8, "legacy"), (9, "pending"))
         current = ((8, "drift"), (9, "pending"))

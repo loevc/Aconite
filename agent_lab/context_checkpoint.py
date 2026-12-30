@@ -92,7 +92,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rebase-demo": (), "checkpoint-rebase-refresh": (458,),
          "checkpoint-rebase-flow": (454, 457, 458),
          "checkpoint-merge-demo": (), "checkpoint-merge-conflict": (459,),
-         "checkpoint-merge-flow": (454, 459)}
+         "checkpoint-merge-flow": (454, 459),
+         "checkpoint-choice-demo": (), "checkpoint-choice-stale": (460,),
+         "checkpoint-choice-flow": (459, 460)}
 
 
 def checkpoint_edges():
@@ -1493,7 +1495,36 @@ def merge_scene(policy, case):
     return ("首稿在版本 8 冲突，保留当前稿。第二稿保留审阅者对 8 的修改并补充 10。",)
 
 
+def choice_scene(policy, case):
+    if case == "checkpoint-choice-demo":
+        return ("版本 8 和 9 都有冲突，审阅者均选了模型稿。随后当前稿只改动了 9，模型稿未变。",
+                "旧裁决还能沿用几项？若双方后来在 9 上达成一致，还应保留哪项裁决？")
+    validate = policy.revalidate_audit_choices
+    if validate is None:
+        raise ValueError("需要 LAB-460")
+    base = ((8, "legacy"), (9, "pending"))
+    proposal = ((9, "drift"),)
+    saved = {8: (("legacy",), ("drift",), (), "proposal"),
+             9: (("pending",), ("legacy",), ("drift",), "proposal")}
+    for status, conflicts, pending in (("orphan", (8, 9), (9,)), ("drift", (8,), ())):
+        current = ((8, "drift"), (9, status))
+        if case == "checkpoint-choice-flow":
+            merge = policy.merge_audit_drafts
+            if merge is None:
+                raise ValueError("需要 LAB-459")
+            result = merge(base, current, proposal)
+            if result != ("conflict", current, conflicts):
+                raise ValueError("请先核对本轮三方合并的冲突版本")
+            conflicts = result[2]
+        checked = validate(base, current, proposal, conflicts, saved.copy())
+        if checked != ({8: saved[8]}, pending, (9,)):
+            raise ValueError("区分需要重新审阅和冲突已消失的版本")
+    return ("两种情形都可沿用 8 的裁决。9 的旧裁决均作废，只有仍冲突时才重新送审。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-choice-"):
+        return choice_scene(policy, case)
     if case.startswith("checkpoint-merge-"):
         return merge_scene(policy, case)
     if case.startswith("checkpoint-rebase-"):

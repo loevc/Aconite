@@ -484,6 +484,7 @@
 | 457 | [审查异常清单修订稿](lab457_review_audit_revision.py) | 保护已核实的记录，按实际保留稿生成反馈 |
 | 458 | [更新原稿的对账基准](lab458_rebase_audit_diffs.py) | 仅重算证据发生变化的版本，保留其他差异 |
 | 459 | [合并并发修订的审计清单](lab459_merge_audit_drafts.py) | 以共同原稿识别冲突，保留独立修改 |
+| 460 | [复核冲突裁决](lab460_revalidate_audit_choices.py) | 识别可复用、需作废和需重新审阅的版本 |
 
 ## 故障演练
 
@@ -2277,6 +2278,9 @@
 | checkpoint-merge-demo | 无 | 判断删除和修改能否同时生效 |
 | checkpoint-merge-conflict | 459 | 对比冲突稿和仅补充新版本的修订稿 |
 | checkpoint-merge-flow | 454、459 | 合并成功后用最新证据识别过期异常 |
+| checkpoint-choice-demo | 无 | 预测未选中一方的修改如何影响裁决 |
+| checkpoint-choice-stale | 460 | 比较冲突内容变化和冲突消失 |
+| checkpoint-choice-flow | 459、460 | 重新计算冲突后核对同一批旧裁决 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3585,6 +3589,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 459` 单练，再运行 `python -m agent_lab practice checkpoint-merge-conflict`。
 完成 454 后运行 `python -m agent_lab practice checkpoint-merge-flow`，观察合并后仍要重新核实的
 异常。场景在内存中模拟两方编辑，不写入实际报告。
+
+运行 `python -m agent_lab practice checkpoint-choice-demo`，按版本列出审阅时和现在的三方内容。
+用 `python -m agent_lab 460` 单练，再运行 `python -m agent_lab practice checkpoint-choice-stale`。
+完成 459 后运行 `python -m agent_lab practice checkpoint-choice-flow`。两个分支使用同一批
+模拟裁决，比较旧裁决作废后是否还要重新送审。
 
 ### 用户说“只改这一次”
 
