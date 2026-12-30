@@ -13,6 +13,37 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_stops_flow_derives_fixed_thresholds_and_counts_first_hits(self):
+        from itertools import product
+
+        def test(capacity, risk, alpha, plan, sample):
+            self.assertEqual((capacity, risk, alpha), (9, Fraction(1, 2), Fraction(1, 4)))
+            values = dict(sample)
+            self.assertEqual(tuple(values), plan)
+            k = sum(v > capacity for v in values.values())
+            tails = sum(sum(bits) >= k for bits in product((0, 1), repeat=len(plan)))
+            p = Fraction(tails, 2**len(plan))
+            return k, p, p <= alpha
+
+        def audit(risk, alpha, looks):
+            self.assertEqual(looks, ((2, 2), (5, 4)))
+            paths = tuple(product((0, 1), repeat=5))
+            first = sum(sum(bits[:2]) == 2 for bits in paths)
+            second = sum(sum(bits[:2]) < 2 and sum(bits) >= 4 for bits in paths)
+            total = Fraction(first + second, 32)
+            return (Fraction(first, 32), Fraction(second, 32)), total, total <= alpha
+
+        policy = Policies(test_receipt_risk=Mock(side_effect=test), audit_receipt_stops=audit)
+        self.assertIn("5/16", play(policy, "checkpoint-stops-overlap")[0])
+        policy.test_receipt_risk.assert_not_called()
+        self.assertIn("超出预算", play(policy, "checkpoint-stops-flow")[0])
+        self.assertEqual(policy.test_receipt_risk.call_count, 8)
+
+    def test_stops_rejects_sum_of_overlapping_tails(self):
+        audit = Mock(return_value=((Fraction(1, 4), Fraction(3, 16)), Fraction(7, 16), False))
+        with self.assertRaisesRegex(ValueError, "先前未告警"):
+            play(Policies(audit_receipt_stops=audit), "checkpoint-stops-overlap")
+
     def test_binomial_flow_uses_model_risk_and_fixed_sample(self):
         from itertools import product
 

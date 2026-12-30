@@ -202,7 +202,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-capacity-demo": (), "checkpoint-capacity-skew": (510,),
          "checkpoint-capacity-flow": (509, 510),
          "checkpoint-binomial-demo": (), "checkpoint-binomial-late": (511,),
-         "checkpoint-binomial-flow": (510, 511)}
+         "checkpoint-binomial-flow": (510, 511),
+         "checkpoint-stops-demo": (), "checkpoint-stops-overlap": (512,),
+         "checkpoint-stops-flow": (511, 512)}
 
 
 def checkpoint_edges():
@@ -3433,7 +3435,39 @@ def receipt_binomial_scene(policy, case):
     return ("5 次独立回放中 2 次超限，单侧 p 值约 0.0388，在 5% 显著性水平下拒绝风险上界假设。",)
 
 
+def receipt_stops_scene(policy, case):
+    if case == "checkpoint-stops-demo":
+        return ("每次独立回放超限概率为 1/2。第 2 次累计超限 2 次就停，否则第 5 次"
+                "累计至少 4 次超限才停。哪些路径会被两个固定样本检验重复计入？",)
+    audit = policy.audit_receipt_stops
+    if audit is None:
+        raise ValueError("需要 LAB-512")
+    risk, alpha = Fraction(1, 2), Fraction(1, 4)
+    looks = ((2, 2), (5, 4))
+    if case == "checkpoint-stops-flow":
+        test = policy.test_receipt_risk
+        if test is None:
+            raise ValueError("需要 LAB-511")
+        thresholds = []
+        for n in (2, 5):
+            plan = tuple(range(n))
+            for k in range(n + 1):
+                sample = ((i, 10 if i < k else 9) for i in plan)
+                if test(9, risk, alpha, plan, sample)[2]:
+                    thresholds.append((n, k))
+                    break
+        if tuple(thresholds) != looks:
+            raise ValueError("检查每个固定样本量下首次拒绝假设的超限次数")
+        looks = tuple(thresholds)
+    result = audit(risk, alpha, looks)
+    if result != ((Fraction(1, 4), Fraction(1, 16)), Fraction(5, 16), False):
+        raise ValueError("第二次检查只统计先前未告警的路径，保留无条件概率")
+    return ("两次首次告警的概率分别为 1/4 和 1/16，整体误报概率 5/16 超出预算 1/4。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-stops-"):
+        return receipt_stops_scene(policy, case)
     if case.startswith("checkpoint-binomial-"):
         return receipt_binomial_scene(policy, case)
     if case.startswith("checkpoint-capacity-"):

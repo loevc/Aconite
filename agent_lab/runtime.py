@@ -532,6 +532,7 @@ class Policies:
     count_receipt_layouts: Callable | None = None
     size_receipt_capacity: Callable | None = None
     test_receipt_risk: Callable | None = None
+    audit_receipt_stops: Callable | None = None
 
 
 class SelectionStopped(Exception):

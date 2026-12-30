@@ -536,6 +536,7 @@
 | 509 | [统计各迁移量的可行分布数](lab509_count_receipt_layouts.py) | 对嵌套前缀精确计数，累加迁移总量相同的跨批方案 |
 | 510 | [按风险上限选择迁移容量](lab510_size_receipt_capacity.py) | 在不同权重假设下精确计算超限概率，说明容量为何不能再减 |
 | 511 | [用独立回放检验风险上界](lab511_test_receipt_risk.py) | 先核对固定样本，再计算超限次数的精确尾概率 |
+| 512 | [核算多次检查的整体误报率](lab512_audit_receipt_stops.py) | 合并未告警路径，避免重复计算已经停止的回放 |
 
 ## 故障演练
 
@@ -2485,6 +2486,9 @@
 | checkpoint-binomial-demo | 无 | 五条回放记录是否覆盖五个预定编号 |
 | checkpoint-binomial-late | 511 | 等待缺报补齐，避免重投导致提前裁决 |
 | checkpoint-binomial-flow | 510、511 | 用独立回放检验等权模型给出的风险上界 |
+| checkpoint-stops-demo | 无 | 两次检查共用历史时哪些告警会重叠 |
+| checkpoint-stops-overlap | 512 | 比较首次告警概率与整体误报预算 |
+| checkpoint-stops-flow | 511、512 | 从固定样本检验推导门槛，再核算多次检查的误报率 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4049,6 +4053,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 511` 单练，再运行 `python -m agent_lab practice checkpoint-binomial-late`。
 完成 510 后运行 `python -m agent_lab practice checkpoint-binomial-flow`，区分选容量时的风险上限、
 模型给出的超限概率和检验的显著性水平。回放为固定教学样本，独立同分布是本题假设。
+
+运行 `python -m agent_lab practice checkpoint-stops-demo`，先找出第 2 次检查时已经停止的路径。
+用 `python -m agent_lab 512` 单练，再运行 `python -m agent_lab practice checkpoint-stops-overlap`。
+完成 511 后运行 `python -m agent_lab practice checkpoint-stops-flow`。场景用小样本推导两个固定检验的告警门槛，
+观察每次都按同一显著性水平检验时，整体误报概率是否仍在预算内。
 
 ### 用户说“只改这一次”
 
