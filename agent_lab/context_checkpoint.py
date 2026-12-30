@@ -155,7 +155,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-multi-demo": (), "checkpoint-multi-conflict": (487,),
          "checkpoint-multi-flow": (486, 487),
          "checkpoint-fanin-demo": (), "checkpoint-fanin-plan": (488,),
-         "checkpoint-fanin-flow": (487, 488)}
+         "checkpoint-fanin-flow": (487, 488),
+         "checkpoint-quota-demo": (), "checkpoint-quota-tight": (489,),
+         "checkpoint-quota-flow": (488, 489)}
 
 
 def checkpoint_edges():
@@ -2644,7 +2646,44 @@ def receipt_fanin_scene(policy, case):
     return (f"计划按 12 条估算。首轮去重后两轮实际输入共 {actual} 条，最终保留 7 个版本。",)
 
 
+def receipt_quota_scene(policy, case):
+    if case == "checkpoint-quota-demo":
+        return ("首轮去重后临时块占 1，下一轮还要读取两个原件，大小分别为 2 和 6。",
+                "新输出最多占 9。临时盘总额度为 9 时，能否安全开始写入？")
+    execute = policy.execute_receipt_merges
+    if execute is None:
+        raise ValueError("需要 LAB-489")
+    weights = (6, 1, 2, 1)
+    steps = ((1, 3), (2, 4, 0))
+    flow = case == "checkpoint-quota-flow"
+    if flow:
+        if policy.plan_receipt_merges is None:
+            raise ValueError("需要 LAB-488")
+        plan = policy.plan_receipt_merges(weights, 3)
+        if plan != (12, steps):
+            raise ValueError("先核对归并计划和中间编号")
+        steps = plan[1]
+    events = []
+
+    def write(key, inputs, reserve):
+        events.append((key, inputs, reserve))
+        return {4: 1, 5: 7}[key]
+
+    result = execute(weights, steps, 10 if flow else 9, write, lambda key: events.append(("drop", key)))
+    expected = [(4, (1, 3), 2)]
+    if flow:
+        expected.append((5, (2, 4, 0), 9))
+    expected.append(("drop", 4))
+    if events != expected or result != ((5, 7, 10) if flow else None):
+        raise ValueError("核对写入时的峰值占用、回收顺序和最终输出归属")
+    if flow:
+        return ("额度 10 恰好够用。临时块 4 已回收，输出 5 实际占 7。",)
+    return ("额度 9 不足，未开始第二次写入，已回收临时块 4。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-quota-"):
+        return receipt_quota_scene(policy, case)
     if case.startswith("checkpoint-fanin-"):
         return receipt_fanin_scene(policy, case)
     if case.startswith("checkpoint-multi-"):

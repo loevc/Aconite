@@ -509,6 +509,7 @@ class Policies:
     stream_receipt_archive: Callable | None = None
     merge_receipt_streams: Callable | None = None
     plan_receipt_merges: Callable | None = None
+    execute_receipt_merges: Callable | None = None
 
 
 class SelectionStopped(Exception):

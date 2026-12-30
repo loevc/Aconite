@@ -513,6 +513,7 @@
 | 486 | [流式读取并关闭归档](lab486_stream_receipt_archive.py) | 让代次引用覆盖整个遍历，每次只打开一个块 |
 | 487 | [归并多路回执流](lab487_merge_receipt_streams.py) | 按版本合并重叠归档，发生冲突时关闭所有读取流 |
 | 488 | [规划多轮归并顺序](lab488_plan_receipt_merges.py) | 在输入路数限制下减少中间归档的重复读取 |
+| 489 | [按临时空间额度执行归并](lab489_execute_receipt_merges.py) | 区分峰值预留和实际大小，处理额度不足与写入失败 |
 
 ## 故障演练
 
@@ -2393,6 +2394,9 @@
 | checkpoint-fanin-demo | 无 | 四路输入、每次最多合并三路，首轮应选几路 |
 | checkpoint-fanin-plan | 488 | 比较不同首轮路数的累计费用 |
 | checkpoint-fanin-flow | 487、488 | 将首轮去重结果交给下轮，核对实际输入条数 |
+| checkpoint-quota-demo | 无 | 新旧临时块同时存在时需要多少空间 |
+| checkpoint-quota-tight | 489 | 空间不足时停止写入并清理临时块 |
+| checkpoint-quota-flow | 488、489 | 执行计划，检查刚好达到峰值时的回收顺序 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3846,6 +3850,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 488` 单练，再运行 `python -m agent_lab practice checkpoint-fanin-plan`。
 完成 487 后运行 `python -m agent_lab practice checkpoint-fanin-flow`。场景用内存元组保存中间归档，
 比较计划估算的输入条数和去重后实际读取的条数。
+
+运行 `python -m agent_lab practice checkpoint-quota-demo`，列出每次写入期间仍要保留的输入。
+用 `python -m agent_lab 489` 单练，再运行 `python -m agent_lab practice checkpoint-quota-tight`。
+完成 488 后运行 `python -m agent_lab practice checkpoint-quota-flow`，对比额度 9 和 10 的执行结果。
+写入和回收使用内存回调模拟，不会创建临时文件。
 
 ### 用户说“只改这一次”
 

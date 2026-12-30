@@ -12,6 +12,35 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_merge_quota_scenarios_distinguish_peak_from_final_size(self):
+        steps = ((1, 3), (2, 4, 0))
+        plan = Mock(return_value=(12, steps))
+
+        def execute(weights, selected, capacity, write, discard):
+            self.assertEqual((weights, selected), ((6, 1, 2, 1), steps))
+            self.assertEqual(write(4, selected[0], 2), 1)
+            if capacity == 9:
+                discard(4)
+                return None
+            self.assertEqual(capacity, 10)
+            self.assertEqual(write(5, selected[1], 9), 7)
+            discard(4)
+            return 5, 7, 10
+
+        policy = Policies(plan_receipt_merges=plan, execute_receipt_merges=execute)
+        self.assertIn("未开始第二次", play(policy, "checkpoint-quota-tight")[0])
+        plan.assert_not_called()
+        self.assertIn("实际占 7", play(policy, "checkpoint-quota-flow")[0])
+        plan.assert_called_once_with((6, 1, 2, 1), 3)
+
+    def test_merge_quota_rejects_leaked_temporary_block(self):
+        def leak(weights, steps, capacity, write, discard):
+            write(4, steps[0], 2)
+            return None
+
+        with self.assertRaisesRegex(ValueError, "回收顺序"):
+            play(Policies(execute_receipt_merges=leak), "checkpoint-quota-tight")
+
     def test_fanin_flow_feeds_deduplicated_output_to_second_round(self):
         groups = []
 
