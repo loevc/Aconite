@@ -504,6 +504,7 @@
 | 477 | [按轮次分发复核回执](lab477_route_review_receipts.py) | 隔离复用的任务编号，暂存满时保留队首消息 |
 | 478 | [调度等待回执的轮次](lab478_schedule_receipt_waiters.py) | 处理队首阻塞，在预算耗尽时保留唤醒顺序 |
 | 479 | [跨时间片暂停与恢复轮询](lab479_resume_receipt_poll.py) | 记录已尝试的等待者，队列没有变化时避免忙等 |
+| 480 | [等待回执版本变化](lab480_await_receipt_signal.py) | 用条件变量避免丢失唤醒，按绝对截止时间处理虚假唤醒 |
 
 ## 故障演练
 
@@ -2357,6 +2358,9 @@
 | checkpoint-park-demo | 无 | 两个等待者分别读空后是否需要继续轮询 |
 | checkpoint-park-idle | 479 | 跳过无变化的时间片，收到新版本后恢复 |
 | checkpoint-park-flow | 478、479 | 每次只给调度器一次读取机会，观察跨时间片的交付 |
+| checkpoint-signal-demo | 无 | 广播先于等待，生产者已关闭时还要检查什么 |
+| checkpoint-signal-close | 480 | 先识别未读版本，再确认关闭 |
+| checkpoint-signal-flow | 479、480 | 唤醒暂停的轮询，交付关闭前到达的最后一条回执 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3765,6 +3769,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 479` 单练，再运行 `python -m agent_lab practice checkpoint-park-idle`。
 完成 478 后运行 `python -m agent_lab practice checkpoint-park-flow`，解释为什么四个时间片
 只需三次读取。这里用固定版本序列模拟消息到达。
+
+运行 `python -m agent_lab practice checkpoint-signal-demo`，标出读空、广播、关闭和开始等待的顺序。
+用 `python -m agent_lab 480` 单练，再运行 `python -m agent_lab practice checkpoint-signal-close`。
+完成 479 后运行 `python -m agent_lab practice checkpoint-signal-flow`，观察版本变化如何让
+暂停的轮询恢复。单题用可控时钟和脚本模拟虚假唤醒，无需真实休眠。
 
 ### 用户说“只改这一次”
 

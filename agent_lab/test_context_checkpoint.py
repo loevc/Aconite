@@ -4,11 +4,42 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import Mock
 
-from .context_checkpoint import IncompleteAudit, audit_line, checkpoint_edges, play
+from .context_checkpoint import IncompleteAudit, ReceiptSignal, audit_line, checkpoint_edges, play
 from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_signal_publishes_under_lock_and_stops_after_close(self):
+        signal = ReceiptSignal()
+        original = signal.changed.notify_all
+        signal.changed.notify_all = Mock(wraps=original)
+        signal.publish()
+        signal.publish()
+        signal.close()
+        with self.assertRaisesRegex(RuntimeError, "关闭"):
+            signal.publish()
+        self.assertEqual((signal.version, signal.closed), (2, True))
+        self.assertEqual(signal.changed.notify_all.call_count, 3)
+
+    def test_signal_flow_rechecks_queue_before_final_close(self):
+        def resume(order, step):
+            def tick(version):
+                delivered, pending = step(order)
+                return ("done" if version else "parked", delivered, pending)
+            return tick
+
+        def wait(signal, seen, deadline, now):
+            self.assertEqual((signal.version, signal.closed, deadline, now()), (1, True, 10, 10))
+            return ("changed" if seen == 0 else "closed", 1)
+
+        policy = Policies(resume_receipt_poll=Mock(side_effect=resume), await_receipt_signal=wait)
+        self.assertIn("版本 1", play(policy, "checkpoint-signal-close")[0])
+        policy.resume_receipt_poll.assert_not_called()
+        self.assertIn("已关闭", play(policy, "checkpoint-signal-flow")[0])
+        policy.resume_receipt_poll.assert_called_once()
+        with self.assertRaisesRegex(ValueError, "未读版本"):
+            play(Policies(await_receipt_signal=Mock(return_value=("closed", 1))), "checkpoint-signal-close")
+
     def test_park_skips_unchanged_queue_until_new_version(self):
         def resume(waiting, step):
             self.assertEqual(waiting, (9, 8))

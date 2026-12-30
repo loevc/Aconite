@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import SpooledTemporaryFile, TemporaryDirectory
+from threading import Condition
 
 
 @dataclass(frozen=True)
@@ -133,7 +134,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-waiters-demo": (), "checkpoint-waiters-yield": (478,),
          "checkpoint-waiters-flow": (477, 478),
          "checkpoint-park-demo": (), "checkpoint-park-idle": (479,),
-         "checkpoint-park-flow": (478, 479)}
+         "checkpoint-park-flow": (478, 479),
+         "checkpoint-signal-demo": (), "checkpoint-signal-close": (480,),
+         "checkpoint-signal-flow": (479, 480)}
 
 
 def checkpoint_edges():
@@ -2220,7 +2223,66 @@ def receipt_park_scene(policy, case):
     return ("四个时间片只读取三次。第 9 轮收到新回执，第 8 轮继续等待。",)
 
 
+class ReceiptSignal:
+    """回执生产者的变更通知，关闭后版本不再推进。"""
+
+    def __init__(self):
+        self.changed = Condition()
+        self.version = 0
+        self.closed = False
+
+    def publish(self):
+        with self.changed:
+            if self.closed:
+                raise RuntimeError("通知已关闭")
+            self.version += 1
+            self.changed.notify_all()
+
+    def close(self):
+        with self.changed:
+            self.closed = True
+            self.changed.notify_all()
+
+
+def receipt_signal_scene(policy, case):
+    if case == "checkpoint-signal-demo":
+        return ("第 9 轮在版本 0 读空。进入等待前，生产者发出最后一次通知并关闭。",
+                "广播已结束，截止时间也到了。怎样保证最后一条回执仍有机会交付？")
+    wait = policy.await_receipt_signal
+    if wait is None:
+        raise ValueError("需要 LAB-480")
+    signal = ReceiptSignal()
+    inbox = deque()
+    if case == "checkpoint-signal-flow":
+        resume = policy.resume_receipt_poll
+        if resume is None:
+            raise ValueError("需要 LAB-479")
+
+        def step(order):
+            if not inbox:
+                return (), order
+            return ((order[0], inbox.popleft()),), ()
+
+        tick = resume((9,), step)
+        if tick(0) != ("parked", (), (9,)):
+            raise ValueError("首次读空应暂停轮询")
+    inbox.append((2, "done", 4))
+    signal.publish()
+    signal.close()
+    status, version = wait(signal, 0, 10, lambda: 10)
+    if (status, version) != ("changed", 1):
+        raise ValueError("关闭时仍有未读版本，先处理最后一次通知")
+    if case == "checkpoint-signal-flow":
+        if tick(version) != ("done", ((9, (2, "done", 4)),), ()) or inbox:
+            raise ValueError("唤醒后应重新读取队列并交付回执")
+    if wait(signal, version, 10, lambda: 10) != ("closed", 1):
+        raise ValueError("已追上最终版本，应结束等待")
+    return ("先观察到版本 1 的变化，再确认生产者已关闭。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-signal-"):
+        return receipt_signal_scene(policy, case)
     if case.startswith("checkpoint-park-"):
         return receipt_park_scene(policy, case)
     if case.startswith("checkpoint-waiters-"):
