@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_origin_split_rejects_agreeing_pair(self):
+        a, b = (4, 1, ("gap", 0)), (4, 2, ("gap", 0))
+        c, d = (4, 5, ("gap", 1)), (4, 9, ("verified", None))
+        trace = Mock(side_effect=[(a, d), (b, c), (a, b)])
+        with self.assertRaisesRegex(ValueError, "跨越"):
+            play(Policies(trace_receipt_conflict=trace), "checkpoint-origin-split")
+        self.assertEqual(tuple(trace.call_args.args[0]), (b, c, a, d, b, c))
+
+    def test_origin_flow_replays_only_selected_records(self):
+        a, c = (4, 1, ("gap", 0)), (4, 5, ("gap", 1))
+        fresh = (6, 12, ("unknown", 1))
+        trace = Mock(side_effect=[(a, c), (fresh,)])
+        join = Mock(side_effect=[(4, a[2]), (4, ("conflict", None)), (6, fresh[2])])
+        policy = Policies(trace_receipt_conflict=trace, join_receipt_reviews=join)
+        self.assertIn("记录 12", play(policy, "checkpoint-origin-flow")[0])
+        self.assertEqual([call.args for call in join.call_args_list],
+                         [(None, (4, a[2])), ((4, a[2]), (4, c[2])), (None, (6, fresh[2]))])
+
     def test_join_replay_checks_both_groupings(self):
         conflict = (4, ("conflict", None))
         join = Mock(side_effect=[conflict, conflict, conflict, (4, ("verified", None))])

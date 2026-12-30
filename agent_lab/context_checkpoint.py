@@ -224,7 +224,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-stamp-demo": (), "checkpoint-stamp-busy": (521,),
          "checkpoint-stamp-flow": (520, 521),
          "checkpoint-join-demo": (), "checkpoint-join-replay": (522,),
-         "checkpoint-join-flow": (521, 522)}
+         "checkpoint-join-flow": (521, 522),
+         "checkpoint-origin-demo": (), "checkpoint-origin-split": (523,),
+         "checkpoint-origin-flow": (522, 523)}
 
 
 def checkpoint_edges():
@@ -3799,7 +3801,44 @@ def receipt_join_scene(policy, case):
     return ("版本 4 的一位证据不足。版本 2 的通过结果迟到，报告仍需保留疑问。",)
 
 
+def receipt_origin_scene(policy, case):
+    if case == "checkpoint-origin-demo":
+        return ("记录 1 和 2 都报告零位缺口，记录 5 报告一位缺口。"
+                "若只保存编号最小的两条，审查人能复现冲突吗？",)
+    trace = policy.trace_receipt_conflict
+    if trace is None:
+        raise ValueError("需要 LAB-523")
+    a, b = (4, 1, ("gap", 0)), (4, 2, ("gap", 0))
+    c, d = (4, 5, ("gap", 1)), (4, 9, ("verified", None))
+    if case == "checkpoint-origin-split":
+        left, right = trace(iter((d, a))), trace(iter((c, b)))
+        if left != (a, d) or right != (b, c):
+            raise ValueError("每个分片都应保留两条不同结论的原始记录")
+        if trace(iter(right + left + right)) != (a, c):
+            raise ValueError("合并后最小冲突对跨越两个分片")
+        return ("记录 1 和 5 来自不同分片，重投分片也能复现同一冲突。",)
+    join = policy.join_receipt_reviews
+    if join is None:
+        raise ValueError("需要 LAB-522")
+    fresh = (6, 12, ("unknown", 1))
+    for rows, expected, verdict in (
+        ((b, d, c, a), (a, c), (4, ("conflict", None))),
+        ((b, d, fresh, c, a), (fresh,), (6, fresh[2])),
+    ):
+        evidence = trace(iter(rows))
+        if evidence != expected:
+            raise ValueError("请核对最高版本及保留的记录编号")
+        summary = None
+        for version, _, result in evidence:
+            summary = join(summary, (version, result))
+        if summary != verdict:
+            raise ValueError("保留的证据必须能重建复核摘要")
+    return ("记录 1 和 5 重现版本 4 的冲突。版本 6 到达后，仅记录 12 支持当前摘要。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-origin-"):
+        return receipt_origin_scene(policy, case)
     if case.startswith("checkpoint-join-"):
         return receipt_join_scene(policy, case)
     if case.startswith("checkpoint-stamp-"):
