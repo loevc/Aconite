@@ -12,6 +12,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_delete_scenarios_use_live_store_and_caller_rollback(self):
+        def remove(db, key, gen):
+            self.assertTrue(db.in_transaction)
+            if key == 8:
+                db.execute("DELETE FROM receipt_block WHERE block_id = 8")
+                return True
+            return False
+
+        def sweep(old, new, attempt):
+            self.assertEqual(old, new)
+            self.assertEqual(old, ((8, 3, False), (6, 3, False), (4, 1, False)))
+            self.assertFalse(attempt(4, 1))
+            self.assertFalse(attempt(6, 3))
+            self.assertTrue(attempt(8, 3))
+            return ((8, 3),)
+
+        policy = Policies(remove_idle_receipt=remove, sweep_receipt_blocks=Mock(side_effect=sweep))
+        self.assertIn("回滚后恢复", play(policy, "checkpoint-delete-rollback")[0])
+        policy.sweep_receipt_blocks.assert_not_called()
+        self.assertIn("仅删除 8/3", play(policy, "checkpoint-delete-flow")[0])
+        policy.sweep_receipt_blocks.assert_called_once()
+
+    def test_delete_scene_rejects_success_without_delete(self):
+        policy = Policies(remove_idle_receipt=Mock(side_effect=[False, False, True]))
+        with self.assertRaisesRegex(ValueError, "调用方事务"):
+            play(policy, "checkpoint-delete-rollback")
+
     def test_sweep_race_checks_attempts_even_when_report_is_correct(self):
         def sweep(old, new, remove):
             self.assertFalse(remove(6, 3))

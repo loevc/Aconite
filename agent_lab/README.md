@@ -515,6 +515,7 @@
 | 488 | [规划多轮归并顺序](lab488_plan_receipt_merges.py) | 在输入路数限制下减少中间归档的重复读取 |
 | 489 | [按临时空间额度执行归并](lab489_execute_receipt_merges.py) | 区分峰值预留和实际大小，处理额度不足与写入失败 |
 | 490 | [回收崩溃遗留的归并块](lab490_sweep_receipt_blocks.py) | 识别编号复用，区分回收候选和实际删除结果 |
+| 491 | [原子删除空闲归并块](lab491_remove_idle_receipt.py) | 在删除时复核读者登记与代次，验证事务边界 |
 
 ## 故障演练
 
@@ -2401,6 +2402,9 @@
 | checkpoint-sweep-demo | 无 | 两次空闲记录能否证明现在可以删除 |
 | checkpoint-sweep-race | 490 | 跳过换代块，处理扫描后出现的读者 |
 | checkpoint-sweep-flow | 489、490 | 模拟回收队列丢失，保留已发布结果 |
+| checkpoint-delete-demo | 无 | 预测扫描后换代和新增引用对删除的影响 |
+| checkpoint-delete-rollback | 491 | 检查删除结果和调用方回滚后的块清单 |
+| checkpoint-delete-flow | 490、491 | 将两次扫描的回收候选交给 SQLite 复核 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3864,6 +3868,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 490` 单练，再运行 `python -m agent_lab practice checkpoint-sweep-race`。
 完成 489 后运行 `python -m agent_lab practice checkpoint-sweep-flow`。本场景将删除请求先放入内存队列，
 模拟发布后进程退出、队列丢失，观察重启后如何保护已发布的块。
+
+运行 `python -m agent_lab practice checkpoint-delete-demo`，先预测三个请求各自影响几行。
+用 `python -m agent_lab 491` 单练，再运行 `python -m agent_lab practice checkpoint-delete-rollback`。
+完成 490 后运行 `python -m agent_lab practice checkpoint-delete-flow`。内存 SQLite 中预置了扫描后发生的变化，
+对照回收报告、事务内的块清单和回滚后的块清单。
 
 ### 用户说“只改这一次”
 

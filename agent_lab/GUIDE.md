@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–490 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–491 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -379,6 +379,7 @@
 | [488](lab488_plan_receipt_merges.py) | checkpoint-fanin-demo、checkpoint-fanin-plan、checkpoint-fanin-flow | 限制每轮输入路数，规划累计费用最低的归并顺序 |
 | [489](lab489_execute_receipt_merges.py) | checkpoint-quota-demo、checkpoint-quota-tight、checkpoint-quota-flow | 执行归并计划，预留输出空间并回收中间块 |
 | [490](lab490_sweep_receipt_blocks.py) | checkpoint-sweep-demo、checkpoint-sweep-race、checkpoint-sweep-flow | 对照两次扫描，按代次安全回收崩溃遗留块 |
+| [491](lab491_remove_idle_receipt.py) | checkpoint-delete-demo、checkpoint-delete-rollback、checkpoint-delete-flow | 用一条条件删除语句复核代次与读者，保留调用方事务 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

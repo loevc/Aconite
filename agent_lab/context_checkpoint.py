@@ -159,7 +159,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-quota-demo": (), "checkpoint-quota-tight": (489,),
          "checkpoint-quota-flow": (488, 489),
          "checkpoint-sweep-demo": (), "checkpoint-sweep-race": (490,),
-         "checkpoint-sweep-flow": (489, 490)}
+         "checkpoint-sweep-flow": (489, 490),
+         "checkpoint-delete-demo": (), "checkpoint-delete-rollback": (491,),
+         "checkpoint-delete-flow": (490, 491)}
 
 
 def checkpoint_edges():
@@ -2733,7 +2735,59 @@ def receipt_sweep_scene(policy, case):
     return ("重启后回收遗留块 4，已发布块 5 仍可读。",)
 
 
+def receipt_block_store():
+    db = sqlite3.connect(":memory:")
+    db.executescript("""
+        CREATE TABLE receipt_block(block_id INTEGER PRIMARY KEY, generation INTEGER NOT NULL);
+        CREATE TABLE receipt_pin(block_id INTEGER, generation INTEGER, owner TEXT,
+                                 PRIMARY KEY(block_id, generation, owner));
+        INSERT INTO receipt_block VALUES (4, 2), (6, 3), (8, 3);
+        INSERT INTO receipt_pin VALUES (6, 3, 'A'), (6, 3, 'B'), (8, 2, 'C');
+        BEGIN;
+    """)
+    return db
+
+
+def receipt_delete_scene(policy, case):
+    if case == "checkpoint-delete-demo":
+        return ("扫描到 4/1、6/3、8/3 空闲。删除前 4 已换到第 2 代，6/3 新增两位读者，"
+                "8 只有第 2 代的登记。哪些删除请求能影响一行？",)
+    remove = policy.remove_idle_receipt
+    if remove is None:
+        raise ValueError("需要 LAB-491")
+    with closing(receipt_block_store()) as db:
+        calls = []
+
+        def attempt(key, gen):
+            result = remove(db, key, gen)
+            calls.append((key, gen, result))
+            return result
+
+        if case == "checkpoint-delete-flow":
+            sweep = policy.sweep_receipt_blocks
+            if sweep is None:
+                raise ValueError("需要 LAB-490")
+            scan = ((8, 3, False), (6, 3, False), (4, 1, False))
+            if sweep(scan, scan, attempt) != ((8, 3),):
+                raise ValueError("回收报告应只包含实际删除的 8/3")
+        else:
+            attempt(4, 1)
+            attempt(6, 3)
+            attempt(8, 3)
+        if calls != [(4, 1, False), (6, 3, False), (8, 3, True)]:
+            raise ValueError("检查代次与登记匹配范围")
+        query = "SELECT * FROM receipt_block ORDER BY block_id"
+        if not db.in_transaction or db.execute(query).fetchall() != [(4, 2), (6, 3)]:
+            raise ValueError("应在调用方事务内仅删除 8/3")
+        db.rollback()
+        if db.execute(query).fetchall() != [(4, 2), (6, 3), (8, 3)]:
+            raise ValueError("调用方回滚后应恢复全部块")
+        return ("仅删除 8/3，调用方回滚后恢复全部三个块。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-delete-"):
+        return receipt_delete_scene(policy, case)
     if case.startswith("checkpoint-sweep-"):
         return receipt_sweep_scene(policy, case)
     if case.startswith("checkpoint-quota-"):
