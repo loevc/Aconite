@@ -486,6 +486,7 @@
 | 459 | [合并并发修订的审计清单](lab459_merge_audit_drafts.py) | 以共同原稿识别冲突，保留独立修改 |
 | 460 | [复核冲突裁决](lab460_revalidate_audit_choices.py) | 识别可复用、需作废和需重新审阅的版本 |
 | 461 | [追溯裁决后的变更](lab461_trace_choice_history.py) | 核对修订区间，区分已变更、历史不足和可复用 |
+| 462 | [翻页时日志被清理](lab462_read_history_suffix.py) | 保留缺口之后直至本轮上界的连续历史 |
 
 ## 故障演练
 
@@ -2285,6 +2286,9 @@
 | checkpoint-history-demo | 无 | 比较删除后恢复与历史已清理的情况 |
 | checkpoint-history-trim | 461 | 在保留区间内核对乱序变更 |
 | checkpoint-history-flow | 460、461 | 先按三方内容筛选，再按修订日志决定能否沿用 |
+| checkpoint-suffix-demo | 无 | 对比清理位置越过游标和恰好追上游标 |
+| checkpoint-suffix-gap | 462 | 跨过清理缺口，核对空页的覆盖范围 |
+| checkpoint-suffix-flow | 461、462 | 用连续历史重新判断三项裁决 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3603,6 +3607,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 461` 单练，再运行 `python -m agent_lab practice checkpoint-history-trim`。
 完成 460 后运行 `python -m agent_lab practice checkpoint-history-flow`，比较仅核对当前内容和
 追加历史检查后留下的裁决。变更日志使用离线样本。
+
+运行 `python -m agent_lab practice checkpoint-suffix-demo`，标出每页已读和已清理的区间。
+用 `python -m agent_lab 462` 单独验收，再运行 `python -m agent_lab practice checkpoint-suffix-gap`。
+完成 461 后运行 `python -m agent_lab practice checkpoint-suffix-flow`，解释为什么末页没有记录，
+仍能帮助确认一项裁决可以沿用。
 
 ### 用户说“只改这一次”
 

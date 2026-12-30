@@ -482,6 +482,7 @@ class Policies:
     merge_audit_drafts: Callable | None = None
     revalidate_audit_choices: Callable | None = None
     trace_choice_history: Callable | None = None
+    read_history_suffix: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -9,6 +9,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_suffix_passes_only_contiguous_history(self):
+        def scan(start, head, read):
+            self.assertEqual((start, head), (4, 16))
+            self.assertEqual(read(start, head), (4, 8, ((7, 8),)))
+            self.assertEqual(read(8, head), (10, 13, ((12, 9),)))
+            self.assertEqual(read(13, head), (13, 16, ()))
+            return 10, ((12, 9),)
+
+        trace = Mock(return_value=((8, "unknown"), (9, "changed"), (10, "keep")))
+        policy = Policies(read_history_suffix=scan, trace_choice_history=trace)
+        self.assertIn("末页", play(policy, "checkpoint-suffix-gap")[0])
+        trace.assert_not_called()
+        self.assertIn("只有 10", play(policy, "checkpoint-suffix-flow")[0])
+        trace.assert_called_once()
+        reviewed, floor, head, rows = trace.call_args.args
+        self.assertEqual((reviewed, floor, head), ({8: 9, 9: 10, 10: 10}, 10, 16))
+        self.assertIs(iter(rows), rows)
+        self.assertEqual(tuple(rows), ((12, 9),))
+
+    def test_suffix_rejects_incomplete_scan_before_review(self):
+        trace = Mock()
+        policy = Policies(read_history_suffix=Mock(return_value=(10, ((12, 9),))),
+                          trace_choice_history=trace)
+        with self.assertRaisesRegex(ValueError, "覆盖范围"):
+            play(policy, "checkpoint-suffix-flow")
+        trace.assert_not_called()
+
     def test_history_checks_only_content_matches(self):
         kept = {v: (("legacy",), ("drift",), (), "current") for v in (8, 9, 10)}
         validate = Mock(return_value=(kept, (11,), (11,)))

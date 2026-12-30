@@ -96,7 +96,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-choice-demo": (), "checkpoint-choice-stale": (460,),
          "checkpoint-choice-flow": (459, 460),
          "checkpoint-history-demo": (), "checkpoint-history-trim": (461,),
-         "checkpoint-history-flow": (460, 461)}
+         "checkpoint-history-flow": (460, 461),
+         "checkpoint-suffix-demo": (), "checkpoint-suffix-gap": (462,),
+         "checkpoint-suffix-flow": (461, 462)}
 
 
 def checkpoint_edges():
@@ -1552,7 +1554,38 @@ def history_scene(policy, case):
     return ("凭证 8 曾删除再恢复，9 的历史不完整。只有凭证 10 可沿用旧裁决。",)
 
 
+def suffix_scene(policy, case):
+    if case == "checkpoint-suffix-demo":
+        return ("已读完 (4, 8]。第二页返回时，修订 10 及以前的日志已清理，只能读到 (10, 13]。",
+                "第三页清理到 13，读完 (13, 16]。在修订 9 和 10 做出的裁决，哪一项还可验证？")
+    scan = policy.read_history_suffix
+    if scan is None:
+        raise ValueError("需要 LAB-462")
+    pages = [(4, 4, 8, ((7, 8),)), (8, 10, 13, ((12, 9),)), (13, 13, 16, ())]
+
+    def read(cursor, head):
+        if not pages or (cursor, head) != (pages[0][0], 16):
+            raise ValueError("按扫描进度翻页，固定本轮上界")
+        return pages.pop(0)[1:]
+
+    result = scan(4, 16, read)
+    if pages or result != (10, ((12, 9),)):
+        raise ValueError("检查缺口位置，末页为空也要核对覆盖范围")
+    if case == "checkpoint-suffix-gap":
+        return ("修订 9、10 缺失。末页清理到 13 时，(10, 13] 已经读完，仍可使用。",)
+    trace = policy.trace_choice_history
+    if trace is None:
+        raise ValueError("需要 LAB-461")
+    floor, rows = result
+    decisions = trace({8: 9, 9: 10, 10: 10}, floor, 16, iter(rows))
+    if decisions != ((8, "unknown"), (9, "changed"), (10, "keep")):
+        raise ValueError("用连续区间复核裁决，注意审阅时刻等于下界的情况")
+    return ("凭证 8 缺少历史，9 在修订 12 改过，只有 10 的裁决可沿用。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-suffix-"):
+        return suffix_scene(policy, case)
     if case.startswith("checkpoint-history-"):
         return history_scene(policy, case)
     if case.startswith("checkpoint-choice-"):
