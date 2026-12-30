@@ -459,6 +459,7 @@
 | 432 | [并发调度下的补派登记](lab432_reserve_replay_dispatch.py) | 核验请求身份与快照版本，避免重复登记 |
 | 433 | [重启后恢复回放发件箱](lab433_recover_replay_outbox.py) | 核对分段确认，保持流内投递顺序 |
 | 434 | [消费重投和重叠区间](lab434_apply_replay_delivery.py) | 同时核对消息标识与日志游标 |
+| 435 | [并发提交消费计划](lab435_commit_replay_delivery.py) | 分辨游标推进和只新增回执的并发写入 |
 
 ## 故障演练
 
@@ -2177,6 +2178,9 @@
 | checkpoint-delivery-demo | 无 | 找出只按消息标识去重时重复计入的位置 |
 | checkpoint-delivery-retry | 434 | 模拟消费者提交后丢失确认，再消费重叠区间 |
 | checkpoint-delivery-flow | 433、434 | 串联两批投递与三次消费 |
+| checkpoint-commit-demo | 无 | 比较两种提交顺序对后缀的影响 |
+| checkpoint-commit-race | 435 | 用固定计划模拟游标竞争和回执合并 |
+| checkpoint-commit-flow | 434、435 | 消费者提交失败后重新读取游标并计算后缀 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3360,6 +3364,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 再运行 `python -m agent_lab practice checkpoint-delivery-retry`。完成 433 后用
 `python -m agent_lab practice checkpoint-delivery-flow` 观察两批消息为何触发三次消费。
 这里用内存状态模拟单流原子提交，未连接真实队列或数据库。
+
+运行 `python -m agent_lab practice checkpoint-commit-demo`，画出 A、B、C 的读写时间线。
+用 `python -m agent_lab 435` 独立验收，再跑 `python -m agent_lab practice checkpoint-commit-race`。
+补完 434 后运行 `python -m agent_lab practice checkpoint-commit-flow`。这里把 434 的返回值
+当作候选计划，只有 435 批准后才能写入。场景按固定顺序交错执行，未启动真实线程。
 
 ### 用户说“只改这一次”
 

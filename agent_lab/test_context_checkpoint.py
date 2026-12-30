@@ -6,6 +6,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_commit_replans_then_preserves_concurrent_receipt(self):
+        a, b, c = ("A", 8, 0), ("B", 9, 0), ("C", 10, 0)
+        saved = {a: (7, 8)}
+        merged = {**saved, c: (2, 3)}
+        span = (7, 10)
+        consume = Mock(side_effect=[("applied", 10, {b: span}, span),
+                                    ("applied", 10, {**saved, b: span}, (9, 10))])
+        commit = Mock(side_effect=[("retry", 8, saved, None),
+                                   ("committed", 8, merged, None),
+                                   ("committed", 10, {**merged, b: span}, (9, 10))])
+        policy = Policies(apply_replay_delivery=consume, commit_replay_delivery=commit)
+        self.assertIn("三条回执", play(policy, "checkpoint-commit-flow")[-1])
+        self.assertEqual([call.args for call in consume.call_args_list],
+                         [(6, {}, b, span), (8, saved, b, span)])
+        self.assertEqual([call.args for call in commit.call_args_list], [
+            (8, saved, (b, span, span)), (8, saved, (c, (2, 3), None)),
+            (8, merged, (b, span, (9, 10)))])
+
+    def test_commit_stops_before_applying_stale_plan(self):
+        self.assertIn("游标", play(Policies(), "checkpoint-commit-demo")[0])
+        commit = Mock(return_value=("committed", 10, {}, (7, 10)))
+        with self.assertRaisesRegex(ValueError, "旧计划"):
+            play(Policies(commit_replay_delivery=commit), "checkpoint-commit-race")
+        commit.assert_called_once()
+
     def test_delivery_retries_after_commit_and_trims_overlap(self):
         a, b = ("A", 8, 0), ("B", 9, 0)
         saved = {a: (7, 8)}

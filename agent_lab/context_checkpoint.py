@@ -37,7 +37,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-outbox-demo": (), "checkpoint-outbox-restart": (433,),
          "checkpoint-outbox-flow": (432, 433),
          "checkpoint-delivery-demo": (), "checkpoint-delivery-retry": (434,),
-         "checkpoint-delivery-flow": (433, 434)}
+         "checkpoint-delivery-flow": (433, 434),
+         "checkpoint-commit-demo": (), "checkpoint-commit-race": (435,),
+         "checkpoint-commit-flow": (434, 435)}
 
 
 def checkpoint_edges():
@@ -446,7 +448,46 @@ def delivery_scene(policy, case):
     return ("A 应用 7–8，确认丢失后重投未产生新观察。B 只应用 9–10。",)
 
 
+def commit_scene(policy, case):
+    if case == "checkpoint-commit-demo":
+        return ("游标为 6。A 计划应用 7–8，B 计划应用 7–10。A 先提交，C 又登记了已覆盖的 2–3。",
+                "B 重算时需要保留哪些回执？若 C 在重算后才提交，会改变 B 的后缀吗？")
+    commit = policy.commit_replay_delivery
+    if commit is None:
+        raise ValueError("需要 LAB-435")
+    a, b, c = ("A", 8, 0), ("B", 9, 0), ("C", 10, 0)
+    saved = {a: (7, 8)}
+    merged = {**saved, c: (2, 3)}
+    span = (7, 10)
+
+    def plan(cursor, seen, suffix):
+        if case == "checkpoint-commit-flow":
+            consume = policy.apply_replay_delivery
+            if consume is None:
+                raise ValueError("需要 LAB-434")
+            proposal = consume(cursor, seen.copy(), b, span)
+            if proposal != ("applied", 10, {**seen, b: span}, suffix):
+                raise ValueError("根据读到的游标计算 B 的后缀")
+            return b, span, proposal[3]
+        return b, span, suffix
+
+    old = plan(6, {}, (7, 10))
+    rejected = commit(8, saved.copy(), old)
+    if rejected != ("retry", 8, saved, None):
+        raise ValueError("A 已提交，B 的旧计划不能获准写入")
+    fresh = plan(rejected[1], rejected[2], (9, 10))
+    current = commit(8, saved.copy(), (c, (2, 3), None))
+    if current != ("committed", 8, merged, None):
+        raise ValueError("C 只登记回执，游标不变")
+    result = commit(current[1], current[2], fresh)
+    if result != ("committed", 10, {**merged, b: span}, (9, 10)):
+        raise ValueError("B 应保留 C 的回执并仅应用重算后的后缀")
+    return ("A 先提交，B 重算后 C 插入回执。B 最终应用 9–10，三条回执均保留。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-commit-"):
+        return commit_scene(policy, case)
     if case.startswith("checkpoint-delivery-"):
         return delivery_scene(policy, case)
     if case.startswith("checkpoint-outbox-"):
