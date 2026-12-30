@@ -6,6 +6,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_lease_flow_waits_for_receipt_after_expiry(self):
+        pending = Mock(side_effect=[(), (("tools", 6, 8),)])
+        seal = Mock(side_effect=[("wait", {"tools": 3}), ("sealed", {"tools": 10})])
+        policy = Policies(pending_replay_spans=pending, seal_replay_round=seal)
+        self.assertIn("仍等待", play(policy, "checkpoint-lease-flow")[0])
+        before, expired = [call.args for call in pending.call_args_list]
+        self.assertEqual(before[:-1], expired[:-1])
+        self.assertEqual((before[-1], expired[-1]), (19, 20))
+        first, second = [call.args for call in seal.call_args_list]
+        self.assertEqual(first[1:], before[:3])
+        self.assertEqual(second[-1], (*first[-1], ("tools", 2, 6, 8)))
+
+    def test_lease_scene_rejects_stale_completion(self):
+        self.assertIn("到期", play(Policies(), "checkpoint-lease-demo")[-1])
+        policy = Policies(pending_replay_spans=Mock(return_value=()))
+        with self.assertRaisesRegex(ValueError, "旧尝试"):
+            play(policy, "checkpoint-lease-expiry")
+
     def test_seal_rejects_partial_visibility(self):
         self.assertIn("尝试 2", play(Policies(), "checkpoint-seal-demo")[0])
         seal = Mock(return_value=("wait", {"tools": 3, "analysis": 1, "report": 1}))

@@ -451,6 +451,7 @@
 | 424 | [批量恢复的共享预算](lab424_select_recovery_targets.py) | 合并重叠读取，选择价值最高的目标组合 |
 | 425 | [分轮并行回放上下文](lab425_schedule_prefix_replay.py) | 按跨流依赖生成连续的回放区间 |
 | 426 | [回放重试与整轮提交](lab426_seal_replay_round.py) | 核对尝试编号、回执覆盖与可见进度 |
+| 427 | [租约到期后的回放补派](lab427_pending_replay_spans.py) | 区分已完成、处理中与待派发的位置 |
 
 ## 故障演练
 
@@ -2145,6 +2146,9 @@
 | checkpoint-seal-demo | 无 | 判断旧尝试的迟到回执能否推进进度 |
 | checkpoint-seal-retry | 426 | 对比当前尝试完成前后的可见位置 |
 | checkpoint-seal-flow | 425、426 | 用首轮计划复核重试回执并整体推进 |
+| checkpoint-lease-demo | 无 | 暂无可派发任务时，整轮能否提交 |
+| checkpoint-lease-expiry | 427 | 比较租约到期前后的补派范围 |
+| checkpoint-lease-flow | 426、427 | 补派后等待当前尝试的成功回执，再提交进度 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3274,6 +3278,11 @@ LAB-178 关注怎样从往返记录估算偏移，本题直接使用给定的偏
 `python -m agent_lab 426` 和 `python -m agent_lab practice checkpoint-seal-retry`。
 完成 425 后再用 `python -m agent_lab practice checkpoint-seal-flow` 验证首轮计划。
 演练仅在内存中计算新位置，不写入真实检查点。
+
+运行 `python -m agent_lab practice checkpoint-lease-demo`，分别画出时刻 19 和 20
+已完成、处理中与待派发的区间。补完后运行 `python -m agent_lab 427` 和
+`python -m agent_lab practice checkpoint-lease-expiry`。完成 426 后再运行
+`python -m agent_lab practice checkpoint-lease-flow`，观察补派前后还缺哪份回执。
 
 ### 用户说“只改这一次”
 

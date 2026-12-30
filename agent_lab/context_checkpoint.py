@@ -21,7 +21,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-replay-demo": (), "checkpoint-replay-rounds": (425,),
          "checkpoint-replay-flow": (421, 425),
          "checkpoint-seal-demo": (), "checkpoint-seal-retry": (426,),
-         "checkpoint-seal-flow": (425, 426)}
+         "checkpoint-seal-flow": (425, 426),
+         "checkpoint-lease-demo": (), "checkpoint-lease-expiry": (427,),
+         "checkpoint-lease-flow": (426, 427)}
 
 
 def checkpoint_edges():
@@ -174,7 +176,39 @@ def seal_scene(policy, case):
     return ("迟到的旧回执未生效。工具尝试 2 完成后，报告和工具同时可见，分析位置不变。",)
 
 
+def lease_scene(policy, case):
+    if case == "checkpoint-lease-demo":
+        return ("工具流本轮回放第 4 至 10 条。当前尝试已完成 4 至 5 和 9 至 10，6 至 8 已派发。",
+                "派发租约在时刻 20 到期。时刻 19 没有可派发的任务，能提交整轮吗？")
+    pending = policy.pending_replay_spans
+    if pending is None:
+        raise ValueError("需要 LAB-427")
+    spans = (("tools", 4, 10),)
+    attempts = {"tools": 2}
+    receipts = (("tools", 2, 4, 5), ("tools", 2, 9, 10), ("tools", 1, 6, 8))
+    leases = (("tools", 2, 6, 8, 20),)
+    if pending(spans, attempts.copy(), receipts, leases, 19) != ():
+        raise ValueError("租约有效时不要重复派发")
+    missing = pending(spans, attempts.copy(), receipts, leases, 20)
+    if missing != (("tools", 6, 8),):
+        raise ValueError("租约到期立即释放，旧尝试的回执不能补位")
+    if case == "checkpoint-lease-flow":
+        seal = policy.seal_replay_round
+        if seal is None:
+            raise ValueError("需要 LAB-426")
+        start = {"tools": 3}
+        if seal(start.copy(), spans, attempts.copy(), receipts) != ("wait", start):
+            raise ValueError("已派发不代表已完成")
+        finished = tuple((key, attempts[key], low, high) for key, low, high in missing)
+        if seal(start.copy(), spans, attempts.copy(), receipts + finished) != ("sealed", {"tools": 10}):
+            raise ValueError("补齐当前尝试的回执后才能提交整轮")
+        return ("时刻 19 无需派发，整轮仍等待。时刻 20 重新派发 6 至 8，收到成功回执后推进到 10。",)
+    return ("时刻 19 无需派发。时刻 20 租约到期，只补派第 6 至 8 条。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-lease-"):
+        return lease_scene(policy, case)
     if case.startswith("checkpoint-seal-"):
         return seal_scene(policy, case)
     if case.startswith("checkpoint-replay-"):

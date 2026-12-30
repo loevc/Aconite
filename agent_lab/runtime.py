@@ -447,6 +447,7 @@ class Policies:
     select_recovery_targets: Callable | None = None
     schedule_prefix_replay: Callable | None = None
     seal_replay_round: Callable | None = None
+    pending_replay_spans: Callable | None = None
 
 
 class SelectionStopped(Exception):
