@@ -12,6 +12,32 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_leaveout_keeps_details_outside_the_top_rank(self):
+        captured = []
+
+        def attribute(span, rows, details, k):
+            self.assertEqual((span, k), ((3, 4, 15), 1))
+            captured.extend(details)
+            for batch, _, actual, baseline in rows:
+                charges = [d for d in captured if d[0] == batch]
+                self.assertEqual((sum(d[3] for d in charges), sum(d[4] for d in charges)),
+                                 (actual, baseline))
+            return ((4, 2, 10),), 6, 1
+
+        def probe(leader, details):
+            self.assertEqual(leader, (4, 2, 10))
+            self.assertEqual(list(details), captured)
+            self.assertIn((3, 8, 3, 1, 10), captured)
+            return ((3, (8, 3, 8)),)
+
+        policy = Policies(attribute_receipt_overrun=attribute, probe_receipt_leader=probe)
+        self.assertIn("净节省 1", play(policy, "checkpoint-leaveout-flow")[0])
+
+    def test_leaveout_rejects_amount_only_change(self):
+        probe = Mock(return_value=((3, (8, 3, 8)), (4, (4, 2, 8))))
+        with self.assertRaisesRegex(ValueError, "仅金额变化"):
+            play(Policies(probe_receipt_leader=probe), "checkpoint-leaveout-flip")
+
     def test_attribution_receives_selected_span_and_all_details(self):
         def find(rows, low, high):
             self.assertEqual((low, high), (2, 4))

@@ -175,7 +175,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-overrun-demo": (), "checkpoint-overrun-gap": (497,),
          "checkpoint-overrun-flow": (496, 497),
          "checkpoint-attribution-demo": (), "checkpoint-attribution-offset": (498,),
-         "checkpoint-attribution-flow": (497, 498)}
+         "checkpoint-attribution-flow": (497, 498),
+         "checkpoint-leaveout-demo": (), "checkpoint-leaveout-flip": (499,),
+         "checkpoint-leaveout-flow": (498, 499)}
 
 
 def checkpoint_edges():
@@ -3020,7 +3022,33 @@ def receipt_attribution_scene(policy, case):
     return ("4/2 多花 10，其他块多花 2，抵扣节省的 4，净超支 8。",)
 
 
+def receipt_leaveout_scene(policy, case):
+    if case == "checkpoint-leaveout-demo":
+        return ("块 4/2、6/1、8/3 在第 3 批的差额分别为 +8、+1、−9，"
+                "第 4 批为 +2、+5、+8。各排除一批后，谁排第一？",)
+    probe = policy.probe_receipt_leader
+    if probe is None:
+        raise ValueError("需要 LAB-499")
+    details = ((4, 6, 1, 15, 10), (3, 8, 3, 1, 10), (4, 4, 2, 12, 10),
+               (3, 4, 2, 18, 10), (4, 8, 3, 18, 10), (3, 6, 1, 11, 10))
+    leader = (4, 2, 10)
+    if case == "checkpoint-leaveout-flow":
+        attribute = policy.attribute_receipt_overrun
+        if attribute is None:
+            raise ValueError("需要 LAB-498")
+        rows = ((3, 2, 30, 30), (4, 2, 45, 30))
+        report = attribute((3, 4, 15), iter(rows), iter(details), 1)
+        if report != ((leader,), 6, 1):
+            raise ValueError("先核对全区间榜首、榜外超支与节省额")
+        leader = report[0][0]
+    if probe(leader, iter(details)) != ((3, (8, 3, 8)),):
+        raise ValueError("逐批独立排除，检查原本净节省的块和仅金额变化的榜首")
+    return ("排除第 3 批后，8/3 从净节省 1 变为超支 8 并登顶。排除第 4 批后仍由 4/2 领先。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-leaveout-"):
+        return receipt_leaveout_scene(policy, case)
     if case.startswith("checkpoint-attribution-"):
         return receipt_attribution_scene(policy, case)
     if case.startswith("checkpoint-overrun-"):

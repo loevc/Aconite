@@ -519,6 +519,7 @@ class Policies:
     backtest_receipt_grace: Callable | None = None
     find_receipt_overrun: Callable | None = None
     attribute_receipt_overrun: Callable | None = None
+    probe_receipt_leader: Callable | None = None
 
 
 class SelectionStopped(Exception):
