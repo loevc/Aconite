@@ -5,11 +5,48 @@ import zlib
 from contextlib import contextmanager
 from unittest.mock import Mock
 
-from .context_checkpoint import IncompleteAudit, ReceiptRing, ReceiptSignal, audit_line, checkpoint_edges, play
+from .context_checkpoint import (
+    IncompleteAudit, ReceiptArchive, ReceiptRing, ReceiptSignal, audit_line, checkpoint_edges, play,
+)
 from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_archive_publication_preserves_only_pinned_images(self):
+        blocks = {"a": b"old"}
+        store = ReceiptArchive((), blocks)
+        blocks["a"] = b"new"
+        self.assertEqual(store.images[1][1]["a"], b"old")
+        with self.assertRaises(TypeError):
+            store.images[1][1]["a"] = b"other"
+        store.readers[1] = 2
+        store.publish((), blocks)
+        store.publish((), {"a": b"latest"})
+        self.assertEqual(set(store.images), {1, 3})
+        self.assertEqual(store.images[3][1]["a"], b"latest")
+        self.assertEqual(store.readers, {1: 2})
+
+    def test_pin_scene_uses_old_index_before_same_name_replacement(self):
+        @contextmanager
+        def fixture(store):
+            store.readers[1] = 1
+            yield 1
+            self.assertEqual(store.current, 2)
+            self.assertNotEqual(store.images[1][1]["a"], store.images[2][1]["a"])
+            del store.readers[1], store.images[1]
+
+        def locate(size, lookup, first, last):
+            self.assertEqual((size, first, last), (1, 1, 1))
+            meta = lookup(0)
+            self.assertEqual(meta[:3], ("a", 1, 1))
+            return ((*meta, 1, 1),)
+
+        policy = Policies(pin_receipt_archive=fixture, locate_receipt_blocks=Mock(side_effect=locate))
+        self.assertIn("旧块回收", play(policy, "checkpoint-pin-switch")[0])
+        policy.locate_receipt_blocks.assert_not_called()
+        self.assertIn("第 1 代", play(policy, "checkpoint-pin-flow")[0])
+        policy.locate_receipt_blocks.assert_called_once()
+
     def test_index_preserves_whole_block_metadata_for_partial_reads(self):
         def locate(size, lookup, first, last):
             self.assertEqual((size, first, last), (2, 3, 5))

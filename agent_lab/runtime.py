@@ -505,6 +505,7 @@ class Policies:
     bridge_receipt_gap: Callable | None = None
     decode_receipt_block: Callable | None = None
     locate_receipt_blocks: Callable | None = None
+    pin_receipt_archive: Callable | None = None
 
 
 class SelectionStopped(Exception):

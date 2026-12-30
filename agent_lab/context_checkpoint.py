@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from struct import Struct
 from tempfile import SpooledTemporaryFile, TemporaryDirectory
-from threading import Condition
+from threading import Condition, Lock
+from types import MappingProxyType
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-block-demo": (), "checkpoint-block-corrupt": (483,),
          "checkpoint-block-flow": (482, 483),
          "checkpoint-index-demo": (), "checkpoint-index-gap": (484,),
-         "checkpoint-index-flow": (483, 484)}
+         "checkpoint-index-flow": (483, 484),
+         "checkpoint-pin-demo": (), "checkpoint-pin-switch": (485,),
+         "checkpoint-pin-flow": (484, 485)}
 
 
 def checkpoint_edges():
@@ -2448,7 +2451,60 @@ def receipt_index_scene(policy, case):
     return ("两块共校验六条记录，按顺序交付版本 3、4、5。",)
 
 
+class ReceiptArchive:
+    """发布整份索引及对应的不可变字节块，代次从 1 开始。"""
+
+    def __init__(self, index, blocks):
+        self.lock = Lock()
+        self.images = {}
+        self.readers = {}
+        self.current = 0
+        self.publish(index, blocks)
+
+    def publish(self, index, blocks):
+        image = tuple(index), MappingProxyType(dict(blocks))
+        with self.lock:
+            previous = self.current
+            self.current += 1
+            self.images[self.current] = image
+            if previous and previous not in self.readers:
+                del self.images[previous]
+
+
+def archive_pin_scene(policy, case):
+    if case == "checkpoint-pin-demo":
+        return ("读者按第 1 代索引找到块 a，发布者随即用同名块发布第 2 代。",
+                "按当前代次取块会读到哪份内容？何时才可删除第 1 代？")
+    pin = policy.pin_receipt_archive
+    if pin is None:
+        raise ValueError("需要 LAB-485")
+    old = RECEIPT_RECORD.pack(1, 2, 0, 3)
+    new = RECEIPT_RECORD.pack(1, 2, 1, 5)
+    store = ReceiptArchive((("a", 1, 1, zlib.crc32(old)),), {"a": old})
+    with pin(store) as generation:
+        if store.lock.locked() or generation != 1 or store.readers != {1: 1}:
+            raise ValueError("登记读者后先释放发布锁")
+        index = store.images[generation][0]
+        key = "a"
+        if case == "checkpoint-pin-flow":
+            locate = policy.locate_receipt_blocks
+            if locate is None:
+                raise ValueError("需要 LAB-484")
+            plan = locate(len(index), index.__getitem__, 1, 1)
+            if plan != ((*index[0], 1, 1),):
+                raise ValueError("先按旧索引定位目标块")
+            key = plan[0][0]
+        store.publish((("a", 1, 1, zlib.crc32(new)),), {"a": new})
+        if generation not in store.images or store.images[generation][1][key] != old:
+            raise ValueError("读取结束前必须保留同代正文")
+    if store.readers or set(store.images) != {2} or store.images[2][1]["a"] != new:
+        raise ValueError("最后一位读者退出后仅保留当前代次")
+    return ("读者取到第 1 代的运行进度，退出后旧块回收。第 2 代的完成回执仍可读取。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-pin-"):
+        return archive_pin_scene(policy, case)
     if case.startswith("checkpoint-index-"):
         return receipt_index_scene(policy, case)
     if case.startswith("checkpoint-block-"):

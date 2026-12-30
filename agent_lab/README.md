@@ -509,6 +509,7 @@
 | 482 | [从归档补齐回执缺口](lab482_bridge_receipt_gap.py) | 固定恢复上界，核对归档与内存交界处的版本和内容 |
 | 483 | [校验回执归档块](lab483_decode_receipt_block.py) | 验证整块长度、校验值和记录格式，按版本取出请求区间 |
 | 484 | [定位跨块回执请求](lab484_locate_receipt_blocks.py) | 在有序索引中定位归档块，区分整块范围与交付范围 |
+| 485 | [固定读取中的归档代次](lab485_pin_receipt_archive.py) | 管理读者引用计数，避免索引和正文来自不同代次 |
 
 ## 故障演练
 
@@ -2377,6 +2378,9 @@
 | checkpoint-index-demo | 无 | 跨块请求中哪些记录需要校验和交付 |
 | checkpoint-index-gap | 484 | 发现块间缺口后停止解码 |
 | checkpoint-index-flow | 483、484 | 按计划校验两个完整块，连续交付三个版本 |
+| checkpoint-pin-demo | 无 | 旧索引定位后发布同名新块会发生什么 |
+| checkpoint-pin-switch | 485 | 读者退出前保留旧块，退出后回收 |
+| checkpoint-pin-flow | 484、485 | 在索引定位与正文读取之间切换归档代次 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3810,6 +3814,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 484` 单练，再运行 `python -m agent_lab practice checkpoint-index-gap`。
 完成 483 后运行 `python -m agent_lab practice checkpoint-index-flow`，比较校验条数和交付条数。
 单题用回调模拟十亿项索引，只按需生成访问到的元数据。
+
+运行 `python -m agent_lab practice checkpoint-pin-demo`，画出发布前后两个代次的同名块。
+用 `python -m agent_lab 485` 单练，再运行 `python -m agent_lab practice checkpoint-pin-switch`。
+完成 484 后运行 `python -m agent_lab practice checkpoint-pin-flow`，说明为什么读者在读取正文时
+可以释放发布锁。练习使用内存归档，按固定顺序模拟发布与读取交错。
 
 ### 用户说“只改这一次”
 
