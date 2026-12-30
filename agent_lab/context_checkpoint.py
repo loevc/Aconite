@@ -165,7 +165,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-batchpin-demo": (), "checkpoint-batchpin-stale": (492,),
          "checkpoint-batchpin-flow": (491, 492),
          "checkpoint-unpin-demo": (), "checkpoint-unpin-overlap": (493,),
-         "checkpoint-unpin-flow": (492, 493)}
+         "checkpoint-unpin-flow": (492, 493),
+         "checkpoint-grace-demo": (), "checkpoint-grace-boundary": (494,),
+         "checkpoint-grace-flow": (493, 494)}
 
 
 def checkpoint_edges():
@@ -2860,7 +2862,38 @@ def receipt_unpin_scene(policy, case):
         return ("甲退出释放 4/2，乙退出释放 8/3，外部登记 6/3 保留。",)
 
 
+def receipt_grace_scene(policy, case):
+    if case == "checkpoint-grace-demo":
+        return ("时刻 2 释放 4/2 和 8/3，宽限期为 3。时刻 5 再次申请 4/2，"
+                "时刻 6 又释放它。旧定时器能注销哪些登记？",)
+    defer = policy.defer_receipt_unpins
+    if defer is None:
+        raise ValueError("需要 LAB-494")
+    a, b = (4, 2), (8, 3)
+    tasks = (("甲", (a, b), (a, b)), ("乙", (a,), ()), ("甲", None, ()),
+             ("乙", None, ()), ("丙", (a,), (a,)), ("丙", None, ()))
+    expected = ((), (), (b,), (a,), (), (a,))
+    releases = expected
+    if case == "checkpoint-grace-flow":
+        plan = policy.plan_receipt_unpins
+        if plan is None:
+            raise ValueError("需要 LAB-493")
+        releases = plan(tasks)
+        if releases != expected:
+            raise ValueError("检查甲乙共享块的逻辑释放时刻")
+    times = (0, 1, 2, 2, 5, 6)
+    events = tuple((time, task[2], batch)
+                   for time, task, batch in zip(times, tasks, releases, strict=True))
+    if defer(events, 3) != ((5, 8, 3), (9, 4, 2)):
+        raise ValueError("截止时刻的重新申请应取消 4/2 的旧定时器")
+    if defer(events, 2) != ((4, 4, 2), (4, 8, 3), (8, 4, 2)):
+        raise ValueError("宽限期缩短后，两轮登记都需要注销")
+    return ("宽限期为 3 时注销两次，4/2 复用到时刻 9。缩短为 2 时注销三次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-grace-"):
+        return receipt_grace_scene(policy, case)
     if case.startswith("checkpoint-unpin-"):
         return receipt_unpin_scene(policy, case)
     if case.startswith("checkpoint-batchpin-"):

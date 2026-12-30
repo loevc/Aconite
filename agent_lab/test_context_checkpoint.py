@@ -12,6 +12,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_grace_flow_uses_logical_releases_before_delaying_writes(self):
+        a, b = (4, 2), (8, 3)
+        plan = Mock(return_value=((), (), (b,), (a,), (), (a,)))
+        events = ((0, (a, b), ()), (1, (), ()), (2, (), (b,)),
+                  (2, (), (a,)), (5, (a,), ()), (6, (), (a,)))
+
+        def defer(actual, grace):
+            self.assertEqual(actual, events)
+            return {3: ((5, 8, 3), (9, 4, 2)),
+                    2: ((4, 4, 2), (4, 8, 3), (8, 4, 2))}[grace]
+
+        policy = Policies(plan_receipt_unpins=plan, defer_receipt_unpins=Mock(side_effect=defer))
+        self.assertIn("注销两次", play(policy, "checkpoint-grace-boundary")[0])
+        plan.assert_not_called()
+        self.assertIn("注销三次", play(policy, "checkpoint-grace-flow")[0])
+        plan.assert_called_once()
+        self.assertEqual([call.args[1] for call in policy.defer_receipt_unpins.call_args_list],
+                         [3, 2, 3, 2])
+
+    def test_grace_rejects_expired_timer_after_reuse(self):
+        defer = Mock(return_value=((5, 4, 2), (5, 8, 3), (9, 4, 2)))
+        with self.assertRaisesRegex(ValueError, "旧定时器"):
+            play(Policies(defer_receipt_unpins=defer), "checkpoint-grace-boundary")
+
     def test_unpin_flow_uses_new_registrations_from_both_tasks(self):
         def pin(db, owner, blocks):
             self.assertEqual(owner, "A")

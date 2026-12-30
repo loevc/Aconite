@@ -514,6 +514,7 @@ class Policies:
     remove_idle_receipt: Callable | None = None
     pin_receipt_batch: Callable | None = None
     plan_receipt_unpins: Callable | None = None
+    defer_receipt_unpins: Callable | None = None
 
 
 class SelectionStopped(Exception):
