@@ -525,6 +525,7 @@
 | 498 | [按归并块解释超支](lab498_attribute_receipt_overrun.py) | 核对实际与基线账单，汇总跨批净额与榜外金额 |
 | 499 | [检验超支榜首的稳定性](lab499_probe_receipt_leader.py) | 逐批排除，识别榜首更替与榜外块反超 |
 | 500 | [编排同版账单诊断](lab500_diagnose_receipt_cost.py) | 处理版本变化、有限重试和一次性数据流的重放 |
+| 501 | [核验诊断报告中的榜首断言](lab501_verify_receipt_claims.py) | 区分报告支持、报告反驳和缺乏证据的说法 |
 
 ## 故障演练
 
@@ -2441,6 +2442,9 @@
 | checkpoint-diagnose-demo | 无 | 总额不变时能否沿用旧版超支区间 |
 | checkpoint-diagnose-revision | 500 | 汇总与明细版本不同时从头重试 |
 | checkpoint-diagnose-flow | 497、498、499、500 | 在同一版账单上定位超支、核对归因并检验榜首 |
+| checkpoint-verdict-demo | 无 | 榜首身份不变能否证明金额不变 |
+| checkpoint-verdict-amount | 501 | 分别核验身份、金额和版本 |
+| checkpoint-verdict-flow | 500、501 | 使用修订后的诊断结果审核模型断言 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3954,6 +3958,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 500` 单练，再运行 `python -m agent_lab practice checkpoint-diagnose-revision`。
 完成 497 至 499 后运行 `python -m agent_lab practice checkpoint-diagnose-flow`，核对最终报告的版本、区间和榜首变化。
 场景用内存迭代器模拟只读查询，不连接外部服务。
+
+运行 `python -m agent_lab practice checkpoint-verdict-demo`，分别列出换榜记录能证明的身份和金额。
+用 `python -m agent_lab 501` 单练，再运行 `python -m agent_lab practice checkpoint-verdict-amount`。
+完成 500 后运行 `python -m agent_lab practice checkpoint-verdict-flow`。模型断言由固定元组模拟，
+仅凭本次报告核验，不补查底层账单。
 
 ### 用户说“只改这一次”
 

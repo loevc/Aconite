@@ -12,6 +12,32 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_verdict_flow_uses_revised_diagnosis(self):
+        result = (8, (3, 4, 15), (((4, 2, 10),), 6, 1), ((3, (8, 3, 8)),))
+
+        def diagnose(summary, load, find, attribute, probe, attempts):
+            summary()
+            load(1, 2)
+            summary()
+            load(3, 4)
+            return result
+
+        verify = Mock(return_value=("supported", "unknown", "contradicted", "supported", "unknown"))
+        policy = Policies(verify_receipt_claims=verify, diagnose_receipt_cost=Mock(side_effect=diagnose))
+        self.assertIn("金额未知", play(policy, "checkpoint-verdict-amount")[0])
+        policy.diagnose_receipt_cost.assert_not_called()
+        self.assertIn("版本 7", play(policy, "checkpoint-verdict-flow")[0])
+        policy.diagnose_receipt_cost.assert_called_once()
+        diagnosis, claims = verify.call_args.args
+        self.assertIs(diagnosis, result)
+        self.assertEqual(claims[:2], ((8, 4, (4, 2), None), (8, 4, (4, 2), 10)))
+        self.assertEqual(claims[-1][0], 7)
+
+    def test_verdict_rejects_assuming_same_amount(self):
+        verify = Mock(return_value=("supported", "supported", "contradicted", "supported", "unknown"))
+        with self.assertRaisesRegex(ValueError, "金额不变"):
+            play(Policies(verify_receipt_claims=verify), "checkpoint-verdict-amount")
+
     def test_diagnose_revision_and_flow_supply_two_distinct_snapshots(self):
         report = (((4, 2, 10),), 6, 1)
         changes = ((3, (8, 3, 8)),)

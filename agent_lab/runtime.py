@@ -521,6 +521,7 @@ class Policies:
     attribute_receipt_overrun: Callable | None = None
     probe_receipt_leader: Callable | None = None
     diagnose_receipt_cost: Callable | None = None
+    verify_receipt_claims: Callable | None = None
 
 
 class SelectionStopped(Exception):

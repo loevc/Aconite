@@ -179,7 +179,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-leaveout-demo": (), "checkpoint-leaveout-flip": (499,),
          "checkpoint-leaveout-flow": (498, 499),
          "checkpoint-diagnose-demo": (), "checkpoint-diagnose-revision": (500,),
-         "checkpoint-diagnose-flow": (497, 498, 499, 500)}
+         "checkpoint-diagnose-flow": (497, 498, 499, 500),
+         "checkpoint-verdict-demo": (), "checkpoint-verdict-amount": (501,),
+         "checkpoint-verdict-flow": (500, 501)}
 
 
 def checkpoint_edges():
@@ -3056,6 +3058,11 @@ def receipt_diagnose_scene(policy, case):
     if case == "checkpoint-diagnose-demo":
         return ("版本 7 的最大超支在第 1 至 2 批，查询明细时已更新到版本 8。"
                 "两版总额相同，能否只重查旧区间的明细？",)
+    run_receipt_diagnosis(policy, case == "checkpoint-diagnose-flow")
+    return ("版本 8 的第 3 至 4 批超支 15，榜首为 4/2，排除第 3 批后由 8/3 领先。",)
+
+
+def run_receipt_diagnosis(policy, integrated):
     diagnose = policy.diagnose_receipt_cost
     if diagnose is None:
         raise ValueError("需要 LAB-500")
@@ -3088,7 +3095,7 @@ def receipt_diagnose_scene(policy, case):
             raise ValueError("稳定性检查需要重放明细")
         return changes
 
-    if case == "checkpoint-diagnose-flow":
+    if integrated:
         find = policy.find_receipt_overrun
         attribute = policy.attribute_receipt_overrun
         probe = policy.probe_receipt_leader
@@ -3097,10 +3104,30 @@ def receipt_diagnose_scene(policy, case):
     result = diagnose(summary, load, find, attribute, probe, 2)
     if calls != ["summary", (1, 2), "summary", (3, 4)] or result != (8, (3, 4, 15), report, changes):
         raise ValueError("版本变化后应重新定位区间，仅交付同版诊断")
-    return ("版本 8 的第 3 至 4 批超支 15，榜首为 4/2，排除第 3 批后由 8/3 领先。",)
+    return result
+
+
+def receipt_verdict_scene(policy, case):
+    if case == "checkpoint-verdict-demo":
+        return ("全区间榜首 4/2 超支 10。换榜记录只写了排除第 3 批后的新榜首。"
+                "排除第 4 批后，能否确认 4/2 仍领先？能否确认它仍超支 10？",)
+    verify = policy.verify_receipt_claims
+    if verify is None:
+        raise ValueError("需要 LAB-501")
+    diagnosis = (8, (3, 4, 15), (((4, 2, 10),), 6, 1), ((3, (8, 3, 8)),))
+    if case == "checkpoint-verdict-flow":
+        diagnosis = run_receipt_diagnosis(policy, False)
+    claims = ((8, 4, (4, 2), None), (8, 4, (4, 2), 10), (8, 3, (4, 2), None),
+              (8, 3, (8, 3), 8), (7, None, (4, 2), 10))
+    expected = ("supported", "unknown", "contradicted", "supported", "unknown")
+    if verify(diagnosis, claims) != expected:
+        raise ValueError("请分别核验版本、榜首身份和金额，未换榜不能证明金额不变")
+    return ("排除第 4 批后仍由 4/2 领先，金额未知。版本 8 的报告无法核验版本 7 的断言。",)
 
 
 def play(policy, case):
+    if case.startswith("checkpoint-verdict-"):
+        return receipt_verdict_scene(policy, case)
     if case.startswith("checkpoint-diagnose-"):
         return receipt_diagnose_scene(policy, case)
     if case.startswith("checkpoint-leaveout-"):
