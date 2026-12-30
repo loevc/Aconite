@@ -9,6 +9,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_shared_source_supports_both_targets(self):
+        def select(costs, targets, supported):
+            self.assertEqual(costs, {"shared": 5, "a": 3, "b": 3})
+            self.assertEqual(targets, {"left", "right"})
+            for sources, expected in [((), set()), (("a",), {"left"}), (("b",), {"right"}),
+                                      (("shared",), targets)]:
+                self.assertEqual(supported(frozenset(sources)) & targets, expected)
+            return 5, ("shared",)
+
+        def ground(size, rows, direct, revoked, proofs):
+            self.assertEqual((size, revoked), (2, set()))
+            self.assertEqual(proofs, {"left": (("a",), ("shared",)), "right": (("b",), ("shared",))})
+            trusted = {"a": {"left"}, "b": {"right"}, "shared": {"left", "right"}}
+            names = direct | trusted.get(next(iter(direct), None), set())
+            return tuple(row if row[0] in names else (row[0], 0, 2, ()) for row in rows)
+
+        policy = Policies(select_review_sources=select, ground_probe_reports=Mock(side_effect=ground))
+        self.assertIn("节省 1", play(policy, "checkpoint-sources-share")[0])
+        policy.ground_probe_reports.assert_not_called()
+        self.assertIn("费用为 5", play(policy, "checkpoint-sources-flow")[0])
+        self.assertEqual(policy.ground_probe_reports.call_count, 4)
+
+    def test_shared_source_requires_verification(self):
+        policy = Policies(select_review_sources=Mock(return_value=(5, ("shared",))))
+        with self.assertRaisesRegex(ValueError, "共享来源"):
+            play(policy, "checkpoint-sources-share")
+
     def test_ground_keeps_bills_for_reconciliation(self):
         checked = (("a", 0, 4, ((1, 3),)), ("b", 0, 4, ((1, 3), (2, 4))),
                    ("source", 0, 4, ((1, 3),)), ("c", 0, 2, ((3, 5),)))

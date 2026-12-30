@@ -497,6 +497,7 @@
 | 470 | [批次编辑后复用试写证据](lab470_transfer_probe_evidence.py) | 判断首错范围还能保留多少，延续同一诊断的费用 |
 | 471 | [合并并行试写报告](lab471_reconcile_probe_reports.py) | 追踪冲突边界的来源，按试写编号去重计费 |
 | 472 | [撤回证据后复核报告](lab472_ground_probe_reports.py) | 识别失去独立依据的循环引用，保留原始账单 |
+| 473 | [选择共享复核来源](lab473_select_review_sources.py) | 按总费用、来源数量和名称排序，验证组合能否支持全部目标 |
 
 ## 故障演练
 
@@ -2329,6 +2330,9 @@
 | checkpoint-ground-demo | 无 | 原始报告被撤销后，互相引用的分支还能证明什么 |
 | checkpoint-ground-cycle | 472 | 放宽失去依据的候选区间，保留独立报告 |
 | checkpoint-ground-flow | 471、472 | 复核后合并报告，检查共享试写和撤回分支的费用 |
+| checkpoint-sources-demo | 无 | 比较逐份复核与共用快照的费用 |
+| checkpoint-sources-share | 473 | 找到支持两份报告的最低费用组合后停止 |
+| checkpoint-sources-flow | 472、473 | 通过报告依赖验证备选来源组合 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3702,6 +3706,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 472` 单练，再运行 `python -m agent_lab practice checkpoint-ground-cycle`。
 完成 471 后运行 `python -m agent_lab practice checkpoint-ground-flow`，对照仍有依据的结论和
 全部已经发生的费用，解释为什么两者来自不同范围的报告。
+
+运行 `python -m agent_lab practice checkpoint-sources-demo`，列出能同时支持两份报告的来源组合。
+用 `python -m agent_lab 473` 单练，再运行 `python -m agent_lab practice checkpoint-sources-share`。
+完成 472 后运行 `python -m agent_lab practice checkpoint-sources-flow`，观察每组来源能支持哪些报告。
+本题的费用是未来复核的开销，历史试写账单保持不变。
 
 ### 用户说“只改这一次”
 

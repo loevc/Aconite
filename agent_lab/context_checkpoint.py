@@ -118,7 +118,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-reconcile-demo": (), "checkpoint-reconcile-conflict": (471,),
          "checkpoint-reconcile-flow": (470, 471),
          "checkpoint-ground-demo": (), "checkpoint-ground-cycle": (472,),
-         "checkpoint-ground-flow": (471, 472)}
+         "checkpoint-ground-flow": (471, 472),
+         "checkpoint-sources-demo": (), "checkpoint-sources-share": (473,),
+         "checkpoint-sources-flow": (472, 473)}
 
 
 def checkpoint_edges():
@@ -1976,7 +1978,41 @@ def ground_scene(policy, case):
     return ("首错候选为 0 到 2，三次试写合计 12。",)
 
 
+def review_sources_scene(policy, case):
+    if case == "checkpoint-sources-demo":
+        return ("甲乙各有一份费用为 3 的独立依据，也能共用费用为 5 的快照。",
+                "若目标是同时复核甲乙，逐份选最便宜的依据会多花多少？")
+    select = policy.select_review_sources
+    if select is None:
+        raise ValueError("需要 LAB-473")
+    costs = {"shared": 5, "a": 3, "b": 3}
+    targets = {"left", "right"}
+    rows = tuple((name, 1, 1, ()) for name in (*costs, "left", "right"))
+    proofs = {"left": (("a",), ("shared",)), "right": (("b",), ("shared",))}
+    attempts = []
+
+    def supported(chosen):
+        if not isinstance(chosen, frozenset) or not chosen <= costs.keys():
+            raise ValueError("只能选择已列出的独立来源")
+        attempts.append(chosen)
+        if case == "checkpoint-sources-flow":
+            ground = policy.ground_probe_reports
+            if ground is None:
+                raise ValueError("需要 LAB-472")
+            checked = ground(2, rows, set(chosen), set(), proofs)
+            return {name for name, lo, hi, _ in checked if (lo, hi) == (1, 1)}
+        return {name for name, source in (("left", "a"), ("right", "b"))
+                if source in chosen or "shared" in chosen}
+
+    result = select(costs, targets, supported)
+    if result != (5, ("shared",)) or attempts != [set(), {"a"}, {"b"}, {"shared"}]:
+        raise ValueError("核对共享来源的费用，找到最优方案后立即停止")
+    return ("两份报告共用一份快照，复核费用为 5，比各自复核节省 1。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-sources-"):
+        return review_sources_scene(policy, case)
     if case.startswith("checkpoint-ground-"):
         return ground_scene(policy, case)
     if case.startswith("checkpoint-reconcile-"):
