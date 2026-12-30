@@ -507,6 +507,7 @@
 | 480 | [等待回执版本变化](lab480_await_receipt_signal.py) | 用条件变量避免丢失唤醒，按绝对截止时间处理虚假唤醒 |
 | 481 | [读取环形回执缓冲区](lab481_read_receipt_ring.py) | 按消费者进度识别覆盖，跨槽位读取一致快照 |
 | 482 | [从归档补齐回执缺口](lab482_bridge_receipt_gap.py) | 固定恢复上界，核对归档与内存交界处的版本和内容 |
+| 483 | [校验回执归档块](lab483_decode_receipt_block.py) | 验证整块长度、校验值和记录格式，按版本取出请求区间 |
 
 ## 故障演练
 
@@ -2369,6 +2370,9 @@
 | checkpoint-bridge-demo | 无 | 归档读取期间发生覆盖时先保留哪段回执 |
 | checkpoint-bridge-conflict | 482 | 重叠版本的回执内容不一致时停止交付 |
 | checkpoint-bridge-flow | 481、482 | 归档回调触发新写入后仍按原定上界恢复 |
+| checkpoint-block-demo | 无 | 重叠点相同时能否发现其他位置的损坏 |
+| checkpoint-block-corrupt | 483 | 对照完整块和请求范围外单字节损坏的块 |
+| checkpoint-block-flow | 482、483 | 将校验后的归档切片交给回执恢复流程 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3792,6 +3796,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 482` 单练，再运行 `python -m agent_lab practice checkpoint-bridge-conflict`。
 完成 481 后运行 `python -m agent_lab practice checkpoint-bridge-flow`，观察版本 6 覆盖旧槽位后，
 本轮为什么仍能完整交付版本 2 到 5。归档由内存样本模拟。
+
+运行 `python -m agent_lab practice checkpoint-block-demo`，分别标出归档块和请求区间。
+用 `python -m agent_lab 483` 单练，再运行 `python -m agent_lab practice checkpoint-block-corrupt`。
+完成 482 后运行 `python -m agent_lab practice checkpoint-block-flow`，说明整块校验和重叠点核对
+分别能发现哪些问题。二进制样本和清单均在内存中生成。
 
 ### 用户说“只改这一次”
 

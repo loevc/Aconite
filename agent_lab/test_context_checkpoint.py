@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import unittest
+import zlib
 from contextlib import contextmanager
 from unittest.mock import Mock
 
@@ -9,6 +10,38 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_block_detects_damage_outside_requested_slice(self):
+        rows = ((2, (2, "running", 2)), (3, (2, "running", 3)))
+        decode = Mock(side_effect=[rows, ValueError("crc")])
+        policy = Policies(decode_receipt_block=decode)
+        self.assertIn("拒绝交付", play(policy, "checkpoint-block-corrupt")[0])
+        clean, damaged = [call.args for call in decode.call_args_list]
+        self.assertEqual(clean[1:], (1, 4, zlib.crc32(clean[0]), 2, 3))
+        self.assertEqual(clean[1:], damaged[1:])
+        self.assertEqual(len(clean[0]), 100)
+        self.assertNotEqual(clean[0][:25], damaged[0][:25])
+        self.assertEqual(clean[0][25:], damaged[0][25:])
+        with self.assertRaisesRegex(ValueError, "整块"):
+            play(Policies(decode_receipt_block=Mock(return_value=rows)), "checkpoint-block-corrupt")
+
+    def test_block_feeds_archive_iterator_to_bridge(self):
+        rows = tuple((v, (2, "running", v)) for v in range(1, 6))
+
+        def bridge(after, head, capacity, read, archive):
+            self.assertEqual((after, head, capacity), (1, 5, 3))
+            self.assertEqual(read(2, 3), ("data", 5, rows[2:]))
+            saved = archive(2, 3)
+            self.assertIs(iter(saved), saved)
+            self.assertEqual(tuple(saved), rows[1:3])
+            return "ok", rows[1:]
+
+        decode = Mock(return_value=rows[1:3])
+        policy = Policies(bridge_receipt_gap=bridge, decode_receipt_block=decode)
+        self.assertIn("连续交付", play(policy, "checkpoint-block-flow")[0])
+        decode.assert_called_once()
+        block, *meta = decode.call_args.args
+        self.assertEqual(meta, [1, 4, zlib.crc32(block), 2, 3])
+
     def test_bridge_captures_ring_before_archive_overwrites_it(self):
         rows = tuple((v, (2, "running", v)) for v in range(1, 7))
         rings = []

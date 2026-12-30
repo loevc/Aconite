@@ -503,6 +503,7 @@ class Policies:
     await_receipt_signal: Callable | None = None
     read_receipt_ring: Callable | None = None
     bridge_receipt_gap: Callable | None = None
+    decode_receipt_block: Callable | None = None
 
 
 class SelectionStopped(Exception):

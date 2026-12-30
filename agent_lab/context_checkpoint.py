@@ -2,10 +2,12 @@
 
 import json
 import sqlite3
+import zlib
 from collections import deque
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from struct import Struct
 from tempfile import SpooledTemporaryFile, TemporaryDirectory
 from threading import Condition
 
@@ -140,7 +142,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-ring-demo": (), "checkpoint-ring-wrap": (481,),
          "checkpoint-ring-flow": (480, 481),
          "checkpoint-bridge-demo": (), "checkpoint-bridge-conflict": (482,),
-         "checkpoint-bridge-flow": (481, 482)}
+         "checkpoint-bridge-flow": (481, 482),
+         "checkpoint-block-demo": (), "checkpoint-block-corrupt": (483,),
+         "checkpoint-block-flow": (482, 483)}
 
 
 def checkpoint_edges():
@@ -2372,7 +2376,47 @@ def receipt_bridge_scene(policy, case):
     return ("版本 3 一份仍在运行，一份已完成。停止合并，消费进度仍为 1。",)
 
 
+RECEIPT_RECORD = Struct(">QQBQ")
+
+
+def receipt_block_scene(policy, case):
+    if case == "checkpoint-block-demo":
+        return ("归档保存版本 1 到 4，只请求版本 2、3。版本 3 与内存一致，但版本 1 有一个字节改变。",
+                "若只对请求切片做检查，能发现这次损坏吗？")
+    decode = policy.decode_receipt_block
+    if decode is None:
+        raise ValueError("需要 LAB-483")
+    block = b"".join(RECEIPT_RECORD.pack(v, 2, 0, v) for v in range(1, 5))
+    checksum = zlib.crc32(block)
+    if case == "checkpoint-block-corrupt":
+        if decode(block, 1, 4, checksum, 2, 3) != ((2, (2, "running", 2)), (3, (2, "running", 3))):
+            raise ValueError("先确认完整块能正确返回版本 2、3")
+        damaged = bytearray(block)
+        damaged[RECEIPT_RECORD.size - 1] ^= 1
+        try:
+            decode(bytes(damaged), 1, 4, checksum, 2, 3)
+        except ValueError:
+            return ("请求范围外的版本 1 已损坏，拒绝交付整块。",)
+        raise ValueError("必须用清单校验整块数据")
+    bridge = policy.bridge_receipt_gap
+    if bridge is None:
+        raise ValueError("需要 LAB-482")
+    rows = tuple((v, (2, "running", v)) for v in range(1, 6))
+    calls = []
+
+    def archive(first, last):
+        calls.append((first, last))
+        return iter(decode(block, 1, 4, checksum, first, last))
+
+    result = bridge(1, 5, 3, lambda cursor, limit: ("data", 5, rows[2:]), archive)
+    if calls != [(2, 3)] or result != ("ok", rows[1:]):
+        raise ValueError("核对归档切片与内存首条重叠的版本")
+    return ("校验四条归档记录，取出版本 2、3，与内存合并后连续交付版本 2 到 5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-block-"):
+        return receipt_block_scene(policy, case)
     if case.startswith("checkpoint-bridge-"):
         return receipt_bridge_scene(policy, case)
     if case.startswith("checkpoint-ring-"):
