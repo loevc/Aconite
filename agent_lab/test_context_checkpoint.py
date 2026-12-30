@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_omit_rejects_false_certainty_and_incompatible_logs(self):
+        for answers in ([("left", 2, 2)], [("left", 1, 2), ("left", 2, 2)]):
+            policy = Policies(locate_receipt_omission=Mock(side_effect=answers))
+            with self.assertRaises(ValueError):
+                play(policy, "checkpoint-omit-repeat")
+
+    def test_omit_flow_uses_logs_of_selected_pair(self):
+        a, b, c = (4, 1, ("gap", 0)), (4, 2, ("gap", 0)), (4, 5, ("verified", None))
+        trace = Mock(return_value=(a, c))
+        locate = Mock(return_value=("right", 2, 2))
+        policy = Policies(trace_receipt_conflict=trace, locate_receipt_omission=locate)
+        self.assertIn("仍需另查", play(policy, "checkpoint-omit-flow")[0])
+        self.assertEqual(tuple(trace.call_args.args[0]), (b, c, a))
+        locate.assert_called_once_with(("查", "读", "校验", "判"), ("查", "读", "判"))
+
     def test_origin_split_rejects_agreeing_pair(self):
         a, b = (4, 1, ("gap", 0)), (4, 2, ("gap", 0))
         c, d = (4, 5, ("gap", 1)), (4, 9, ("verified", None))

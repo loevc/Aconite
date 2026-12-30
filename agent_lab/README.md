@@ -548,6 +548,7 @@
 | 521 | [避免跨版本混读证据](lab521_read_stable_receipt.py) | 用乐观读校验复核期间的版本变化，限制重试次数 |
 | 522 | [合并乱序复核结果](lab522_join_receipt_reviews.py) | 保留同版本冲突，让重复投递与批次分组不影响最终结论 |
 | 523 | [追溯复核冲突的来源](lab523_trace_receipt_conflict.py) | 从乱序记录流中保留至多两条原始证据，供审查人重建摘要 |
+| 524 | [定位复核轨迹的漏记区间](lab524_locate_receipt_omission.py) | 比较有序事件，保留重复事件造成的位置歧义 |
 
 ## 故障演练
 
@@ -2533,6 +2534,9 @@
 | checkpoint-origin-demo | 无 | 检查编号最小的两条记录能否证明冲突 |
 | checkpoint-origin-split | 523 | 分片重投后找出跨分片的最小冲突对 |
 | checkpoint-origin-flow | 522、523 | 只用保留的原始记录重建冲突及更新后的复核摘要 |
+| checkpoint-omit-demo | 无 | 判断连续两次读取能否区分 |
+| checkpoint-omit-repeat | 524 | 保留所有可行位置，排除一次漏记无法解释的差异 |
+| checkpoint-omit-flow | 523、524 | 按冲突记录编号查轨迹，区分日志缺失与实际跳步 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4152,6 +4156,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-origin-demo`，挑出能证明冲突的两条记录。
 用 `python -m agent_lab 523` 单练，再运行 `python -m agent_lab practice checkpoint-origin-split`。
 完成 522 后运行 `python -m agent_lab practice checkpoint-origin-flow`，核对保留的证据能否还原新版摘要。
+
+运行 `python -m agent_lab practice checkpoint-omit-demo`，分别划掉两次读取中的一次，比较剩余轨迹。
+用 `python -m agent_lab 524` 单练，再运行 `python -m agent_lab practice checkpoint-omit-repeat`。
+完成 523 后运行 `python -m agent_lab practice checkpoint-omit-flow`，思考还需要哪些证据才能确认校验是否执行。
 
 ### 用户说“只改这一次”
 

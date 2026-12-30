@@ -226,7 +226,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-join-demo": (), "checkpoint-join-replay": (522,),
          "checkpoint-join-flow": (521, 522),
          "checkpoint-origin-demo": (), "checkpoint-origin-split": (523,),
-         "checkpoint-origin-flow": (522, 523)}
+         "checkpoint-origin-flow": (522, 523),
+         "checkpoint-omit-demo": (), "checkpoint-omit-repeat": (524,),
+         "checkpoint-omit-flow": (523, 524)}
 
 
 def checkpoint_edges():
@@ -3836,7 +3838,37 @@ def receipt_origin_scene(policy, case):
     return ("记录 1 和 5 重现版本 4 的冲突。版本 6 到达后，仅记录 12 支持当前摘要。",)
 
 
+def receipt_omit_scene(policy, case):
+    if case == "checkpoint-omit-demo":
+        return ("两份轨迹分别为「查、读、读、判」和「查、读、判」。"
+                "仅凭事件名，能认定漏记的是第二次读吗？",)
+    locate = policy.locate_receipt_omission
+    if locate is None:
+        raise ValueError("需要 LAB-524")
+    if case == "checkpoint-omit-repeat":
+        short = ("查", "读", "判")
+        if locate(short, ("查", "读", "读", "判")) != ("left", 1, 2):
+            raise ValueError("两个读事件都能解释差异，不能只报首个不匹配位置")
+        if locate(short, ("查", "读", "存", "发")) is not None:
+            raise ValueError("长度相差一步仍需核对其余事件")
+        return ("左侧可能漏记下标 1 或 2 的读事件。第二组无法用一次漏记解释。",)
+    trace = policy.trace_receipt_conflict
+    if trace is None:
+        raise ValueError("需要 LAB-523")
+    a, b, c = (4, 1, ("gap", 0)), (4, 2, ("gap", 0)), (4, 5, ("verified", None))
+    pair = trace(iter((b, c, a)))
+    if pair != (a, c):
+        raise ValueError("请先选出编号最小的冲突对")
+    logs = {1: ("查", "读", "校验", "判"), 2: ("查", "读", "读", "判"), 5: ("查", "读", "判")}
+    left, right = pair
+    if locate(logs[left[1]], logs[right[1]]) != ("right", 2, 2):
+        raise ValueError("请按记录编号查轨迹，并用长轨迹下标定位")
+    return ("记录 5 比记录 1 少一条校验日志。是否实际跳过校验仍需另查。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-omit-"):
+        return receipt_omit_scene(policy, case)
     if case.startswith("checkpoint-origin-"):
         return receipt_origin_scene(policy, case)
     if case.startswith("checkpoint-join-"):
