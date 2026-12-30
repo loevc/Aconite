@@ -530,6 +530,7 @@
 | 503 | [组装分片账单证据](lab503_assemble_receipt_shards.py) | 识别跨版、重投和冲突，仅汇总分片齐全的批次 |
 | 504 | [验证账单分片路由](lab504_validate_receipt_routes.py) | 检查每个可能的键是否恰好归属一条前缀规则 |
 | 505 | [比较两版账单路由](lab505_diff_receipt_routes.py) | 区分规则拆分与归属变化，生成精简的迁移计划 |
+| 506 | [界定账单迁移量](lab506_bound_receipt_moves.py) | 结合键容量和嵌套统计，识别矛盾并收窄迁移量范围 |
 
 ## 故障演练
 
@@ -2461,6 +2462,9 @@
 | checkpoint-route-diff-demo | 无 | 分片集合不变时哪些键会换归属 |
 | checkpoint-route-diff-split | 505 | 跳过纯拆分，再检查双向迁移的前缀与键数 |
 | checkpoint-route-diff-flow | 504、505 | 分别验证两版清单，再比较相同键的分片归属 |
+| checkpoint-volume-demo | 无 | 已知账单总数和迁移键数时，至少要移动多少张账单 |
+| checkpoint-volume-tighten | 506 | 逐步加入前缀统计，检查迁移量上下界 |
+| checkpoint-volume-flow | 505、506 | 用两版路由的差异和实际占用统计核算迁移量 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3998,6 +4002,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 505` 单练，再运行 `python -m agent_lab practice checkpoint-route-diff-split`。
 完成 504 后运行 `python -m agent_lab practice checkpoint-route-diff-flow`。只计算换归属的键数，
 实际账单数量取决于数据分布，场景不会执行迁移。
+
+运行 `python -m agent_lab practice checkpoint-volume-demo`，按每键最多一张账单的假设画出两种极端分布。
+用 `python -m agent_lab 506` 单练，再运行 `python -m agent_lab practice checkpoint-volume-tighten`。
+完成 505 后运行 `python -m agent_lab practice checkpoint-volume-flow`，观察哪些前缀统计能确定迁移量。
 
 ### 用户说“只改这一次”
 

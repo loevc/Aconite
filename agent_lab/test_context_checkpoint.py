@@ -12,6 +12,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_volume_bounds_match_all_four_bit_occupancies(self):
+        moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
+        diff = Mock(return_value=moves)
+
+        def bound(width, plan, counts):
+            self.assertEqual((width, plan), (4, moves))
+            masks = [(sum(1 << k for k in range(16) if format(k, "04b").startswith(prefix)), n)
+                     for _, prefix, n in counts]
+            possible = [(bits & 0x0fff).bit_count() for bits in range(1 << 16)
+                        if all((bits & mask).bit_count() == n for mask, n in masks)]
+            return min(possible), max(possible)
+
+        policy = Policies(diff_receipt_routes=diff, bound_receipt_moves=bound)
+        self.assertIn("9 张", play(policy, "checkpoint-volume-tighten")[0])
+        diff.assert_not_called()
+        self.assertIn("8 至 10", play(policy, "checkpoint-volume-flow")[0])
+        diff.assert_called_once()
+
+    def test_volume_rejects_uniform_estimate(self):
+        policy = Policies(bound_receipt_moves=Mock(return_value=(8, 9)))
+        with self.assertRaisesRegex(ValueError, "未迁移容量"):
+            play(policy, "checkpoint-volume-tighten")
+
     def test_route_diff_compares_rules_even_with_identical_shard_sets(self):
         validated = []
 

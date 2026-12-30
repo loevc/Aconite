@@ -189,7 +189,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-routes-demo": (), "checkpoint-routes-overlap": (504,),
          "checkpoint-routes-flow": (503, 504),
          "checkpoint-route-diff-demo": (), "checkpoint-route-diff-split": (505,),
-         "checkpoint-route-diff-flow": (504, 505)}
+         "checkpoint-route-diff-flow": (504, 505),
+         "checkpoint-volume-demo": (), "checkpoint-volume-tighten": (506,),
+         "checkpoint-volume-flow": (505, 506)}
 
 
 def checkpoint_edges():
@@ -3229,6 +3231,12 @@ def receipt_routes_scene(policy, case):
     return ("三个分片回包覆盖两批，第 5 批净贡献 4，第 3 批净贡献 0。",)
 
 
+def receipt_route_pair():
+    old = ((5, 2, "1"), (5, 1, "0"))
+    new = ((5, 2, "01"), (5, 1, "10"), (5, 2, "11"), (5, 2, "00"))
+    return old, new
+
+
 def receipt_route_diff_scene(policy, case):
     if case == "checkpoint-route-diff-demo":
         return ("四位键原来按 0、1 分给分片 1、2。新版把 00、01、11 分给 2，"
@@ -3236,8 +3244,7 @@ def receipt_route_diff_scene(policy, case):
     diff = policy.diff_receipt_routes
     if diff is None:
         raise ValueError("需要 LAB-505")
-    old = ((5, 2, "1"), (5, 1, "0"))
-    new = ((5, 2, "01"), (5, 1, "10"), (5, 2, "11"), (5, 2, "00"))
+    old, new = receipt_route_pair()
     if case == "checkpoint-route-diff-flow":
         validate = policy.validate_receipt_routes
         if validate is None:
@@ -3254,7 +3261,37 @@ def receipt_route_diff_scene(policy, case):
     return ("两版均使用分片 1 和 2。前缀 0 和 10 共覆盖 12 个换归属的键，未移动账单。",)
 
 
+def receipt_volume_scene(policy, case):
+    if case == "checkpoint-volume-demo":
+        return ("16 个键中有 11 张账单，前缀 0 和 10 共 12 个键要换分片。"
+                "每键最多一张，留在原地的 4 个键最多能容纳多少张？",)
+    bound = policy.bound_receipt_moves
+    if bound is None:
+        raise ValueError("需要 LAB-506")
+    moves = ((5, 1, 2, "0", 8), (5, 2, 1, "10", 4))
+    if case == "checkpoint-volume-flow":
+        diff = policy.diff_receipt_routes
+        if diff is None:
+            raise ValueError("需要 LAB-505")
+        old, new = receipt_route_pair()
+        plan = diff(4, iter(old), iter(new))
+        if plan != moves:
+            raise ValueError("请先检查路由变化的前缀")
+        moves = plan
+    counts = ((5, "", 11),)
+    if bound(4, moves, counts) != (7, 11):
+        raise ValueError("检查未迁移容量与整批账单总数")
+    counts += ((5, "0", 6), (5, "110", 1))
+    if bound(4, moves, counts) != (8, 10):
+        raise ValueError("检查前缀 110 占用后剩余的容量")
+    if bound(4, moves, counts + ((5, "11", 2),)) != (9, 9):
+        raise ValueError("前缀 11 的统计已包含 110")
+    return ("12 个键换分片。补充统计后，迁移量从 7 至 11 张缩小到 8 至 10 张，最终确定为 9 张。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-volume-"):
+        return receipt_volume_scene(policy, case)
     if case.startswith("checkpoint-route-diff-"):
         return receipt_route_diff_scene(policy, case)
     if case.startswith("checkpoint-routes-"):
