@@ -12,6 +12,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_overrun_flow_passes_independent_batches_and_streams_costs(self):
+        costs = (24, 14, 24, 24, 14, 14, 14)
+        rows = tuple((i, 2, cost, 20) for i, cost in enumerate(costs, 1))
+
+        def run(batches, window, rates, fee, choose):
+            self.assertEqual((window, rates, fee), (1, {(4, 2): 1}, 10))
+            for previous, current in zip(batches, batches[1:]):
+                self.assertEqual(choose(previous), 2)
+                self.assertGreater(current[0][0] - previous[-1][0], 2)
+            self.assertEqual([b[2][0] - b[1][0] for b in batches], [2, 8, 2, 8, 8, 2, 2, 2])
+            return rows
+
+        def find(stream, low, high):
+            self.assertIs(iter(stream), stream)
+            self.assertEqual((tuple(stream), low, high), (rows, 2, 4))
+            return 3, 4, 8
+
+        policy = Policies(backtest_receipt_grace=run, find_receipt_overrun=find)
+        self.assertIn("超支 8", play(policy, "checkpoint-overrun-flow")[0])
+
+    def test_overrun_rejects_interval_across_missing_batch(self):
+        find = Mock(side_effect=[(3, 5, 8), (1, 3, 2)])
+        policy = Policies(find_receipt_overrun=find)
+        with self.assertRaisesRegex(ValueError, "缺少第 4 批"):
+            play(policy, "checkpoint-overrun-gap")
+        self.assertIn("超支 2", play(policy, "checkpoint-overrun-gap")[0])
+
     def test_backtest_replays_only_previous_batch(self):
         choose = Mock(side_effect=[(2, 14, 1), (0, 20, 2), (2, 14, 1)])
 

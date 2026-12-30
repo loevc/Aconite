@@ -171,7 +171,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-tune-demo": (), "checkpoint-tune-cost": (495,),
          "checkpoint-tune-flow": (494, 495),
          "checkpoint-backtest-demo": (), "checkpoint-backtest-shift": (496,),
-         "checkpoint-backtest-flow": (495, 496)}
+         "checkpoint-backtest-flow": (495, 496),
+         "checkpoint-overrun-demo": (), "checkpoint-overrun-gap": (497,),
+         "checkpoint-overrun-flow": (496, 497)}
 
 
 def checkpoint_edges():
@@ -2922,6 +2924,16 @@ def receipt_tune_scene(policy, case):
     return ("注销单价从 7 升到 10，最优宽限期从 0 变为 2，总成本分别为 35 和 44。",)
 
 
+def receipt_backtest_batches(gaps):
+    block = ((4, 2),)
+    batches = []
+    for index, gap in enumerate(gaps):
+        t = 30 * index
+        batches.append(((t, block, ()), (t + 1, (), block),
+                        (t + 1 + gap, block, ()), (t + 2 + gap, (), block)))
+    return tuple(batches)
+
+
 def receipt_backtest_scene(policy, case):
     if case == "checkpoint-backtest-demo":
         return ("每批释放同一块两次，中间复用间隔依次为 2、8、2、2。"
@@ -2929,10 +2941,7 @@ def receipt_backtest_scene(policy, case):
     run = policy.backtest_receipt_grace
     if run is None:
         raise ValueError("需要 LAB-496")
-    block = ((4, 2),)
-    batches = tuple(((t, block, ()), (t + 1, (), block),
-                     (t + 1 + gap, block, ()), (t + 2 + gap, (), block))
-                    for t, gap in zip((0, 30, 60, 90), (2, 8, 2, 2), strict=True))
+    batches = receipt_backtest_batches((2, 8, 2, 2))
     rates = {(4, 2): 1}
     seen = []
 
@@ -2953,7 +2962,35 @@ def receipt_backtest_scene(policy, case):
     return ("首个评估批多花 4，最后一批节省 6，三批合计 58，基线 60。",)
 
 
+def receipt_overrun_scene(policy, case):
+    if case == "checkpoint-overrun-demo":
+        return ("第 1 至 7 批相对基线的差额为 +4、−6、+4、+4、−6、−6、−6。"
+                "合计节省 12。若检查连续 2 至 4 批，哪段超支最多？",)
+    find = policy.find_receipt_overrun
+    if find is None:
+        raise ValueError("需要 LAB-497")
+    if case == "checkpoint-overrun-gap":
+        rows = ((1, 2, 24, 20), (2, 2, 14, 20), (3, 2, 24, 20),
+                (5, 2, 24, 20), (6, 2, 14, 20), (7, 2, 14, 20))
+        if find(iter(rows), 2, 4) != (1, 3, 2):
+            raise ValueError("缺少第 4 批，不能连接第 3 和第 5 批")
+        return ("第 4 批缺失，第 1 至 3 批合计超支 2。",)
+    run = policy.backtest_receipt_grace
+    if run is None:
+        raise ValueError("需要 LAB-496")
+    batches = receipt_backtest_batches((2, 8, 2, 8, 8, 2, 2, 2))
+    rows = run(batches, 1, {(4, 2): 1}, 10, lambda history: 2)
+    expected = tuple((i, 2, cost, 20) for i, cost in enumerate((24, 14, 24, 24, 14, 14, 14), 1))
+    if rows != expected:
+        raise ValueError("检查固定宽限期 2 的逐批回测结果")
+    if find(iter(rows), 2, 4) != (3, 4, 8):
+        raise ValueError("检查第 3 至 4 批的累计差额")
+    return ("整体节省 12，但第 3 至 4 批合计超支 8。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-overrun-"):
+        return receipt_overrun_scene(policy, case)
     if case.startswith("checkpoint-backtest-"):
         return receipt_backtest_scene(policy, case)
     if case.startswith("checkpoint-tune-"):
