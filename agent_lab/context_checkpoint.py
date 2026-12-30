@@ -220,7 +220,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-explain-demo": (), "checkpoint-explain-greedy": (519,),
          "checkpoint-explain-flow": (518, 519),
          "checkpoint-proof-demo": (), "checkpoint-proof-gap": (520,),
-         "checkpoint-proof-flow": (519, 520)}
+         "checkpoint-proof-flow": (519, 520),
+         "checkpoint-stamp-demo": (), "checkpoint-stamp-busy": (521,),
+         "checkpoint-stamp-flow": (520, 521)}
 
 
 def checkpoint_edges():
@@ -3723,7 +3725,55 @@ def receipt_proof_scene(policy, case):
     return ("一位仍有规则 8 作证。两位的规则 8 记录丢失后，原解释暂时无法核实。",)
 
 
+def receipt_stamp_scene(policy, case):
+    if case == "checkpoint-stamp-demo":
+        return ("版本 2 只排除零位，版本 4 只排除一位。先查旧版零位，再查新版一位，"
+                "会得到什么结论？哪一版真正支持它？",)
+    stable = policy.read_stable_receipt
+    if stable is None:
+        raise ValueError("需要 LAB-521")
+    if case == "checkpoint-stamp-busy":
+        def busy():
+            raise ValueError("写入期间不能核验")
+
+        reads = []
+
+        def stamp():
+            reads.append(3)
+            if len(reads) > 2:
+                raise ValueError("读取次数超过两轮预算")
+            return 3
+
+        if stable(2, stamp, busy) is not None or len(reads) != 2:
+            raise ValueError("两轮都在写入，不能发布结论")
+        return ("两轮预算用尽，尚未取得稳定版本。",)
+    verify = policy.verify_receipt_explanation
+    if verify is None:
+        raise ValueError("需要 LAB-520")
+    version = 2
+    evidence = {2: (True, False), 4: (False, True)}
+    history = []
+
+    def probe(rule, digits):
+        nonlocal version
+        result = evidence[version][digits]
+        version = 4
+        return result
+
+    def review():
+        verdict = verify(1, (8,), probe)
+        history.append(verdict)
+        return verdict
+
+    result = stable(2, lambda: version, review)
+    if history != [("verified", None), ("gap", 0)] or result != (4, ("gap", 0)):
+        raise ValueError("跨版本拼出的通过结论必须丢弃，再从零位开始复核")
+    return ("首轮混用了版本 2 和 4。重新核验版本 4 后发现零位缺少支持。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-stamp-"):
+        return receipt_stamp_scene(policy, case)
     if case.startswith("checkpoint-proof-"):
         return receipt_proof_scene(policy, case)
     if case.startswith("checkpoint-explain-"):

@@ -545,6 +545,7 @@
 | 518 | [选择保持阈值判断的报告精度](lab518_select_receipt_precision.py) | 比较舍入前后的规则结果，处理精度不足和非单调变化 |
 | 519 | [用最少规则解释精度不足](lab519_explain_receipt_precision.py) | 从各档失真记录中选出最短解释，精度放宽后重新核验 |
 | 520 | [记录缺失时复核精度解释](lab520_verify_receipt_explanation.py) | 用三值逻辑逐档复核引用，发现确定反例就停止查询 |
+| 521 | [避免跨版本混读证据](lab521_read_stable_receipt.py) | 用乐观读校验复核期间的版本变化，限制重试次数 |
 
 ## 故障演练
 
@@ -2521,6 +2522,9 @@
 | checkpoint-proof-demo | 无 | 判断同档的其他证据能否弥补缺失记录 |
 | checkpoint-proof-gap | 520 | 在未知档位之后找到确定反例 |
 | checkpoint-proof-flow | 519、520 | 生成最短解释后逐次移除记录，复核原引用是否仍成立 |
+| checkpoint-stamp-demo | 无 | 观察两份都有缺口的证据如何拼出通过结论 |
+| checkpoint-stamp-busy | 521 | 写入期间跳过核验，预算耗尽后停止 |
+| checkpoint-stamp-flow | 520、521 | 在两次取证之间切换版本，丢弃混读结论并重新核验 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4128,6 +4132,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-proof-demo`，思考记录缺失和确认未失真的区别。
 用 `python -m agent_lab 520` 单练，再运行 `python -m agent_lab practice checkpoint-proof-gap`。
 完成 519 后运行 `python -m agent_lab practice checkpoint-proof-flow`，观察为什么不能悄悄换掉报告中的引用。
+
+运行 `python -m agent_lab practice checkpoint-stamp-demo`，把每次取证的版本号写在结果旁边。
+用 `python -m agent_lab 521` 单练，再运行 `python -m agent_lab practice checkpoint-stamp-busy`。
+完成 520 后运行 `python -m agent_lab practice checkpoint-stamp-flow`，比较两轮复核使用的证据。
 
 ### 用户说“只改这一次”
 

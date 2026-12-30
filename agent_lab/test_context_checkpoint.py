@@ -13,6 +13,35 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_stamp_flow_rejects_mixed_evidence(self):
+        def verify(limit, ids, probe):
+            self.assertEqual((limit, ids), (1, (8,)))
+            if not probe(8, 0):
+                return "gap", 0
+            self.assertTrue(probe(8, 1))
+            return "verified", None
+
+        def replay(attempts, stamp, review):
+            self.assertEqual(attempts, 2)
+            self.assertEqual((stamp(), review(), stamp()), (2, ("verified", None), 4))
+            self.assertEqual((stamp(), review(), stamp()), (4, ("gap", 0), 4))
+            return 4, ("gap", 0)
+
+        policy = Policies(verify_receipt_explanation=verify, read_stable_receipt=replay)
+        self.assertIn("重新核验", play(policy, "checkpoint-stamp-flow")[0])
+        mixed = Policies(verify_receipt_explanation=verify,
+                         read_stable_receipt=lambda n, stamp, review: (stamp(), review()))
+        with self.assertRaisesRegex(ValueError, "跨版本"):
+            play(mixed, "checkpoint-stamp-flow")
+
+    def test_stamp_busy_disallows_review(self):
+        def observe(n, stamp, review):
+            self.assertEqual((n, stamp(), stamp()), (2, 3, 3))
+
+        self.assertIn("预算用尽", play(Policies(read_stable_receipt=observe), "checkpoint-stamp-busy")[0])
+        with self.assertRaisesRegex(ValueError, "写入期间"):
+            play(Policies(read_stable_receipt=lambda n, stamp, review: review()), "checkpoint-stamp-busy")
+
     def test_proof_replays_original_citations_after_record_loss(self):
         def verify(limit, ids, probe):
             self.assertEqual((limit, ids), (2, (3, 8)))
