@@ -66,7 +66,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-scan-demo": (), "checkpoint-scan-pages": (445,),
          "checkpoint-scan-flow": (444, 445),
          "checkpoint-claim-demo": (), "checkpoint-claim-expiry": (446,),
-         "checkpoint-claim-flow": (445, 446)}
+         "checkpoint-claim-flow": (445, 446),
+         "checkpoint-ack-demo": (), "checkpoint-ack-late": (447,),
+         "checkpoint-ack-flow": (445, 446, 447)}
 
 
 def checkpoint_edges():
@@ -762,6 +764,8 @@ def grant_store():
                           "PRIMARY KEY(revision, replica))")
             first.execute("CREATE TABLE grant_claims(revision INTEGER PRIMARY KEY, owner TEXT NOT NULL, "
                           "generation INTEGER NOT NULL, expires INTEGER NOT NULL)")
+            first.execute("CREATE TABLE grant_proofs(revision INTEGER PRIMARY KEY, owner TEXT NOT NULL, "
+                          "generation INTEGER NOT NULL, receipt TEXT NOT NULL)")
             initial = ((("A", 2), ("B", 1)), None, (0, 1, 0))
             first.execute("INSERT INTO bucket VALUES (1, 7, ?)", (json.dumps(initial),))
             first.commit()
@@ -930,7 +934,48 @@ def claim_scene(policy, case):
     return ("第 14 秒乙被拒绝，第 15 秒接管并确认。第 20 秒甲不能凭旧扫描结果再次领取。",)
 
 
+def ack_scene(policy, case):
+    if case == "checkpoint-ack-demo":
+        return ("两个实例都叫 worker。第 15 秒新实例接管凭证 8，第 16 秒旧实例才发来确认。",
+                "若新实例确认后丢失响应，第 21 秒再提交同一回执，还要检查租约是否过期吗？")
+    ack = policy.acknowledge_grant
+    if ack is None:
+        raise ValueError("需要 LAB-447")
+    flow = case == "checkpoint-ack-flow"
+    claim, scan = policy.claim_pending_grant, policy.scan_pending_grants
+    if flow and (claim is None or scan is None):
+        raise ValueError("需要 LAB-445 和 LAB-446")
+    grant = (8, "B")
+    with grant_store() as (db, reader):
+        with db:
+            db.execute("UPDATE bucket SET revision=8, payload='state-8'")
+            db.execute("INSERT INTO grants VALUES (8, 'B')")
+            if flow:
+                for now, generation in ((10, 1), (15, 2)):
+                    if claim(db, grant, "worker", now, 5) != (generation, now + 5):
+                        raise ValueError("同名接管也要递增代号")
+            else:
+                db.execute("INSERT INTO grant_claims VALUES (8, 'worker', 2, 20)")
+        for generation, code, now, expected in ((1, "old", 16, "fenced"), (2, "new", 17, "accepted"),
+                                                (2, "new", 21, "duplicate"), (1, "old", 22, "conflict")):
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if ack(db, grant, "worker", generation, code, now) != expected or not db.in_transaction:
+                    raise ValueError("先区分历史确认和首次确认，再核对领取代号")
+            pending = expected == "fenced"
+            if flow and scan(reader, 0, 8, 1) != (((grant,) if pending else ()), None):
+                raise ValueError("旧实例的迟到确认不能让凭证从扫描结果中消失")
+            if reader.execute("SELECT * FROM grant_acks").fetchall() != ([] if pending else [grant]):
+                raise ValueError("交付确认写入时机不正确")
+            proofs = reader.execute("SELECT * FROM grant_proofs").fetchall()
+            if proofs != ([] if pending else [(8, "worker", 2, "new")]):
+                raise ValueError("确认来源必须与成功领取的代号和回执一致")
+    return ("第 1 代迟到时凭证仍待投。第 2 代确认后，原样重试可核对，旧回执无法覆盖。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-ack-"):
+        return ack_scene(policy, case)
     if case.startswith("checkpoint-claim-"):
         return claim_scene(policy, case)
     if case.startswith("checkpoint-scan-"):

@@ -8,6 +8,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_ack_flow_only_removes_grant_after_current_owner_confirms(self):
+        def ack(db, grant, owner, generation, code, now):
+            self.assertTrue(db.in_transaction)
+            if now == 17:
+                db.execute("INSERT INTO grant_acks VALUES (?, ?)", grant)
+                db.execute("INSERT INTO grant_proofs VALUES (?, ?, ?, ?)", (grant[0], owner, generation, code))
+            return {16: "fenced", 17: "accepted", 21: "duplicate", 22: "conflict"}[now]
+
+        claim = Mock(side_effect=[(1, 15), (2, 20)])
+        scan = Mock(side_effect=[(((8, "B"),), None)] + [((), None)] * 3)
+        confirm = Mock(side_effect=ack)
+        policy = Policies(claim_pending_grant=claim, scan_pending_grants=scan, acknowledge_grant=confirm)
+        self.assertIn("第 2 代", play(policy, "checkpoint-ack-flow")[-1])
+        self.assertEqual([call.args[2:] for call in claim.call_args_list], [("worker", 10, 5), ("worker", 15, 5)])
+        self.assertEqual([call.args[3:] for call in confirm.call_args_list], [
+            (1, "old", 16), (2, "new", 17), (2, "new", 21), (1, "old", 22)])
+        self.assertEqual(scan.call_count, 4)
+
+    def test_ack_rejects_same_name_old_generation(self):
+        self.assertIn("接管", play(Policies(), "checkpoint-ack-demo")[0])
+        policy = Policies(acknowledge_grant=Mock(return_value="accepted"))
+        with self.assertRaisesRegex(ValueError, "领取代号"):
+            play(policy, "checkpoint-ack-late")
+
     def test_claim_rechecks_after_both_readers_scan(self):
         scan = Mock(return_value=(((8, "B"),), None))
         attempts = []

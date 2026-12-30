@@ -467,6 +467,7 @@ class Policies:
     finish_restore_grant: Callable | None = None
     scan_pending_grants: Callable | None = None
     claim_pending_grant: Callable | None = None
+    acknowledge_grant: Callable | None = None
 
 
 class SelectionStopped(Exception):
