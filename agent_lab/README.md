@@ -505,6 +505,7 @@
 | 478 | [调度等待回执的轮次](lab478_schedule_receipt_waiters.py) | 处理队首阻塞，在预算耗尽时保留唤醒顺序 |
 | 479 | [跨时间片暂停与恢复轮询](lab479_resume_receipt_poll.py) | 记录已尝试的等待者，队列没有变化时避免忙等 |
 | 480 | [等待回执版本变化](lab480_await_receipt_signal.py) | 用条件变量避免丢失唤醒，按绝对截止时间处理虚假唤醒 |
+| 481 | [读取环形回执缓冲区](lab481_read_receipt_ring.py) | 按消费者进度识别覆盖，跨槽位读取一致快照 |
 
 ## 故障演练
 
@@ -2361,6 +2362,9 @@
 | checkpoint-signal-demo | 无 | 广播先于等待，生产者已关闭时还要检查什么 |
 | checkpoint-signal-close | 480 | 先识别未读版本，再确认关闭 |
 | checkpoint-signal-flow | 479、480 | 唤醒暂停的轮询，交付关闭前到达的最后一条回执 |
+| checkpoint-ring-demo | 无 | 广播后又写入一条，哪位消费者需要补缺 |
+| checkpoint-ring-wrap | 481 | 检查覆盖边界，关闭后分批读取剩余回执 |
+| checkpoint-ring-flow | 480、481 | 区分唤醒时的版本和读取时的最新版本 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3774,6 +3778,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 480` 单练，再运行 `python -m agent_lab practice checkpoint-signal-close`。
 完成 479 后运行 `python -m agent_lab practice checkpoint-signal-flow`，观察版本变化如何让
 暂停的轮询恢复。单题用可控时钟和脚本模拟虚假唤醒，无需真实休眠。
+
+运行 `python -m agent_lab practice checkpoint-ring-demo`，画出三个槽位在两次写入后的版本。
+用 `python -m agent_lab 481` 单练，再运行 `python -m agent_lab practice checkpoint-ring-wrap`。
+完成 480 后运行 `python -m agent_lab practice checkpoint-ring-flow`，解释为什么两个消费者
+收到同一版本通知，却只有一位能够连续读取。
 
 ### 用户说“只改这一次”
 

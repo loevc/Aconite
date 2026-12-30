@@ -4,11 +4,40 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import Mock
 
-from .context_checkpoint import IncompleteAudit, ReceiptSignal, audit_line, checkpoint_edges, play
+from .context_checkpoint import IncompleteAudit, ReceiptRing, ReceiptSignal, audit_line, checkpoint_edges, play
 from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_ring_overwrites_oldest_and_rejects_late_append(self):
+        with self.assertRaises(ValueError):
+            ReceiptRing(0)
+        ring = ReceiptRing(2)
+        for i in (1, 2, 3):
+            ring.append((2, "running", i))
+        ring.close()
+        with self.assertRaises(RuntimeError):
+            ring.append((2, "done", 4))
+        self.assertEqual(ring.signal.version, 3)
+        self.assertTrue(ring.signal.closed)
+        self.assertEqual(ring.slots, [(3, (2, "running", 3)), (2, (2, "running", 2))])
+
+    def test_ring_changes_between_notification_and_read(self):
+        def wait(signal, seen, deadline, now):
+            self.assertEqual((signal.version, signal.closed, deadline, now()), (4, False, 0, 0))
+            return "changed", 4
+
+        def read(ring, after, limit):
+            self.assertEqual((ring.signal.version, ring.signal.closed, limit), (5, True, 2))
+            return {1: ("gap", 5, ()), 2: ("data", 5, (ring.slots[2], ring.slots[0])),
+                    4: ("data", 5, (ring.slots[1],))}[after]
+
+        policy = Policies(await_receipt_signal=Mock(side_effect=wait), read_receipt_ring=read)
+        self.assertIn("补回版本 2", play(policy, "checkpoint-ring-wrap")[0])
+        policy.await_receipt_signal.assert_not_called()
+        self.assertIn("终态没有遗漏", play(policy, "checkpoint-ring-flow")[0])
+        self.assertEqual([c.args[1] for c in policy.await_receipt_signal.call_args_list], [1, 2])
+
     def test_signal_publishes_under_lock_and_stops_after_close(self):
         signal = ReceiptSignal()
         original = signal.changed.notify_all

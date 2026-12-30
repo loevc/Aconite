@@ -501,6 +501,7 @@ class Policies:
     schedule_receipt_waiters: Callable | None = None
     resume_receipt_poll: Callable | None = None
     await_receipt_signal: Callable | None = None
+    read_receipt_ring: Callable | None = None
 
 
 class SelectionStopped(Exception):

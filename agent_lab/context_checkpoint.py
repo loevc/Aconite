@@ -136,7 +136,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-park-demo": (), "checkpoint-park-idle": (479,),
          "checkpoint-park-flow": (478, 479),
          "checkpoint-signal-demo": (), "checkpoint-signal-close": (480,),
-         "checkpoint-signal-flow": (479, 480)}
+         "checkpoint-signal-flow": (479, 480),
+         "checkpoint-ring-demo": (), "checkpoint-ring-wrap": (481,),
+         "checkpoint-ring-flow": (480, 481)}
 
 
 def checkpoint_edges():
@@ -2280,7 +2282,58 @@ def receipt_signal_scene(policy, case):
     return ("先观察到版本 1 的变化，再确认生产者已关闭。",)
 
 
+class ReceiptRing:
+    """每次追加一条不可变回执，在同一把锁内更新版本并广播。"""
+
+    def __init__(self, capacity):
+        if capacity < 1:
+            raise ValueError("容量必须为正")
+        self.signal = ReceiptSignal()
+        self.slots = [None] * capacity
+
+    def append(self, receipt):
+        with self.signal.changed:
+            if self.signal.closed:
+                raise RuntimeError("通知已关闭")
+            version = self.signal.version
+            self.slots[version % len(self.slots)] = (version + 1, receipt)
+            self.signal.publish()
+
+    def close(self):
+        self.signal.close()
+
+
+def receipt_ring_scene(policy, case):
+    if case == "checkpoint-ring-demo":
+        return ("缓冲区只能保存三条回执。甲已读版本 1，乙已读版本 2。两人收到版本 4 的通知。",
+                "读取前又写入版本 5。谁还能连续读下去？")
+    read = policy.read_receipt_ring
+    if read is None:
+        raise ValueError("需要 LAB-481")
+    ring = ReceiptRing(3)
+    for i in range(1, 5):
+        ring.append((2, "running", i))
+    if case == "checkpoint-ring-flow":
+        wait = policy.await_receipt_signal
+        if wait is None:
+            raise ValueError("需要 LAB-480")
+        for seen in (1, 2):
+            if wait(ring.signal, seen, 0, lambda: 0) != ("changed", 4):
+                raise ValueError("两位消费者都应观察到版本变化")
+    ring.append((2, "done", 5))
+    ring.close()
+    if read(ring, 1, 2) != ("gap", 5, ()):
+        raise ValueError("甲需要的版本 2 已被覆盖，不能跳过缺口")
+    if read(ring, 2, 2) != ("data", 5, ((3, (2, "running", 3)), (4, (2, "running", 4)))):
+        raise ValueError("乙应跨槽位按版本读到 3 和 4")
+    if read(ring, 4, 2) != ("data", 5, ((5, (2, "done", 5)),)):
+        raise ValueError("关闭后仍需交付剩余终态")
+    return ("甲需补回版本 2。乙分两次读到版本 3、4、5，终态没有遗漏。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-ring-"):
+        return receipt_ring_scene(policy, case)
     if case.startswith("checkpoint-signal-"):
         return receipt_signal_scene(policy, case)
     if case.startswith("checkpoint-park-"):
