@@ -487,6 +487,7 @@
 | 460 | [复核冲突裁决](lab460_revalidate_audit_choices.py) | 识别可复用、需作废和需重新审阅的版本 |
 | 461 | [追溯裁决后的变更](lab461_trace_choice_history.py) | 核对修订区间，区分已变更、历史不足和可复用 |
 | 462 | [翻页时日志被清理](lab462_read_history_suffix.py) | 保留缺口之后直至本轮上界的连续历史 |
+| 463 | [按完整修订分页](lab463_read_revision_page.py) | 在 SQLite 快照内读取同一次修订的全部凭证变更 |
 
 ## 故障演练
 
@@ -2289,6 +2290,9 @@
 | checkpoint-suffix-demo | 无 | 对比清理位置越过游标和恰好追上游标 |
 | checkpoint-suffix-gap | 462 | 跨过清理缺口，核对空页的覆盖范围 |
 | checkpoint-suffix-flow | 461、462 | 用连续历史重新判断三项裁决 |
+| checkpoint-revision-demo | 无 | 找出按行截断遗漏的凭证 |
+| checkpoint-revision-group | 463 | 一个修订的预算读回三行变更 |
+| checkpoint-revision-flow | 462、463 | 页间推进清理边界，再合并两个快照中的日志 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3612,6 +3616,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 462` 单独验收，再运行 `python -m agent_lab practice checkpoint-suffix-gap`。
 完成 461 后运行 `python -m agent_lab practice checkpoint-suffix-flow`，解释为什么末页没有记录，
 仍能帮助确认一项裁决可以沿用。
+
+运行 `python -m agent_lab practice checkpoint-revision-demo`，比较行数和修订数。
+用 `python -m agent_lab 463` 单练，再用 `python -m agent_lab practice checkpoint-revision-group`
+验证同一修订的明细是否齐全。完成 462 后运行 `python -m agent_lab practice checkpoint-revision-flow`，
+观察内存 SQLite 中清理边界追上游标后，第二页为何可以直接读到本轮上界。
 
 ### 用户说“只改这一次”
 

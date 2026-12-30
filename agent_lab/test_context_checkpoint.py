@@ -9,6 +9,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_revision_pages_use_fresh_snapshots(self):
+        first = ((6, 8), (6, 9), (6, 10))
+        second = ((11, 7),)
+
+        def page(db, cursor, head, limit):
+            self.assertTrue(db.in_transaction)
+            self.assertEqual((head, limit), (13, 1))
+            self.assertEqual(db.execute("SELECT floor FROM history_meta").fetchone(), (cursor,))
+            self.assertEqual(db.execute("SELECT count(*) FROM history_changes").fetchone(), (6,))
+            return (3, 6, first) if cursor == 3 else (6, 13, second)
+
+        def scan(start, head, read):
+            a = read(start, head)
+            b = read(a[1], head)
+            return a[0], a[2] + b[2]
+
+        policy = Policies(read_revision_page=page, read_history_suffix=scan)
+        self.assertIn("三行", play(policy, "checkpoint-revision-group")[0])
+        self.assertIn("四行", play(policy, "checkpoint-revision-flow")[0])
+
+    def test_revision_rejects_split_group(self):
+        page = Mock(return_value=(3, 6, ((6, 8), (6, 9))))
+        with self.assertRaisesRegex(ValueError, "完整修订"):
+            play(Policies(read_revision_page=page), "checkpoint-revision-group")
+
     def test_suffix_passes_only_contiguous_history(self):
         def scan(start, head, read):
             self.assertEqual((start, head), (4, 16))

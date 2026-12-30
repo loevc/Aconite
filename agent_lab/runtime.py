@@ -483,6 +483,7 @@ class Policies:
     revalidate_audit_choices: Callable | None = None
     trace_choice_history: Callable | None = None
     read_history_suffix: Callable | None = None
+    read_revision_page: Callable | None = None
 
 
 class SelectionStopped(Exception):

@@ -98,7 +98,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-history-demo": (), "checkpoint-history-trim": (461,),
          "checkpoint-history-flow": (460, 461),
          "checkpoint-suffix-demo": (), "checkpoint-suffix-gap": (462,),
-         "checkpoint-suffix-flow": (461, 462)}
+         "checkpoint-suffix-flow": (461, 462),
+         "checkpoint-revision-demo": (), "checkpoint-revision-group": (463,),
+         "checkpoint-revision-flow": (462, 463)}
 
 
 def checkpoint_edges():
@@ -1583,7 +1585,58 @@ def suffix_scene(policy, case):
     return ("凭证 8 缺少历史，9 在修订 12 改过，只有 10 的裁决可沿用。",)
 
 
+def revision_store(floor, rows):
+    db = sqlite3.connect(":memory:")
+    db.executescript("""
+        CREATE TABLE history_meta(floor INTEGER NOT NULL);
+        CREATE TABLE history_changes(seq INTEGER PRIMARY KEY, revision INTEGER NOT NULL,
+                                     version INTEGER NOT NULL);
+        CREATE INDEX history_order ON history_changes(revision, seq);
+    """)
+    db.execute("INSERT INTO history_meta VALUES (?)", (floor,))
+    db.executemany("INSERT INTO history_changes(revision, version) VALUES (?, ?)", rows)
+    db.commit()
+    return db
+
+
+def revision_scene(policy, case):
+    if case == "checkpoint-revision-demo":
+        return ("修订 6 依次修改凭证 8、9、10。按两行截断后，下一页只查修订号大于 6 的记录。",
+                "哪张凭证的旧裁决可能被误用？试把每页预算改成一个完整修订。")
+    page = policy.read_revision_page
+    if page is None:
+        raise ValueError("需要 LAB-463")
+    rows = ((6, 8), (6, 9), (6, 10), (11, 7))
+    with closing(revision_store(3, ((3, 1), *rows, (15, 8)))) as db:
+        expected = [(3, 6, rows[:3]), (6, 13, rows[3:])]
+
+        def read(cursor, head):
+            if not expected or (cursor, head) != (expected[0][0], 13):
+                raise ValueError("请按完整修订推进游标")
+            db.execute("BEGIN")
+            with db:
+                result = page(db, cursor, head, 1)
+                if not db.in_transaction or result != expected.pop(0):
+                    raise ValueError("保留调用方事务，按完整修订取页并检查尾页上界")
+            if expected:
+                with db:
+                    db.execute("UPDATE history_meta SET floor = 6")
+            return result
+
+        if case == "checkpoint-revision-group":
+            read(3, 13)
+            return ("一个修订包含三行，凭证 10 的变更也在第一页。",)
+        scan = policy.read_history_suffix
+        if scan is None:
+            raise ValueError("需要 LAB-462")
+        if scan(3, 13, read) != (3, rows) or expected:
+            raise ValueError("检查页间清理到游标时已读记录是否仍保留")
+    return ("两页共四行。清理到修订 6 时第一页已读完，第二页覆盖到修订 13。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-revision-"):
+        return revision_scene(policy, case)
     if case.startswith("checkpoint-suffix-"):
         return suffix_scene(policy, case)
     if case.startswith("checkpoint-history-"):

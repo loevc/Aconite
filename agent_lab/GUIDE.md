@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–462 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–463 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -351,6 +351,7 @@
 | [460](lab460_revalidate_audit_choices.py) | checkpoint-choice-demo、checkpoint-choice-stale、checkpoint-choice-flow | 对照三方内容复核旧裁决，区分作废和重新送审 |
 | [461](lab461_trace_choice_history.py) | checkpoint-history-demo、checkpoint-history-trim、checkpoint-history-flow | 根据变更日志识别内容恢复和历史缺口 |
 | [462](lab462_read_history_suffix.py) | checkpoint-suffix-demo、checkpoint-suffix-gap、checkpoint-suffix-flow | 分页期间遇到日志清理时确定连续区间 |
+| [463](lab463_read_revision_page.py) | checkpoint-revision-demo、checkpoint-revision-group、checkpoint-revision-flow | 从 SQLite 按完整修订读取多行变更 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
