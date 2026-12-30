@@ -493,6 +493,7 @@
 | 466 | [让复核记录和进度一起生效](lab466_install_revision_trigger.py) | 用 SQLite 触发器拒绝跳号，检查语句回滚范围 |
 | 467 | [定位批次中第一条错误记录](lab467_probe_revision_batch.py) | 限制前缀试写次数，用保存点隔离每次尝试 |
 | 468 | [规划试写预算](lab468_plan_revision_probes.py) | 根据前缀费用和剩余次数规划最坏情况下的开销 |
+| 469 | [超时后重新规划试写](lab469_run_revision_probes.py) | 区分已付费用与已获证据，决定能否继续定位 |
 
 ## 故障演练
 
@@ -2313,6 +2314,9 @@
 | checkpoint-minimax-demo | 无 | 七行批次的三次试写为什么可能花费 17 |
 | checkpoint-minimax-plan | 468 | 比较三次和四次上限下的最优首轮选择 |
 | checkpoint-minimax-flow | 467、468 | 记录原策略的 SQLite 试写开销，与新方案的预算比较 |
+| checkpoint-replan-demo | 无 | 整批试写超时后还能确认什么 |
+| checkpoint-replan-timeout | 469 | 预算不足时保留首错与全部成功两种可能 |
+| checkpoint-replan-flow | 468、469 | 预算充足时按剩余候选范围重新规划并确认首错 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3666,6 +3670,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 468` 单练，再运行 `python -m agent_lab practice checkpoint-minimax-plan`。
 完成 467 后运行 `python -m agent_lab practice checkpoint-minimax-flow`，对照全部成功时的实际开销
 和两套方案各自的最坏费用。费用按固定样本计算，未测量 SQLite 耗时。
+
+运行 `python -m agent_lab practice checkpoint-replan-demo`，分别记录试写后的候选范围和余额。
+用 `python -m agent_lab 469` 单练，再运行 `python -m agent_lab practice checkpoint-replan-timeout`。
+完成 468 后运行 `python -m agent_lab practice checkpoint-replan-flow`，比较初始预算为 15 和 20
+时的停止原因。试写结果由离线回调提供。
 
 ### 用户说“只改这一次”
 

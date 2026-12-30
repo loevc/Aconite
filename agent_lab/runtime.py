@@ -489,6 +489,7 @@ class Policies:
     install_revision_trigger: Callable | None = None
     probe_revision_batch: Callable | None = None
     plan_revision_probes: Callable | None = None
+    run_revision_probes: Callable | None = None
 
 
 class SelectionStopped(Exception):

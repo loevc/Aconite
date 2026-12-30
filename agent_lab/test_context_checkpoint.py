@@ -9,6 +9,33 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_replan_charges_timeout_before_retry(self):
+        def run(costs, rounds, budget, plan, probe):
+            self.assertEqual((costs, rounds), (tuple(range(1, 8)), 4))
+            self.assertEqual(plan(costs, 4), (15, 6))
+            self.assertIs(probe(6), True)
+            self.assertEqual(plan((7,), 3), (7, 1))
+            self.assertIsNone(probe(7))
+            self.assertEqual(plan((7,), 2), (7, 1))
+            if budget == 15:
+                return 6, 7, 13
+            self.assertEqual(budget, 20)
+            self.assertIs(probe(7), False)
+            return 6, 6, 20
+
+        planner = Mock(side_effect=[(15, 6), (7, 1), (7, 1)])
+        policy = Policies(run_revision_probes=run, plan_revision_probes=planner)
+        self.assertIn("不够重试", play(policy, "checkpoint-replan-timeout")[0])
+        planner.assert_not_called()
+        self.assertIn("首错下标为 6", play(policy, "checkpoint-replan-flow")[0])
+        self.assertEqual([c.args for c in planner.call_args_list],
+                         [(tuple(range(1, 8)), 4), ((7,), 3), ((7,), 2)])
+
+    def test_replan_rejects_unverified_failure(self):
+        policy = Policies(run_revision_probes=Mock(return_value=(6, 6, 13)))
+        with self.assertRaisesRegex(ValueError, "超时应计费"):
+            play(policy, "checkpoint-replan-timeout")
+
     def test_minimax_compares_plan_with_actual_writes(self):
         def probe(db, size, write):
             self.assertEqual(size, 7)

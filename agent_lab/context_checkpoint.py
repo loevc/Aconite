@@ -110,7 +110,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-probe-demo": (), "checkpoint-probe-duplicate": (467,),
          "checkpoint-probe-flow": (466, 467),
          "checkpoint-minimax-demo": (), "checkpoint-minimax-plan": (468,),
-         "checkpoint-minimax-flow": (467, 468)}
+         "checkpoint-minimax-flow": (467, 468),
+         "checkpoint-replan-demo": (), "checkpoint-replan-timeout": (469,),
+         "checkpoint-replan-flow": (468, 469)}
 
 
 def checkpoint_edges():
@@ -1845,7 +1847,46 @@ def minimax_scene(policy, case):
     return (f"原策略实际试写 {attempts}，花费 {spent}。四次方案的最坏费用为 {relaxed[0]}。",)
 
 
+def replan_scene(policy, case):
+    if case == "checkpoint-replan-demo":
+        return ("七行批次的前六行试写成功。第七行所在的整批试写超时，费用已扣。",
+                "预算 15 已花 13。此刻能否断言第七行有错？还能再花 7 重试吗？")
+    run = policy.run_revision_probes
+    if run is None:
+        raise ValueError("需要 LAB-469")
+    prices = tuple(range(1, 8))
+    retry = case == "checkpoint-replan-flow"
+    if retry and policy.plan_revision_probes is None:
+        raise ValueError("需要 LAB-468")
+    events = [(prices, 4, (15, 6)), (6, True), ((7,), 3, (7, 1)),
+              (7, None), ((7,), 2, (7, 1))]
+    if retry:
+        events.append((7, False))
+
+    def step(*args):
+        if not events or events[0][:-1] != args:
+            raise ValueError("核对局部费用、剩余次数和实际试写长度")
+        expected = events.pop(0)[-1]
+        return expected
+
+    def plan(local, left):
+        expected = step(local, left)
+        actual = policy.plan_revision_probes(local, left) if retry else expected
+        if actual != expected:
+            raise ValueError("检查剩余候选的最坏费用与局部长度")
+        return actual
+
+    result = run(prices, 4, 20 if retry else 15, plan, lambda k: step(k))
+    if events or result != ((6, 6, 20) if retry else (6, 7, 13)):
+        raise ValueError("超时应计费，只有确定结果才能缩小候选范围")
+    if retry:
+        return ("预算 20 足够重试，确认首错下标为 6，费用共 20。",)
+    return ("已花 13，余下 2 不够重试。第七行出错与全部成功仍有可能。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-replan-"):
+        return replan_scene(policy, case)
     if case.startswith("checkpoint-minimax-"):
         return minimax_scene(policy, case)
     if case.startswith("checkpoint-probe-"):
