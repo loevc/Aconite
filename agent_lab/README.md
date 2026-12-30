@@ -483,6 +483,7 @@
 | 456 | [限制异常清单的修订次数](lab456_repair_audit_findings.py) | 识别循环和退步，按错误位置反馈 |
 | 457 | [审查异常清单修订稿](lab457_review_audit_revision.py) | 保护已核实的记录，按实际保留稿生成反馈 |
 | 458 | [更新原稿的对账基准](lab458_rebase_audit_diffs.py) | 仅重算证据发生变化的版本，保留其他差异 |
+| 459 | [合并并发修订的审计清单](lab459_merge_audit_drafts.py) | 以共同原稿识别冲突，保留独立修改 |
 
 ## 故障演练
 
@@ -2273,6 +2274,9 @@
 | checkpoint-rebase-demo | 无 | 判断新证据暴露的漏报是否来自修订 |
 | checkpoint-rebase-refresh | 458 | 仅刷新状态变化的版本 |
 | checkpoint-rebase-flow | 454、457、458 | 更新原稿基准后在同一快照上审查修订稿 |
+| checkpoint-merge-demo | 无 | 判断删除和修改能否同时生效 |
+| checkpoint-merge-conflict | 459 | 对比冲突稿和仅补充新版本的修订稿 |
+| checkpoint-merge-flow | 454、459 | 合并成功后用最新证据识别过期异常 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -3576,6 +3580,11 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 用 `python -m agent_lab 458` 单练，再运行 `python -m agent_lab practice checkpoint-rebase-refresh`。
 完成 454、457 后运行 `python -m agent_lab practice checkpoint-rebase-flow`。观察同一份修订稿
 为什么会在刷新基准后得到不同的评价。场景用固定样本模拟证据变化。
+
+运行 `python -m agent_lab practice checkpoint-merge-demo`，按版本列出共同原稿、当前稿与模型修订稿。
+用 `python -m agent_lab 459` 单练，再运行 `python -m agent_lab practice checkpoint-merge-conflict`。
+完成 454 后运行 `python -m agent_lab practice checkpoint-merge-flow`，观察合并后仍要重新核实的
+异常。场景在内存中模拟两方编辑，不写入实际报告。
 
 ### 用户说“只改这一次”
 

@@ -9,6 +9,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_merge_only_reviews_successful_draft_against_latest_evidence(self):
+        base = ((8, "legacy"), (9, "pending"))
+        current = ((8, "drift"), (9, "pending"))
+        added = ((10, "orphan"),)
+        merge = Mock(side_effect=[("conflict", current, (8,)), ("merged", current + added, ())])
+        compare = Mock(return_value=((9, "extra"),))
+        policy = Policies(merge_audit_drafts=merge, compare_audit_findings=compare)
+        self.assertIn("暂缓交付", play(policy, "checkpoint-merge-flow")[-1])
+        self.assertEqual([call.args for call in merge.call_args_list],
+                         [(base, current, base[1:] + added), (base, current, base + added)])
+        compare.assert_called_once()
+        evidence, findings = compare.call_args.args
+        self.assertEqual(tuple(evidence), ((8, "drift"), (9, "verified"), (10, "orphan")))
+        self.assertEqual(tuple(findings), current + added)
+
+    def test_merge_rejects_partial_changes_on_conflict(self):
+        self.assertIn("冲突", play(Policies(), "checkpoint-merge-demo")[-1])
+        partial = ((8, "drift"), (9, "pending"), (10, "orphan"))
+        merge = Mock(return_value=("conflict", partial, (8,)))
+        with self.assertRaisesRegex(ValueError, "完整当前稿"):
+            play(Policies(merge_audit_drafts=merge), "checkpoint-merge-conflict")
+        merge.assert_called_once()
+
     def test_rebase_compares_both_drafts_against_new_evidence(self):
         old = ((7, "legacy"), (8, "pending"), (9, "verified"))
         new = (*old[:2], (9, "mismatch"))

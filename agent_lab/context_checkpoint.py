@@ -90,7 +90,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-review-demo": (), "checkpoint-review-regression": (457,),
          "checkpoint-review-flow": (454, 457),
          "checkpoint-rebase-demo": (), "checkpoint-rebase-refresh": (458,),
-         "checkpoint-rebase-flow": (454, 457, 458)}
+         "checkpoint-rebase-flow": (454, 457, 458),
+         "checkpoint-merge-demo": (), "checkpoint-merge-conflict": (459,),
+         "checkpoint-merge-flow": (454, 459)}
 
 
 def checkpoint_edges():
@@ -1464,7 +1466,36 @@ def rebase_scene(policy, case):
     return ("仅重算版本 9。原稿在新证据下漏报 8 和 9。",)
 
 
+def merge_scene(policy, case):
+    if case == "checkpoint-merge-demo":
+        return ("原稿列出 8 和 9。审阅者修改 8，模型删除 8 并补充 10。",
+                "哪一处发生冲突？若模型保留原稿的 8，只补充 10，能否保留审阅者的修改？")
+    merge = policy.merge_audit_drafts
+    if merge is None:
+        raise ValueError("需要 LAB-459")
+    base = ((8, "legacy"), (9, "pending"))
+    current = ((8, "drift"), (9, "pending"))
+    added = ((10, "orphan"),)
+    blocked = merge(base, current, base[1:] + added)
+    if blocked != ("conflict", current, (8,)):
+        raise ValueError("删除与修改冲突时应保留完整当前稿，不能提前追加 10")
+    merged = merge(base, blocked[1], base + added)
+    if merged != ("merged", current + added, ()):
+        raise ValueError("独立修改应同时保留 8 的新状态和新增的 10")
+    if case == "checkpoint-merge-flow":
+        compare = policy.compare_audit_findings
+        if compare is None:
+            raise ValueError("需要 LAB-454")
+        latest = ((8, "drift"), (9, "verified"), (10, "orphan"))
+        if compare(iter(latest), iter(merged[1])) != ((9, "extra"),):
+            raise ValueError("版本 9 已核实，应识别合并稿中的误报")
+        return ("第二稿合并成功。最新证据显示版本 9 已核实，清单仍有误报，暂缓交付。",)
+    return ("首稿在版本 8 冲突，保留当前稿。第二稿保留审阅者对 8 的修改并补充 10。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-merge-"):
+        return merge_scene(policy, case)
     if case.startswith("checkpoint-rebase-"):
         return rebase_scene(policy, case)
     if case.startswith("checkpoint-review-"):

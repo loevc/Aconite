@@ -479,6 +479,7 @@ class Policies:
     repair_audit_findings: Callable | None = None
     review_audit_revision: Callable | None = None
     rebase_audit_diffs: Callable | None = None
+    merge_audit_drafts: Callable | None = None
 
 
 class SelectionStopped(Exception):
