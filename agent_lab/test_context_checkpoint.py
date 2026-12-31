@@ -13,6 +13,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_preflight_catches_early_read_before_late_denial(self):
+        def dispatch(*args):
+            args[-1](0, 0)
+            raise ValueError("第二批被拒绝")
+
+        with self.assertRaisesRegex(ValueError, "第一批"):
+            play(Policies(dispatch_citation_pages=dispatch), "checkpoint-preflight-denied")
+
+    def test_preflight_flow_checks_current_permissions_before_fetch(self):
+        planner = Mock(return_value=(4, ((0, 0), (2, 4))))
+
+        def dispatch(rows, size, width, limit, budget, blocked, plan, fetch):
+            self.assertEqual(tuple(rows), tuple(planner.call_args.args[0]))
+            self.assertEqual((size, width, limit, budget, tuple(blocked)), (2, 3, 2, 4, (1,)))
+            self.assertEqual(plan, planner.return_value)
+            return tuple(fetch(*span) for span in plan[1])
+
+        policy = Policies(plan_citation_pages=planner, dispatch_citation_pages=dispatch)
+        self.assertIn("两张票", play(policy, "checkpoint-preflight-flow")[0])
+
     def test_pages_flow_uses_reordered_rows(self):
         rebind = Mock(return_value=((0, 6), (1, 0), (2, 4)))
         plan = Mock(return_value=(3, ((0, 0), (2, 3))))

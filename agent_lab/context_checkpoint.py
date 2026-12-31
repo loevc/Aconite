@@ -436,7 +436,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rebind-flow": (600, 601),
          "checkpoint-pages-demo": (),
          "checkpoint-pages-blocked": (602,),
-         "checkpoint-pages-flow": (601, 602)}
+         "checkpoint-pages-flow": (601, 602),
+         "checkpoint-preflight-demo": (),
+         "checkpoint-preflight-denied": (603,),
+         "checkpoint-preflight-flow": (602, 603)}
 
 
 def checkpoint_edges():
@@ -6516,7 +6519,44 @@ def receipt_pages_scene(policy, case):
     return ("两次请求共读三页，覆盖新行号 6、0、4，跳过无关的第 1 页。",)
 
 
+def receipt_preflight_scene(policy, case):
+    if case == "checkpoint-preflight-demo":
+        return ("计划先读第 0 页，再读第 2 至 4 页。执行前第 3 页被禁读。"
+                "若整份计划必须通过校验，第一批还能发出吗？",)
+    dispatch = policy.dispatch_citation_pages
+    if dispatch is None:
+        raise ValueError("需要 LAB-603")
+    rows = ((0, 8), (1, 0), (2, 4))
+    calls = []
+
+    def fetch(lo, hi):
+        calls.append((lo, hi))
+        return f"ticket-{lo}"
+
+    if case == "checkpoint-preflight-denied":
+        plan = (4, ((0, 0), (2, 4)))
+        try:
+            dispatch(iter(rows), 2, 3, 2, 4, iter((3,)), plan, fetch)
+        except ValueError:
+            if calls:
+                raise ValueError("整份计划通过前不能发出第一批请求")
+            return ("第二批跨过禁读页，整份计划被拒绝，读取次数为零。",)
+        raise ValueError("必须拒绝跨过第 3 页的请求")
+    planner = policy.plan_citation_pages
+    if planner is None:
+        raise ValueError("需要 LAB-602")
+    plan = planner(iter(rows), 2, 3, 2, iter(()))
+    if plan != (4, ((0, 0), (2, 4))):
+        raise ValueError("请核对分页计划的总页数和平局顺序")
+    tickets = dispatch(iter(rows), 2, 3, 2, 4, iter((1,)), plan, fetch)
+    if tickets != ("ticket-0", "ticket-2") or calls != [(0, 0), (2, 4)]:
+        raise ValueError("通过校验后按计划顺序读取，每批一次")
+    return ("计划避开禁读的第 1 页，两批共四页，按顺序取得两张票。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-preflight-"):
+        return receipt_preflight_scene(policy, case)
     if case.startswith("checkpoint-pages-"):
         return receipt_pages_scene(policy, case)
     if case.startswith("checkpoint-rebind-"):

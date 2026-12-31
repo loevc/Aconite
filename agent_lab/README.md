@@ -627,6 +627,7 @@
 | 600 | [为提交结论选择最少引用](lab600_explain_quote_outcome.py) | 先核验完整审计，再按最小披露原则选择能独立证明结论的行号 |
 | 601 | [重排后重新定位审计引用](lab601_rebind_quote_citations.py) | 核对来源、内容和重复次数，保留原证据对应关系 |
 | 602 | [规划审计引用的分页读取](lab602_plan_citation_pages.py) | 在请求次数和单次页数限制下尽量少读无关页 |
+| 603 | [执行前核验分页计划](lab603_dispatch_citation_pages.py) | 在首批读取前检查所有请求，防止越权、超预算和漏读 |
 
 ## 故障演练
 
@@ -2849,6 +2850,9 @@
 | checkpoint-pages-demo | 无 | 比较读满一批和按引用分批的页数 |
 | checkpoint-pages-blocked | 602 | 避免请求跨过禁读页 |
 | checkpoint-pages-flow | 601、602 | 根据重排后的行号规划分页请求 |
+| checkpoint-preflight-demo | 无 | 第二批违规时能否先发出第一批 |
+| checkpoint-preflight-denied | 603 | 拒绝跨过禁读页的整份计划，确认读取次数为零 |
+| checkpoint-preflight-flow | 602、603 | 按当前权限核验计划，再依次模拟读取并取得票号 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4784,6 +4788,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-pages-demo`，找出读满第一批时多读的页面。
 用 `python -m agent_lab 602` 单练，再运行 `python -m agent_lab practice checkpoint-pages-blocked`。
 完成 601 后运行 `python -m agent_lab practice checkpoint-pages-flow`，按新行号核对每个请求覆盖的引用。
+
+先运行 `python -m agent_lab practice checkpoint-preflight-demo`，推演权限变化对整份计划的影响。
+用 `python -m agent_lab 603` 单练，再运行 `python -m agent_lab practice checkpoint-preflight-denied`。
+完成 602 后运行 `python -m agent_lab practice checkpoint-preflight-flow`，核对请求顺序、读取页数和返回票号。
 
 ### 用户说“只改这一次”
 
