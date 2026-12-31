@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_options_counts_ties_before_display_preferences(self):
+        price = Mock(return_value=(5, (5,)))
+        count = Mock(return_value=(5, 0, False))
+        policy = Policies(price_release_barriers=price, count_release_plans=count)
+        self.assertIn("两种方案", play(policy, "checkpoint-options-flow")[0])
+        rows, offers, budget = price.call_args.args
+        records, prices, limit, modulus = count.call_args.args
+        self.assertEqual(tuple(rows), tuple(records))
+        self.assertEqual(tuple(offers), tuple(prices))
+        self.assertEqual((budget, limit, modulus), (6, 6, 2))
+
+    def test_options_rejects_uniqueness_from_residue(self):
+        policy = Policies(count_release_plans=Mock(return_value=(0, 1, True)))
+        with self.assertRaisesRegex(ValueError, "不能证明唯一"):
+            play(policy, "checkpoint-options-residue")
+
     def test_tariff_flow_keeps_prices_out_of_unweighted_plan(self):
         harden = Mock(return_value=(5,))
         price = Mock(return_value=(5, (2, 6)))

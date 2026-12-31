@@ -382,7 +382,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-harden-flow": (582, 583),
          "checkpoint-tariff-demo": (),
          "checkpoint-tariff-unavailable": (584,),
-         "checkpoint-tariff-flow": (583, 584)}
+         "checkpoint-tariff-flow": (583, 584),
+         "checkpoint-options-demo": (),
+         "checkpoint-options-residue": (585,),
+         "checkpoint-options-flow": (584, 585)}
 
 
 def checkpoint_edges():
@@ -5914,7 +5917,33 @@ def receipt_tariff_scene(policy, case):
     return ("只加固第 5 步要花 9，加固第 2、6 步合计花 5，节省 4。",)
 
 
+def receipt_options_scene(policy, case):
+    if case == "checkpoint-options-demo":
+        return ("只加固第 5 步花 5，加固第 2、6 步也花 5。两种都安全。"
+                "系统默认展示次数较少的方案，能据此断言最低费用方案唯一吗？",)
+    count = policy.count_release_plans
+    if count is None:
+        raise ValueError("需要 LAB-585")
+    rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1), (8, 5, 8))
+    if case == "checkpoint-options-residue":
+        offers = ((2, 0), (5, 0), (6, 0), (10, 0))
+        if count(iter(rows), iter(offers), 6, 4) != (0, 1, False):
+            raise ValueError("免费加固也会改变方案集合，余数为 1 不能证明唯一")
+        return ("含第 5 步的方案有 4 种，另有两端一起加固的方案。共 5 种，模 4 余 1。",)
+    price = policy.price_release_barriers
+    if price is None:
+        raise ValueError("需要 LAB-584")
+    offers = ((2, 2), (5, 5), (6, 3), (10, 0))
+    if price(iter(rows), iter(offers), 6) != (5, (5,)):
+        raise ValueError("同价时先核对默认展示的最少次数方案")
+    if count(iter(rows), iter(offers), 6, 2) != (5, 0, False):
+        raise ValueError("同价但加固次数不同的方案也要计入，余数为 0 仍然有解")
+    return ("默认只展示第 5 步，另选第 2、6 步也只花 5。两种方案模 2 余 0。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-options-"):
+        return receipt_options_scene(policy, case)
     if case.startswith("checkpoint-tariff-"):
         return receipt_tariff_scene(policy, case)
     if case.startswith("checkpoint-harden-"):

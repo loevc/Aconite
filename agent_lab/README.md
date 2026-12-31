@@ -609,6 +609,7 @@
 | 582 | [计算连续写入失败的容忍上限](lab582_release_tolerance.py) | 用可变长度窗口找出最短超预算故障，给出最早反例 |
 | 583 | [选择检查点加固位置](lab583_harden_release_marks.py) | 用贪心策略以最少的加固次数阻断超预算故障 |
 | 584 | [规划最低费用的检查点加固方案](lab584_price_release_barriers.py) | 用单调队列优化动态规划，处理不同报价与无法加固的检查点 |
+| 585 | [统计同价加固方案](lab585_count_release_plans.py) | 合并并列最优方案的计数，独立判断唯一性 |
 
 ## 故障演练
 
@@ -2777,6 +2778,9 @@
 | checkpoint-tariff-demo | 无 | 比较加固中间一步和两端各一步的报价 |
 | checkpoint-tariff-unavailable | 584 | 识别无法靠加固满足的等待预算 |
 | checkpoint-tariff-flow | 583、584 | 对比最少次数与最低费用两种加固方案 |
+| checkpoint-options-demo | 无 | 判断默认展示的方案是否有同价替代 |
+| checkpoint-options-residue | 585 | 检查余数为 1 时是否仍有多种方案 |
+| checkpoint-options-flow | 584、585 | 对照默认方案与全部最低费用方案的计数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4640,6 +4644,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-tariff-demo`，按报价算出两种方案各要花多少钱。
 用 `python -m agent_lab 584` 单练，再运行 `python -m agent_lab practice checkpoint-tariff-unavailable`。
 完成 583 后运行 `python -m agent_lab practice checkpoint-tariff-flow`，解释为什么多加固一次反而更省钱。
+
+先运行 `python -m agent_lab practice checkpoint-options-demo`，列出费用相同但加固次数不同的方案。
+用 `python -m agent_lab 585` 单练，再运行 `python -m agent_lab practice checkpoint-options-residue`。
+完成 584 后运行 `python -m agent_lab practice checkpoint-options-flow`，解释为何计数余数为 0 时仍能展示可行方案。
 
 ### 用户说“只改这一次”
 

@@ -604,6 +604,7 @@ class Policies:
     release_tolerance: Callable | None = None
     harden_release_marks: Callable | None = None
     price_release_barriers: Callable | None = None
+    count_release_plans: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
