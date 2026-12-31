@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_essential_flow_classifies_even_when_count_wraps(self):
+        count = Mock(return_value=(5, 0, False))
+        classify = Mock(return_value=((5,), (1, 3), (6,)))
+        policy = Policies(count_release_plans=count, classify_release_marks=classify)
+        self.assertIn("必须加固第 5 步", play(policy, "checkpoint-essential-flow")[0])
+        rows, offers, budget, modulus = count.call_args.args
+        records, prices, limit = classify.call_args.args
+        self.assertEqual(tuple(rows), tuple(records))
+        self.assertEqual(tuple(offers), tuple(prices))
+        self.assertEqual((budget, limit, modulus), (2, 2, 2))
+
+    def test_essential_rejects_mandatory_free_mark(self):
+        policy = Policies(classify_release_marks=Mock(return_value=((1,), (), (2, 3))))
+        with self.assertRaisesRegex(ValueError, "免费且可以省略"):
+            play(policy, "checkpoint-essential-free")
+
     def test_options_counts_ties_before_display_preferences(self):
         price = Mock(return_value=(5, (5,)))
         count = Mock(return_value=(5, 0, False))

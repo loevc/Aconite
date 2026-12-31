@@ -610,6 +610,7 @@
 | 583 | [选择检查点加固位置](lab583_harden_release_marks.py) | 用贪心策略以最少的加固次数阻断超预算故障 |
 | 584 | [规划最低费用的检查点加固方案](lab584_price_release_barriers.py) | 用单调队列优化动态规划，处理不同报价与无法加固的检查点 |
 | 585 | [统计同价加固方案](lab585_count_release_plans.py) | 合并并列最优方案的计数，独立判断唯一性 |
+| 586 | [识别必选加固点](lab586_classify_release_marks.py) | 结合双向最低费用和区间覆盖，区分必选、可选和未选点 |
 
 ## 故障演练
 
@@ -2781,6 +2782,9 @@
 | checkpoint-options-demo | 无 | 判断默认展示的方案是否有同价替代 |
 | checkpoint-options-residue | 585 | 检查余数为 1 时是否仍有多种方案 |
 | checkpoint-options-flow | 584、585 | 对照默认方案与全部最低费用方案的计数 |
+| checkpoint-essential-demo | 无 | 找出两套最优方案的共同依赖 |
+| checkpoint-essential-free | 586 | 区分免费可选、无法加固和费用过高的检查点 |
+| checkpoint-essential-flow | 585、586 | 当方案数取余为 0 时识别必选点 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4648,6 +4652,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-options-demo`，列出费用相同但加固次数不同的方案。
 用 `python -m agent_lab 585` 单练，再运行 `python -m agent_lab practice checkpoint-options-residue`。
 完成 584 后运行 `python -m agent_lab practice checkpoint-options-flow`，解释为何计数余数为 0 时仍能展示可行方案。
+
+先运行 `python -m agent_lab practice checkpoint-essential-demo`，找出撤回后会让两套方案同时失效的报价。
+用 `python -m agent_lab 586` 单练，再运行 `python -m agent_lab practice checkpoint-essential-free`。
+完成 585 后运行 `python -m agent_lab practice checkpoint-essential-flow`，解释为什么方案不唯一时仍可能有必选点。
 
 ### 用户说“只改这一次”
 

@@ -385,7 +385,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-tariff-flow": (583, 584),
          "checkpoint-options-demo": (),
          "checkpoint-options-residue": (585,),
-         "checkpoint-options-flow": (584, 585)}
+         "checkpoint-options-flow": (584, 585),
+         "checkpoint-essential-demo": (),
+         "checkpoint-essential-free": (586,),
+         "checkpoint-essential-flow": (585, 586)}
 
 
 def checkpoint_edges():
@@ -5941,7 +5944,33 @@ def receipt_options_scene(policy, case):
     return ("默认只展示第 5 步，另选第 2、6 步也只花 5。两种方案模 2 余 0。",)
 
 
+def receipt_essential_scene(policy, case):
+    if case == "checkpoint-essential-demo":
+        return ("最低费用方案只有两套，分别加固第 1、5 步和第 3、5 步。"
+                "如果某个报价撤回，哪一步会让两套方案同时失效？",)
+    classify = policy.classify_release_marks
+    if classify is None:
+        raise ValueError("需要 LAB-586")
+    if case == "checkpoint-essential-free":
+        offers = ((1, 0), (2, None), (3, 4), (4, 0))
+        if classify(iter(((0, 1, 9),)), iter(offers), 0) != ((), (1,), (2, 3)):
+            raise ValueError("第 1 步免费且可以省略，第 2 步无法加固，终点不分类")
+        return ("名额在切换前就已归还。第 1 步可选，第 2、3 步都未入选。",)
+    count = policy.count_release_plans
+    if count is None:
+        raise ValueError("需要 LAB-585")
+    rows = ((1, 0, 1), (5, 0, 3))
+    offers = ((1, 1), (3, 1), (5, 4), (6, 2), (9, 0))
+    if count(iter(rows), iter(offers), 2, 2) != (5, 0, False):
+        raise ValueError("先核对最低费用与方案数模 2 的余数")
+    if classify(iter(rows), iter(offers), 2) != ((5,), (1, 3), (6,)):
+        raise ValueError("第 5 步单独失败就会超预算，检查哪些步骤可以相互替代")
+    return ("两套方案都必须加固第 5 步，第 1、3 步二选一，第 6 步未入选。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-essential-"):
+        return receipt_essential_scene(policy, case)
     if case.startswith("checkpoint-options-"):
         return receipt_options_scene(policy, case)
     if case.startswith("checkpoint-tariff-"):
