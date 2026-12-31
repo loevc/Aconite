@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rent_flow_applies_selected_checkpoints(self):
+        plan = Mock(return_value=(8, ((3, 3), (8, 8))))
+        guard = Mock(return_value=((0, 0, 6), (3, 2, 5), (3, 9, 2), (8, 9, 1)))
+        policy = Policies(plan_release_marks=plan, guard_peak_releases=guard)
+        self.assertIn("8 个名额步", play(policy, "checkpoint-rent-flow")[0])
+        rows, end, limit = plan.call_args.args
+        releases, marks = guard.call_args.args
+        self.assertEqual((end, limit), (8, 2))
+        self.assertEqual(tuple(rows), tuple(releases))
+        self.assertEqual(tuple(marks), plan.return_value[1])
+
+    def test_rent_rejects_later_tie(self):
+        plan = Mock(return_value=(2, ((3, 3), (5, 5))))
+        with self.assertRaisesRegex(ValueError, "字典序"):
+            play(Policies(plan_release_marks=plan), "checkpoint-rent-tie")
+
     def test_rollback_flow_passes_forward_releases_and_confirmed_progress(self):
         release = Mock(return_value=((2, 0, 1), (4, 4, 1)))
 

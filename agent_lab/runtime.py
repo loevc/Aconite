@@ -599,6 +599,7 @@ class Policies:
     buffer_peak_slots: Callable | None = None
     release_peak_slots: Callable | None = None
     guard_peak_releases: Callable | None = None
+    plan_release_marks: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

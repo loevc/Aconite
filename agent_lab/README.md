@@ -604,6 +604,7 @@
 | 577 | [选择临时借用的名额](lab577_buffer_peak_slots.py) | 识别可共享空位的批次，最小化切换费用 |
 | 578 | [计算临时名额归还时间](lab578_release_peak_slots.py) | 区分暂时空闲与永久空闲，按步骤归还不再需要的名额 |
 | 579 | [为回滚保留临时名额](lab579_guard_peak_releases.py) | 根据已确认进度推迟归还，合并同一步同批次的数量 |
+| 580 | [选择归还检查点](lab580_plan_release_marks.py) | 限制写入次数，用分段动态规划最小化名额额外占用 |
 
 ## 故障演练
 
@@ -2757,6 +2758,9 @@
 | checkpoint-rollback-demo | 无 | 提前归还会阻碍哪一步撤销 |
 | checkpoint-rollback-merge | 579 | 合并一次确认覆盖的多条归还记录 |
 | checkpoint-rollback-flow | 578、579 | 比较只考虑正向执行与保留回滚能力的归还计划 |
+| checkpoint-rent-demo | 无 | 比较早写一次和等两批一起写的等待成本 |
+| checkpoint-rent-tie | 580 | 两个方案同价时确定写入顺序 |
+| checkpoint-rent-flow | 579、580 | 用选出的检查点生成可回滚的归还计划 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4600,6 +4604,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-rollback-demo`，找出回滚时仍会占用临时名额的状态。
 用 `python -m agent_lab 579` 单练，再运行 `python -m agent_lab practice checkpoint-rollback-merge`。
 完成 578 后运行 `python -m agent_lab practice checkpoint-rollback-flow`，比较两个批次的归还时间。
+
+先运行 `python -m agent_lab practice checkpoint-rent-demo`，把一个名额多等一步计为一个名额步。
+用 `python -m agent_lab 580` 单练，再运行 `python -m agent_lab practice checkpoint-rent-tie`。
+完成 579 后运行 `python -m agent_lab practice checkpoint-rent-flow`，按实际归还时间复算等待成本。
 
 ### 用户说“只改这一次”
 

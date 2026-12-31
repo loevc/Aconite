@@ -367,7 +367,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-return-flow": (576, 577, 578),
          "checkpoint-rollback-demo": (),
          "checkpoint-rollback-merge": (579,),
-         "checkpoint-rollback-flow": (578, 579)}
+         "checkpoint-rollback-flow": (578, 579),
+         "checkpoint-rent-demo": (),
+         "checkpoint-rent-tie": (580,),
+         "checkpoint-rent-flow": (579, 580)}
 
 
 def checkpoint_edges():
@@ -5777,7 +5780,32 @@ def receipt_rollback_scene(policy, case):
     return ("批次 0 的归还从第 2 步延至第 3 步，批次 4 仍在第 4 步归还。",)
 
 
+def receipt_rent_scene(policy, case):
+    if case == "checkpoint-rent-demo":
+        return ("第 1 步可释放 4 个名额，第 3 步又有 3 个。第 8 步必须写检查点，"
+                "此前只能写一次。选第 1 步或第 3 步，各要多占用多少名额步？",)
+    plan = policy.plan_release_marks
+    if plan is None:
+        raise ValueError("需要 LAB-580")
+    if case == "checkpoint-rent-tie":
+        if plan(iter(((1, 2, 1), (3, 4, 1))), 5, 2) != (2, ((1, 1), (5, 5))):
+            raise ValueError("两种方案都多占用 2 个名额步，平局时选字典序较小的方案")
+        return ("第 1 步先写，第 3 步释放的名额等到第 5 步归还。",)
+    guard = policy.guard_peak_releases
+    if guard is None:
+        raise ValueError("需要 LAB-579")
+    rows = ((0, 0, 6), (1, 2, 4), (3, 2, 1), (3, 9, 2), (8, 9, 1))
+    cost, marks = plan(iter(rows), 8, 2)
+    if (cost, marks) != (8, ((3, 3), (8, 8))):
+        raise ValueError("请比较第 1 步和第 3 步写入后所有批次的等待成本")
+    if guard(iter(rows), iter(marks)) != ((0, 0, 6), (3, 2, 5), (3, 9, 2), (8, 9, 1)):
+        raise ValueError("第 3 步确认后，批次 2 的两次归还应合并")
+    return ("第 3 步写入后可归还 7 个名额，只有最早的 4 个多等两步，共 8 个名额步。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rent-"):
+        return receipt_rent_scene(policy, case)
     if case.startswith("checkpoint-rollback-"):
         return receipt_rollback_scene(policy, case)
     if case.startswith("checkpoint-return-"):
