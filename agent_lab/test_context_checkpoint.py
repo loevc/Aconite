@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_suspect_flow_replays_each_hypothesis_separately(self):
+        find = Mock(return_value=(("a", 3), ("b", 2)))
+        seen = []
+
+        def replay(state, queries, budget, offline, readings, count):
+            self.assertEqual((state, budget), ((False, (0, 9)), 1))
+            self.assertEqual(queries, ((2, "a"), (4, "b"), (7, "c")))
+            seen.append((offline, tuple(readings), count))
+            return True
+
+        policy = Policies(find_receipt_suspects=find, replay_receipt_outage=replay)
+        self.assertIn("独立证据", play(policy, "checkpoint-suspect-flow")[0])
+        self.assertEqual(seen, [({"a"}, ((4, 4), (7, 6)), 3), ({"b"}, ((2, 1), (7, 6)), 2)])
+
+    def test_suspect_group_distinguishes_no_candidates_from_consistency(self):
+        find = Mock(side_effect=[(("a", 3),), None])
+        with self.assertRaisesRegex(ValueError, "不能恢复一致"):
+            play(Policies(find_receipt_suspects=find), "checkpoint-suspect-group")
+
     def test_outage_replay_compares_two_readings_with_same_bound(self):
         bound = Mock(return_value=7)
         replay = Mock(side_effect=[True, False])

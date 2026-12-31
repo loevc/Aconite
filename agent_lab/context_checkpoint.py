@@ -236,7 +236,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-dropcut-demo": (), "checkpoint-dropcut-tail": (527,),
          "checkpoint-dropcut-flow": (526, 527),
          "checkpoint-outage-demo": (), "checkpoint-outage-duplicate": (528,),
-         "checkpoint-outage-flow": (527, 528)}
+         "checkpoint-outage-flow": (527, 528),
+         "checkpoint-suspect-demo": (), "checkpoint-suspect-group": (529,),
+         "checkpoint-suspect-flow": (528, 529)}
 
 
 def checkpoint_edges():
@@ -3986,7 +3988,38 @@ def receipt_outage_scene(policy, case):
     return ("节点 b 离线时，第一组读数达到七种解释的上界，第二组仅支持两种。",)
 
 
+def receipt_suspect_scene(policy, case):
+    if case == "checkpoint-suspect-demo":
+        return ("节点 a 说前两步只执行了一步，节点 b 说前四步全部执行。"
+                "分别忽略其中一方都能解释剩余读数，能直接认定谁出错吗？",)
+    find = policy.find_receipt_suspects
+    if find is None:
+        raise ValueError("需要 LAB-529")
+    state = (False, (0, 9))
+    rows = ((2, "a", 1), (4, "b", 4), (7, "c", 6))
+    if case == "checkpoint-suspect-group":
+        if find(state, iter(rows + ((9, "a", 9),))) != (("a", 3),):
+            raise ValueError("排除节点 a 时应同时移除它的两条读数")
+        if find(state, iter(rows + ((9, "d", 9),))) != ():
+            raise ValueError("最后一条来自独立节点，排除任一节点都不能恢复一致")
+        return ("两条异常读数同属 a 时可优先复查 a。若来自不同节点，单节点假设不足。",)
+    replay = policy.replay_receipt_outage
+    if replay is None:
+        raise ValueError("需要 LAB-528")
+    candidates = find(state, iter(rows))
+    if candidates != (("a", 3), ("b", 2)):
+        raise ValueError("应保留两种单节点排除假设")
+    queries = tuple((k, node) for k, node, _ in rows)
+    for suspect, count in candidates:
+        readings = ((k, value) for k, node, value in rows if node != suspect)
+        if replay(state, queries, 1, frozenset({suspect}), readings, count) is not True:
+            raise ValueError("排除候选节点后的读数与解释数不符")
+    return ("模拟排除 a 后有三种解释，排除 b 后有两种。两份记录都通过复核，仍需独立证据。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-suspect-"):
+        return receipt_suspect_scene(policy, case)
     if case.startswith("checkpoint-outage-"):
         return receipt_outage_scene(policy, case)
     if case.startswith("checkpoint-dropcut-"):
