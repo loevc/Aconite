@@ -424,7 +424,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-ambiguous-flow": (596, 597),
          "checkpoint-corroborate-demo": (),
          "checkpoint-corroborate-duplicate": (598,),
-         "checkpoint-corroborate-flow": (597, 598)}
+         "checkpoint-corroborate-flow": (597, 598),
+         "checkpoint-consensus-demo": (),
+         "checkpoint-consensus-minority": (599,),
+         "checkpoint-consensus-flow": (598, 599)}
 
 
 def checkpoint_edges():
@@ -6393,7 +6396,34 @@ def receipt_corroborate_scene(policy, case):
     return ("起初尝试 a 的结果未知，版本 9 的冲突排除了来源 y，现可确认 a 已提交。",)
 
 
+def receipt_consensus_scene(policy, case):
+    if case == "checkpoint-consensus-demo":
+        return ("尝试 a 要提交版本 8。两个来源分别称 b 和 c 赢得版本 8。"
+                "最多一个来源不可靠，能否判断 a 的结果？",)
+    infer = policy.infer_quote_outcome
+    if infer is None:
+        raise ValueError("需要 LAB-599")
+    a = ("a", 8, ("job-7", 4), "append", (4, None))
+    if case == "checkpoint-consensus-minority":
+        d = ("d", 9, ("job-8", 3), "retry", None)
+        reports = (("x", a), ("x", a), ("z", d))
+        if infer(a, iter(reports)) != ("unknown", (2, 0, 1)):
+            raise ValueError("排除 x 后缺少版本 8 的证据，不能按多数解释认定成功")
+        return ("两种解释支持成功，一种证据不足，提交结果仍未知。",)
+    corroborate = policy.corroborate_quote_audit
+    if corroborate is None:
+        raise ValueError("需要 LAB-598")
+    reports = (("x", ("b", *a[1:])), ("y", ("c", *a[1:])))
+    if corroborate(iter(reports)) != ():
+        raise ValueError("两个来源指向不同赢家，没有共同的成功记录")
+    if infer(a, iter(reports)) != ("rejected", (0, 2, 0)):
+        raise ValueError("两种解释都排除了 a，不能仅凭记录交集为空就返回未知")
+    return ("无法确认赢家是 b 还是 c，但两种解释都证明 a 未提交。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-consensus-"):
+        return receipt_consensus_scene(policy, case)
     if case.startswith("checkpoint-corroborate-"):
         return receipt_corroborate_scene(policy, case)
     if case.startswith("checkpoint-ambiguous-"):

@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_consensus_flow_keeps_original_reports_when_intersection_empty(self):
+        corroborate = Mock(return_value=())
+        infer = Mock(return_value=("rejected", (0, 2, 0)))
+        policy = Policies(corroborate_quote_audit=corroborate, infer_quote_outcome=infer)
+        self.assertIn("证明 a 未提交", play(policy, "checkpoint-consensus-flow")[0])
+        attempt, reports = infer.call_args.args
+        rows = tuple(reports)
+        self.assertEqual(rows, tuple(corroborate.call_args.args[0]))
+        self.assertEqual(attempt[0], "a")
+        self.assertEqual([row[0] for _, row in rows], ["b", "c"])
+
+    def test_consensus_rejects_majority_vote(self):
+        policy = Policies(infer_quote_outcome=Mock(return_value=("committed", (2, 0, 1))))
+        with self.assertRaisesRegex(ValueError, "多数解释"):
+            play(policy, "checkpoint-consensus-minority")
+
     def test_corroborate_flow_only_passes_common_evidence(self):
         a = ("a", 8, ("job-7", 4), "append", (4, None))
         c = ("c", 9, ("job-8", 3), "retry", None)

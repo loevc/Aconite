@@ -623,6 +623,7 @@
 | 596 | [并发恢复时提交补查建议](lab596_commit_quote_recovery.py) | 用比较并交换提交建议，区分版本冲突、意图替换和提交超时 |
 | 597 | [查证超时提交的结果](lab597_resolve_quote_commit.py) | 核对尝试号与旧版本的唯一性，区分成功、未提交和证据不足 |
 | 598 | [交叉核验多来源审计记录](lab598_corroborate_quote_audit.py) | 用跨版本冲突筛选可能出错的来源，提取共同证据 |
+| 599 | [从不同审计解释推断提交结果](lab599_infer_quote_outcome.py) | 区分记录交集与结论一致性，统计成功、未提交和未知的解释数 |
 
 ## 故障演练
 
@@ -2833,6 +2834,9 @@
 | checkpoint-corroborate-demo | 无 | 寻找能同时解释两处冲突的来源 |
 | checkpoint-corroborate-duplicate | 598 | 识别同一来源的重复投递 |
 | checkpoint-corroborate-flow | 597、598 | 用另一版本的冲突缩小范围，重新查证超时提交 |
+| checkpoint-consensus-demo | 无 | 提交者身份有争议时能否排除目标尝试 |
+| checkpoint-consensus-minority | 599 | 多数解释支持成功时检查其余解释 |
+| checkpoint-consensus-flow | 598、599 | 共同记录为空时用原始报告判断目标尝试的结果 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4752,6 +4756,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-corroborate-demo`，列出每处冲突涉及的来源。
 用 `python -m agent_lab 598` 单练，再运行 `python -m agent_lab practice checkpoint-corroborate-duplicate`。
 完成 597 后运行 `python -m agent_lab practice checkpoint-corroborate-flow`，解释为何版本 9 的记录会改变对版本 8 的判断。
+
+先运行 `python -m agent_lab practice checkpoint-consensus-demo`，分别假设两个来源中的一个不可靠。
+用 `python -m agent_lab 599` 单练，再运行 `python -m agent_lab practice checkpoint-consensus-minority`。
+完成 598 后运行 `python -m agent_lab practice checkpoint-consensus-flow`，解释为什么缺少共同记录仍能得出确定结论。
 
 ### 用户说“只改这一次”
 
