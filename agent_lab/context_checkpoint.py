@@ -340,7 +340,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-burst-flow": (567, 568, 569),
          "checkpoint-deadline-demo": (),
          "checkpoint-deadline-tie": (570,),
-         "checkpoint-deadline-flow": (569, 570)}
+         "checkpoint-deadline-flow": (569, 570),
+         "checkpoint-overload-demo": (),
+         "checkpoint-overload-split": (571,),
+         "checkpoint-overload-flow": (570, 571)}
 
 
 def checkpoint_edges():
@@ -5496,7 +5499,38 @@ def receipt_deadline_scene(policy, case):
     return ("第 10、11 毫秒分别安排 7、4，第 14 毫秒安排 1 和 2。分片 8 暂无名额。",)
 
 
+def receipt_overload_scene(policy, case):
+    if case == "checkpoint-overload-demo":
+        return ("第 2、5 毫秒各有一个名额，第 8 毫秒还有五个。"
+                "四个分片都必须在第 8 毫秒之前重试，调整顺序能让它们全部赶上吗？",)
+    overload = policy.peak_overload
+    if overload is None:
+        raise ValueError("需要 LAB-571")
+    if case == "checkpoint-overload-split":
+        slots = ((0, 1), (4, 20), (8, 1))
+        jobs = ((1, 0, 1), (2, 0, 1), (3, 8, 9), (4, 8, 9))
+        if overload(slots, jobs) != (frozenset(), (0, 1, 1)):
+            raise ValueError("两端各缺一个名额，同长同缺口时取靠前的区间")
+        return ("两端各有一个分片无法安排，最强单区间只能证明其中一个。",)
+    assign = policy.assign_peak_bursts
+    if assign is None:
+        raise ValueError("需要 LAB-570")
+    slots = ((2, 1), (5, 1), (8, 5))
+    jobs = ((3, 2, 6), (1, 1, 6), (4, 2, 3), (2, 2, 8), (0, 3, 4))
+    schedule = assign(slots, jobs)
+    if schedule != (None, 5, 2, None, None):
+        raise ValueError("请核对截止时间和同一截止时间的编号顺序")
+    missing, witness = overload(slots, jobs)
+    if missing != {0} or witness != (0, 2, 2):
+        raise ValueError("编号 0 没有候选批次，不能重复算入区间缺口")
+    if len(missing) + witness[2] != schedule.count(None):
+        raise ValueError("本例的下界应与未安排数量相等")
+    return ("编号 0 无候选批次，另四个分片争抢前两个名额。至少三条无法安排，当前计划已达最优。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-overload-"):
+        return receipt_overload_scene(policy, case)
     if case.startswith("checkpoint-deadline-"):
         return receipt_deadline_scene(policy, case)
     if case.startswith("checkpoint-burst-"):

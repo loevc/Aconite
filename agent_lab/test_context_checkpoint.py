@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_overload_flow_compares_schedule_and_lower_bound(self):
+        assign = Mock(return_value=(None, 5, 2, None, None))
+        overload = Mock(return_value=(frozenset({0}), (0, 2, 2)))
+        policy = Policies(assign_peak_bursts=assign, peak_overload=overload)
+        self.assertIn("至少三条", play(policy, "checkpoint-overload-flow")[0])
+        assign.assert_called_once()
+        overload.assert_called_once_with(*assign.call_args.args)
+        overload.return_value = (frozenset({0}), (0, 2, 3))
+        with self.assertRaisesRegex(ValueError, "重复算入"):
+            play(policy, "checkpoint-overload-flow")
+
+    def test_overload_rejects_combining_disjoint_shortages(self):
+        policy = Policies(peak_overload=Mock(return_value=(frozenset(), (0, 3, 2))))
+        with self.assertRaisesRegex(ValueError, "两端各缺"):
+            play(policy, "checkpoint-overload-split")
+
     def test_deadline_flow_assigns_slots_from_shared_window(self):
         batches = ((10, 1), (11, 1), (14, 2))
         plan = Mock(return_value=(batches, 1))

@@ -595,6 +595,7 @@
 | 568 | [预测重试可放行时段](lab568_forecast_peak_retries.py) | 在无新流量的假设下找出所有连续可放行区间 |
 | 569 | [安排共享额度下的多批重试](lab569_plan_peak_bursts.py) | 按过期时刻尽早分批，计算未能安排的条数 |
 | 570 | [按截止时间分配重试名额](lab570_assign_peak_bursts.py) | 从已就绪分片中优先选择即将过期的任务 |
+| 571 | [定位重试名额缺口](lab571_peak_overload.py) | 单列无候选分片，找出缺口最大的连续批次区间 |
 
 ## 故障演练
 
@@ -2721,6 +2722,9 @@
 | checkpoint-deadline-demo | 无 | 比较输入顺序和截止顺序对按时重试数的影响 |
 | checkpoint-deadline-tie | 570 | 排除已过期分片，同一截止时刻按编号选择 |
 | checkpoint-deadline-flow | 569、570 | 将共享窗口提供的四个名额分配给五个分片 |
+| checkpoint-overload-demo | 无 | 为何总名额充足仍有分片赶不上 |
+| checkpoint-overload-split | 571 | 比较两个分离的拥挤区间与整体缺口 |
+| checkpoint-overload-flow | 570、571 | 用名额缺口核对当前计划能否再改进 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4528,6 +4532,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-deadline-demo`，比较两种调度顺序。
 用 `python -m agent_lab 570` 单练，再运行 `python -m agent_lab practice checkpoint-deadline-tie`。
 完成 569 后运行 `python -m agent_lab practice checkpoint-deadline-flow`，核对每个分片能否在截止前拿到名额。
+
+运行 `python -m agent_lab practice checkpoint-overload-demo`，先排除截止后才释放的名额。
+用 `python -m agent_lab 571` 单练，再运行 `python -m agent_lab practice checkpoint-overload-split`。
+完成 570 后运行 `python -m agent_lab practice checkpoint-overload-flow`，比较未安排数量和可证明的下界。
 
 ### 用户说“只改这一次”
 

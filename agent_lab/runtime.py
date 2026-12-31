@@ -590,6 +590,7 @@ class Policies:
     forecast_peak_retries: Callable | None = None
     plan_peak_bursts: Callable | None = None
     assign_peak_bursts: Callable | None = None
+    peak_overload: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
