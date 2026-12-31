@@ -573,6 +573,7 @@
 | 546 | [规划多组矛盾下的证据复查](lab546_plan_peak_rechecks.py) | 按总费用搜索候选计划，利用新发现的矛盾缩小搜索范围 |
 | 547 | [核验最低复查费用的证明](lab547_verify_peak_cost.py) | 按编号累计分摊份额，区分证明无效、下界不足和已证最优 |
 | 548 | [调价后增量核验费用证明](lab548_reprice_peak_proof.py) | 逐批更新计划费用和超额编号数，追踪证明失效与恢复 |
+| 549 | [等比调整费用证明](lab549_rescale_peak_proof.py) | 保留各组份额比例，求调价后能证明的最大费用下界 |
 
 ## 故障演练
 
@@ -2633,6 +2634,9 @@
 | checkpoint-reprice-demo | 无 | 未选证据降价是否影响计划的最优性证明 |
 | checkpoint-reprice-recover | 548 | 两个编号同时超额后分批修复 |
 | checkpoint-reprice-flow | 547、548 | 逐批对照完整核验和增量判断 |
+| checkpoint-rescale-demo | 无 | 共享编号的新报价能允许份额放大多少 |
+| checkpoint-rescale-tight | 549 | 识别限制缩放的编号，比较等比调整与重新分配 |
+| checkpoint-rescale-flow | 547–549 | 发现旧下界不足，调整份额后重新核验最优性 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4352,6 +4356,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-reprice-demo`，检查计划外证据的报价约束。
 用 `python -m agent_lab 548` 单练，再运行 `python -m agent_lab practice checkpoint-reprice-recover`。
 完成 547 后运行 `python -m agent_lab practice checkpoint-reprice-flow`，核对每批最终报价对应的证明状态。
+
+运行 `python -m agent_lab practice checkpoint-rescale-demo`，算出共享编号承担的总份额。
+用 `python -m agent_lab 549` 单练，再运行 `python -m agent_lab practice checkpoint-rescale-tight`。
+完成 547、548 后运行 `python -m agent_lab practice checkpoint-rescale-flow`，核对调整后证明能否支持新费用。
 
 ### 用户说“只改这一次”
 

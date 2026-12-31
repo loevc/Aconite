@@ -568,6 +568,7 @@ class Policies:
     plan_peak_rechecks: Callable | None = None
     verify_peak_cost: Callable | None = None
     reprice_peak_proof: Callable | None = None
+    rescale_peak_proof: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

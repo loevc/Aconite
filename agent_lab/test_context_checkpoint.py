@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rescale_flow_passes_new_shares_to_verifier(self):
+        reprice = Mock(return_value=iter(["inconclusive"]))
+        scale = Mock(return_value=(Fraction(4, 3), Fraction(4), (1, 2, 3)))
+        verify = Mock(return_value="optimal")
+        policy = Policies(reprice_peak_proof=reprice, rescale_peak_proof=scale, verify_peak_cost=verify)
+        self.assertIn("仍为最低", play(policy, "checkpoint-rescale-flow")[0])
+        self.assertEqual(reprice.call_args.args[0], {1: 2, 2: 3, 3: 2})
+        costs, plan, adjusted, feasible = verify.call_args.args
+        self.assertEqual((costs, plan), ({1: 2, 2: 4, 3: 2}, (2,)))
+        self.assertEqual(tuple(adjusted), (({1, 2}, 2), ({2, 3}, 2)))
+        self.assertEqual([v for _, v in scale.call_args.args[1]], [Fraction(3, 2)] * 2)
+        self.assertTrue(feasible(frozenset({1, 3})))
+        self.assertFalse(feasible(frozenset({1, 2})))
+
+    def test_rescale_rejects_counting_shared_charges_twice(self):
+        policy = Policies(rescale_peak_proof=Mock(return_value=(Fraction(2, 3), 4, (1,))))
+        with self.assertRaisesRegex(ValueError, "只计每组一次"):
+            play(policy, "checkpoint-rescale-tight")
+
     def test_reprice_flow_compares_atomic_batches_to_full_checks(self):
         states = ["inconclusive", "invalid", "optimal"]
         verify = Mock(side_effect=states)

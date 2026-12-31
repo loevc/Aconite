@@ -276,7 +276,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakcost-demo": (), "checkpoint-peakcost-overlap": (547,),
          "checkpoint-peakcost-flow": (546, 547),
          "checkpoint-reprice-demo": (), "checkpoint-reprice-recover": (548,),
-         "checkpoint-reprice-flow": (547, 548)}
+         "checkpoint-reprice-flow": (547, 548),
+         "checkpoint-rescale-demo": (), "checkpoint-rescale-tight": (549,),
+         "checkpoint-rescale-flow": (547, 548, 549)}
 
 
 def checkpoint_edges():
@@ -4634,7 +4636,41 @@ def receipt_reprice_scene(policy, case):
     return ("计划涨价后下界不足，其他证据降价后证明失效，末批恢复最优性证明。",)
 
 
+def receipt_rescale_scene(policy, case):
+    if case == "checkpoint-rescale-demo":
+        return ("两组矛盾各承担 3/2，都涉及证据 2。证据 2 的复查费调整为 4。"
+                "只看这个编号，两个份额最多能一起放大到原来的几倍？",)
+    scale = policy.rescale_peak_proof
+    if scale is None:
+        raise ValueError("需要 LAB-549")
+    groups = (frozenset({1, 2}), frozenset({2, 3}))
+    proof = tuple((g, Fraction(3, 2)) for g in groups)
+    if case == "checkpoint-rescale-tight":
+        result = scale({1: 1, 2: 3, 3: 2}, iter(proof))
+        if result != (Fraction(2, 3), 2, (1,)):
+            raise ValueError("编号 1 限制缩放，合计下界只计每组一次")
+        return ("等比缩小后下界为 2。若分别分配 1 和 2，两组仍可共同证明下界 3。",)
+    reprice = policy.reprice_peak_proof
+    verify = policy.verify_peak_cost
+    if reprice is None or verify is None:
+        raise ValueError("需要 LAB-547 和 LAB-548")
+    costs = {1: 2, 2: 3, 3: 2}
+    batch = ((2, 4),)
+    if list(reprice(costs, (2,), iter(proof), iter((batch,)))) != ["inconclusive"]:
+        raise ValueError("旧证明下界仍为 3，不能确认新费用 4 最低")
+    costs = costs | dict(batch)
+    result = scale(costs, iter(proof))
+    if result != (Fraction(4, 3), 4, (1, 2, 3)):
+        raise ValueError("放大后应列出所有达到费用上限的编号")
+    adjusted = ((g, share * result[0]) for g, share in proof)
+    if verify(costs, (2,), adjusted, lambda rest: not any(g <= rest for g in groups)) != "optimal":
+        raise ValueError("请用调价后的费用重新核验调整过的证明")
+    return ("两个份额分别从 3/2 增至 2，核验后确认复查编号 2 的新费用 4 仍为最低。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rescale-"):
+        return receipt_rescale_scene(policy, case)
     if case.startswith("checkpoint-reprice-"):
         return receipt_reprice_scene(policy, case)
     if case.startswith("checkpoint-peakcost-"):
