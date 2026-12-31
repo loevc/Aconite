@@ -608,6 +608,7 @@
 | 581 | [推演连续写入失败](lab581_stress_release_marks.py) | 用滑动窗口找出临时名额归还受影响最大的连续故障 |
 | 582 | [计算连续写入失败的容忍上限](lab582_release_tolerance.py) | 用可变长度窗口找出最短超预算故障，给出最早反例 |
 | 583 | [选择检查点加固位置](lab583_harden_release_marks.py) | 用贪心策略以最少的加固次数阻断超预算故障 |
+| 584 | [规划最低费用的检查点加固方案](lab584_price_release_barriers.py) | 用单调队列优化动态规划，处理不同报价与无法加固的检查点 |
 
 ## 故障演练
 
@@ -2773,6 +2774,9 @@
 | checkpoint-harden-demo | 无 | 找出两段超预算故障的共同写入点 |
 | checkpoint-harden-empty | 583 | 判断平时无名额归还的检查点是否值得加固 |
 | checkpoint-harden-flow | 582、583 | 找出最早反例，再用一次加固阻断多个故障区间 |
+| checkpoint-tariff-demo | 无 | 比较加固中间一步和两端各一步的报价 |
+| checkpoint-tariff-unavailable | 584 | 识别无法靠加固满足的等待预算 |
+| checkpoint-tariff-flow | 583、584 | 对比最少次数与最低费用两种加固方案 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4632,6 +4636,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-harden-demo`，画出两段故障重叠的位置。
 用 `python -m agent_lab 583` 单练，再运行 `python -m agent_lab practice checkpoint-harden-empty`。
 完成 582 后运行 `python -m agent_lab practice checkpoint-harden-flow`，检查加固后仍可能发生的每段故障是否都在预算内。
+
+先运行 `python -m agent_lab practice checkpoint-tariff-demo`，按报价算出两种方案各要花多少钱。
+用 `python -m agent_lab 584` 单练，再运行 `python -m agent_lab practice checkpoint-tariff-unavailable`。
+完成 583 后运行 `python -m agent_lab practice checkpoint-tariff-flow`，解释为什么多加固一次反而更省钱。
 
 ### 用户说“只改这一次”
 

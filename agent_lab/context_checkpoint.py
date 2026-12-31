@@ -379,7 +379,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-tolerance-flow": (581, 582),
          "checkpoint-harden-demo": (),
          "checkpoint-harden-empty": (583,),
-         "checkpoint-harden-flow": (582, 583)}
+         "checkpoint-harden-flow": (582, 583),
+         "checkpoint-tariff-demo": (),
+         "checkpoint-tariff-unavailable": (584,),
+         "checkpoint-tariff-flow": (583, 584)}
 
 
 def checkpoint_edges():
@@ -5887,7 +5890,33 @@ def receipt_harden_scene(policy, case):
     return ("加固第 5 步后，单段故障只能发生在第 2 步或第 6 步，最多新增 6 个名额步。",)
 
 
+def receipt_tariff_scene(policy, case):
+    if case == "checkpoint-tariff-demo":
+        return ("第 2、5 步和第 5、6 步这两段故障都要阻断。三个加固报价依次是 2、9、3。"
+                "选中间一次或两端各一次，哪种方案更省钱？",)
+    price = policy.price_release_barriers
+    if price is None:
+        raise ValueError("需要 LAB-584")
+    rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1), (8, 5, 8))
+    if case == "checkpoint-tariff-unavailable":
+        offers = ((2, 2), (5, None), (6, 3), (10, 0))
+        if price(iter(rows), iter(offers), 3) is not None:
+            raise ValueError("第 5 步无法加固，仅它失败就会新增 4 个名额步")
+        return ("预算只有 3 个名额步，第 5 步单独失败就会超预算，无可行方案。",)
+    harden = policy.harden_release_marks
+    if harden is None:
+        raise ValueError("需要 LAB-583")
+    offers = ((2, 2), (5, 9), (6, 3), (10, 0))
+    if harden(iter(rows), ((t, t) for t, _ in offers), 6) != (5,):
+        raise ValueError("先核对最少次数方案，哪一步能同时阻断两段故障？")
+    if price(iter(rows), iter(offers), 6) != (5, (2, 6)):
+        raise ValueError("请比较加固中间一步与加固两端的总费用")
+    return ("只加固第 5 步要花 9，加固第 2、6 步合计花 5，节省 4。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-tariff-"):
+        return receipt_tariff_scene(policy, case)
     if case.startswith("checkpoint-harden-"):
         return receipt_harden_scene(policy, case)
     if case.startswith("checkpoint-tolerance-"):

@@ -13,6 +13,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_tariff_flow_keeps_prices_out_of_unweighted_plan(self):
+        harden = Mock(return_value=(5,))
+        price = Mock(return_value=(5, (2, 6)))
+        policy = Policies(harden_release_marks=harden, price_release_barriers=price)
+        self.assertIn("节省 4", play(policy, "checkpoint-tariff-flow")[0])
+        rows, marks, budget = harden.call_args.args
+        records, offers, limit = price.call_args.args
+        self.assertEqual(tuple(rows), tuple(records))
+        self.assertEqual((budget, limit), (6, 6))
+        self.assertEqual(tuple(marks), ((2, 2), (5, 5), (6, 6), (10, 10)))
+        self.assertEqual(tuple(offers), ((2, 2), (5, 9), (6, 3), (10, 0)))
+
+    def test_tariff_rejects_free_plan_for_impossible_budget(self):
+        policy = Policies(price_release_barriers=Mock(return_value=(0, ())))
+        with self.assertRaisesRegex(ValueError, "无法加固"):
+            play(policy, "checkpoint-tariff-unavailable")
+
     def test_harden_flow_replays_same_plan_and_budget(self):
         tolerance = Mock(return_value=(1, (12, 2, 6)))
         harden = Mock(return_value=(5,))

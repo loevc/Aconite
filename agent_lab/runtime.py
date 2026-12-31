@@ -603,6 +603,7 @@ class Policies:
     stress_release_marks: Callable | None = None
     release_tolerance: Callable | None = None
     harden_release_marks: Callable | None = None
+    price_release_barriers: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
