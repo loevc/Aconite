@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_forecast_flow_probes_each_time_from_same_history(self):
+        probes = []
+
+        def limit(events, window, numerator, denominator):
+            self.assertEqual((window, numerator, denominator), (10, 1, 1))
+            history = tuple(events)
+            probes.append(history)
+            decision = "retry" if history[-1][0] in (13, 14, 17, 18) else "defer"
+            return iter([(decision, 0, 0)])
+
+        forecast = Mock(return_value=((13, 15), (17, 19)))
+        policy = Policies(forecast_peak_retries=forecast, limit_peak_retries=limit)
+        self.assertIn("独立试算", play(policy, "checkpoint-forecast-flow")[0])
+        forecast.assert_called_once_with((5, 9), (3, 7), 11, 10, 1, 1)
+        self.assertEqual([p[-1] for p in probes], [(t, "retry") for t in range(11, 20)])
+        self.assertTrue(all(p[:-1] == probes[0][:-1] for p in probes))
+
+    def test_forecast_rejects_split_at_simultaneous_expiry(self):
+        forecast = Mock(return_value=((8, 12), (12, 15), (16, 18)))
+        with self.assertRaisesRegex(ValueError, "同时过期"):
+            play(Policies(forecast_peak_retries=forecast), "checkpoint-forecast-tie")
+
     def test_amplify_flow_shares_one_window_across_failures(self):
         triage = Mock(side_effect=[("retry", ()), ("retry", ()), ("inspect", ())])
 

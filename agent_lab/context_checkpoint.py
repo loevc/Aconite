@@ -331,7 +331,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-triage-flow": (565, 566),
          "checkpoint-amplify-demo": (),
          "checkpoint-amplify-expiry": (567,),
-         "checkpoint-amplify-flow": (566, 567)}
+         "checkpoint-amplify-flow": (566, 567),
+         "checkpoint-forecast-demo": (),
+         "checkpoint-forecast-tie": (568,),
+         "checkpoint-forecast-flow": (567, 568)}
 
 
 def checkpoint_edges():
@@ -5406,7 +5409,37 @@ def receipt_amplify_scene(policy, case):
     return ("三次初始请求只允许一次重试。第二条重试建议推迟，清理失败交给人工检查。",)
 
 
+def receipt_forecast_scene(policy, case):
+    if case == "checkpoint-forecast-demo":
+        return ("窗口宽 10 毫秒，比例为 1。当前时刻 11，初始请求在 5、9，"
+                "已放行重试在 3、7。按过期顺序列出下一次重试能放行的时段。",)
+    forecast = policy.forecast_peak_retries
+    if forecast is None:
+        raise ValueError("需要 LAB-568")
+    if case == "checkpoint-forecast-tie":
+        if forecast((2, 5, 8), (2, 6), 8, 10, 1, 1) != ((8, 15), (16, 18)):
+            raise ValueError("第 12 毫秒两类事件同时过期，不应切断连续区间")
+        return ("第 12 毫秒仍能放行。第 15 毫秒需推迟，第 16 至 17 毫秒又可放行。",)
+    limit = policy.limit_peak_retries
+    if limit is None:
+        raise ValueError("需要 LAB-567")
+    windows = forecast((5, 9), (3, 7), 11, 10, 1, 1)
+    if windows != ((13, 15), (17, 19)):
+        raise ValueError("请检查第 15 毫秒初始请求到期后的变化")
+    history = ((0, "original"), (3, "retry"), (5, "original"),
+               (7, "retry"), (9, "original"))
+    for t in (11, 12, 13, 14, 15, 16, 17, 18, 19):
+        events = (*history, (t, "retry"))
+        decision = list(limit(iter(events), 10, 1, 1))[-1][0]
+        expected = "retry" if any(start <= t < stop for start, stop in windows) else "defer"
+        if decision != expected:
+            raise ValueError(f"第 {t} 毫秒的实际放行判断与预测不符")
+    return ("独立试算确认第 13、14、17、18 毫秒可放行。中间两毫秒需推迟。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-forecast-"):
+        return receipt_forecast_scene(policy, case)
     if case.startswith("checkpoint-amplify-"):
         return receipt_amplify_scene(policy, case)
     if case.startswith("checkpoint-triage-"):

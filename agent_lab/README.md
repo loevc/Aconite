@@ -592,6 +592,7 @@
 | 565 | [暂存并发布拼接结果](lab565_stage_peak_trials.py) | 核对清单与流结束信号，失败时同时保留主异常和清理异常 |
 | 566 | [分析暂存失败的异常组](lab566_triage_peak_failure.py) | 区分主操作与清理失败，给出重试、拒绝或人工检查建议 |
 | 567 | [限制跨分片重试比例](lab567_limit_peak_retries.py) | 分别计算窗口内的初始请求和获准重试，避免请求量被放大 |
+| 568 | [预测重试可放行时段](lab568_forecast_peak_retries.py) | 在无新流量的假设下找出所有连续可放行区间 |
 
 ## 故障演练
 
@@ -2709,6 +2710,9 @@
 | checkpoint-amplify-demo | 无 | 两个分片同时超时能否都重试 |
 | checkpoint-amplify-expiry | 567 | 观察初始请求与重试独立过期 |
 | checkpoint-amplify-flow | 566、567 | 将异常处理建议交给共享窗口判断 |
+| checkpoint-forecast-demo | 无 | 观察可放行时段为何会中断又恢复 |
+| checkpoint-forecast-tie | 568 | 同时处理两类事件的过期，避免拆分连续区间 |
+| checkpoint-forecast-flow | 567、568 | 从同一份历史独立试算多个时刻并核对预测 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4504,6 +4508,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-amplify-demo`，先计算可以放行的重试次数。
 用 `python -m agent_lab 567` 单练，再运行 `python -m agent_lab practice checkpoint-amplify-expiry`。
 完成 566 后运行 `python -m agent_lab practice checkpoint-amplify-flow`，对比单个分片的建议和整体放行结果。
+
+运行 `python -m agent_lab practice checkpoint-forecast-demo`，标出每个请求离开窗口的时刻。
+用 `python -m agent_lab 568` 单练，再运行 `python -m agent_lab practice checkpoint-forecast-tie`。
+完成 567 后运行 `python -m agent_lab practice checkpoint-forecast-flow`，逐个核对区间边界。
 
 ### 用户说“只改这一次”
 
