@@ -576,6 +576,7 @@
 | 549 | [等比调整费用证明](lab549_rescale_peak_proof.py) | 保留各组份额比例，求调价后能证明的最大费用下界 |
 | 550 | [重新分配矛盾对的证明份额](lab550_rebalance_peak_proof.py) | 在两侧费用额度内用最大流提高可证明的费用下界 |
 | 551 | [从份额恢复复查计划](lab551_recover_peak_plan.py) | 用残量图识别下界缺口，从最小割恢复计划 |
+| 552 | [区分必查与可选证据](lab552_classify_peak_reviews.py) | 从残量图两端分析所有最低费用计划的共同选择 |
 
 ## 故障演练
 
@@ -2645,6 +2646,9 @@
 | checkpoint-cut-demo | 无 | 两侧同价时如何选择复查对象 |
 | checkpoint-cut-gap | 551 | 沿增广路径发现当前下界无法达到 |
 | checkpoint-cut-flow | 547、550、551 | 从最优份额恢复计划并独立核验 |
+| checkpoint-roles-demo | 无 | 同价时本次选中的证据是否必查 |
+| checkpoint-roles-chain | 552 | 追踪零份额矛盾对如何影响其他证据 |
+| checkpoint-roles-flow | 551、552 | 对照本次计划与所有最低费用计划的共同选择 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4376,6 +4380,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-cut-demo`，先判断同价时应保留哪侧证据。
 用 `python -m agent_lab 551` 单练，再运行 `python -m agent_lab practice checkpoint-cut-gap`。
 完成 547、550 后运行 `python -m agent_lab practice checkpoint-cut-flow`，比较计划费用和份额总和。
+
+运行 `python -m agent_lab practice checkpoint-roles-demo`，思考报告中何时能用“必须”。
+用 `python -m agent_lab 552` 单练，再运行 `python -m agent_lab practice checkpoint-roles-chain`。
+完成 551 后运行 `python -m agent_lab practice checkpoint-roles-flow`，找出同价时可以替换的证据。
 
 ### 用户说“只改这一次”
 

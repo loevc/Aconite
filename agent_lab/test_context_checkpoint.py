@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_roles_flow_distinguishes_selected_from_required(self):
+        recover = Mock(return_value=(2, 3))
+        classify = Mock(return_value=tuple(map(frozenset, ({3}, {2, 4}, {1}))))
+        policy = Policies(recover_peak_plan=recover, classify_peak_reviews=classify)
+        self.assertIn("都复查 3", play(policy, "checkpoint-roles-flow")[0])
+        classify.assert_called_once_with(*recover.call_args.args)
+        classify.return_value = ({2, 3}, set(), {1, 4})
+        with self.assertRaisesRegex(ValueError, "共同选择"):
+            play(policy, "checkpoint-roles-flow")
+
+    def test_roles_chain_keeps_zero_share_conflicts(self):
+        classify = Mock(return_value=(set(), {1, 2, 3}, {4}))
+        with self.assertRaisesRegex(ValueError, "零份额"):
+            play(Policies(classify_peak_reviews=classify), "checkpoint-roles-chain")
+        self.assertEqual(classify.call_args.args[-1], (1, 1, 0))
+
     def test_cut_flow_accepts_both_allocations_and_skips_zero_shares(self):
         for shares, first in (((1, 0, 1), {2, 3}), ((0, 1, 1), {1, 3})):
             recover = Mock(return_value=(3, 5))

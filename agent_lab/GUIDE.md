@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–551 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–552 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -440,6 +440,7 @@
 | [549](lab549_rescale_peak_proof.py) | checkpoint-rescale-demo、checkpoint-rescale-tight、checkpoint-rescale-flow | 等比调整证明份额，找出限制缩放的全部证据编号 |
 | [550](lab550_rebalance_peak_proof.py) | checkpoint-rebalance-demo、checkpoint-rebalance-reroute、checkpoint-rebalance-flow | 用二分图最大流重新分配矛盾对的证明份额 |
 | [551](lab551_recover_peak_plan.py) | checkpoint-cut-demo、checkpoint-cut-gap、checkpoint-cut-flow | 用残量图判断下界能否达到并恢复最低费用复查计划 |
+| [552](lab552_classify_peak_reviews.py) | checkpoint-roles-demo、checkpoint-roles-chain、checkpoint-roles-flow | 判断哪些证据在所有最低费用计划中都必须复查 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -283,7 +283,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rebalance-flow": (547, 549, 550),
          "checkpoint-cut-demo": (),
          "checkpoint-cut-gap": (551,),
-         "checkpoint-cut-flow": (547, 550, 551)}
+         "checkpoint-cut-flow": (547, 550, 551),
+         "checkpoint-roles-demo": (),
+         "checkpoint-roles-chain": (552,),
+         "checkpoint-roles-flow": (551, 552)}
 
 
 def checkpoint_edges():
@@ -4734,7 +4737,34 @@ def receipt_cut_scene(policy, case):
     return ("复查编号 3 和 5 即可覆盖全部矛盾。核验通过，最低费用为 2。",)
 
 
+def receipt_roles_scene(policy, case):
+    if case == "checkpoint-roles-demo":
+        return ("两条费用同为 3 的证据互相矛盾。Agent 选了左侧复查。"
+                "报告能写成左侧必须复查吗？两条都跳过又会怎样？",)
+    classify = policy.classify_peak_reviews
+    if classify is None:
+        raise ValueError("需要 LAB-552")
+    pairs = ((1, 3), (2, 3), (2, 4))
+    if case == "checkpoint-roles-chain":
+        roles = classify({1: 1, 2: 1}, {3: 2, 4: 1}, pairs, (1, 1, 0))
+        if roles != ({1, 2}, set(), {3, 4}):
+            raise ValueError("请检查零份额矛盾对 (2, 4) 如何影响编号 1")
+        return ("编号 1 和 2 都必须复查。即使编号 3 的额度用满，也不能据此判定它可选。",)
+    recover = policy.recover_peak_plan
+    if recover is None:
+        raise ValueError("需要 LAB-551")
+    args = ({1: 2, 2: 1}, {3: 1, 4: 1}, pairs, (1, 0, 1))
+    plan = recover(*args)
+    if plan != (2, 3):
+        raise ValueError("请检查同价时右侧集合最小的方案")
+    if classify(*args) != ({3}, {2, 4}, {1}):
+        raise ValueError("请比较计划 (2, 3) 和 (3, 4) 的共同选择")
+    return ("本次复查 2 和 3。所有最低费用计划都复查 3，另从 2 和 4 中选一个，均保留 1。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-roles-"):
+        return receipt_roles_scene(policy, case)
     if case.startswith("checkpoint-cut-"):
         return receipt_cut_scene(policy, case)
     if case.startswith("checkpoint-rebalance-"):
