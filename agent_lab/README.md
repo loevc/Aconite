@@ -619,6 +619,7 @@
 | 592 | [费用上限变化后重估风险](lab592_reassess_quote_risk.py) | 对齐实际撤回范围，用精确值、上下界区分确定结论与证据不足 |
 | 593 | [为嵌套撤回范围补充证据](lab593_probe_quote_chain.py) | 复用旧结论，按剩余预算二分补查并保留未知状态 |
 | 594 | [从补查回执恢复进度](lab594_resume_quote_chain.py) | 幂等回放查询日志，拒绝顺序或读数冲突，恢复剩余预算 |
+| 595 | [核对中断时的补查意图](lab595_reconcile_quote_intent.py) | 按受理状态决定等待、重试、补入回执或清理意图 |
 
 ## 故障演练
 
@@ -2817,6 +2818,9 @@
 | checkpoint-reprobe-demo | 无 | 计算重复投递后的剩余预算 |
 | checkpoint-reprobe-conflict | 594 | 拒绝结论相同但精确增量矛盾的回执 |
 | checkpoint-reprobe-flow | 593、594 | 回放中断前的查询和重复回执，定位下一次补查 |
+| checkpoint-inflight-demo | 无 | 判断状态查询超时后能否释放预留预算 |
+| checkpoint-inflight-unknown | 595 | 受理状态未知时保留预算并等待 |
+| checkpoint-inflight-flow | 594、595 | 模拟补入无解回执后再次中断，核对预算和对账次数 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4720,6 +4724,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-reprobe-demo`，分别统计收到的回执数和实际查询次数。
 用 `python -m agent_lab 594` 单练，再运行 `python -m agent_lab practice checkpoint-reprobe-conflict`。
 完成 593 后运行 `python -m agent_lab practice checkpoint-reprobe-flow`，核对重复投递前后的预算与下一次查询下标。
+
+先运行 `python -m agent_lab practice checkpoint-inflight-demo`，区分受理状态未知和确定未受理。
+用 `python -m agent_lab 595` 单练，再运行 `python -m agent_lab practice checkpoint-inflight-unknown`。
+完成 594 后运行 `python -m agent_lab practice checkpoint-inflight-flow`，比较两次恢复分别需要哪些证据。
 
 ### 用户说“只改这一次”
 

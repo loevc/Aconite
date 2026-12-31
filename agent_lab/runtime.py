@@ -614,6 +614,7 @@ class Policies:
     reassess_quote_risk: Callable | None = None
     probe_quote_chain: Callable | None = None
     resume_quote_chain: Callable | None = None
+    reconcile_quote_intent: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

@@ -412,7 +412,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-bisect-flow": (592, 593),
          "checkpoint-reprobe-demo": (),
          "checkpoint-reprobe-conflict": (594,),
-         "checkpoint-reprobe-flow": (593, 594)}
+         "checkpoint-reprobe-flow": (593, 594),
+         "checkpoint-inflight-demo": (),
+         "checkpoint-inflight-unknown": (595,),
+         "checkpoint-inflight-flow": (594, 595)}
 
 
 def checkpoint_edges():
@@ -6236,7 +6239,47 @@ def receipt_reprobe_scene(policy, case):
     return ("三条回执对应两次查询，恢复后剩一次，下一步查下标 3。",)
 
 
+def receipt_inflight_scene(policy, case):
+    if case == "checkpoint-inflight-demo":
+        return ("进程重启时只看到补查意图，状态查询也超时了。"
+                "能断言请求从未受理吗？预留的那次预算现在能给别人用吗？",)
+    reconcile = policy.reconcile_quote_intent
+    if reconcile is None:
+        raise ValueError("需要 LAB-595")
+    intent = ("job-7", 4)
+    rows = ((2, 7),)
+    if case == "checkpoint-inflight-unknown":
+        def prior(log):
+            return ("safe",) * 3 + ("unknown",) * 3, 2, 4
+
+        result = reconcile(intent, iter(rows), prior, lambda *_: ("unknown", None))
+        if result != ("wait", 1, None):
+            raise ValueError("状态未知时等待，保留一次预算，不能直接重发")
+        return ("尚不能确认请求是否受理，保留一次预算，另有一次可用。",)
+    replay = policy.resume_quote_chain
+    if replay is None:
+        raise ValueError("需要 LAB-594")
+    checks = []
+
+    def resume(log):
+        return replay(6, 7, 3, iter(log))
+
+    def inspect(token, i):
+        checks.append((token, i))
+        return "done", None
+
+    result = reconcile(intent, iter(rows), resume, inspect)
+    if result != ("append", 1, (4, None)):
+        raise ValueError("完成且无解也要追加回执")
+    again = reconcile(intent, iter((*rows, result[2])), resume, inspect)
+    if again != ("clear", 1, None) or checks != [intent]:
+        raise ValueError("本地已有回执，只清理意图，不能重复对账或扣费")
+    return ("首次恢复补入无解回执，再次恢复只清理意图，仍剩一次预算。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-inflight-"):
+        return receipt_inflight_scene(policy, case)
     if case.startswith("checkpoint-reprobe-"):
         return receipt_reprobe_scene(policy, case)
     if case.startswith("checkpoint-bisect-"):

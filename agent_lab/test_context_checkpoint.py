@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_inflight_flow_checks_only_missing_receipt(self):
+        replay = Mock(return_value=((), 1, 3))
+
+        def reconcile(intent, rows, resume, inspect):
+            log = tuple(rows)
+            resume(log)
+            if len(log) == 1:
+                self.assertEqual(inspect(*intent), ("done", None))
+                return "append", 1, (4, None)
+            self.assertEqual(log, ((2, 7), (4, None)))
+            return "clear", 1, None
+
+        policy = Policies(resume_quote_chain=replay, reconcile_quote_intent=reconcile)
+        self.assertIn("只清理意图", play(policy, "checkpoint-inflight-flow")[0])
+        self.assertEqual([c.args[:3] for c in replay.call_args_list], [(6, 7, 3)] * 2)
+
+    def test_inflight_rejects_retry_on_uncertain_status(self):
+        policy = Policies(reconcile_quote_intent=Mock(return_value=("retry", 1, None)))
+        with self.assertRaisesRegex(ValueError, "不能直接重发"):
+            play(policy, "checkpoint-inflight-unknown")
+
     def test_reprobe_flow_replays_actual_receipts_and_duplicate(self):
         states = ("safe",) * 3 + ("unknown", "risk", "risk")
 
