@@ -295,7 +295,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-chain-flow": (553, 554),
          "checkpoint-relief-demo": (),
          "checkpoint-relief-overlap": (555,),
-         "checkpoint-relief-flow": (554, 555)}
+         "checkpoint-relief-flow": (554, 555),
+         "checkpoint-penalty-demo": (),
+         "checkpoint-penalty-locked": (556,),
+         "checkpoint-penalty-flow": (554, 556)}
 
 
 def checkpoint_edges():
@@ -4854,7 +4857,40 @@ def receipt_relief_scene(policy, case):
     return ("唯一可行的单项建议是撤回保留 1 的要求。等待用户选择，原要求未变。",)
 
 
+def receipt_penalty_scene(policy, case):
+    if case == "checkpoint-penalty-demo":
+        return ("保留 1 分别与保留 5、6 冲突。撤回三项的影响分依次为 5、1、2。"
+                "最多撤回一项和最多撤回两项时，哪种建议影响最小？",)
+    rank = policy.rank_peak_relief
+    if rank is None:
+        raise ValueError("需要 LAB-556")
+    a, b, c = ("keep", 1), ("keep", 5), ("keep", 6)
+    review, keep = frozenset(), frozenset({1, 5, 6})
+    if case == "checkpoint-penalty-locked":
+        def explain(r, k):
+            if 1 not in k:
+                raise ValueError("保留 1 受保护，不能试删")
+            return next(((1, i) for i in (5, 6) if i in k), None)
+
+        if rank(review, keep, {b: 1, c: 2}, 1, explain) is not None:
+            raise ValueError("只撤回一项无法同时解除两处冲突")
+        return ("保留 1 受保护，撤回一项仍有冲突。当前限制内无解。",)
+    chain = policy.explain_peak_conflict
+    if chain is None:
+        raise ValueError("需要 LAB-554")
+    args = ({1: 1, 2: 1, 3: 1}, {4: 1, 5: 1, 6: 1},
+            ((1, 4), (1, 5), (2, 5), (2, 6), (3, 6)), (1, 0, 1, 0, 1))
+    for limit, expected in ((1, (a,)), (2, (b, c))):
+        result = rank(review, keep, {a: 5, b: 1, c: 2}, limit, lambda r, k: chain(*args, r, k))
+        if result != expected:
+            raise ValueError("请按撤回条数限制比较可行建议的总影响分")
+    return ("限一项时建议撤回保留 1，影响 5 分。限两项时建议撤回保留 5 和 6，"
+            "合计 3 分。两种方案均未执行。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-penalty-"):
+        return receipt_penalty_scene(policy, case)
     if case.startswith("checkpoint-relief-"):
         return receipt_relief_scene(policy, case)
     if case.startswith("checkpoint-chain-"):

@@ -13,6 +13,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_penalty_flow_compares_limits_on_same_proof(self):
+        chain = Mock(return_value=(1, 5))
+
+        def rank(review, keep, costs, limit, explain):
+            self.assertEqual(explain(review, keep), (1, 5))
+            self.assertEqual(costs, {("keep", 1): 5, ("keep", 5): 1, ("keep", 6): 2})
+            return (("keep", 1),) if limit == 1 else (("keep", 5), ("keep", 6))
+
+        policy = Policies(rank_peak_relief=rank, explain_peak_conflict=chain)
+        self.assertIn("合计 3 分", play(policy, "checkpoint-penalty-flow")[0])
+        self.assertEqual(chain.call_count, 2)
+        self.assertEqual(*chain.call_args_list)
+
+    def test_penalty_forbids_even_trial_removal_of_locked_request(self):
+        def rank(review, keep, costs, limit, explain):
+            return explain(review, keep - {1})
+
+        with self.assertRaisesRegex(ValueError, "受保护"):
+            play(Policies(rank_peak_relief=rank), "checkpoint-penalty-locked")
+
     def test_relief_flow_passes_trials_to_same_chain_checker(self):
         explain = Mock(side_effect=[(1, 5), (1, 5, 2, 6), None])
 

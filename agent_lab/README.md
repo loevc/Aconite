@@ -580,6 +580,7 @@
 | 553 | [同时满足多项复查与保留要求](lab553_constrain_peak_plan.py) | 沿残量图传播约束，保持原最低费用 |
 | 554 | [解释预算内的约束冲突](lab554_explain_peak_conflict.py) | 用多源搜索还原最短冲突链，同长按字典序选择 |
 | 555 | [提出单项撤回建议](lab555_suggest_peak_relief.py) | 利用冲突链缩小候选范围，最多试算五次 |
+| 556 | [比较多项撤回建议](lab556_rank_peak_relief.py) | 保护不可撤回的要求，按影响分、条数和字典序选择组合 |
 
 ## 故障演练
 
@@ -2661,6 +2662,9 @@
 | checkpoint-relief-demo | 无 | 消除第一条冲突后还可能剩下什么 |
 | checkpoint-relief-overlap | 555 | 区分同一编号上的复查和保留要求 |
 | checkpoint-relief-flow | 554、555 | 逐项试算并只向用户提出可行建议 |
+| checkpoint-penalty-demo | 无 | 比较撤回一项与两项的影响 |
+| checkpoint-penalty-locked | 556 | 保护指定要求并识别限制内无解 |
+| checkpoint-penalty-flow | 554、556 | 使用同一份证明比较不同条数限制下的建议 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4408,6 +4412,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-relief-demo`，比较两条冲突链的共同端点。
 用 `python -m agent_lab 555` 单练，再运行 `python -m agent_lab practice checkpoint-relief-overlap`。
 完成 554 后运行 `python -m agent_lab practice checkpoint-relief-flow`，观察首次解释遗漏的其他冲突。
+
+运行 `python -m agent_lab practice checkpoint-penalty-demo`，分别计算两种限制下的最低影响分。
+用 `python -m agent_lab 556` 单练，再运行 `python -m agent_lab practice checkpoint-penalty-locked`。
+完成 554 后运行 `python -m agent_lab practice checkpoint-penalty-flow`，观察条数限制如何改变建议。
 
 ### 用户说“只改这一次”
 
