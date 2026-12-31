@@ -445,7 +445,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-pagegap-flow": (603, 604),
          "checkpoint-impact-demo": (),
          "checkpoint-impact-shared": (605,),
-         "checkpoint-impact-flow": (604, 605)}
+         "checkpoint-impact-flow": (604, 605),
+         "checkpoint-unlock-demo": (),
+         "checkpoint-unlock-pair": (606,),
+         "checkpoint-unlock-flow": (605, 606)}
 
 
 def checkpoint_edges():
@@ -6615,7 +6618,35 @@ def receipt_impact_scene(policy, case):
     return ("票号 t 仍缺三页，只有第 2 页阻塞引用，另外两页无需补读。",)
 
 
+def receipt_unlock_scene(policy, case):
+    if case == "checkpoint-unlock-demo":
+        return ("第 1 页能单独凑齐权重 6 的材料，第 4、8 页一起才能凑齐权重 10 的材料。"
+                "预算两页，先选单页收益最高的页面会怎样？",)
+    plan = policy.prioritize_citation_pages
+    if plan is None:
+        raise ValueError("需要 LAB-606")
+    if case == "checkpoint-unlock-pair":
+        pages = (("a", 1, (0,)), ("a", 4, (1,)), ("b", 8, (2,)))
+        claims = ((6, (0,)), (10, (1, 2)))
+        if plan(iter(pages), iter(claims), 2) != (10, (4, 8), (1,)):
+            raise ValueError("只有全部依赖就绪才计分，请比较两页组合的收益")
+        return ("选择第 4、8 页，能凑齐权重 10 的核验材料。",)
+    trace = policy.trace_citation_gaps
+    if trace is None:
+        raise ValueError("需要 LAB-605")
+    rows = ((0, 2), (1, 8), (2, 16), (3, 3), (4, 0))
+    ready, pending = trace(iter(rows), 2, iter(((0, "p0"),)), iter((("a", 1, 4), ("b", 8, 8))))
+    if ready != ((4, 0, 0, "p0"),) or pending != (("a", 1, (0, 3)), ("a", 4, (1,)), ("b", 8, (2,))):
+        raise ValueError("先核对旧行号 4 的就绪状态和三页待补引用")
+    claims = ((6, (0, 3)), (10, (1, 2)), (2, (4,)), (3, (1, 2, 4)))
+    if plan(iter(pending), iter(claims), 2) != (15, (4, 8), (1, 2, 3)):
+        raise ValueError("同一页可以支持多条结论，别漏掉已经就绪的材料")
+    return ("补读第 4、8 页后预计有三条结论可核验，总权重 15。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-unlock-"):
+        return receipt_unlock_scene(policy, case)
     if case.startswith("checkpoint-impact-"):
         return receipt_impact_scene(policy, case)
     if case.startswith("checkpoint-pagegap-"):

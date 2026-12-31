@@ -630,6 +630,7 @@
 | 603 | [执行前核验分页计划](lab603_dispatch_citation_pages.py) | 在首批读取前检查所有请求，防止越权、超预算和漏读 |
 | 604 | [核验分页回执并定位缺页](lab604_collect_citation_pages.py) | 处理乱序和重复投递，识别错票、过期快照与缺页区间 |
 | 605 | [追踪缺页影响的审计引用](lab605_trace_citation_gaps.py) | 保留就绪引用的原始顺序，按缺失页汇总待补读的行号 |
+| 606 | [按结论权重选择补读页](lab606_prioritize_citation_pages.py) | 用子集求和处理共享页面和多页依赖，在预算内凑齐核验材料 |
 
 ## 故障演练
 
@@ -2861,6 +2862,9 @@
 | checkpoint-impact-demo | 无 | 从缺页区间判断哪些页含有引用 |
 | checkpoint-impact-shared | 605 | 合并同页补读需求，区分共用缓存引用的不同页 |
 | checkpoint-impact-flow | 604、605 | 将整批缺页与引用映射关联，跳过无关缺页 |
+| checkpoint-unlock-demo | 无 | 比较单页收益与两页组合的收益 |
+| checkpoint-unlock-pair | 606 | 找出单独补读都不得分的最优组合 |
+| checkpoint-unlock-flow | 605、606 | 结合待补页和已就绪引用计算可核验结论的总权重 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4808,6 +4812,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-impact-demo`，把新行号换算成页号和页内偏移。
 用 `python -m agent_lab 605` 单练，再运行 `python -m agent_lab practice checkpoint-impact-shared`。
 完成 604 后运行 `python -m agent_lab practice checkpoint-impact-flow`，解释为什么只补读一页就能定位剩余引用。
+
+先运行 `python -m agent_lab practice checkpoint-unlock-demo`，手算不同两页组合的收益。
+用 `python -m agent_lab 606` 单练，再运行 `python -m agent_lab practice checkpoint-unlock-pair`。
+完成 605 后运行 `python -m agent_lab practice checkpoint-unlock-flow`，核对哪些结论共享引用，哪些已经具备核验条件。
 
 ### 用户说“只改这一次”
 

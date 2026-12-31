@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_unlock_flow_shares_missing_pages_between_claims(self):
+        pending = (("a", 1, (0, 3)), ("a", 4, (1,)), ("b", 8, (2,)))
+        trace = Mock(return_value=(((4, 0, 0, "p0"),), pending))
+        plan = Mock(return_value=(15, (4, 8), (1, 2, 3)))
+        policy = Policies(trace_citation_gaps=trace, prioritize_citation_pages=plan)
+        self.assertIn("总权重 15", play(policy, "checkpoint-unlock-flow")[0])
+        pages, claims, budget = plan.call_args.args
+        self.assertEqual((tuple(pages), budget), (pending, 2))
+        self.assertEqual(tuple(claims), ((6, (0, 3)), (10, (1, 2)), (2, (4,)), (3, (1, 2, 4))))
+
+    def test_unlock_rejects_greedy_single_page_gain(self):
+        plan = Mock(return_value=(6, (1,), (0,)))
+        with self.assertRaisesRegex(ValueError, "两页组合"):
+            play(Policies(prioritize_citation_pages=plan), "checkpoint-unlock-pair")
+
     def test_impact_flow_passes_full_gap_to_citation_filter(self):
         collect = Mock(return_value=(((0, "p0"), (4, "p4")), (("t", 1, 3),)))
         trace = Mock(return_value=(((0, 4, 0, "p4"), (2, 0, 0, "p0")), (("t", 2, (1, 3)),)))
