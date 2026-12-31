@@ -248,7 +248,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-unlink-demo": (), "checkpoint-unlink-repeat": (533,),
          "checkpoint-unlink-flow": (532, 533),
          "checkpoint-lapse-demo": (), "checkpoint-lapse-boundary": (534,),
-         "checkpoint-lapse-flow": (532, 533, 534)}
+         "checkpoint-lapse-flow": (532, 533, 534),
+         "checkpoint-exposure-demo": (), "checkpoint-exposure-tabs": (535,),
+         "checkpoint-exposure-flow": (534, 535)}
 
 
 def checkpoint_edges():
@@ -4169,7 +4171,34 @@ def receipt_lapse_scene(policy, case):
     return ("撤回冲突证据后连续达标三单位，报告仅在 [5, 8) 可展示。",)
 
 
+def receipt_exposure_scene(policy, case):
+    if case == "checkpoint-exposure-demo":
+        return ("报告在 [2, 8) 暂停。甲打开两个页面，分别展示于 [1, 6) 和 [3, 8)。"
+                "若直接相加两个页面在暂停期的展示时长，会多算多久？",)
+    measure = policy.measure_receipt_exposure
+    if measure is None:
+        raise ValueError("需要 LAB-535")
+    if case == "checkpoint-exposure-tabs":
+        views = (("甲", 1, 6), ("乙", 4, 6), ("甲", 3, 8), ("丙", 6, 9))
+        if measure(((2, 8),), iter(views)) != (10, 2, 4):
+            raise ValueError("甲的两个页面只算一人，时刻 6 乙离开与丙进入同时生效")
+        return ("累计影响 10 人时，首次在时刻 4 达到两人峰值。",)
+    lapses = policy.receipt_lapses
+    if lapses is None:
+        raise ValueError("需要 LAB-534")
+    events = ((0, (0, 0, 1)), (2, (2, 0, 0)), (8, (1, 0, 0)))
+    pauses = lapses(iter(events), 3, 12)
+    if pauses != ((0, 5), (8, 12)):
+        raise ValueError("请先核对等待恢复期间和再次暂停后的区间")
+    views = (("丙", 8, 11), ("甲", 3, 9), ("乙", 4, 8))
+    if measure(pauses, iter(views)) != (7, 2, 4):
+        raise ValueError("排除正常展示的 [5, 8)，两次峰值取较早的时刻")
+    return ("两段暂停分别影响 3 和 4 人时。时刻 4 和 8 都达到两人峰值，首次为 4。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-exposure-"):
+        return receipt_exposure_scene(policy, case)
     if case.startswith("checkpoint-lapse-"):
         return receipt_lapse_scene(policy, case)
     if case.startswith("checkpoint-unlink-"):

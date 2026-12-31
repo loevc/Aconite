@@ -554,6 +554,7 @@ class Policies:
     check_receipt_lineage: Callable | None = None
     track_receipt_groups: Callable | None = None
     receipt_lapses: Callable | None = None
+    measure_receipt_exposure: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

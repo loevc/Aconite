@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_exposure_flow_uses_both_pauses_and_earliest_peak(self):
+        pauses = ((0, 5), (8, 12))
+        lapses = Mock(return_value=pauses)
+        measure = Mock(side_effect=[(7, 2, 8), (7, 2, 4)])
+        policy = Policies(receipt_lapses=lapses, measure_receipt_exposure=measure)
+        with self.assertRaisesRegex(ValueError, "较早"):
+            play(policy, "checkpoint-exposure-flow")
+        self.assertIn("首次为 4", play(policy, "checkpoint-exposure-flow")[0])
+        self.assertEqual(lapses.call_args.args[1:], (3, 12))
+        intervals, views = measure.call_args.args
+        self.assertEqual(intervals, pauses)
+        self.assertEqual(tuple(views), (("丙", 8, 11), ("甲", 3, 9), ("乙", 4, 8)))
+
+    def test_exposure_tabs_rejects_page_totals(self):
+        policy = Policies(measure_receipt_exposure=Mock(return_value=(13, 3, 4)))
+        with self.assertRaisesRegex(ValueError, "只算一人"):
+            play(policy, "checkpoint-exposure-tabs")
+
     def test_lapse_flow_uses_withdrawal_times_and_history(self):
         history = ((0, 0, 1), (2, 0, 0), (1, 0, 0), (0, 0, 0))
         replay = Mock(return_value=history)
