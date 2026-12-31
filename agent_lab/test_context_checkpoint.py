@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_bundle_flow_compares_singletons_before_joint_withdrawal(self):
+        query = Mock(side_effect=[0, 0, 0, 7])
+        build = Mock(return_value=(2, query))
+        withdraw = Mock(return_value=(2, ((1, 0), (3, 0), (5, 0))))
+        policy = Policies(withdraw_quote_ranges=build, quote_withdrawals=withdraw)
+        self.assertIn("多花 7", play(policy, "checkpoint-bundle-flow")[0])
+        build.assert_called_once()
+        self.assertEqual([c.args for c in query.call_args_list], [(1, 1), (3, 3), (5, 5), (1, 3)])
+
+    def test_bundle_rejects_query_state_leak(self):
+        query = Mock(side_effect=[7, None, None])
+        policy = Policies(withdraw_quote_ranges=Mock(return_value=(2, query)))
+        with self.assertRaisesRegex(ValueError, "保持不变"):
+            play(policy, "checkpoint-bundle-repeat")
+
     def test_withdraw_flow_distinguishes_costly_and_impossible_replacement(self):
         classify = Mock(return_value=((1, 5), (), (3, 6)))
         withdraw = Mock(return_value=(5, ((1, 6), (3, 0), (5, None), (6, 0))))

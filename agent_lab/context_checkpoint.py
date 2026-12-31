@@ -391,7 +391,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-essential-flow": (585, 586),
          "checkpoint-withdraw-demo": (),
          "checkpoint-withdraw-split": (587,),
-         "checkpoint-withdraw-flow": (586, 587)}
+         "checkpoint-withdraw-flow": (586, 587),
+         "checkpoint-bundle-demo": (),
+         "checkpoint-bundle-repeat": (588,),
+         "checkpoint-bundle-flow": (587, 588)}
 
 
 def checkpoint_edges():
@@ -5996,7 +5999,36 @@ def receipt_withdraw_scene(policy, case):
     return ("第 1、5 步都是必选点。撤回前者多花 6，撤回后者无解。",)
 
 
+def receipt_bundle_scene(policy, case):
+    if case == "checkpoint-bundle-demo":
+        return ("第 1、3、5 步任选一个加固就够，报价分别是 2、2、9。"
+                "单独撤回前两份中的任一份都不涨价，同时撤回会怎样？",)
+    build = policy.withdraw_quote_ranges
+    if build is None:
+        raise ValueError("需要 LAB-588")
+    rows = ((1, 0, 1),)
+    offers = ((1, 2), (3, 2), (5, 9), (7, 0))
+    base, query = build(iter(rows), iter(offers), 4)
+    if base != 2:
+        raise ValueError("原方案只需加固一个报价为 2 的检查点")
+    if case == "checkpoint-bundle-repeat":
+        if (query(1, 3), query(0, 7), query(1, 3)) != (7, None, 7):
+            raise ValueError("撤回全部报价后再次查询原区间，结果应保持不变")
+        return ("撤回全部报价会无解，两次查询第 1 至 3 步都只增加 7。",)
+    withdraw = policy.quote_withdrawals
+    if withdraw is None:
+        raise ValueError("需要 LAB-587")
+    singles = withdraw(iter(rows), iter(offers), 4)
+    if singles != (base, ((1, 0), (3, 0), (5, 0))):
+        raise ValueError("每份报价单独撤回时都还有同价方案")
+    if any(query(t, t) != delta for t, delta in singles[1]) or query(1, 3) != 7:
+        raise ValueError("单点查询应与逐份撤回一致，两份同时撤回时不能直接相加")
+    return ("两份同价报价单独撤回都不涨价，一起撤回却要多花 7。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-bundle-"):
+        return receipt_bundle_scene(policy, case)
     if case.startswith("checkpoint-withdraw-"):
         return receipt_withdraw_scene(policy, case)
     if case.startswith("checkpoint-essential-"):

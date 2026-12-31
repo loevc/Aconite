@@ -612,6 +612,7 @@
 | 585 | [统计同价加固方案](lab585_count_release_plans.py) | 合并并列最优方案的计数，独立判断唯一性 |
 | 586 | [识别必选加固点](lab586_classify_release_marks.py) | 结合双向最低费用和区间覆盖，区分必选、可选和未选点 |
 | 587 | [评估报价撤回的代价](lab587_quote_withdrawals.py) | 复用前后缀费用，计算每份报价单独撤回后的最低费用增量 |
+| 588 | [查询区间报价撤回成本](lab588_withdraw_quote_ranges.py) | 用可持久化线段树支持任意顺序的独立区间查询 |
 
 ## 故障演练
 
@@ -2789,6 +2790,9 @@
 | checkpoint-withdraw-demo | 无 | 区分替代方案总费用与增量 |
 | checkpoint-withdraw-split | 587 | 用两个加固点共同替代撤回的报价 |
 | checkpoint-withdraw-flow | 586、587 | 区分涨价后可替代和完全不可替代的必选点 |
+| checkpoint-bundle-demo | 无 | 判断两份同价报价一起撤回的影响 |
+| checkpoint-bundle-repeat | 588 | 穿插无解查询，检查重复查询的结果是否一致 |
+| checkpoint-bundle-flow | 587、588 | 核对单点结果，再比较联合撤回与逐份撤回的代价 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4664,6 +4668,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-withdraw-demo`，算出改选两端后的额外费用。
 用 `python -m agent_lab 587` 单练，再运行 `python -m agent_lab practice checkpoint-withdraw-split`。
 完成 586 后运行 `python -m agent_lab practice checkpoint-withdraw-flow`，解释两个必选点的报价分别撤回时为何后果不同。
+
+先运行 `python -m agent_lab practice checkpoint-bundle-demo`，比较单独撤回和同时撤回的成本。
+用 `python -m agent_lab 588` 单练，再运行 `python -m agent_lab practice checkpoint-bundle-repeat`。
+完成 587 后运行 `python -m agent_lab practice checkpoint-bundle-flow`，解释为何区间增量不能直接累加单点增量。
 
 ### 用户说“只改这一次”
 

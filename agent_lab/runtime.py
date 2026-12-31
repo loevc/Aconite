@@ -607,6 +607,7 @@ class Policies:
     count_release_plans: Callable | None = None
     classify_release_marks: Callable | None = None
     quote_withdrawals: Callable | None = None
+    withdraw_quote_ranges: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
