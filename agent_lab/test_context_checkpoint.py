@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_faultset_flow_uses_same_evidence(self):
+        guarantee = Mock(return_value=(("guaranteed", None),))
+        cut = Mock(return_value=("a", "b"))
+        policy = Policies(guarantee_citation_claims=guarantee, minimum_ticket_cut=cut)
+        self.assertIn("只剩 c", play(policy, "checkpoint-faultset-flow")[0])
+        pages, selected, claims = guarantee.call_args.args
+        pending, chosen, options = cut.call_args.args
+        self.assertEqual(tuple(pages), tuple(pending))
+        self.assertEqual(selected, chosen)
+        self.assertEqual(tuple(claims), (tuple(options),))
+        cut.return_value = ("b", "c")
+        with self.assertRaisesRegex(ValueError, "字典序"):
+            play(policy, "checkpoint-faultset-flow")
+
+    def test_faultset_rejects_redundant_ticket(self):
+        cut = Mock(return_value=("a", "b", "c"))
+        policy = Policies(minimum_ticket_cut=cut)
+        with self.assertRaisesRegex(ValueError, "唯一的依赖"):
+            play(policy, "checkpoint-faultset-greedy")
+        cut.return_value = ("b", "c")
+        self.assertIn("六组", play(policy, "checkpoint-faultset-greedy")[0])
+
     def test_guarantee_flow_preserves_unselected_claims(self):
         hedge = Mock(return_value=(4, 8, (1, 8), "a"))
         guarantee = Mock(return_value=(("conditional", "a"), ("blocked", None), ("conditional", "b")))

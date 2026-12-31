@@ -454,7 +454,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-resilient-flow": (606, 607),
          "checkpoint-guarantee-demo": (),
          "checkpoint-guarantee-alternatives": (608,),
-         "checkpoint-guarantee-flow": (607, 608)}
+         "checkpoint-guarantee-flow": (607, 608),
+         "checkpoint-faultset-demo": (),
+         "checkpoint-faultset-greedy": (609,),
+         "checkpoint-faultset-flow": (608, 609)}
 
 
 def checkpoint_edges():
@@ -6702,7 +6705,35 @@ def receipt_guarantee_scene(policy, case):
     return ("保底 4 分，但没有固定一条结论始终可核验。第 4 页未选，第二条材料始终不齐。",)
 
 
+def receipt_faultset_scene(policy, case):
+    if case == "checkpoint-faultset-demo":
+        return ("核验数据库连接诊断有三套材料，分别需要 ab、bc、ac 两张票。"
+                "逐张停用都能核验，同时停用哪两张会阻断全部路径？",)
+    cut = policy.minimum_ticket_cut
+    if cut is None:
+        raise ValueError("需要 LAB-609")
+    if case == "checkpoint-faultset-greedy":
+        pages = (("a", 1, (0, 1, 2, 3)), ("b", 4, (4, 5, 6)), ("c", 8, (7, 8, 9)))
+        options = ((0, 4), (1, 5), (2, 7), (3, 8), (6,), (9,))
+        if cut(iter(pages), (1, 4, 8), iter(options)) != ("b", "c"):
+            raise ValueError("检查最后两条路径各自唯一的依赖，再判断是否还需要 a")
+        return ("a 影响四组，但单独依赖 b、c 的两组迫使我们选中这两张票，已覆盖全部六组。",)
+    guarantee = policy.guarantee_citation_claims
+    if guarantee is None:
+        raise ValueError("需要 LAB-608")
+    pages = (("c", 8, (2,)), ("a", 1, (0,)), ("b", 4, (1,)))
+    selected = (1, 4, 8)
+    options = ((0, 1), (1, 2), (0, 2))
+    if guarantee(iter(pages), selected, iter((options,))) != (("guaranteed", None),):
+        raise ValueError("单票故障时仍有一组齐备")
+    if cut(iter(pages), selected, iter(options)) != ("a", "b"):
+        raise ValueError("任意两票都能阻断，检查字典序")
+    return ("单票故障仍能核验。a、b 同时失败后，只剩 c，三组材料都不齐。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-faultset-"):
+        return receipt_faultset_scene(policy, case)
     if case.startswith("checkpoint-guarantee-"):
         return receipt_guarantee_scene(policy, case)
     if case.startswith("checkpoint-resilient-"):
