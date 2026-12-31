@@ -244,7 +244,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-lineage-demo": (), "checkpoint-lineage-cycle": (531,),
          "checkpoint-lineage-flow": (530, 531),
          "checkpoint-cluster-demo": (), "checkpoint-cluster-bridge": (532,),
-         "checkpoint-cluster-flow": (531, 532)}
+         "checkpoint-cluster-flow": (531, 532),
+         "checkpoint-unlink-demo": (), "checkpoint-unlink-repeat": (533,),
+         "checkpoint-unlink-flow": (532, 533)}
 
 
 def checkpoint_edges():
@@ -4109,7 +4111,39 @@ def receipt_cluster_scene(policy, case):
     return ("循环引用未参与计票。最后一份响应确认共享上游，两组意见合为一个冲突组。",)
 
 
+def receipt_unlink_scene(policy, case):
+    if case == "checkpoint-unlink-demo":
+        return ("甲支持、乙反对，丙同时引用两人的来源，把它们连成冲突组。"
+                "撤回丙后还剩几个组？再次撤回丙会改变票数吗？",)
+    replay = policy.replay_receipt_withdrawals
+    if replay is None:
+        raise ValueError("需要 LAB-533")
+    a, b = (True, frozenset({"a"})), (False, frozenset({"b"}))
+    bridge = (True, frozenset({"a", "b"}))
+    clash, split, no = (0, 0, 1), (1, 1, 0), (0, 1, 0)
+    if case == "checkpoint-unlink-repeat":
+        calls = []
+
+        def track(stream):
+            calls.append(tuple(stream))
+            return iter((no, split, clash))
+
+        history = replay((a, b, bridge), (2, 0, 2), track)
+        if calls != [(b, a, bridge)] or history != (clash, split, no, no):
+            raise ValueError("按首次撤回时间倒序补回，重复撤回只保留统计点")
+        return ("撤回连接两组的响应后恢复一票支持、一票反对。末次重复撤回不影响计票。",)
+    track = policy.track_receipt_groups
+    if track is None:
+        raise ValueError("需要 LAB-532")
+    history = replay((a, b, bridge, bridge), (2, 3, 1, 0), track)
+    if history != (clash, clash, split, (1, 0, 0), (0, 0, 0)):
+        raise ValueError("两条连接记录内容相同，必须全部撤回后才会拆组")
+    return ("撤回第一条连接记录后仍有冲突，第二条撤回后才拆组。全部撤回后计数归零。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-unlink-"):
+        return receipt_unlink_scene(policy, case)
     if case.startswith("checkpoint-cluster-"):
         return receipt_cluster_scene(policy, case)
     if case.startswith("checkpoint-lineage-"):

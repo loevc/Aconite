@@ -553,6 +553,7 @@ class Policies:
     choose_receipt_referee: Callable | None = None
     check_receipt_lineage: Callable | None = None
     track_receipt_groups: Callable | None = None
+    replay_receipt_withdrawals: Callable | None = None
 
 
 class SelectionStopped(Exception):

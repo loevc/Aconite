@@ -557,6 +557,7 @@
 | 530 | [为冲突读数选择独立证据](lab530_choose_receipt_referee.py) | 排除共享来源，比较两组假设的全部可能读数和查询费用 |
 | 531 | [核验取证时的实际来源](lab531_check_receipt_lineage.py) | 沿响应的依赖图核对批准范围，拒绝循环引用和缺失记录 |
 | 532 | [按共享来源动态计票](lab532_track_receipt_groups.py) | 用并查集追踪来源的传递关联，撤销重复票并保留冲突 |
+| 533 | [回放证据撤回历史](lab533_replay_receipt_withdrawals.py) | 用只支持新增的计票器处理关联组拆分和重复撤回 |
 
 ## 故障演练
 
@@ -2569,6 +2570,9 @@
 | checkpoint-cluster-demo | 无 | 新增一条支持意见，支持票为什么反而减少 |
 | checkpoint-cluster-bridge | 532 | 合并两个支持组，随后处理组内反对意见 |
 | checkpoint-cluster-flow | 531、532 | 仅用通过来源核验的响应建立关联 |
+| checkpoint-unlink-demo | 无 | 预测撤回共同来源后冲突组如何拆分 |
+| checkpoint-unlink-repeat | 533 | 重复撤回同一记录，检查逆序补回顺序和统计点 |
+| checkpoint-unlink-flow | 532、533 | 逐条撤回内容相同的两份响应，观察冲突何时消失 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4224,6 +4228,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-cluster-demo`，画出每次响应到达后的来源分组。
 用 `python -m agent_lab 532` 单练，再运行 `python -m agent_lab practice checkpoint-cluster-bridge`。
 完成 531 后运行 `python -m agent_lab practice checkpoint-cluster-flow`，比较循环引用与已核验来源对计票的影响。
+
+运行 `python -m agent_lab practice checkpoint-unlink-demo`，画出撤回前后的证据组。
+用 `python -m agent_lab 533` 单练，再运行 `python -m agent_lab practice checkpoint-unlink-repeat`。
+完成 532 后运行 `python -m agent_lab practice checkpoint-unlink-flow`，区分重复撤回与撤回两条同内容记录。
 
 ### 用户说“只改这一次”
 

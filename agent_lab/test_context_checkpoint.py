@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_unlink_repeat_rejects_restoring_on_last_withdrawal(self):
+        def replay(rows, drops, track):
+            a, b, bridge = rows
+            list(track(iter((b, bridge, a))))
+            return ((0, 0, 1), (1, 1, 0), (0, 1, 0), (0, 1, 0))
+
+        with self.assertRaisesRegex(ValueError, "首次撤回"):
+            play(Policies(replay_receipt_withdrawals=replay), "checkpoint-unlink-repeat")
+
+    def test_unlink_flow_keeps_equal_responses_distinct(self):
+        track = Mock()
+        replay = Mock(return_value=((0, 0, 1), (0, 0, 1), (1, 1, 0), (1, 0, 0), (0, 0, 0)))
+        policy = Policies(track_receipt_groups=track, replay_receipt_withdrawals=replay)
+        self.assertIn("第二条撤回", play(policy, "checkpoint-unlink-flow")[0])
+        rows, drops, callback = replay.call_args.args
+        self.assertEqual(rows[2:], ((True, {"a", "b"}),) * 2)
+        self.assertEqual(drops, (2, 3, 1, 0))
+        self.assertIs(callback, track)
+
     def test_cluster_flow_preserves_unverified_response_position(self):
         sources = (frozenset({"left", "a"}), frozenset({"right", "b"}), None,
                    frozenset({"both", "a", "b"}))
