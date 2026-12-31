@@ -270,7 +270,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakmust-demo": (), "checkpoint-peakmust-pair": (544,),
          "checkpoint-peakmust-flow": (543, 544),
          "checkpoint-peakcore-demo": (), "checkpoint-peakcore-order": (545,),
-         "checkpoint-peakcore-flow": (544, 545)}
+         "checkpoint-peakcore-flow": (544, 545),
+         "checkpoint-peakplan-demo": (), "checkpoint-peakplan-tie": (546,),
+         "checkpoint-peakplan-flow": (545, 546)}
 
 
 def checkpoint_edges():
@@ -4530,7 +4532,41 @@ def receipt_peakcore_scene(policy, case):
     return ("记录 1 和 2 同时命中，合计权重 4 已超过目标 2。记录 3 可从说明中省去。",)
 
 
+def receipt_peakplan_scene(policy, case):
+    if case == "checkpoint-peakplan-demo":
+        return ("证据 1 和 2 共同造成矛盾，2 和 3 也共同造成矛盾。复查费分别为 2、3、2。"
+                "每次都挑当前最便宜的一条，最终会花多少？",)
+    plan = policy.plan_peak_rechecks
+    if plan is None:
+        raise ValueError("需要 LAB-546")
+    if case == "checkpoint-peakplan-tie":
+        def core(remaining):
+            return next((c for c in ((1, 2), (2, 3)) if set(c) <= remaining), None)
+
+        if plan({1: 1, 2: 2, 3: 1}, core) != (2,):
+            raise ValueError("两份计划都花费 2，优先复查条数更少的计划")
+        return ("复查 2 与复查 1、3 同价，前者只需核对一条。",)
+    reduce = policy.reduce_peak_conflict
+    if reduce is None:
+        raise ValueError("需要 LAB-545")
+    history = []
+
+    def feasible(group):
+        return not ({1, 2} <= group or {2, 3} <= group)
+
+    def inspect(remaining):
+        history.append(remaining)
+        return reduce(tuple(sorted(remaining)), feasible)
+
+    result = plan({1: 2, 2: 3, 3: 2}, inspect)
+    if result != (2,) or history != [{1, 2, 3}, {2, 3}, {1, 3}]:
+        raise ValueError("首次排除 1 后还会发现第二组矛盾，应继续比较候选计划的总费用")
+    return ("复查 2 的费用为 3，低于分别复查 1 和 3 的费用 4。仍需核实原始证据。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakplan-"):
+        return receipt_peakplan_scene(policy, case)
     if case.startswith("checkpoint-peakcore-"):
         return receipt_peakcore_scene(policy, case)
     if case.startswith("checkpoint-peakmust-"):

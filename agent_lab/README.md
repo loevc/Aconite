@@ -570,6 +570,7 @@
 | 543 | [解释峰值概率为何待核实](lab543_witness_pending_peaks.py) | 从可达权重还原两种相反的假设，区分实测记录与假想结果 |
 | 544 | [找出峰值报告成立的必要条件](lab544_required_peak_outcomes.py) | 逐项区分必须命中、必须未命中和仍未确定的结果 |
 | 545 | [精简反驳峰值报告的证据](lab545_reduce_peak_conflict.py) | 按固定顺序试删引用，保留不可再删的矛盾集合 |
+| 546 | [规划多组矛盾下的证据复查](lab546_plan_peak_rechecks.py) | 按总费用搜索候选计划，利用新发现的矛盾缩小搜索范围 |
 
 ## 故障演练
 
@@ -2621,6 +2622,9 @@
 | checkpoint-peakcore-demo | 无 | 单条证据可行时为何仍需联合复核 |
 | checkpoint-peakcore-order | 545 | 比较不可再删与条数最少的区别 |
 | checkpoint-peakcore-flow | 544、545 | 每次试删后重新计算剩余权重的可行性 |
+| checkpoint-peakplan-demo | 无 | 逐次挑最便宜的证据能否节省总费用 |
+| checkpoint-peakplan-tie | 546 | 总费用相同时优先复查更少的证据 |
+| checkpoint-peakplan-flow | 545、546 | 重新提取剩余证据中的矛盾，比较覆盖多组矛盾的计划 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4328,6 +4332,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakcore-demo`，分别检查一条记录和两条记录的影响。
 用 `python -m agent_lab 545` 单练，再运行 `python -m agent_lab practice checkpoint-peakcore-order`。
 完成 544 后运行 `python -m agent_lab practice checkpoint-peakcore-flow`，观察试删证据后哪些组合重新变为未定。
+
+运行 `python -m agent_lab practice checkpoint-peakplan-demo`，比较分别复查和复查共同证据的费用。
+用 `python -m agent_lab 546` 单练，再运行 `python -m agent_lab practice checkpoint-peakplan-tie`。
+完成 545 后运行 `python -m agent_lab practice checkpoint-peakplan-flow`，观察新发现的矛盾怎样改变复查顺序。
 
 ### 用户说“只改这一次”
 

@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakplan_flow_requests_new_conflict_after_exclusion(self):
+        reduce = Mock(side_effect=[(1, 2), (2, 3), None])
+
+        def plan(costs, inspect):
+            self.assertEqual(costs, {1: 2, 2: 3, 3: 2})
+            for ids in ((1, 2, 3), (2, 3), (1, 3)):
+                inspect(frozenset(ids))
+            return (2,)
+
+        policy = Policies(reduce_peak_conflict=reduce, plan_peak_rechecks=plan)
+        self.assertIn("仍需核实", play(policy, "checkpoint-peakplan-flow")[0])
+        self.assertEqual([c.args[0] for c in reduce.call_args_list], [(1, 2, 3), (2, 3), (1, 3)])
+        feasible = reduce.call_args.args[1]
+        self.assertFalse(feasible(frozenset({2, 3})))
+        self.assertTrue(feasible(frozenset({1, 3})))
+
+    def test_peakplan_tie_rejects_extra_recheck(self):
+        policy = Policies(plan_peak_rechecks=Mock(return_value=(1, 3)))
+        with self.assertRaisesRegex(ValueError, "条数更少"):
+            play(policy, "checkpoint-peakplan-tie")
+
     def test_peakcore_flow_releases_omitted_evidence(self):
         required = Mock(side_effect=[(None, None, False), None, None, (False, False), (False, False)])
 

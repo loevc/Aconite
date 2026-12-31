@@ -565,6 +565,7 @@ class Policies:
     witness_pending_peaks: Callable | None = None
     required_peak_outcomes: Callable | None = None
     reduce_peak_conflict: Callable | None = None
+    plan_peak_rechecks: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
