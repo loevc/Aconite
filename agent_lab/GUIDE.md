@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–546 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–547 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -435,6 +435,7 @@
 | [544](lab544_required_peak_outcomes.py) | checkpoint-peakmust-demo、checkpoint-peakmust-pair、checkpoint-peakmust-flow | 在所有支持报告的假设中找出取值固定的组合 |
 | [545](lab545_reduce_peak_conflict.py) | checkpoint-peakcore-demo、checkpoint-peakcore-order、checkpoint-peakcore-flow | 用单调可行性检查精简反驳报告的证据 |
 | [546](lab546_plan_peak_rechecks.py) | checkpoint-peakplan-demo、checkpoint-peakplan-tie、checkpoint-peakplan-flow | 逐次发现矛盾，搜索总费用最低的证据复查计划 |
+| [547](lab547_verify_peak_cost.py) | checkpoint-peakcost-demo、checkpoint-peakcost-overlap、checkpoint-peakcost-flow | 用矛盾集合给出费用下界，独立核验复查计划的最优性 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

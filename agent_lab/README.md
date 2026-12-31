@@ -571,6 +571,7 @@
 | 544 | [找出峰值报告成立的必要条件](lab544_required_peak_outcomes.py) | 逐项区分必须命中、必须未命中和仍未确定的结果 |
 | 545 | [精简反驳峰值报告的证据](lab545_reduce_peak_conflict.py) | 按固定顺序试删引用，保留不可再删的矛盾集合 |
 | 546 | [规划多组矛盾下的证据复查](lab546_plan_peak_rechecks.py) | 按总费用搜索候选计划，利用新发现的矛盾缩小搜索范围 |
+| 547 | [核验最低复查费用的证明](lab547_verify_peak_cost.py) | 按编号累计分摊份额，区分证明无效、下界不足和已证最优 |
 
 ## 故障演练
 
@@ -2625,6 +2626,9 @@
 | checkpoint-peakplan-demo | 无 | 逐次挑最便宜的证据能否节省总费用 |
 | checkpoint-peakplan-tie | 546 | 总费用相同时优先复查更少的证据 |
 | checkpoint-peakplan-flow | 545、546 | 重新提取剩余证据中的矛盾，比较覆盖多组矛盾的计划 |
+| checkpoint-peakcost-demo | 无 | 多组矛盾共享证据时能否直接相加各组最低费用 |
+| checkpoint-peakcost-overlap | 547 | 拒绝重复计算同一条证据费用的证明 |
+| checkpoint-peakcost-flow | 546、547 | 对同一计划比较两份费用下界证明 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4336,6 +4340,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakplan-demo`，比较分别复查和复查共同证据的费用。
 用 `python -m agent_lab 546` 单练，再运行 `python -m agent_lab practice checkpoint-peakplan-tie`。
 完成 545 后运行 `python -m agent_lab practice checkpoint-peakplan-flow`，观察新发现的矛盾怎样改变复查顺序。
+
+运行 `python -m agent_lab practice checkpoint-peakcost-demo`，核对每条证据承担的总份额。
+用 `python -m agent_lab 547` 单练，再运行 `python -m agent_lab practice checkpoint-peakcost-overlap`。
+完成 546 后运行 `python -m agent_lab practice checkpoint-peakcost-flow`，比较哪份证明足以确认最低费用。
 
 ### 用户说“只改这一次”
 

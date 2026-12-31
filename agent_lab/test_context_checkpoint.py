@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakcost_flow_strengthens_proof_without_replanning(self):
+        plan = Mock(return_value=(2,))
+        shares = []
+
+        def verify(costs, chosen, proof, feasible):
+            self.assertEqual(chosen, (2,))
+            self.assertTrue(feasible(frozenset({1, 3})))
+            for group, share in proof:
+                self.assertFalse(feasible(group))
+                shares.append(share)
+            return "optimal" if len(shares) == 4 else "inconclusive"
+
+        policy = Policies(plan_peak_rechecks=plan, verify_peak_cost=verify)
+        self.assertIn("确认费用最低", play(policy, "checkpoint-peakcost-flow")[0])
+        plan.assert_called_once()
+        self.assertEqual(shares, [1, 1, Fraction(3, 2), Fraction(3, 2)])
+
+    def test_peakcost_rejects_double_counted_lower_bound(self):
+        policy = Policies(verify_peak_cost=Mock(return_value="optimal"))
+        with self.assertRaisesRegex(ValueError, "共享编号"):
+            play(policy, "checkpoint-peakcost-overlap")
+
     def test_peakplan_flow_requests_new_conflict_after_exclusion(self):
         reduce = Mock(side_effect=[(1, 2), (2, 3), None])
 

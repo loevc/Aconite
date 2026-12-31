@@ -272,7 +272,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakcore-demo": (), "checkpoint-peakcore-order": (545,),
          "checkpoint-peakcore-flow": (544, 545),
          "checkpoint-peakplan-demo": (), "checkpoint-peakplan-tie": (546,),
-         "checkpoint-peakplan-flow": (545, 546)}
+         "checkpoint-peakplan-flow": (545, 546),
+         "checkpoint-peakcost-demo": (), "checkpoint-peakcost-overlap": (547,),
+         "checkpoint-peakcost-flow": (546, 547)}
 
 
 def checkpoint_edges():
@@ -4564,7 +4566,42 @@ def receipt_peakplan_scene(policy, case):
     return ("复查 2 的费用为 3，低于分别复查 1 和 3 的费用 4。仍需核实原始证据。",)
 
 
+def receipt_peakcost_scene(policy, case):
+    if case == "checkpoint-peakcost-demo":
+        return ("两组矛盾都包含证据 2，复查它只需 3。若每组各申报 2 的费用下界，"
+                "相加得到 4，哪里重复计算了？",)
+    verify = policy.verify_peak_cost
+    if verify is None:
+        raise ValueError("需要 LAB-547")
+    costs = {1: 2, 2: 3, 3: 2}
+    groups = (frozenset({1, 2}), frozenset({2, 3}))
+
+    def core(remaining):
+        return next((tuple(sorted(g)) for g in groups if g <= remaining), None)
+
+    def feasible(remaining):
+        return core(remaining) is None
+
+    if case == "checkpoint-peakcost-overlap":
+        proof = ((g, Fraction(2)) for g in groups)
+        if verify(costs, (1, 3), proof, feasible) != "invalid":
+            raise ValueError("合计恰好等于计划费用也要检查共享编号 2 的份额")
+        return ("证据 2 被分摊了 4，超过费用 3，不能据此证明计划最优。",)
+    plan = policy.plan_peak_rechecks
+    if plan is None:
+        raise ValueError("需要 LAB-546")
+    chosen = plan(costs, core)
+    if chosen != (2,):
+        raise ValueError("先核对最低费用计划")
+    for share, expected in ((Fraction(1), "inconclusive"), (Fraction(3, 2), "optimal")):
+        if verify(costs, chosen, ((g, share) for g in groups), feasible) != expected:
+            raise ValueError("下界从 2 提升到 3 后才与计划费用相等")
+    return ("同一份计划，第一份证明只能保证至少花费 2。第二份证明将下界提高到 3，确认费用最低。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakcost-"):
+        return receipt_peakcost_scene(policy, case)
     if case.startswith("checkpoint-peakplan-"):
         return receipt_peakplan_scene(policy, case)
     if case.startswith("checkpoint-peakcore-"):

@@ -566,6 +566,7 @@ class Policies:
     required_peak_outcomes: Callable | None = None
     reduce_peak_conflict: Callable | None = None
     plan_peak_rechecks: Callable | None = None
+    verify_peak_cost: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
