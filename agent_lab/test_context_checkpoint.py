@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakproof_flow_preserves_observed_hit(self):
+        def stop(total, hit, plan, claim, budget, probe):
+            self.assertEqual((total, hit, claim, budget), (12, 0, Fraction(5, 12), 1))
+            self.assertTrue(probe(plan[0][0]))
+            return "pending", 1
+
+        witness = Mock(return_value=((False, False), (False, True)))
+        policy = Policies(stop_peak_review=stop, witness_pending_peaks=witness)
+        self.assertIn("均为假设", play(policy, "checkpoint-peakproof-flow")[0])
+        witness.assert_called_once_with(12, 5, (4, 3), Fraction(5, 12))
+
+    def test_peakproof_tie_rejects_noncanonical_support(self):
+        witness = Mock(return_value=((True, False, False), (False,) * 3))
+        with self.assertRaisesRegex(ValueError, "第一位"):
+            play(Policies(witness_pending_peaks=witness), "checkpoint-peakproof-tie")
+
     def test_peakstop_flow_checks_actual_probe_count(self):
         rank = Mock(return_value=((1,), (6,), (10,)))
 

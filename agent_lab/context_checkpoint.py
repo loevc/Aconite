@@ -264,7 +264,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakrank-demo": (), "checkpoint-peakrank-tie": (541,),
          "checkpoint-peakrank-flow": (540, 541),
          "checkpoint-peakstop-demo": (), "checkpoint-peakstop-hole": (542,),
-         "checkpoint-peakstop-flow": (541, 542)}
+         "checkpoint-peakstop-flow": (541, 542),
+         "checkpoint-peakproof-demo": (), "checkpoint-peakproof-tie": (543,),
+         "checkpoint-peakproof-flow": (542, 543)}
 
 
 def checkpoint_edges():
@@ -4432,7 +4434,42 @@ def receipt_peakstop_scene(policy, case):
     return ("权重 5 的组合未命中，余下两组凑不出 5。提前停止，节省两次查询。",)
 
 
+def receipt_peakproof_scene(policy, case):
+    if case == "checkpoint-peakproof-demo":
+        return ("已命中权重 5，总权重 12，剩余两组权重为 4 和 3。报告声称概率为 5/12。"
+                "哪些后续结果能支持报告？只改变一组能否推翻它？",)
+    witness = policy.witness_pending_peaks
+    if witness is None:
+        raise ValueError("需要 LAB-543")
+    if case == "checkpoint-peakproof-tie":
+        pair = witness(10, 2, (4, 2, 2), Fraction(3, 5))
+        if pair != ((False, True, True), (False, False, False)):
+            raise ValueError("两组权重 2 也能凑出 4，先比较第一位能否为 False")
+        return ("支持假设优先保留第一组未命中，反驳假设可取全部未命中。",)
+    stop = policy.stop_peak_review
+    if stop is None:
+        raise ValueError("需要 LAB-542")
+    plan = (((1,), 5), ((6,), 4), ((10,), 3))
+    claim = Fraction(5, 12)
+    reads = []
+
+    def probe(point):
+        reads.append(point)
+        return point == (1,)
+
+    status, used = stop(12, 0, plan, claim, 1, probe)
+    if (status, used, reads) != ("pending", 1, [(1,)]):
+        raise ValueError("首组命中后预算用尽，应保留待核实状态")
+    remaining = tuple(weight for _, weight in plan[used:])
+    pair = witness(12, plan[0][1], remaining, claim)
+    if pair != ((False, False), (False, True)):
+        raise ValueError("两份假设都要保留实测的首组命中，只补全未查部分")
+    return ("首组命中是实测结果。余下两组都未命中时为 5/12，仅末组命中时为 8/12，均为假设。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakproof-"):
+        return receipt_peakproof_scene(policy, case)
     if case.startswith("checkpoint-peakstop-"):
         return receipt_peakstop_scene(policy, case)
     if case.startswith("checkpoint-peakrank-"):
