@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–556 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–557 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -445,6 +445,7 @@
 | [554](lab554_explain_peak_conflict.py) | checkpoint-chain-demo、checkpoint-chain-tie、checkpoint-chain-flow | 用最短冲突链解释预算内无法满足的要求 |
 | [555](lab555_suggest_peak_relief.py) | checkpoint-relief-demo、checkpoint-relief-overlap、checkpoint-relief-flow | 在有限试算次数内找出可单独撤回的要求 |
 | [556](lab556_rank_peak_relief.py) | checkpoint-penalty-demo、checkpoint-penalty-locked、checkpoint-penalty-flow | 在条数限制内选择总影响最小的撤回组合 |
+| [557](lab557_meter_peak_trials.py) | checkpoint-meter-demo、checkpoint-meter-cache、checkpoint-meter-flow | 限制实际试算次数，区分额度耗尽与确认无解 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -581,6 +581,7 @@
 | 554 | [解释预算内的约束冲突](lab554_explain_peak_conflict.py) | 用多源搜索还原最短冲突链，同长按字典序选择 |
 | 555 | [提出单项撤回建议](lab555_suggest_peak_relief.py) | 利用冲突链缩小候选范围，最多试算五次 |
 | 556 | [比较多项撤回建议](lab556_rank_peak_relief.py) | 保护不可撤回的要求，按影响分、条数和字典序选择组合 |
+| 557 | [控制试算次数](lab557_meter_peak_trials.py) | 在单次搜索内缓存结果，区分找到建议、确认无解与额度耗尽 |
 
 ## 故障演练
 
@@ -2665,6 +2666,9 @@
 | checkpoint-penalty-demo | 无 | 比较撤回一项与两项的影响 |
 | checkpoint-penalty-locked | 556 | 保护指定要求并识别限制内无解 |
 | checkpoint-penalty-flow | 554、556 | 使用同一份证明比较不同条数限制下的建议 |
+| checkpoint-meter-demo | 无 | 余额为零时哪些查询仍可继续 |
+| checkpoint-meter-cache | 557 | 缓存可行结果，正确保留空建议 |
+| checkpoint-meter-flow | 556、557 | 比较一次与两次试算能支持的结论 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4416,6 +4420,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-penalty-demo`，分别计算两种限制下的最低影响分。
 用 `python -m agent_lab 556` 单练，再运行 `python -m agent_lab practice checkpoint-penalty-locked`。
 完成 554 后运行 `python -m agent_lab practice checkpoint-penalty-flow`，观察条数限制如何改变建议。
+
+运行 `python -m agent_lab practice checkpoint-meter-demo`，区分查询次数与实际试算次数。
+用 `python -m agent_lab 557` 单练，再运行 `python -m agent_lab practice checkpoint-meter-cache`。
+完成 556 后运行 `python -m agent_lab practice checkpoint-meter-flow`，观察为何额度耗尽时不能报告无解。
 
 ### 用户说“只改这一次”
 

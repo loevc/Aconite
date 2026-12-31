@@ -13,6 +13,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_meter_flow_retries_with_two_calls_after_exhaustion(self):
+        def scripted_rank(review, keep, costs, limit, trial):
+            self.assertEqual(trial(review, keep), (1, 5))
+            self.assertIsNone(trial(review, keep - {5}))
+            return (("keep", 5),)
+
+        rank = Mock(side_effect=scripted_rank)
+
+        def meter(search, explain, budget):
+            if budget == 1:
+                explain(frozenset(), frozenset({1, 5}))
+                return ("exhausted", None, 1)
+            return ("found", search(explain), 2)
+
+        policy = Policies(rank_peak_relief=rank, meter_peak_trials=meter)
+        self.assertIn("两次试算", play(policy, "checkpoint-meter-flow")[0])
+        self.assertEqual(rank.call_count, 1)
+        self.assertEqual(rank.call_args.args[:-1], (set(), {1, 5}, {("keep", 5): 1}, 1))
+
+    def test_meter_rejects_false_infeasibility(self):
+        policy = Policies(rank_peak_relief=Mock(), meter_peak_trials=Mock(return_value=("infeasible", None, 1)))
+        with self.assertRaisesRegex(ValueError, "不能断言无解"):
+            play(policy, "checkpoint-meter-flow")
+
     def test_penalty_flow_compares_limits_on_same_proof(self):
         chain = Mock(return_value=(1, 5))
 

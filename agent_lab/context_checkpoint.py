@@ -298,7 +298,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-relief-flow": (554, 555),
          "checkpoint-penalty-demo": (),
          "checkpoint-penalty-locked": (556,),
-         "checkpoint-penalty-flow": (554, 556)}
+         "checkpoint-penalty-flow": (554, 556),
+         "checkpoint-meter-demo": (),
+         "checkpoint-meter-cache": (557,),
+         "checkpoint-meter-flow": (556, 557)}
 
 
 def checkpoint_edges():
@@ -4888,7 +4891,47 @@ def receipt_penalty_scene(policy, case):
             "合计 3 分。两种方案均未执行。",)
 
 
+def receipt_meter_scene(policy, case):
+    if case == "checkpoint-meter-demo":
+        return ("只剩一次试算。首次查询可行，随后搜索器再次查询相同要求。"
+                "第二次查询是否应中断？若改查另一组要求呢？",)
+    meter = policy.meter_peak_trials
+    if meter is None:
+        raise ValueError("需要 LAB-557")
+    calls = []
+
+    def explain(review, keep):
+        calls.append((review, keep))
+        return (1, 5) if {1, 5} <= keep else None
+
+    if case == "checkpoint-meter-cache":
+        def search(trial):
+            for _ in range(2):
+                if trial(frozenset(), frozenset({1})) is not None:
+                    raise ValueError("单独保留 1 应可行")
+            return ()
+
+        if meter(search, explain, 1) != ("found", (), 1) or len(calls) != 1:
+            raise ValueError("可行结果 None 也应缓存，空建议表示无需调整")
+        return ("两次查询只用一次额度，原要求可行，无需撤回。",)
+    rank = policy.rank_peak_relief
+    if rank is None:
+        raise ValueError("需要 LAB-556")
+
+    def search(trial):
+        return rank(frozenset(), frozenset({1, 5}), {("keep", 5): 1}, 1, trial)
+
+    if meter(search, explain, 1) != ("exhausted", None, 1) or len(calls) != 1:
+        raise ValueError("只查过原要求，不能断言无解")
+    calls.clear()
+    if meter(search, explain, 2) != ("found", (("keep", 5),), 2) or len(calls) != 2:
+        raise ValueError("新一轮应独立计数，并验证撤回保留 5 的建议")
+    return ("一次额度只能发现冲突。新一轮两次试算确认可以建议撤回保留 5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-meter-"):
+        return receipt_meter_scene(policy, case)
     if case.startswith("checkpoint-penalty-"):
         return receipt_penalty_scene(policy, case)
     if case.startswith("checkpoint-relief-"):
