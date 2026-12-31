@@ -601,6 +601,7 @@ class Policies:
     guard_peak_releases: Callable | None = None
     plan_release_marks: Callable | None = None
     stress_release_marks: Callable | None = None
+    release_tolerance: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

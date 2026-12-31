@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–581 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–582 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -470,6 +470,7 @@
 | [579](lab579_guard_peak_releases.py) | checkpoint-rollback-demo、checkpoint-rollback-merge、checkpoint-rollback-flow | 按已确认的回滚边界调整临时名额归还计划 |
 | [580](lab580_plan_release_marks.py) | checkpoint-rent-demo、checkpoint-rent-tie、checkpoint-rent-flow | 在写入次数限制下选择检查点，减少名额等待成本 |
 | [581](lab581_stress_release_marks.py) | checkpoint-blackout-demo、checkpoint-blackout-pair、checkpoint-blackout-flow | 找出连续写入失败造成名额等待增量最大的时段 |
+| [582](lab582_release_tolerance.py) | checkpoint-tolerance-demo、checkpoint-tolerance-boundary、checkpoint-tolerance-flow | 给定等待预算，求能保证承受的连续失败次数和最早反例 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_tolerance_flow_checks_both_sides_of_limit(self):
+        tolerance = Mock(return_value=(1, (12, 2, 6)))
+        stress = Mock(side_effect=[(6, 2, 5), (24, 5, 10)])
+        policy = Policies(release_tolerance=tolerance, stress_release_marks=stress)
+        self.assertIn("最早反例新增 12", play(policy, "checkpoint-tolerance-flow")[0])
+        rows, marks, budget = tolerance.call_args.args
+        self.assertEqual(budget, 6)
+        inputs = tuple(rows), tuple(marks)
+        self.assertEqual([call.args[2] for call in stress.call_args_list], [1, 2])
+        for call in stress.call_args_list:
+            self.assertEqual((tuple(call.args[0]), tuple(call.args[1])), inputs)
+
+    def test_tolerance_rejects_worst_instead_of_first_witness(self):
+        policy = Policies(release_tolerance=Mock(return_value=(1, (24, 5, 10))),
+                          stress_release_marks=Mock())
+        with self.assertRaisesRegex(ValueError, "起点最早"):
+            play(policy, "checkpoint-tolerance-flow")
+
     def test_blackout_flow_passes_optimized_marks(self):
         plan = Mock(return_value=(8, ((3, 3), (8, 8))))
         stress = Mock(return_value=(35, 3, 8))

@@ -606,6 +606,7 @@
 | 579 | [为回滚保留临时名额](lab579_guard_peak_releases.py) | 根据已确认进度推迟归还，合并同一步同批次的数量 |
 | 580 | [选择归还检查点](lab580_plan_release_marks.py) | 限制写入次数，用分段动态规划最小化名额额外占用 |
 | 581 | [推演连续写入失败](lab581_stress_release_marks.py) | 用滑动窗口找出临时名额归还受影响最大的连续故障 |
+| 582 | [计算连续写入失败的容忍上限](lab582_release_tolerance.py) | 用可变长度窗口找出最短超预算故障，给出最早反例 |
 
 ## 故障演练
 
@@ -2765,6 +2766,9 @@
 | checkpoint-blackout-demo | 无 | 推算连续失败后第一批名额的归还时间 |
 | checkpoint-blackout-pair | 581 | 比较连续两次失败对各批次的影响 |
 | checkpoint-blackout-flow | 580、581 | 在正常最优计划上推演单次故障，区分原有成本与新增成本 |
+| checkpoint-tolerance-demo | 无 | 根据等待预算判断可承诺的连续失败次数 |
+| checkpoint-tolerance-boundary | 582 | 区分恰好用完预算与超预算 |
+| checkpoint-tolerance-flow | 581、582 | 复核容忍上限，比较最早反例和最坏损失 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4616,6 +4620,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-blackout-demo`，标出失败后第一个成功的检查点。
 用 `python -m agent_lab 581` 单练，再运行 `python -m agent_lab practice checkpoint-blackout-pair`。
 完成 580 后运行 `python -m agent_lab practice checkpoint-blackout-flow`，核对正常等待和故障增量之和。
+
+先运行 `python -m agent_lab practice checkpoint-tolerance-demo`，试着给出适用于任意故障起点的承诺。
+用 `python -m agent_lab 582` 单练，再运行 `python -m agent_lab practice checkpoint-tolerance-boundary`。
+完成 581 后运行 `python -m agent_lab practice checkpoint-tolerance-flow`，解释为何最早反例与最坏损失可能出现在不同起点。
 
 ### 用户说“只改这一次”
 

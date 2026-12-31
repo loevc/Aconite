@@ -373,7 +373,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rent-flow": (579, 580),
          "checkpoint-blackout-demo": (),
          "checkpoint-blackout-pair": (581,),
-         "checkpoint-blackout-flow": (580, 581)}
+         "checkpoint-blackout-flow": (580, 581),
+         "checkpoint-tolerance-demo": (),
+         "checkpoint-tolerance-boundary": (582,),
+         "checkpoint-tolerance-flow": (581, 582)}
 
 
 def checkpoint_edges():
@@ -5831,7 +5834,35 @@ def receipt_blackout_scene(policy, case):
     return ("正常等待 8 个名额步，第 3 步失败新增 35 个，合计 43 个名额步。",)
 
 
+def receipt_tolerance_scene(policy, case):
+    if case == "checkpoint-tolerance-demo":
+        return ("单次失败最多新增 6 个名额步，连续两次可能新增 12 或 24 个。"
+                "预算为 6，能保证承受几次？哪条记录能推翻更高的承诺？",)
+    tolerance = policy.release_tolerance
+    if tolerance is None:
+        raise ValueError("需要 LAB-582")
+    rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1), (8, 5, 8))
+    marks = ((2, 2), (5, 5), (6, 6), (10, 10))
+    if case == "checkpoint-tolerance-boundary":
+        if tolerance(iter(rows), iter(marks), 12) != (1, (24, 5, 10)):
+            raise ValueError("第 2 步起连续两次失败恰好用完预算，继续检查后面的起点")
+        return ("第 5 步起连续两次失败新增 24 个名额步，预算 12 只能保证一次。",)
+    stress = policy.stress_release_marks
+    if stress is None:
+        raise ValueError("需要 LAB-581")
+    k, witness = tolerance(iter(rows), iter(marks), 6)
+    if (k, witness) != (1, (12, 2, 6)):
+        raise ValueError("请返回最短超预算故障中起点最早的一段")
+    if stress(iter(rows), iter(marks), k) != (6, 2, 5):
+        raise ValueError("单次失败的最大损失应恰好等于预算")
+    if stress(iter(rows), iter(marks), k + 1) != (24, 5, 10):
+        raise ValueError("连续两次失败时，请核对损失最大的起点")
+    return ("可保证一次。连续两次失败时，最早反例新增 12 个名额步，最坏情况新增 24 个。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-tolerance-"):
+        return receipt_tolerance_scene(policy, case)
     if case.startswith("checkpoint-blackout-"):
         return receipt_blackout_scene(policy, case)
     if case.startswith("checkpoint-rent-"):
