@@ -439,7 +439,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-pages-flow": (601, 602),
          "checkpoint-preflight-demo": (),
          "checkpoint-preflight-denied": (603,),
-         "checkpoint-preflight-flow": (602, 603)}
+         "checkpoint-preflight-flow": (602, 603),
+         "checkpoint-pagegap-demo": (),
+         "checkpoint-pagegap-stale": (604,),
+         "checkpoint-pagegap-flow": (603, 604)}
 
 
 def checkpoint_edges():
@@ -6554,7 +6557,38 @@ def receipt_preflight_scene(policy, case):
     return ("计划避开禁读的第 1 页，两批共四页，按顺序取得两张票。",)
 
 
+def receipt_pagegap_scene(policy, case):
+    if case == "checkpoint-pagegap-demo":
+        return ("请求第 0、2、3、4 页，回执依次来自第 4、0、2、4 页。"
+                "四条回执是否足够？还缺哪一页？",)
+    collect = policy.collect_citation_pages
+    if collect is None:
+        raise ValueError("需要 LAB-604")
+    if case == "checkpoint-pagegap-stale":
+        events = (("a", "s", 0, "p0"), ("a", "old", 0, "p0"))
+        try:
+            collect(((0, 0),), ("a",), "s", iter(events))
+        except ValueError:
+            return ("收齐后仍检查尾部，拒绝了旧快照回执。",)
+        raise ValueError("页号和引用相同也必须核对快照")
+    dispatch = policy.dispatch_citation_pages
+    if dispatch is None:
+        raise ValueError("需要 LAB-603")
+    spans = ((0, 0), (2, 4))
+    rows = ((0, 8), (1, 0), (2, 4))
+    tickets = dispatch(iter(rows), 2, 3, 2, 4, iter((1,)), (4, spans), lambda a, b: f"t{a}")
+    if tickets != ("t0", "t2"):
+        raise ValueError("先核对两批请求的票号和顺序")
+    events = (("t2", "s", 4, "p4"), ("t0", "s", 0, "p0"), ("t2", "s", 2, "p2"))
+    result = collect(spans, tickets, "s", iter((*events, events[0])))
+    if result != (((0, "p0"), (2, "p2"), (4, "p4")), (("t2", 3, 3),)):
+        raise ValueError("第 4 页的重复回执不能补上第 3 页")
+    return ("四条回执只覆盖三页，票号 t2 仍缺第 3 页。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-pagegap-"):
+        return receipt_pagegap_scene(policy, case)
     if case.startswith("checkpoint-preflight-"):
         return receipt_preflight_scene(policy, case)
     if case.startswith("checkpoint-pages-"):

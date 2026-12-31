@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_pagegap_flow_binds_receipts_to_dispatched_tickets(self):
+        dispatch = Mock(return_value=("t0", "t2"))
+        collect = Mock(return_value=(((0, "p0"), (2, "p2"), (4, "p4")), (("t2", 3, 3),)))
+        policy = Policies(dispatch_citation_pages=dispatch, collect_citation_pages=collect)
+        self.assertIn("仍缺第 3 页", play(policy, "checkpoint-pagegap-flow")[0])
+        spans, tickets, snapshot, events = collect.call_args.args
+        self.assertEqual(spans, dispatch.call_args.args[6][1])
+        self.assertEqual((tickets, snapshot), (dispatch.return_value, "s"))
+        self.assertEqual([event[2] for event in events], [4, 0, 2, 4])
+
+    def test_pagegap_rejects_early_return_after_last_page(self):
+        collect = Mock(return_value=(((0, "p0"),), ()))
+        with self.assertRaisesRegex(ValueError, "快照"):
+            play(Policies(collect_citation_pages=collect), "checkpoint-pagegap-stale")
+
     def test_preflight_catches_early_read_before_late_denial(self):
         def dispatch(*args):
             args[-1](0, 0)

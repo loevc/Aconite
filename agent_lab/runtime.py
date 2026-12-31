@@ -623,6 +623,7 @@ class Policies:
     rebind_quote_citations: Callable | None = None
     plan_citation_pages: Callable | None = None
     dispatch_citation_pages: Callable | None = None
+    collect_citation_pages: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
