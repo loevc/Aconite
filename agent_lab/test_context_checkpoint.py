@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_blackout_flow_passes_optimized_marks(self):
+        plan = Mock(return_value=(8, ((3, 3), (8, 8))))
+        stress = Mock(return_value=(35, 3, 8))
+        policy = Policies(plan_release_marks=plan, stress_release_marks=stress)
+        self.assertIn("合计 43", play(policy, "checkpoint-blackout-flow")[0])
+        rows, marks, width = stress.call_args.args
+        self.assertEqual(tuple(rows), tuple(plan.call_args.args[0]))
+        self.assertEqual((tuple(marks), width), (plan.return_value[1], 1))
+
+    def test_blackout_rejects_sum_of_isolated_losses(self):
+        stress = Mock(return_value=(8, 5, 10))
+        with self.assertRaisesRegex(ValueError, "连续失败"):
+            play(Policies(stress_release_marks=stress), "checkpoint-blackout-pair")
+        self.assertEqual(stress.call_args.args[2], 2)
+
     def test_rent_flow_applies_selected_checkpoints(self):
         plan = Mock(return_value=(8, ((3, 3), (8, 8))))
         guard = Mock(return_value=((0, 0, 6), (3, 2, 5), (3, 9, 2), (8, 9, 1)))

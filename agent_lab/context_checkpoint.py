@@ -370,7 +370,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rollback-flow": (578, 579),
          "checkpoint-rent-demo": (),
          "checkpoint-rent-tie": (580,),
-         "checkpoint-rent-flow": (579, 580)}
+         "checkpoint-rent-flow": (579, 580),
+         "checkpoint-blackout-demo": (),
+         "checkpoint-blackout-pair": (581,),
+         "checkpoint-blackout-flow": (580, 581)}
 
 
 def checkpoint_edges():
@@ -5803,7 +5806,34 @@ def receipt_rent_scene(policy, case):
     return ("第 3 步写入后可归还 7 个名额，只有最早的 4 个多等两步，共 8 个名额步。",)
 
 
+def receipt_blackout_scene(policy, case):
+    if case == "checkpoint-blackout-demo":
+        return ("第 5 步本应归还 4 个名额，第 6 步再归还 1 个。两次都失败，"
+                "第 10 步才成功。第一批会多等 1 步还是 5 步？",)
+    stress = policy.stress_release_marks
+    if stress is None:
+        raise ValueError("需要 LAB-581")
+    if case == "checkpoint-blackout-pair":
+        rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1), (8, 5, 8))
+        marks = ((2, 2), (5, 5), (6, 6), (10, 10))
+        if stress(iter(rows), iter(marks), 2) != (24, 5, 10):
+            raise ValueError("连续失败时，两批都要等到下一个成功检查点，扣除正常等待时间")
+        return ("第 5、6 步连续失败最贵，第 10 步恢复，新增 24 个名额步。",)
+    plan = policy.plan_release_marks
+    if plan is None:
+        raise ValueError("需要 LAB-580")
+    rows = ((1, 2, 4), (3, 2, 1), (3, 9, 2), (8, 9, 1))
+    cost, marks = plan(iter(rows), 8, 2)
+    if (cost, marks) != (8, ((3, 3), (8, 8))):
+        raise ValueError("请先核对正常写入时的最优计划")
+    if stress(iter(rows), iter(marks), 1) != (35, 3, 8):
+        raise ValueError("第 3 步失败后，7 个名额多等 5 步，原有等待不计入增量")
+    return ("正常等待 8 个名额步，第 3 步失败新增 35 个，合计 43 个名额步。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-blackout-"):
+        return receipt_blackout_scene(policy, case)
     if case.startswith("checkpoint-rent-"):
         return receipt_rent_scene(policy, case)
     if case.startswith("checkpoint-rollback-"):

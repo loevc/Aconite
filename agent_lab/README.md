@@ -605,6 +605,7 @@
 | 578 | [计算临时名额归还时间](lab578_release_peak_slots.py) | 区分暂时空闲与永久空闲，按步骤归还不再需要的名额 |
 | 579 | [为回滚保留临时名额](lab579_guard_peak_releases.py) | 根据已确认进度推迟归还，合并同一步同批次的数量 |
 | 580 | [选择归还检查点](lab580_plan_release_marks.py) | 限制写入次数，用分段动态规划最小化名额额外占用 |
+| 581 | [推演连续写入失败](lab581_stress_release_marks.py) | 用滑动窗口找出临时名额归还受影响最大的连续故障 |
 
 ## 故障演练
 
@@ -2761,6 +2762,9 @@
 | checkpoint-rent-demo | 无 | 比较早写一次和等两批一起写的等待成本 |
 | checkpoint-rent-tie | 580 | 两个方案同价时确定写入顺序 |
 | checkpoint-rent-flow | 579、580 | 用选出的检查点生成可回滚的归还计划 |
+| checkpoint-blackout-demo | 无 | 推算连续失败后第一批名额的归还时间 |
+| checkpoint-blackout-pair | 581 | 比较连续两次失败对各批次的影响 |
+| checkpoint-blackout-flow | 580、581 | 在正常最优计划上推演单次故障，区分原有成本与新增成本 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4608,6 +4612,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-rent-demo`，把一个名额多等一步计为一个名额步。
 用 `python -m agent_lab 580` 单练，再运行 `python -m agent_lab practice checkpoint-rent-tie`。
 完成 579 后运行 `python -m agent_lab practice checkpoint-rent-flow`，按实际归还时间复算等待成本。
+
+先运行 `python -m agent_lab practice checkpoint-blackout-demo`，标出失败后第一个成功的检查点。
+用 `python -m agent_lab 581` 单练，再运行 `python -m agent_lab practice checkpoint-blackout-pair`。
+完成 580 后运行 `python -m agent_lab practice checkpoint-blackout-flow`，核对正常等待和故障增量之和。
 
 ### 用户说“只改这一次”
 
