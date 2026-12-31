@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_intern_flow_preserves_absolute_offsets(self):
+        def intern(history, append):
+            self.assertEqual(history, ((set(), {1}, None),) * 2)
+            return lambda i, entry: append(i, {3: 0, 4: 2}.get(i, entry))
+
+        def extend(history, run, write):
+            entries = []
+            advice = run(entries.append)
+            self.assertEqual(tuple(entries[:2]), history)
+            self.assertEqual(entries[3:], [history[0], entries[2]])
+            for i in (2, 3, 4):
+                write(i, entries[i])
+            return advice, len(entries)
+
+        policy = Policies(intern_peak_trials=intern, extend_peak_history=extend)
+        self.assertIn("引用 0、引用 2", play(policy, "checkpoint-intern-flow")[0])
+
+    def test_intern_drift_rejects_ignored_none(self):
+        policy = Policies(intern_peak_trials=lambda history, append: append)
+        with self.assertRaisesRegex(ValueError, "None"):
+            play(policy, "checkpoint-intern-drift")
+
     def test_extend_flow_uses_updated_snapshot_after_timeout(self):
         snapshots = []
         empty, both, one = frozenset(), frozenset({1, 5}), frozenset({1})

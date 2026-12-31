@@ -310,7 +310,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-record-flow": (557, 558, 559),
          "checkpoint-extend-demo": (),
          "checkpoint-extend-conflict": (560,),
-         "checkpoint-extend-flow": (558, 559, 560)}
+         "checkpoint-extend-flow": (558, 559, 560),
+         "checkpoint-intern-demo": (),
+         "checkpoint-intern-drift": (561,),
+         "checkpoint-intern-flow": (560, 561)}
 
 
 def checkpoint_edges():
@@ -5100,7 +5103,53 @@ def receipt_extend_scene(policy, case):
     return ("两轮恢复各追加一条，最终日志为 A、B、A。中断时已写入的 B 无需重算。",)
 
 
+def receipt_intern_scene(policy, case):
+    from .lab561_intern_peak_trials import TrialDrift
+
+    if case == "checkpoint-intern-demo":
+        return ("日志为 A、B、A、A，位置从 0 开始。若重复项直接指向首次完整记录，"
+                "末尾两项各写哪个位置？",)
+    intern = policy.intern_peak_trials
+    if intern is None:
+        raise ValueError("需要 LAB-561")
+    empty = frozenset()
+    a = (empty, frozenset({1}), None)
+    b = (empty, frozenset({1, 5}), (1, 5))
+    writes = []
+
+    def append(index, payload):
+        writes.append((index, payload))
+
+    if case == "checkpoint-intern-drift":
+        write = intern((a,), append)
+        try:
+            write(1, (a[0], a[1], (1,)))
+        except TrialDrift:
+            write(1, a)
+            if writes != [(1, 0)]:
+                raise ValueError("拒绝冲突后应保留位置 1，引用位置 0")
+            return ("相同查询出现不同结果，已拒绝。原位置仍可接收正确记录。",)
+        raise ValueError("历史里的 None 也是已知结果")
+    extend = policy.extend_peak_history
+    if extend is None:
+        raise ValueError("需要 LAB-560")
+    history = (a, a)
+
+    def run(emit):
+        for entry in (a, a, b, a, b):
+            emit(entry)
+        return ()
+
+    if extend(history, run, intern(history, append)) != ((), 5):
+        raise ValueError("引用也占一个逻辑位置")
+    if writes != [(2, b), (3, 0), (4, 2)]:
+        raise ValueError("请核对跨恢复边界的首次出现位置")
+    return ("跳过两条旧记录，追加完整 B、引用 0、引用 2。五次逻辑查询只需两条完整记录。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-intern-"):
+        return receipt_intern_scene(policy, case)
     if case.startswith("checkpoint-extend-"):
         return receipt_extend_scene(policy, case)
     if case.startswith("checkpoint-record-"):
