@@ -13,6 +13,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimdeps_flow_passes_probe_cut_to_report(self):
+        cut = Mock(return_value=("n",))
+        probe = (("n",), 1)
+        propagate = Mock(return_value=(probe, probe, (("d", "e"), 2), None))
+        policy = Policies(minimum_ticket_cut=cut, propagate_claim_cuts=propagate)
+        self.assertIn("独立", play(policy, "checkpoint-claimdeps-flow")[0])
+        claims = tuple(propagate.call_args.args[0])
+        self.assertEqual(claims, ((None, (1, 2)), (("n",), ()), (("d", "e"), ()), (None, ())))
+        propagate.return_value = (None, probe, (("d", "e"), 2), None)
+        with self.assertRaisesRegex(ValueError, "探测结论"):
+            play(policy, "checkpoint-claimdeps-flow")
+
+    def test_claimdeps_cycle_requires_rejection(self):
+        propagate = Mock(return_value=(None, None))
+        policy = Policies(propagate_claim_cuts=propagate)
+        with self.assertRaisesRegex(ValueError, "互相引用"):
+            play(policy, "checkpoint-claimdeps-cycle")
+        propagate.side_effect = ValueError("cycle")
+        self.assertIn("循环论证", play(policy, "checkpoint-claimdeps-cycle")[0])
+
     def test_faultset_flow_uses_same_evidence(self):
         guarantee = Mock(return_value=(("guaranteed", None),))
         cut = Mock(return_value=("a", "b"))

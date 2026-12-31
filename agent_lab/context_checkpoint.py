@@ -457,7 +457,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-guarantee-flow": (607, 608),
          "checkpoint-faultset-demo": (),
          "checkpoint-faultset-greedy": (609,),
-         "checkpoint-faultset-flow": (608, 609)}
+         "checkpoint-faultset-flow": (608, 609),
+         "checkpoint-claimdeps-demo": (),
+         "checkpoint-claimdeps-cycle": (610,),
+         "checkpoint-claimdeps-flow": (609, 610)}
 
 
 def checkpoint_edges():
@@ -6731,7 +6734,35 @@ def receipt_faultset_scene(policy, case):
     return ("单票故障仍能核验。a、b 同时失败后，只剩 c，三组材料都不齐。",)
 
 
+def receipt_claimdeps_scene(policy, case):
+    if case == "checkpoint-claimdeps-demo":
+        return ("数据库连接超时的日志已就绪，但报告还引用了同一时段的网络探测。"
+                "若探测记录只靠票号 n 取回，n 失效会影响哪些结论？",)
+    propagate = policy.propagate_claim_cuts
+    if propagate is None:
+        raise ValueError("需要 LAB-610")
+    if case == "checkpoint-claimdeps-cycle":
+        try:
+            propagate(iter(((None, (1,)), (None, (0,)))))
+        except ValueError:
+            return ("两条结论互为依据，即使自身材料全部就绪，也要拒绝循环论证。",)
+        raise ValueError("必须拒绝互相引用的结论")
+    cut = policy.minimum_ticket_cut
+    if cut is None:
+        raise ValueError("需要 LAB-609")
+    pages = (("n", 1, (0,)), ("n", 4, (1,)))
+    probe = cut(iter(pages), (1, 4), iter(((0,), (1,))))
+    if probe != ("n",):
+        raise ValueError("两份网络探测记录共用票号 n")
+    claims = ((None, (1, 2)), (probe, ()), (("d", "e"), ()), (None, ()))
+    if propagate(iter(claims)) != ((probe, 1), (probe, 1), (("d", "e"), 2), None):
+        raise ValueError("沿前置关系追溯到探测结论 1，保留独立观察")
+    return ("票号 n 失效会阻断网络探测及依赖它的综合诊断，独立的超时日志仍可核验。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimdeps-"):
+        return receipt_claimdeps_scene(policy, case)
     if case.startswith("checkpoint-faultset-"):
         return receipt_faultset_scene(policy, case)
     if case.startswith("checkpoint-guarantee-"):

@@ -634,6 +634,7 @@
 | 607 | [单票故障下的补读规划](lab607_hedge_citation_pages.py) | 按票号模拟关联故障，优先最大化可核验结论的保底分 |
 | 608 | [逐条评估核验材料可用性](lab608_guarantee_citation_claims.py) | 检查多组备选证据的共同依赖，指出可阻断核验的票号 |
 | 609 | [最少几张票同时失效会阻断核验](lab609_minimum_ticket_cut.py) | 用位掩码表示受影响的证据组，找出最小故障组合 |
+| 610 | [追溯诊断结论的核验缺口](lab610_propagate_claim_cuts.py) | 沿依赖图传递故障组合及原始来源，拒绝循环论证 |
 
 ## 故障演练
 
@@ -2877,6 +2878,9 @@
 | checkpoint-faultset-demo | 无 | 推演三套材料两两共享票号的情况 |
 | checkpoint-faultset-greedy | 609 | 检查优先选影响范围最大的票号会不会多选 |
 | checkpoint-faultset-flow | 608、609 | 用同一条结论对比单票保障与多票故障 |
+| checkpoint-claimdeps-demo | 无 | 区分超时日志、网络探测和综合诊断的依据 |
+| checkpoint-claimdeps-cycle | 610 | 拒绝两条材料齐备却互为依据的结论 |
+| checkpoint-claimdeps-flow | 609、610 | 追溯探测票号故障对综合诊断的影响 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4840,6 +4844,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-faultset-demo`，逐一划掉依赖故障票号的证据组。
 用 `python -m agent_lab 609` 单练，再运行 `python -m agent_lab practice checkpoint-faultset-greedy`。
 完成 608 后运行 `python -m agent_lab practice checkpoint-faultset-flow`，解释单票保障的适用边界。
+
+先运行 `python -m agent_lab practice checkpoint-claimdeps-demo`，画出综合诊断依赖的观察。
+用 `python -m agent_lab 610` 单练，再运行 `python -m agent_lab practice checkpoint-claimdeps-cycle`。
+完成 609 后运行 `python -m agent_lab practice checkpoint-claimdeps-flow`，指出哪些观察仍能独立核验。
 
 ### 用户说“只改这一次”
 

@@ -629,6 +629,7 @@ class Policies:
     hedge_citation_pages: Callable | None = None
     guarantee_citation_claims: Callable | None = None
     minimum_ticket_cut: Callable | None = None
+    propagate_claim_cuts: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
