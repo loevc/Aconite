@@ -619,6 +619,7 @@ class Policies:
     resolve_quote_commit: Callable | None = None
     corroborate_quote_audit: Callable | None = None
     infer_quote_outcome: Callable | None = None
+    explain_quote_outcome: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

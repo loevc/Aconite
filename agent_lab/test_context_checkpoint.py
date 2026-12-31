@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_brief_flow_passes_original_inference_hook(self):
+        infer = Mock()
+        explain = Mock(return_value=("committed", (0, 3)))
+        policy = Policies(infer_quote_outcome=infer, explain_quote_outcome=explain)
+        self.assertIn("第 0、3 行", play(policy, "checkpoint-brief-flow")[0])
+        target, stream, callback = explain.call_args.args
+        self.assertIs(callback, infer)
+        rows = tuple(stream)
+        self.assertEqual(rows[0], ("x", target))
+        self.assertEqual(rows[3], ("w", target))
+
+    def test_brief_rejects_skipped_full_check(self):
+        policy = Policies(explain_quote_outcome=Mock(return_value=("unknown", None)))
+        with self.assertRaisesRegex(ValueError, "全量结论"):
+            play(policy, "checkpoint-brief-unknown")
+
     def test_consensus_flow_keeps_original_reports_when_intersection_empty(self):
         corroborate = Mock(return_value=())
         infer = Mock(return_value=("rejected", (0, 2, 0)))

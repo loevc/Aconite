@@ -427,7 +427,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-corroborate-flow": (597, 598),
          "checkpoint-consensus-demo": (),
          "checkpoint-consensus-minority": (599,),
-         "checkpoint-consensus-flow": (598, 599)}
+         "checkpoint-consensus-flow": (598, 599),
+         "checkpoint-brief-demo": (),
+         "checkpoint-brief-unknown": (600,),
+         "checkpoint-brief-flow": (599, 600)}
 
 
 def checkpoint_edges():
@@ -6421,7 +6424,38 @@ def receipt_consensus_scene(policy, case):
     return ("无法确认赢家是 b 还是 c，但两种解释都证明 a 未提交。",)
 
 
+def receipt_brief_scene(policy, case):
+    if case == "checkpoint-brief-demo":
+        return ("两行独立来源的记录能证明提交成功，另三行也能证明同一结论。"
+                "如果先删掉短证明中的关键行，最后留下的引用一定最少吗？",)
+    explain = policy.explain_quote_outcome
+    if explain is None:
+        raise ValueError("需要 LAB-600")
+    a = ("a", 8, ("job-7", 4), "append", (4, None))
+    if case == "checkpoint-brief-unknown":
+        rows = (("x", a), ("y", ("b", *a[1:])))
+        calls = []
+
+        def uncertain(target, stream):
+            calls.append((target, tuple(stream)))
+            return "unknown", (1, 1, 0)
+
+        if explain(a, iter(rows), uncertain) != ("unknown", None) or calls != [(a, rows)]:
+            raise ValueError("全量结论未知时停止，不再挑选子集")
+        return ("完整审计无法确定提交结果，保留未知。",)
+    infer = policy.infer_quote_outcome
+    if infer is None:
+        raise ValueError("需要 LAB-599")
+    c = ("c", 9, ("job-8", 3), "retry", None)
+    rows = (("x", a), ("y", c), ("z", ("d", *c[1:])), ("w", a))
+    if explain(a, iter(rows), infer) != ("committed", (0, 3)):
+        raise ValueError("第 0、3 行已能独立证明成功，三行证明仍可缩短")
+    return ("提交已确认。只引用第 0、3 行，无需展示其他任务的回执。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-brief-"):
+        return receipt_brief_scene(policy, case)
     if case.startswith("checkpoint-consensus-"):
         return receipt_consensus_scene(policy, case)
     if case.startswith("checkpoint-corroborate-"):
