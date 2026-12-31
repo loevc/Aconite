@@ -280,7 +280,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rescale-demo": (), "checkpoint-rescale-tight": (549,),
          "checkpoint-rescale-flow": (547, 548, 549),
          "checkpoint-rebalance-demo": (), "checkpoint-rebalance-reroute": (550,),
-         "checkpoint-rebalance-flow": (547, 549, 550)}
+         "checkpoint-rebalance-flow": (547, 549, 550),
+         "checkpoint-cut-demo": (),
+         "checkpoint-cut-gap": (551,),
+         "checkpoint-cut-flow": (547, 550, 551)}
 
 
 def checkpoint_edges():
@@ -4701,7 +4704,39 @@ def receipt_rebalance_scene(policy, case):
     return ("等比缩放只能证明下界 2。重新分配后下界为 3，与复查编号 2 的费用相等。",)
 
 
+def receipt_cut_scene(policy, case):
+    if case == "checkpoint-cut-demo":
+        return ("左侧编号 8 和右侧编号 2 互相矛盾，费用都是 3，已分配 3 份。"
+                "若优先减少右侧复查，应该选谁？编号大小会影响选择吗？",)
+    recover = policy.recover_peak_plan
+    if recover is None:
+        raise ValueError("需要 LAB-551")
+    if case == "checkpoint-cut-gap":
+        pairs = ((2, 3), (1, 3), (1, 4))
+        if recover({1: 1, 2: 2}, {3: 1, 4: 2}, pairs, (0, 1, 0)) is not None:
+            raise ValueError("检查从 2 经 3、1 到 4 的增广路径")
+        return ("下界只有 1，无法同时覆盖互不相交的 (2, 3) 和 (1, 4)，需重新分配。",)
+    rebalance, verify = policy.rebalance_peak_proof, policy.verify_peak_cost
+    if rebalance is None or verify is None:
+        raise ValueError("需要 LAB-547 和 LAB-550")
+    left, right = {1: 1, 2: 2, 5: 1}, {3: 1, 4: 2}
+    pairs = ((2, 3), (1, 3), (5, 4))
+    shares = rebalance(left, right, pairs)
+    if shares not in ((1, 0, 1), (0, 1, 1)):
+        raise ValueError("请检查 LAB-550 的份额分配")
+    plan = recover(left, right, pairs, shares)
+    if plan != (3, 5):
+        raise ValueError("请检查两个连通分量各自的复查选择")
+    groups = tuple(map(frozenset, pairs))
+    proof = ((g, Fraction(v)) for g, v in zip(groups, shares) if v)
+    if verify(left | right, plan, proof, lambda rest: not any(g <= rest for g in groups)) != "optimal":
+        raise ValueError("计划费用应与证明下界相等")
+    return ("复查编号 3 和 5 即可覆盖全部矛盾。核验通过，最低费用为 2。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-cut-"):
+        return receipt_cut_scene(policy, case)
     if case.startswith("checkpoint-rebalance-"):
         return receipt_rebalance_scene(policy, case)
     if case.startswith("checkpoint-rescale-"):

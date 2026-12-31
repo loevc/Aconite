@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_cut_flow_accepts_both_allocations_and_skips_zero_shares(self):
+        for shares, first in (((1, 0, 1), {2, 3}), ((0, 1, 1), {1, 3})):
+            recover = Mock(return_value=(3, 5))
+            verify = Mock(return_value="optimal")
+            policy = Policies(rebalance_peak_proof=Mock(return_value=shares),
+                              recover_peak_plan=recover, verify_peak_cost=verify)
+            self.assertIn("最低费用为 2", play(policy, "checkpoint-cut-flow")[0])
+            self.assertEqual(recover.call_args.args[-1], shares)
+            costs, plan, proof, feasible = verify.call_args.args
+            self.assertEqual(plan, (3, 5))
+            self.assertEqual(tuple(proof), ((first, Fraction(1)), ({5, 4}, Fraction(1))))
+            self.assertTrue(feasible(frozenset(costs).difference(plan)))
+            self.assertFalse(feasible(frozenset({1, 3})))
+
+    def test_cut_gap_rejects_unproven_plan(self):
+        policy = Policies(recover_peak_plan=Mock(return_value=(1, 3)))
+        with self.assertRaisesRegex(ValueError, "增广路径"):
+            play(policy, "checkpoint-cut-gap")
+
     def test_rebalance_flow_verifies_new_shares(self):
         scale = Mock(return_value=(Fraction(2, 3), 2, (1,)))
         rebalance = Mock(return_value=(1, 2))

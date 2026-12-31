@@ -575,6 +575,7 @@
 | 548 | [调价后增量核验费用证明](lab548_reprice_peak_proof.py) | 逐批更新计划费用和超额编号数，追踪证明失效与恢复 |
 | 549 | [等比调整费用证明](lab549_rescale_peak_proof.py) | 保留各组份额比例，求调价后能证明的最大费用下界 |
 | 550 | [重新分配矛盾对的证明份额](lab550_rebalance_peak_proof.py) | 在两侧费用额度内用最大流提高可证明的费用下界 |
+| 551 | [从份额恢复复查计划](lab551_recover_peak_plan.py) | 用残量图识别下界缺口，从最小割恢复计划 |
 
 ## 故障演练
 
@@ -2641,6 +2642,9 @@
 | checkpoint-rebalance-demo | 无 | 把第一对分满后会挡住哪些分配 |
 | checkpoint-rebalance-reroute | 550 | 撤回部分份额，让两侧额度都得到利用 |
 | checkpoint-rebalance-flow | 547、549、550 | 比较等比缩放和重新分配，再核验新证明 |
+| checkpoint-cut-demo | 无 | 两侧同价时如何选择复查对象 |
+| checkpoint-cut-gap | 551 | 沿增广路径发现当前下界无法达到 |
+| checkpoint-cut-flow | 547、550、551 | 从最优份额恢复计划并独立核验 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4368,6 +4372,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-rebalance-demo`，画出两侧编号和可分配的矛盾对。
 用 `python -m agent_lab 550` 单练，再运行 `python -m agent_lab practice checkpoint-rebalance-reroute`。
 完成 547、549 后运行 `python -m agent_lab practice checkpoint-rebalance-flow`，观察重新分配如何补足费用下界。
+
+运行 `python -m agent_lab practice checkpoint-cut-demo`，先判断同价时应保留哪侧证据。
+用 `python -m agent_lab 551` 单练，再运行 `python -m agent_lab practice checkpoint-cut-gap`。
+完成 547、550 后运行 `python -m agent_lab practice checkpoint-cut-flow`，比较计划费用和份额总和。
 
 ### 用户说“只改这一次”
 

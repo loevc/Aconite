@@ -570,6 +570,7 @@ class Policies:
     reprice_peak_proof: Callable | None = None
     rescale_peak_proof: Callable | None = None
     rebalance_peak_proof: Callable | None = None
+    recover_peak_plan: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
