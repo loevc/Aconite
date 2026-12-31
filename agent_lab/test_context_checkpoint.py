@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_corroborate_flow_only_passes_common_evidence(self):
+        a = ("a", 8, ("job-7", 4), "append", (4, None))
+        c = ("c", 9, ("job-8", 3), "retry", None)
+        corroborate = Mock(side_effect=[(c,), (a, c)])
+        resolve = Mock(side_effect=["unknown", "committed"])
+        policy = Policies(corroborate_quote_audit=corroborate, resolve_quote_commit=resolve)
+        self.assertIn("已提交", play(policy, "checkpoint-corroborate-flow")[0])
+        self.assertEqual([tuple(call.args[1]) for call in resolve.call_args_list], [(c,), (a, c)])
+        self.assertEqual([[src for src, _ in call.args[0]] for call in corroborate.call_args_list],
+                         [["x", "y", "z"], ["x", "y", "z", "y"]])
+
+    def test_corroborate_rejects_votes_from_duplicate_delivery(self):
+        policy = Policies(corroborate_quote_audit=lambda rows: tuple(dict.fromkeys(r for _, r in rows)))
+        with self.assertRaisesRegex(ValueError, "独立证据"):
+            play(policy, "checkpoint-corroborate-duplicate")
+
     def test_ambiguous_flow_checks_empty_then_complete_audit(self):
         def commit(key, rounds, read, decide, cas):
             version, intent, rows = read()

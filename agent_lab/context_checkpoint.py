@@ -421,7 +421,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-cas-flow": (595, 596),
          "checkpoint-ambiguous-demo": (),
          "checkpoint-ambiguous-peer": (597,),
-         "checkpoint-ambiguous-flow": (596, 597)}
+         "checkpoint-ambiguous-flow": (596, 597),
+         "checkpoint-corroborate-demo": (),
+         "checkpoint-corroborate-duplicate": (598,),
+         "checkpoint-corroborate-flow": (597, 598)}
 
 
 def checkpoint_edges():
@@ -6363,7 +6366,36 @@ def receipt_ambiguous_scene(policy, case):
     return ("响应超时后先保留未知，审计补齐后确认成功，全程只写入一次。",)
 
 
+def receipt_corroborate_scene(policy, case):
+    if case == "checkpoint-corroborate-demo":
+        return ("来源 x 和 y 对版本 8 的提交者说法不同，y 和 z 又在版本 9 上冲突。"
+                "若最多一个来源不可靠，排除谁才能同时解释两处矛盾？",)
+    corroborate = policy.corroborate_quote_audit
+    if corroborate is None:
+        raise ValueError("需要 LAB-598")
+    a = ("a", 8, ("job-7", 4), "append", (4, None))
+    b = ("b", *a[1:])
+    c = ("c", 9, ("job-8", 3), "retry", None)
+    d = ("d", *c[1:])
+    if case == "checkpoint-corroborate-duplicate":
+        if corroborate(iter((("x", a), ("x", a), ("x", c), ("z", c)))) != (c,):
+            raise ValueError("同一来源重复投递不能算两份独立证据")
+        return ("只有版本 9 的提交得到两个来源支持。",)
+    resolve = policy.resolve_quote_commit
+    if resolve is None:
+        raise ValueError("需要 LAB-597")
+    reports = (("x", a), ("y", b), ("z", c))
+    for rows, expected, verdict in ((reports, (c,), "unknown"),
+                                    ((*reports, ("y", d)), (a, c), "committed")):
+        audit = corroborate(iter(rows))
+        if audit != expected or resolve(a, iter(audit)) != verdict:
+            raise ValueError("按同一来源解释所有冲突，再用共同证据查证尝试 a")
+    return ("起初尝试 a 的结果未知，版本 9 的冲突排除了来源 y，现可确认 a 已提交。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-corroborate-"):
+        return receipt_corroborate_scene(policy, case)
     if case.startswith("checkpoint-ambiguous-"):
         return receipt_ambiguous_scene(policy, case)
     if case.startswith("checkpoint-cas-"):

@@ -622,6 +622,7 @@
 | 595 | [核对中断时的补查意图](lab595_reconcile_quote_intent.py) | 按受理状态决定等待、重试、补入回执或清理意图 |
 | 596 | [并发恢复时提交补查建议](lab596_commit_quote_recovery.py) | 用比较并交换提交建议，区分版本冲突、意图替换和提交超时 |
 | 597 | [查证超时提交的结果](lab597_resolve_quote_commit.py) | 核对尝试号与旧版本的唯一性，区分成功、未提交和证据不足 |
+| 598 | [交叉核验多来源审计记录](lab598_corroborate_quote_audit.py) | 用跨版本冲突筛选可能出错的来源，提取共同证据 |
 
 ## 故障演练
 
@@ -2829,6 +2830,9 @@
 | checkpoint-ambiguous-demo | 无 | 判断后续版本能否证明本次写入成功 |
 | checkpoint-ambiguous-peer | 597 | 识别其他执行者提交的相同业务动作 |
 | checkpoint-ambiguous-flow | 596、597 | 模拟提交后响应丢失，审计补齐后确认结果 |
+| checkpoint-corroborate-demo | 无 | 寻找能同时解释两处冲突的来源 |
+| checkpoint-corroborate-duplicate | 598 | 识别同一来源的重复投递 |
+| checkpoint-corroborate-flow | 597、598 | 用另一版本的冲突缩小范围，重新查证超时提交 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4744,6 +4748,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-ambiguous-demo`，指出确认提交者还缺哪条证据。
 用 `python -m agent_lab 597` 单练，再运行 `python -m agent_lab practice checkpoint-ambiguous-peer`。
 完成 596 后运行 `python -m agent_lab practice checkpoint-ambiguous-flow`，比较审计补齐前后的结论和实际写入次数。
+
+先运行 `python -m agent_lab practice checkpoint-corroborate-demo`，列出每处冲突涉及的来源。
+用 `python -m agent_lab 598` 单练，再运行 `python -m agent_lab practice checkpoint-corroborate-duplicate`。
+完成 597 后运行 `python -m agent_lab practice checkpoint-corroborate-flow`，解释为何版本 9 的记录会改变对版本 8 的判断。
 
 ### 用户说“只改这一次”
 
