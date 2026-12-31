@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_harden_flow_replays_same_plan_and_budget(self):
+        tolerance = Mock(return_value=(1, (12, 2, 6)))
+        harden = Mock(return_value=(5,))
+        policy = Policies(release_tolerance=tolerance, harden_release_marks=harden)
+        self.assertIn("最多新增 6", play(policy, "checkpoint-harden-flow")[0])
+        for hook in (tolerance, harden):
+            rows, marks, budget = hook.call_args.args
+            self.assertEqual(tuple(rows), ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1), (8, 5, 8)))
+            self.assertEqual(tuple(marks), ((2, 2), (5, 5), (6, 6), (10, 10)))
+            self.assertEqual(budget, 6)
+
+    def test_harden_rejects_unnecessarily_early_barrier(self):
+        policy = Policies(harden_release_marks=Mock(return_value=(1,)))
+        with self.assertRaisesRegex(ValueError, "推迟加固"):
+            play(policy, "checkpoint-harden-empty")
+
     def test_tolerance_flow_checks_both_sides_of_limit(self):
         tolerance = Mock(return_value=(1, (12, 2, 6)))
         stress = Mock(side_effect=[(6, 2, 5), (24, 5, 10)])

@@ -607,6 +607,7 @@
 | 580 | [选择归还检查点](lab580_plan_release_marks.py) | 限制写入次数，用分段动态规划最小化名额额外占用 |
 | 581 | [推演连续写入失败](lab581_stress_release_marks.py) | 用滑动窗口找出临时名额归还受影响最大的连续故障 |
 | 582 | [计算连续写入失败的容忍上限](lab582_release_tolerance.py) | 用可变长度窗口找出最短超预算故障，给出最早反例 |
+| 583 | [选择检查点加固位置](lab583_harden_release_marks.py) | 用贪心策略以最少的加固次数阻断超预算故障 |
 
 ## 故障演练
 
@@ -2769,6 +2770,9 @@
 | checkpoint-tolerance-demo | 无 | 根据等待预算判断可承诺的连续失败次数 |
 | checkpoint-tolerance-boundary | 582 | 区分恰好用完预算与超预算 |
 | checkpoint-tolerance-flow | 581、582 | 复核容忍上限，比较最早反例和最坏损失 |
+| checkpoint-harden-demo | 无 | 找出两段超预算故障的共同写入点 |
+| checkpoint-harden-empty | 583 | 判断平时无名额归还的检查点是否值得加固 |
+| checkpoint-harden-flow | 582、583 | 找出最早反例，再用一次加固阻断多个故障区间 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4624,6 +4628,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-tolerance-demo`，试着给出适用于任意故障起点的承诺。
 用 `python -m agent_lab 582` 单练，再运行 `python -m agent_lab practice checkpoint-tolerance-boundary`。
 完成 581 后运行 `python -m agent_lab practice checkpoint-tolerance-flow`，解释为何最早反例与最坏损失可能出现在不同起点。
+
+先运行 `python -m agent_lab practice checkpoint-harden-demo`，画出两段故障重叠的位置。
+用 `python -m agent_lab 583` 单练，再运行 `python -m agent_lab practice checkpoint-harden-empty`。
+完成 582 后运行 `python -m agent_lab practice checkpoint-harden-flow`，检查加固后仍可能发生的每段故障是否都在预算内。
 
 ### 用户说“只改这一次”
 

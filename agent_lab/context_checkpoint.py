@@ -376,7 +376,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-blackout-flow": (580, 581),
          "checkpoint-tolerance-demo": (),
          "checkpoint-tolerance-boundary": (582,),
-         "checkpoint-tolerance-flow": (581, 582)}
+         "checkpoint-tolerance-flow": (581, 582),
+         "checkpoint-harden-demo": (),
+         "checkpoint-harden-empty": (583,),
+         "checkpoint-harden-flow": (582, 583)}
 
 
 def checkpoint_edges():
@@ -5860,7 +5863,33 @@ def receipt_tolerance_scene(policy, case):
     return ("可保证一次。连续两次失败时，最早反例新增 12 个名额步，最坏情况新增 24 个。",)
 
 
+def receipt_harden_scene(policy, case):
+    if case == "checkpoint-harden-demo":
+        return ("第 2、5 步一起失败会超预算，第 5、6 步一起失败也会超预算。"
+                "单次失败都安全。只加固一次，选哪一步能同时阻断两段故障？",)
+    harden = policy.harden_release_marks
+    if harden is None:
+        raise ValueError("需要 LAB-583")
+    if case == "checkpoint-harden-empty":
+        marks = ((1, 1), (3, 3), (5, 5), (7, 7))
+        if harden(iter(((1, 0, 1),)), iter(marks), 4) != (5,):
+            raise ValueError("空检查点也能接住积压的名额，次数相同时尽量推迟加固")
+        return ("加固第 5 步，即使前两次都失败，名额也只多等 4 步。",)
+    tolerance = policy.release_tolerance
+    if tolerance is None:
+        raise ValueError("需要 LAB-582")
+    rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1), (8, 5, 8))
+    marks = ((2, 2), (5, 5), (6, 6), (10, 10))
+    if tolerance(iter(rows), iter(marks), 6) != (1, (12, 2, 6)):
+        raise ValueError("先核对未加固时最短超预算故障的最早起点")
+    if harden(iter(rows), iter(marks), 6) != (5,):
+        raise ValueError("只阻断最早反例还不够，还要覆盖第 5、6 步连续失败的情况")
+    return ("加固第 5 步后，单段故障只能发生在第 2 步或第 6 步，最多新增 6 个名额步。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-harden-"):
+        return receipt_harden_scene(policy, case)
     if case.startswith("checkpoint-tolerance-"):
         return receipt_tolerance_scene(policy, case)
     if case.startswith("checkpoint-blackout-"):
