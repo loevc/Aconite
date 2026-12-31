@@ -13,6 +13,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_censor_flow_preserves_observations_and_reader_counter(self):
+        measure = Mock()
+        bound = Mock(return_value=((9, 11), (1, 2)))
+        policy = Policies(measure_receipt_exposure=measure, bound_receipt_exposure=bound)
+        self.assertIn("9 至 11", play(policy, "checkpoint-censor-flow")[0])
+        pauses, rows, callback = bound.call_args.args
+        self.assertEqual(pauses, ((0, 10),))
+        self.assertEqual([r[3:] for r in rows if r[0] == 1], [(3, 8), (5, 9)])
+        self.assertIs(callback, measure)
+
+    def test_censor_clash_forbids_early_measurement(self):
+        policy = Policies(bound_receipt_exposure=lambda pauses, rows, measure: measure(pauses, rows))
+        with self.assertRaisesRegex(AssertionError, "不能调用"):
+            play(policy, "checkpoint-censor-clash")
+        reject = Policies(bound_receipt_exposure=Mock(side_effect=ValueError))
+        self.assertIn("没有交集", play(reject, "checkpoint-censor-clash")[0])
+
     def test_exposure_flow_uses_both_pauses_and_earliest_peak(self):
         pauses = ((0, 5), (8, 12))
         lapses = Mock(return_value=pauses)

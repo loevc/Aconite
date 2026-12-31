@@ -560,6 +560,7 @@
 | 533 | [回放证据撤回历史](lab533_replay_receipt_withdrawals.py) | 用只支持新增的计票器处理关联组拆分和重复撤回 |
 | 534 | [确定报告暂停展示的时段](lab534_receipt_lapses.py) | 合并同一时刻的更新，失去支持时立即暂停，持续达标后恢复 |
 | 535 | [量化暂停期间的展示影响](lab535_measure_receipt_exposure.py) | 按读者合并重叠页面，计算累计人时与首次达到峰值的时刻 |
+| 536 | [关闭事件缺失时估算影响范围](lab536_bound_receipt_exposure.py) | 核对同一页面的多份观察，分别统计最早和最晚关闭时的影响 |
 
 ## 故障演练
 
@@ -2581,6 +2582,9 @@
 | checkpoint-exposure-demo | 无 | 检查同一读者的多个页面会多算多少时长 |
 | checkpoint-exposure-tabs | 535 | 去重重叠页面，处理同一时刻的读者进出 |
 | checkpoint-exposure-flow | 534、535 | 以暂停区间筛选展示记录，找出首次人数峰值 |
+| checkpoint-censor-demo | 无 | 判断两份关闭记录共同允许的时刻 |
+| checkpoint-censor-clash | 536 | 关闭窗口冲突时阻止统计 |
+| checkpoint-censor-flow | 535、536 | 按页面收窄时间范围，再按读者去重计算上下界 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4248,6 +4252,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-exposure-demo`，在时间线上标出同一读者的重叠页面。
 用 `python -m agent_lab 535` 单练，再运行 `python -m agent_lab practice checkpoint-exposure-tabs`。
 完成 534 后运行 `python -m agent_lab practice checkpoint-exposure-flow`，核对两段暂停期间的累计人时和首次峰值。
+
+运行 `python -m agent_lab practice checkpoint-censor-demo`，先画出两个关闭窗口的交集。
+用 `python -m agent_lab 536` 单练，再运行 `python -m agent_lab practice checkpoint-censor-clash`。
+完成 535 后运行 `python -m agent_lab practice checkpoint-censor-flow`，比较两种关闭时刻下的读者人数峰值。
 
 ### 用户说“只改这一次”
 

@@ -250,7 +250,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-lapse-demo": (), "checkpoint-lapse-boundary": (534,),
          "checkpoint-lapse-flow": (532, 533, 534),
          "checkpoint-exposure-demo": (), "checkpoint-exposure-tabs": (535,),
-         "checkpoint-exposure-flow": (534, 535)}
+         "checkpoint-exposure-flow": (534, 535),
+         "checkpoint-censor-demo": (), "checkpoint-censor-clash": (536,),
+         "checkpoint-censor-flow": (535, 536)}
 
 
 def checkpoint_edges():
@@ -4196,7 +4198,37 @@ def receipt_exposure_scene(policy, case):
     return ("两段暂停分别影响 3 和 4 人时。时刻 4 和 8 都达到两人峰值，首次为 4。",)
 
 
+def receipt_censor_scene(policy, case):
+    if case == "checkpoint-censor-demo":
+        return ("同一页面的两个观察者分别把关闭时刻限定在 [3, 8] 和 [5, 9]。"
+                "哪些时刻能同时满足两份记录？",)
+    bound = policy.bound_receipt_exposure
+    if bound is None:
+        raise ValueError("需要 LAB-536")
+    pauses = ((0, 10),)
+    if case == "checkpoint-censor-clash":
+        def forbidden(*args):
+            raise AssertionError("页面约束冲突时不能调用统计器")
+
+        rows = ((1, "甲", 0, 3, 5), (1, "甲", 0, 6, 8))
+        try:
+            bound(pauses, iter(rows), forbidden)
+        except ValueError:
+            return ("两个关闭窗口没有交集，已拒绝生成影响范围。",)
+        raise ValueError("同一页面不能同时满足两份记录")
+    measure = policy.measure_receipt_exposure
+    if measure is None:
+        raise ValueError("需要 LAB-535")
+    rows = ((1, "甲", 0, 3, 8), (2, "甲", 4, 6, 6),
+            (1, "甲", 0, 5, 9), (3, "乙", 6, 9, 9))
+    if bound(pauses, iter(rows), measure) != ((9, 11), (1, 2)):
+        raise ValueError("先收窄页面 1 的关闭窗口，再按读者合并重叠展示")
+    return ("累计影响为 9 至 11 人时，人数峰值为 1 至 2 人。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-censor-"):
+        return receipt_censor_scene(policy, case)
     if case.startswith("checkpoint-exposure-"):
         return receipt_exposure_scene(policy, case)
     if case.startswith("checkpoint-lapse-"):
