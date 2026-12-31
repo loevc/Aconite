@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_burst_flow_checks_second_window_after_first_grant(self):
+        forecast = Mock(return_value=((13, 15), (17, 19)))
+        plan = Mock(return_value=(((13, 1),), 1))
+
+        def limit(events, window, numerator, denominator):
+            self.assertEqual((window, numerator, denominator), (10, 1, 1))
+            self.assertEqual(tuple(events), (
+                (0, "original"), (3, "retry"), (5, "original"), (7, "retry"),
+                (9, "original"), (13, "retry"), (17, "retry"),
+            ))
+            return iter((("retry", 2, 2), ("defer", 1, 1)))
+
+        policy = Policies(forecast_peak_retries=forecast, plan_peak_bursts=plan, limit_peak_retries=limit)
+        self.assertIn("只能安排一条", play(policy, "checkpoint-burst-flow")[0])
+        plan.assert_called_once_with(*forecast.call_args.args, 2)
+
+    def test_burst_rejects_split_batch(self):
+        plan = Mock(return_value=(((10, 1), (11, 1), (14, 1), (14, 1)), 2))
+        with self.assertRaisesRegex(ValueError, "合并为一批"):
+            play(Policies(plan_peak_bursts=plan), "checkpoint-burst-batch")
+
     def test_forecast_flow_probes_each_time_from_same_history(self):
         probes = []
 

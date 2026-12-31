@@ -334,7 +334,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-amplify-flow": (566, 567),
          "checkpoint-forecast-demo": (),
          "checkpoint-forecast-tie": (568,),
-         "checkpoint-forecast-flow": (567, 568)}
+         "checkpoint-forecast-flow": (567, 568),
+         "checkpoint-burst-demo": (),
+         "checkpoint-burst-batch": (569,),
+         "checkpoint-burst-flow": (567, 568, 569)}
 
 
 def checkpoint_edges():
@@ -5437,7 +5440,38 @@ def receipt_forecast_scene(policy, case):
     return ("独立试算确认第 13、14、17、18 毫秒可放行。中间两毫秒需推迟。",)
 
 
+def receipt_burst_scene(policy, case):
+    if case == "checkpoint-burst-demo":
+        return ("窗口宽 10 毫秒。单次试算在第 13 和 17 毫秒均能放行。"
+                "如果已在第 13 毫秒放行一次，第 17 毫秒还应计入这次重试吗？",)
+    plan = policy.plan_peak_bursts
+    if plan is None:
+        raise ValueError("需要 LAB-569")
+    if case == "checkpoint-burst-batch":
+        result = plan((8, 8, 9, 9), (1, 4, 4), 10, 10, 1, 1, 6)
+        if result != (((10, 1), (11, 1), (14, 2)), 2):
+            raise ValueError("第 14 毫秒同时释放两个名额，应合并为一批")
+        return ("第 10、11 毫秒各安排一条，第 14 毫秒安排两条，剩余两条等待新流量。",)
+    forecast, limit = policy.forecast_peak_retries, policy.limit_peak_retries
+    if forecast is None or limit is None:
+        raise ValueError("需要 LAB-567 和 LAB-568")
+    args = ((5, 9), (3, 7), 11, 10, 1, 1)
+    windows = forecast(*args)
+    if windows != ((13, 15), (17, 19)):
+        raise ValueError("请先核对单次试算时段")
+    batches, remaining = plan(*args, 2)
+    if (batches, remaining) != (((13, 1),), 1):
+        raise ValueError("两个候选时段共享同一份额度")
+    history = ((0, "original"), (3, "retry"), (5, "original"), (7, "retry"), (9, "original"))
+    events = (*history, (batches[0][0], "retry"), (windows[1][0], "retry"))
+    if list(limit(iter(events), 10, 1, 1))[-2:] != [("retry", 2, 2), ("defer", 1, 1)]:
+        raise ValueError("请在同一条时间线上核对两次放行决定")
+    return ("第 13 毫秒放行后，第 17 毫秒额度仍被占用。两条待办只能安排一条。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-burst-"):
+        return receipt_burst_scene(policy, case)
     if case.startswith("checkpoint-forecast-"):
         return receipt_forecast_scene(policy, case)
     if case.startswith("checkpoint-amplify-"):

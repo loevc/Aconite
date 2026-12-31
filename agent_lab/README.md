@@ -593,6 +593,7 @@
 | 566 | [分析暂存失败的异常组](lab566_triage_peak_failure.py) | 区分主操作与清理失败，给出重试、拒绝或人工检查建议 |
 | 567 | [限制跨分片重试比例](lab567_limit_peak_retries.py) | 分别计算窗口内的初始请求和获准重试，避免请求量被放大 |
 | 568 | [预测重试可放行时段](lab568_forecast_peak_retries.py) | 在无新流量的假设下找出所有连续可放行区间 |
+| 569 | [安排共享额度下的多批重试](lab569_plan_peak_bursts.py) | 按过期时刻尽早分批，计算未能安排的条数 |
 
 ## 故障演练
 
@@ -2713,6 +2714,9 @@
 | checkpoint-forecast-demo | 无 | 观察可放行时段为何会中断又恢复 |
 | checkpoint-forecast-tie | 568 | 同时处理两类事件的过期，避免拆分连续区间 |
 | checkpoint-forecast-flow | 567、568 | 从同一份历史独立试算多个时刻并核对预测 |
+| checkpoint-burst-demo | 无 | 判断一次放行会影响哪些后续时段 |
+| checkpoint-burst-batch | 569 | 将同一毫秒释放的多个名额合并使用 |
+| checkpoint-burst-flow | 567、568、569 | 对比独立预测与同一时间线上的实际放行决定 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4512,6 +4516,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-forecast-demo`，标出每个请求离开窗口的时刻。
 用 `python -m agent_lab 568` 单练，再运行 `python -m agent_lab practice checkpoint-forecast-tie`。
 完成 567 后运行 `python -m agent_lab practice checkpoint-forecast-flow`，逐个核对区间边界。
+
+运行 `python -m agent_lab practice checkpoint-burst-demo`，计算首批重试何时离开窗口。
+用 `python -m agent_lab 569` 单练，再运行 `python -m agent_lab practice checkpoint-burst-batch`。
+完成 567、568 后运行 `python -m agent_lab practice checkpoint-burst-flow`，检查第一次放行如何改变第二次判断。
 
 ### 用户说“只改这一次”
 

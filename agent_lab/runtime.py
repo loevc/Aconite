@@ -588,6 +588,7 @@ class Policies:
     triage_peak_failure: Callable | None = None
     limit_peak_retries: Callable | None = None
     forecast_peak_retries: Callable | None = None
+    plan_peak_bursts: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
