@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_deadline_flow_assigns_slots_from_shared_window(self):
+        batches = ((10, 1), (11, 1), (14, 2))
+        plan = Mock(return_value=(batches, 1))
+        assign = Mock(return_value=(None, 14, 10, 14, 11))
+        policy = Policies(plan_peak_bursts=plan, assign_peak_bursts=assign)
+        self.assertIn("分片 8 暂无名额", play(policy, "checkpoint-deadline-flow")[0])
+        plan.assert_called_once_with((8, 8, 9, 9), (1, 4, 4), 10, 10, 1, 1, 5)
+        assign.assert_called_once_with(batches, (
+            (8, 10, 20), (1, 10, 15), (7, 10, 11), (2, 10, 15), (4, 10, 14),
+        ))
+
+    def test_deadline_rejects_request_at_expiry(self):
+        assign = Mock(return_value=(None, None, 1, 1))
+        with self.assertRaisesRegex(ValueError, "已过期"):
+            play(Policies(assign_peak_bursts=assign), "checkpoint-deadline-tie")
+
     def test_burst_flow_checks_second_window_after_first_grant(self):
         forecast = Mock(return_value=((13, 15), (17, 19)))
         plan = Mock(return_value=(((13, 1),), 1))

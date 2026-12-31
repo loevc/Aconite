@@ -594,6 +594,7 @@
 | 567 | [限制跨分片重试比例](lab567_limit_peak_retries.py) | 分别计算窗口内的初始请求和获准重试，避免请求量被放大 |
 | 568 | [预测重试可放行时段](lab568_forecast_peak_retries.py) | 在无新流量的假设下找出所有连续可放行区间 |
 | 569 | [安排共享额度下的多批重试](lab569_plan_peak_bursts.py) | 按过期时刻尽早分批，计算未能安排的条数 |
+| 570 | [按截止时间分配重试名额](lab570_assign_peak_bursts.py) | 从已就绪分片中优先选择即将过期的任务 |
 
 ## 故障演练
 
@@ -2717,6 +2718,9 @@
 | checkpoint-burst-demo | 无 | 判断一次放行会影响哪些后续时段 |
 | checkpoint-burst-batch | 569 | 将同一毫秒释放的多个名额合并使用 |
 | checkpoint-burst-flow | 567、568、569 | 对比独立预测与同一时间线上的实际放行决定 |
+| checkpoint-deadline-demo | 无 | 比较输入顺序和截止顺序对按时重试数的影响 |
+| checkpoint-deadline-tie | 570 | 排除已过期分片，同一截止时刻按编号选择 |
+| checkpoint-deadline-flow | 569、570 | 将共享窗口提供的四个名额分配给五个分片 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4520,6 +4524,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-burst-demo`，计算首批重试何时离开窗口。
 用 `python -m agent_lab 569` 单练，再运行 `python -m agent_lab practice checkpoint-burst-batch`。
 完成 567、568 后运行 `python -m agent_lab practice checkpoint-burst-flow`，检查第一次放行如何改变第二次判断。
+
+运行 `python -m agent_lab practice checkpoint-deadline-demo`，比较两种调度顺序。
+用 `python -m agent_lab 570` 单练，再运行 `python -m agent_lab practice checkpoint-deadline-tie`。
+完成 569 后运行 `python -m agent_lab practice checkpoint-deadline-flow`，核对每个分片能否在截止前拿到名额。
 
 ### 用户说“只改这一次”
 

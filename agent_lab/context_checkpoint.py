@@ -337,7 +337,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-forecast-flow": (567, 568),
          "checkpoint-burst-demo": (),
          "checkpoint-burst-batch": (569,),
-         "checkpoint-burst-flow": (567, 568, 569)}
+         "checkpoint-burst-flow": (567, 568, 569),
+         "checkpoint-deadline-demo": (),
+         "checkpoint-deadline-tie": (570,),
+         "checkpoint-deadline-flow": (569, 570)}
 
 
 def checkpoint_edges():
@@ -5469,7 +5472,33 @@ def receipt_burst_scene(policy, case):
     return ("第 13 毫秒放行后，第 17 毫秒额度仍被占用。两条待办只能安排一条。",)
 
 
+def receipt_deadline_scene(policy, case):
+    if case == "checkpoint-deadline-demo":
+        return ("第 0、4 毫秒各有一个名额。分片 1 和 9 都已就绪，分别在第 5、1 毫秒过期。"
+                "按输入顺序安排会错过谁？",)
+    assign = policy.assign_peak_bursts
+    if assign is None:
+        raise ValueError("需要 LAB-570")
+    if case == "checkpoint-deadline-tie":
+        jobs = ((8, 0, 3), (1, 1, 3), (7, 0, 2), (0, 0, 1))
+        if assign(((1, 2),), jobs) != (None, 1, 1, None):
+            raise ValueError("先排除已过期的 0，再按截止时刻和编号选择")
+        return ("分片 7 最先到期。分片 1 和 8 同时到期，剩余名额给编号较小的 1。",)
+    plan = policy.plan_peak_bursts
+    if plan is None:
+        raise ValueError("需要 LAB-569")
+    jobs = ((8, 10, 20), (1, 10, 15), (7, 10, 11), (2, 10, 15), (4, 10, 14))
+    batches, pending = plan((8, 8, 9, 9), (1, 4, 4), 10, 10, 1, 1, len(jobs))
+    if batches != ((10, 1), (11, 1), (14, 2)) or pending != 1:
+        raise ValueError("请先核对共享窗口可提供的四个名额")
+    if assign(batches, jobs) != (None, 14, 10, 14, 11):
+        raise ValueError("第 14 毫秒分片 4 已过期，必须提前安排")
+    return ("第 10、11 毫秒分别安排 7、4，第 14 毫秒安排 1 和 2。分片 8 暂无名额。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-deadline-"):
+        return receipt_deadline_scene(policy, case)
     if case.startswith("checkpoint-burst-"):
         return receipt_burst_scene(policy, case)
     if case.startswith("checkpoint-forecast-"):
