@@ -632,6 +632,7 @@
 | 605 | [追踪缺页影响的审计引用](lab605_trace_citation_gaps.py) | 保留就绪引用的原始顺序，按缺失页汇总待补读的行号 |
 | 606 | [按结论权重选择补读页](lab606_prioritize_citation_pages.py) | 用子集求和处理共享页面和多页依赖，在预算内凑齐核验材料 |
 | 607 | [单票故障下的补读规划](lab607_hedge_citation_pages.py) | 按票号模拟关联故障，优先最大化可核验结论的保底分 |
+| 608 | [逐条评估核验材料可用性](lab608_guarantee_citation_claims.py) | 检查多组备选证据的共同依赖，指出可阻断核验的票号 |
 
 ## 故障演练
 
@@ -2869,6 +2870,9 @@
 | checkpoint-resilient-demo | 无 | 判断同票号故障影响的页数 |
 | checkpoint-resilient-shared | 607 | 在单页收益相同时分散票号风险 |
 | checkpoint-resilient-flow | 606、607 | 比较两种选页计划的全成功分和保底分 |
+| checkpoint-guarantee-demo | 无 | 总分有保障时能否承诺某条结论始终可核验 |
+| checkpoint-guarantee-alternatives | 608 | 检查备用证据组能否绕开故障票号 |
+| checkpoint-guarantee-flow | 607、608 | 按保底方案选页后逐条检查材料可用性 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4824,6 +4828,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-resilient-demo`，按票号标出会一起失败的页面。
 用 `python -m agent_lab 607` 单练，再运行 `python -m agent_lab practice checkpoint-resilient-shared`。
 完成 606 后运行 `python -m agent_lab practice checkpoint-resilient-flow`，计算提高保底分需要放弃多少全成功收益。
+
+先运行 `python -m agent_lab practice checkpoint-guarantee-demo`，列出不同票号故障时仍可核验的结论。
+用 `python -m agent_lab 608` 单练，再运行 `python -m agent_lab practice checkpoint-guarantee-alternatives`。
+完成 607 后运行 `python -m agent_lab practice checkpoint-guarantee-flow`，解释为什么总分有保障仍不足以承诺某条结论的材料齐备。
 
 ### 用户说“只改这一次”
 

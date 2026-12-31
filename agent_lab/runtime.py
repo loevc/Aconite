@@ -627,6 +627,7 @@ class Policies:
     trace_citation_gaps: Callable | None = None
     prioritize_citation_pages: Callable | None = None
     hedge_citation_pages: Callable | None = None
+    guarantee_citation_claims: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

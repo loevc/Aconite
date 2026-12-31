@@ -451,7 +451,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-unlock-flow": (605, 606),
          "checkpoint-resilient-demo": (),
          "checkpoint-resilient-shared": (607,),
-         "checkpoint-resilient-flow": (606, 607)}
+         "checkpoint-resilient-flow": (606, 607),
+         "checkpoint-guarantee-demo": (),
+         "checkpoint-guarantee-alternatives": (608,),
+         "checkpoint-guarantee-flow": (607, 608)}
 
 
 def checkpoint_edges():
@@ -6671,7 +6674,37 @@ def receipt_resilient_scene(policy, case):
     return ("选第 1、4 页全成功得 23 分，保底 2 分。改选第 1、8 页全成功得 12 分，保底 6 分。",)
 
 
+def receipt_guarantee_scene(policy, case):
+    if case == "checkpoint-guarantee-demo":
+        return ("两条结论各值 4 分，分别只依赖票号 a、b。任一票号失败还能保住 4 分。"
+                "能提前指定哪一条结论一定有材料吗？",)
+    guarantee = policy.guarantee_citation_claims
+    if guarantee is None:
+        raise ValueError("需要 LAB-608")
+    if case == "checkpoint-guarantee-alternatives":
+        pages = (("a", 1, (0,)), ("b", 4, (1,)), ("c", 8, (2,)))
+        claims = (((0, 1), (1, 2), (0, 2)), ((0, 1), (1, 2)))
+        result = guarantee(iter(pages), (1, 4, 8), iter(claims))
+        if result != (("guaranteed", None), ("conditional", "b")):
+            raise ValueError("逐组检查备用证据，只有第二条结论的所有组都依赖 b")
+        return ("第一条总能换用另一组证据，第二条会被票号 b 的故障阻断。",)
+    hedge = policy.hedge_citation_pages
+    if hedge is None:
+        raise ValueError("需要 LAB-607")
+    pages = (("a", 1, (0,)), ("a", 4, (1,)), ("b", 8, (2,)))
+    claims = ((4, (0,)), (4, (1,)), (4, (2,)))
+    plan = hedge(iter(pages), iter(claims), 2)
+    if plan != (4, 8, (1, 8), "a"):
+        raise ValueError("先核对单票故障下的保底选页方案")
+    result = guarantee(iter(pages), plan[2], ((ids,) for _, ids in claims))
+    if result != (("conditional", "a"), ("blocked", None), ("conditional", "b")):
+        raise ValueError("保底 4 分并不能保证某一条指定结论始终可核验")
+    return ("保底 4 分，但没有固定一条结论始终可核验。第 4 页未选，第二条材料始终不齐。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-guarantee-"):
+        return receipt_guarantee_scene(policy, case)
     if case.startswith("checkpoint-resilient-"):
         return receipt_resilient_scene(policy, case)
     if case.startswith("checkpoint-unlock-"):

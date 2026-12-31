@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_guarantee_flow_preserves_unselected_claims(self):
+        hedge = Mock(return_value=(4, 8, (1, 8), "a"))
+        guarantee = Mock(return_value=(("conditional", "a"), ("blocked", None), ("conditional", "b")))
+        policy = Policies(hedge_citation_pages=hedge, guarantee_citation_claims=guarantee)
+        self.assertIn("没有固定", play(policy, "checkpoint-guarantee-flow")[0])
+        pages, selected, claims = guarantee.call_args.args
+        self.assertEqual(tuple(pages), tuple(hedge.call_args.args[0]))
+        self.assertEqual(selected, (1, 8))
+        self.assertEqual(tuple(claims), (((0,),), ((1,),), ((2,),)))
+
+    def test_guarantee_rejects_shared_ticket_as_independent_backup(self):
+        guarantee = Mock(return_value=(("guaranteed", None), ("guaranteed", None)))
+        with self.assertRaisesRegex(ValueError, "依赖 b"):
+            play(Policies(guarantee_citation_claims=guarantee), "checkpoint-guarantee-alternatives")
+
     def test_resilient_flow_compares_plans_under_same_budget(self):
         plan = Mock(return_value=(23, (1, 4), (0, 1, 3, 4)))
         hedge = Mock(return_value=(6, 12, (1, 8), "a"))
