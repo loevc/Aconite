@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–573 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–574 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -462,6 +462,7 @@
 | [571](lab571_peak_overload.py) | checkpoint-overload-demo、checkpoint-overload-split、checkpoint-overload-flow | 用连续批次的最大名额缺口解释未安排数量的下界 |
 | [572](lab572_pack_peak_deficits.py) | checkpoint-deficit-demo、checkpoint-deficit-merge、checkpoint-deficit-flow | 组合互不重叠的区间证据，最大化可证明的缺口总和 |
 | [573](lab573_verify_peak_schedule.py) | checkpoint-certify-demo、checkpoint-certify-duplicate、checkpoint-certify-flow | 独立核验重试安排和区间证据能否证明最优 |
+| [574](lab574_marginal_peak_slots.py) | checkpoint-marginal-demo、checkpoint-marginal-backward、checkpoint-marginal-flow | 评估各批次单独扩容所需的最少换位数 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

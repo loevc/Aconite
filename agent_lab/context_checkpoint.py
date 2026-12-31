@@ -349,7 +349,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-deficit-flow": (570, 571, 572),
          "checkpoint-certify-demo": (),
          "checkpoint-certify-duplicate": (573,),
-         "checkpoint-certify-flow": (570, 572, 573)}
+         "checkpoint-certify-flow": (570, 572, 573),
+         "checkpoint-marginal-demo": (),
+         "checkpoint-marginal-backward": (574,),
+         "checkpoint-marginal-flow": (573, 574)}
 
 
 def checkpoint_edges():
@@ -5592,7 +5595,35 @@ def receipt_certify_scene(policy, case):
     return ("计划未变。补齐末批缺口后，未安排数与下界均为 3，可以确认最优。",)
 
 
+def receipt_marginal_scene(policy, case):
+    if case == "checkpoint-marginal-demo":
+        return ("第 2、5 毫秒各有一个名额且已用完。等待者只能在第 2 毫秒重试，"
+                "占用该名额的分片也能在第 5 毫秒重试。只给第 5 毫秒增加一个名额有用吗？",)
+    marginal = policy.marginal_peak_slots
+    if marginal is None:
+        raise ValueError("需要 LAB-574")
+    if case == "checkpoint-marginal-backward":
+        slots = ((0, 1), (4, 1), (9, 1))
+        jobs = ((1, 0, 1), (2, 0, 5), (3, 4, 10), (4, 9, 10))
+        if marginal(slots, jobs, (0, 4, 9, None)) != (2, 1, 0):
+            raise ValueError("原有分片既能推迟也能提前，时刻 0 有效")
+        return ("给第 0 毫秒扩容时，可将分片 2、3 分别提前到 0、4，留出 9 给分片 4。",)
+    verify = policy.verify_peak_schedule
+    if verify is None:
+        raise ValueError("需要 LAB-573")
+    slots = ((2, 1), (5, 1), (8, 1), (11, 1))
+    jobs = ((0, 2, 3), (1, 2, 6), (2, 5, 9), (3, 8, 9), (4, 11, 12))
+    plan = (None, 2, 5, 8, 11)
+    if verify(slots, jobs, plan, frozenset(), ((0, 3, 1),)) != "optimal":
+        raise ValueError("请先确认原计划已达到容量限制下的最优值")
+    if marginal(slots, jobs, plan) != (0, 1, 2, None):
+        raise ValueError("检查从第 2 毫秒开始的换位路径及独立的末批")
+    return ("前三批各自增加一个名额时，分别需移动 0、1、2 个原有分片。末批扩容无效。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-marginal-"):
+        return receipt_marginal_scene(policy, case)
     if case.startswith("checkpoint-certify-"):
         return receipt_certify_scene(policy, case)
     if case.startswith("checkpoint-deficit-"):

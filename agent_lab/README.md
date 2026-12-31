@@ -598,6 +598,7 @@
 | 571 | [定位重试名额缺口](lab571_peak_overload.py) | 单列无候选分片，找出缺口最大的连续批次区间 |
 | 572 | [组合多段名额缺口证据](lab572_pack_peak_deficits.py) | 在缺口总和最大的前提下减少证据条数与覆盖范围 |
 | 573 | [核验重试调度最优性](lab573_verify_peak_schedule.py) | 分别检查计划可行性、证据有效性与下界是否达到 |
+| 574 | [评估单个新增名额的作用](lab574_marginal_peak_slots.py) | 保留已安排分片，计算各批次扩容后的最少换位数 |
 
 ## 故障演练
 
@@ -2733,6 +2734,9 @@
 | checkpoint-certify-demo | 无 | 为什么缺口总和相等仍可能无法证明最优 |
 | checkpoint-certify-duplicate | 573 | 拒绝重复计算同一区间的证明 |
 | checkpoint-certify-flow | 570、572、573 | 对同一份计划分别核验部分证据和完整证据 |
+| checkpoint-marginal-demo | 无 | 等待者无法直接使用新名额时能否受益 |
+| checkpoint-marginal-backward | 574 | 提前两个分片，为末批腾出名额 |
+| checkpoint-marginal-flow | 573、574 | 先核验原计划最优，再比较不同批次扩容效果 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4552,6 +4556,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-certify-demo`，先判断重复证据有什么问题。
 用 `python -m agent_lab 573` 单练，再运行 `python -m agent_lab practice checkpoint-certify-duplicate`。
 完成 570、572 后运行 `python -m agent_lab practice checkpoint-certify-flow`，比较补齐证据前后的核验结论。
+
+运行 `python -m agent_lab practice checkpoint-marginal-demo`，画出等待者与已安排分片的可用批次。
+用 `python -m agent_lab 574` 单练，再运行 `python -m agent_lab practice checkpoint-marginal-backward`。
+完成 573 后运行 `python -m agent_lab practice checkpoint-marginal-flow`，比较四个批次各自扩容的作用。
 
 ### 用户说“只改这一次”
 

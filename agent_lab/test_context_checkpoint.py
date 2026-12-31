@@ -13,6 +13,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_marginal_flow_evaluates_only_verified_plan(self):
+        verify = Mock(return_value="optimal")
+        marginal = Mock(return_value=(0, 1, 2, None))
+        policy = Policies(verify_peak_schedule=verify, marginal_peak_slots=marginal)
+        self.assertIn("末批扩容无效", play(policy, "checkpoint-marginal-flow")[0])
+        marginal.assert_called_once_with(*verify.call_args.args[:3])
+        self.assertEqual(verify.call_args.args[3:], (frozenset(), ((0, 3, 1),)))
+        verify.return_value = "inconclusive"
+        with self.assertRaisesRegex(ValueError, "最优值"):
+            play(policy, "checkpoint-marginal-flow")
+        marginal.assert_called_once()
+
+    def test_marginal_rejects_forward_only_moves(self):
+        policy = Policies(marginal_peak_slots=Mock(return_value=(None, None, 0)))
+        with self.assertRaisesRegex(ValueError, "提前"):
+            play(policy, "checkpoint-marginal-backward")
+
     def test_certify_flow_adds_evidence_without_changing_schedule(self):
         plan = (0, None, 8, None, 4, None)
         proof = (frozenset({0}), ((0, 1, 1), (2, 3, 1)))
