@@ -596,6 +596,7 @@
 | 569 | [安排共享额度下的多批重试](lab569_plan_peak_bursts.py) | 按过期时刻尽早分批，计算未能安排的条数 |
 | 570 | [按截止时间分配重试名额](lab570_assign_peak_bursts.py) | 从已就绪分片中优先选择即将过期的任务 |
 | 571 | [定位重试名额缺口](lab571_peak_overload.py) | 单列无候选分片，找出缺口最大的连续批次区间 |
+| 572 | [组合多段名额缺口证据](lab572_pack_peak_deficits.py) | 在缺口总和最大的前提下减少证据条数与覆盖范围 |
 
 ## 故障演练
 
@@ -2725,6 +2726,9 @@
 | checkpoint-overload-demo | 无 | 为何总名额充足仍有分片赶不上 |
 | checkpoint-overload-split | 571 | 比较两个分离的拥挤区间与整体缺口 |
 | checkpoint-overload-flow | 570、571 | 用名额缺口核对当前计划能否再改进 |
+| checkpoint-deficit-demo | 无 | 比较首尾分别计算与合并计算的缺口 |
+| checkpoint-deficit-merge | 572 | 中间批次满载时合并等效证据 |
+| checkpoint-deficit-flow | 570、571、572 | 用多段证据解释单区间未能覆盖的缺口 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4536,6 +4540,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-overload-demo`，先排除截止后才释放的名额。
 用 `python -m agent_lab 571` 单练，再运行 `python -m agent_lab practice checkpoint-overload-split`。
 完成 570 后运行 `python -m agent_lab practice checkpoint-overload-flow`，比较未安排数量和可证明的下界。
+
+运行 `python -m agent_lab practice checkpoint-deficit-demo`，计算空闲批次对证据的影响。
+用 `python -m agent_lab 572` 单练，再运行 `python -m agent_lab practice checkpoint-deficit-merge`。
+完成 570、571 后运行 `python -m agent_lab practice checkpoint-deficit-flow`，核对缺口总和与未安排数量。
 
 ### 用户说“只改这一次”
 

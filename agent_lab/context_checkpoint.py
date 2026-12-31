@@ -343,7 +343,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-deadline-flow": (569, 570),
          "checkpoint-overload-demo": (),
          "checkpoint-overload-split": (571,),
-         "checkpoint-overload-flow": (570, 571)}
+         "checkpoint-overload-flow": (570, 571),
+         "checkpoint-deficit-demo": (),
+         "checkpoint-deficit-merge": (572,),
+         "checkpoint-deficit-flow": (570, 571, 572)}
 
 
 def checkpoint_edges():
@@ -5528,7 +5531,39 @@ def receipt_overload_scene(policy, case):
     return ("编号 0 无候选批次，另四个分片争抢前两个名额。至少三条无法安排，当前计划已达最优。",)
 
 
+def receipt_deficit_scene(policy, case):
+    if case == "checkpoint-deficit-demo":
+        return ("三个批次各有一个名额，首尾批次各有两条只能在本批重试的分片。"
+                "中间没有分片。分开计算与合并计算分别能证明多少条无法安排？",)
+    pack = policy.pack_peak_deficits
+    if pack is None:
+        raise ValueError("需要 LAB-572")
+    slots = ((0, 1), (4, 1), (8, 1))
+    jobs = ((1, 0, 1), (2, 0, 1), (3, 8, 9), (4, 8, 9))
+    if case == "checkpoint-deficit-merge":
+        if pack(slots, jobs + ((5, 4, 5),)) != (frozenset(), ((0, 3, 2),)):
+            raise ValueError("中间批次恰好满载，总缺口相同时优先减少证据条数")
+        return ("中间批次已满载，用覆盖三个批次的一条证据即可说明缺口为 2。",)
+    assign, overload = policy.assign_peak_bursts, policy.peak_overload
+    if assign is None or overload is None:
+        raise ValueError("需要 LAB-570 和 LAB-571")
+    jobs += ((5, 2, 4),)
+    schedule = assign(slots, jobs)
+    if schedule != (0, None, 8, None, None):
+        raise ValueError("请核对首尾批次的编号顺序")
+    if overload(slots, jobs) != ({5}, (0, 1, 1)):
+        raise ValueError("最强单区间只能证明一个名额缺口")
+    missing, spans = pack(slots, jobs)
+    if missing != {5} or spans != ((0, 1, 1), (2, 3, 1)):
+        raise ValueError("请分别核对首尾缺口，无候选分片单列")
+    if len(missing) + sum(gap for _, _, gap in spans) != schedule.count(None):
+        raise ValueError("本例的证据总和应与未安排数量一致")
+    return ("首尾各缺一个名额，编号 5 无候选。三条未安排均有依据，重新排序无法改善。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-deficit-"):
+        return receipt_deficit_scene(policy, case)
     if case.startswith("checkpoint-overload-"):
         return receipt_overload_scene(policy, case)
     if case.startswith("checkpoint-deadline-"):

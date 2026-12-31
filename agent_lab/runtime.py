@@ -591,6 +591,7 @@ class Policies:
     plan_peak_bursts: Callable | None = None
     assign_peak_bursts: Callable | None = None
     peak_overload: Callable | None = None
+    pack_peak_deficits: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

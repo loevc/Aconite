@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_deficit_flow_uses_same_jobs_for_all_three_checks(self):
+        assign = Mock(return_value=(0, None, 8, None, None))
+        overload = Mock(return_value=(frozenset({5}), (0, 1, 1)))
+        pack = Mock(return_value=(frozenset({5}), ((0, 1, 1), (2, 3, 1))))
+        policy = Policies(assign_peak_bursts=assign, peak_overload=overload, pack_peak_deficits=pack)
+        self.assertIn("三条未安排", play(policy, "checkpoint-deficit-flow")[0])
+        assign.assert_called_once()
+        overload.assert_called_once_with(*assign.call_args.args)
+        pack.assert_called_once_with(*assign.call_args.args)
+        self.assertEqual(pack.call_args.args[1][-1], (5, 2, 4))
+
+    def test_deficit_rejects_redundant_split_when_middle_is_full(self):
+        pack = Mock(return_value=(frozenset(), ((0, 1, 1), (2, 3, 1))))
+        with self.assertRaisesRegex(ValueError, "减少证据条数"):
+            play(Policies(pack_peak_deficits=pack), "checkpoint-deficit-merge")
+
     def test_overload_flow_compares_schedule_and_lower_bound(self):
         assign = Mock(return_value=(None, 5, 2, None, None))
         overload = Mock(return_value=(frozenset({0}), (0, 2, 2)))
