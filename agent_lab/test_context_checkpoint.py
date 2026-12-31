@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_relocate_flow_passes_local_offsets_to_expander(self):
+        def relocate(start, rows, fetch):
+            self.assertEqual(start, 3)
+            old = list(rows)
+            self.assertEqual(old[4], (7, 4))
+            return enumerate((fetch(1), old[1][1], fetch(0), 0, 1, 2))
+
+        def expand(rows):
+            data = list(rows)
+            self.assertEqual(data[3:], [(3, 0), (4, 1), (5, 2)])
+            return iter([value for _, value in data[:3]] * 2)
+
+        policy = Policies(relocate_peak_trials=relocate, expand_peak_trials=expand)
+        self.assertIn("只回查两条", play(policy, "checkpoint-relocate-flow")[0])
+
+    def test_relocate_rejects_reused_old_offset(self):
+        def relocate(start, rows, fetch):
+            return enumerate((fetch(1), fetch(0), 1))
+
+        with self.assertRaisesRegex(ValueError, "不同记录"):
+            play(Policies(relocate_peak_trials=relocate), "checkpoint-relocate-collision")
+
     def test_expand_flow_checks_absolute_positions(self):
         def intern(history, append):
             self.assertEqual(history, ())

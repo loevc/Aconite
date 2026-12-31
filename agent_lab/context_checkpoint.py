@@ -316,7 +316,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-intern-flow": (560, 561),
          "checkpoint-expand-demo": (),
          "checkpoint-expand-indirect": (562,),
-         "checkpoint-expand-flow": (561, 562)}
+         "checkpoint-expand-flow": (561, 562),
+         "checkpoint-relocate-demo": (),
+         "checkpoint-relocate-collision": (563,),
+         "checkpoint-relocate-flow": (562, 563)}
 
 
 def checkpoint_edges():
@@ -5194,7 +5197,40 @@ def receipt_expand_scene(policy, case):
     return ("两条完整记录和三条直接引用还原为 A、A、B、B、A，顺序与结果一致。",)
 
 
+def receipt_relocate_scene(policy, case):
+    if case == "checkpoint-relocate-demo":
+        return ("原日志载荷为 A、B、引用 1、引用 0、引用 1。只保留后三行，"
+                "哪些引用需要改写成完整记录？末行现在应引用哪里？",)
+    relocate = policy.relocate_peak_trials
+    if relocate is None:
+        raise ValueError("需要 LAB-563")
+    empty = frozenset()
+    a = (empty, frozenset({1}), None)
+    b = (empty, frozenset({1, 5}), (1, 5))
+    reads = []
+
+    def fetch(index):
+        reads.append(index)
+        return {0: a, 1: b}[index]
+
+    if case == "checkpoint-relocate-collision":
+        rows = relocate(2, enumerate((1, 0, 1), 2), fetch)
+        if list(rows) != [(0, b), (1, a), (2, 0)] or reads != [1, 0]:
+            raise ValueError("旧位置 1 与新位置 1 对应不同记录")
+        return ("旧位置 1 的 B 已移至新位置 0。末行引用 0，不能沿用旧编号 1。",)
+    expand = policy.expand_peak_trials
+    if expand is None:
+        raise ValueError("需要 LAB-562")
+    c = (frozenset({2}), empty, None)
+    moved = relocate(3, enumerate((1, c, 0, 1, 4, 0), 3), fetch)
+    if tuple(expand(moved)) != (b, c, a, b, c, a) or reads != [1, 0]:
+        raise ValueError("请核对跨边界引用与片段内引用的重定位")
+    return ("只回查两条旧记录，片段可独立还原为 B、C、A、B、C、A。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-relocate-"):
+        return receipt_relocate_scene(policy, case)
     if case.startswith("checkpoint-expand-"):
         return receipt_expand_scene(policy, case)
     if case.startswith("checkpoint-intern-"):

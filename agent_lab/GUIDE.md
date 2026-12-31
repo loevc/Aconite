@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–562 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–563 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -451,6 +451,7 @@
 | [560](lab560_extend_peak_history.py) | checkpoint-extend-demo、checkpoint-extend-conflict、checkpoint-extend-flow | 多次恢复时按位置核对前缀并只追加新记录 |
 | [561](lab561_intern_peak_trials.py) | checkpoint-intern-demo、checkpoint-intern-drift、checkpoint-intern-flow | 用首次出现位置压缩重复查询并检测同版结果变化 |
 | [562](lab562_expand_peak_trials.py) | checkpoint-expand-demo、checkpoint-expand-indirect、checkpoint-expand-flow | 流式展开压缩日志，在首个非法引用处停止 |
+| [563](lab563_relocate_peak_trials.py) | checkpoint-relocate-demo、checkpoint-relocate-collision、checkpoint-relocate-flow | 重定位截取片段中的引用，使其独立回放 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
