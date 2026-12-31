@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimscope_flow_passes_risk_and_requested_ids(self):
+        probe = (("n",), 1)
+        propagate = Mock(return_value=(probe, probe, None, None))
+        scope = Mock(return_value=(((2, (1,)), (3, ())), ((0, 1),)))
+        policy = Policies(propagate_claim_cuts=propagate, scope_claim_report=scope)
+        self.assertIn("时间依据", play(policy, "checkpoint-claimscope-flow")[0])
+        deps, risks, targets, budget = scope.call_args.args
+        self.assertEqual(deps, ((1, 2), (), (3,), ()))
+        self.assertEqual(tuple(risks), propagate.return_value)
+        self.assertEqual((tuple(targets), budget), ((0, 2), 1))
+
+    def test_claimscope_rejects_sorted_references(self):
+        scope = Mock(return_value=(((1, (1, 2)), (3, ()), (4, ())), ((2, 2),)))
+        policy = Policies(scope_claim_report=scope)
+        with self.assertRaisesRegex(ValueError, "引用顺序"):
+            play(policy, "checkpoint-claimscope-remap")
+        scope.return_value = (((1, (2, 1)), (3, ()), (4, ())), ((2, 2),))
+        self.assertIn("旧行 2", play(policy, "checkpoint-claimscope-remap")[0])
+
     def test_claimdeps_flow_passes_probe_cut_to_report(self):
         cut = Mock(return_value=("n",))
         probe = (("n",), 1)

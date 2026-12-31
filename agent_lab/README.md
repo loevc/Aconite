@@ -635,6 +635,7 @@
 | 608 | [逐条评估核验材料可用性](lab608_guarantee_citation_claims.py) | 检查多组备选证据的共同依赖，指出可阻断核验的票号 |
 | 609 | [最少几张票同时失效会阻断核验](lab609_minimum_ticket_cut.py) | 用位掩码表示受影响的证据组，找出最小故障组合 |
 | 610 | [追溯诊断结论的核验缺口](lab610_propagate_claim_cuts.py) | 沿依赖图传递故障组合及原始来源，拒绝循环论证 |
+| 611 | [按容错要求裁剪诊断报告](lab611_scope_claim_report.py) | 保留合格目标的全部依赖，重排引用并记录拒绝来源 |
 
 ## 故障演练
 
@@ -2881,6 +2882,9 @@
 | checkpoint-claimdeps-demo | 无 | 区分超时日志、网络探测和综合诊断的依据 |
 | checkpoint-claimdeps-cycle | 610 | 拒绝两条材料齐备却互为依据的结论 |
 | checkpoint-claimdeps-flow | 609、610 | 追溯探测票号故障对综合诊断的影响 |
+| checkpoint-claimscope-demo | 无 | 区分综合诊断和单独请求的日志 |
+| checkpoint-claimscope-remap | 611 | 核对报告新编号和拒绝记录旧编号 |
+| checkpoint-claimscope-flow | 610、611 | 暂缓综合诊断，保留日志及其时间依据 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4848,6 +4852,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimdeps-demo`，画出综合诊断依赖的观察。
 用 `python -m agent_lab 610` 单练，再运行 `python -m agent_lab practice checkpoint-claimdeps-cycle`。
 完成 609 后运行 `python -m agent_lab practice checkpoint-claimdeps-flow`，指出哪些观察仍能独立核验。
+
+先运行 `python -m agent_lab practice checkpoint-claimscope-demo`，列出满足单票容错要求的目标。
+用 `python -m agent_lab 611` 单练，再运行 `python -m agent_lab practice checkpoint-claimscope-remap`。
+完成 610 后运行 `python -m agent_lab practice checkpoint-claimscope-flow`，核对保留的引用和拒绝来源。
 
 ### 用户说“只改这一次”
 

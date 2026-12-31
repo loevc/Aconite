@@ -460,7 +460,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-faultset-flow": (608, 609),
          "checkpoint-claimdeps-demo": (),
          "checkpoint-claimdeps-cycle": (610,),
-         "checkpoint-claimdeps-flow": (609, 610)}
+         "checkpoint-claimdeps-flow": (609, 610),
+         "checkpoint-claimscope-demo": (),
+         "checkpoint-claimscope-remap": (611,),
+         "checkpoint-claimscope-flow": (610, 611)}
 
 
 def checkpoint_edges():
@@ -6760,7 +6763,37 @@ def receipt_claimdeps_scene(policy, case):
     return ("票号 n 失效会阻断网络探测及依赖它的综合诊断，独立的超时日志仍可核验。",)
 
 
+def receipt_claimscope_scene(policy, case):
+    if case == "checkpoint-claimscope-demo":
+        return ("综合诊断依赖网络探测和超时日志。探测仅靠票号 n，日志已就绪。"
+                "若要求能承受任一票号失效，分别请求综合诊断和日志，能留下哪些内容？",)
+    scope = policy.scope_claim_report
+    if scope is None:
+        raise ValueError("需要 LAB-611")
+    if case == "checkpoint-claimscope-remap":
+        deps = ((), (4, 3), (3,), (), ())
+        risks = (None, None, ((), 2), None, None)
+        result = scope(deps, iter(risks), iter((2, 1, 2)), 0)
+        if result != (((1, (2, 1)), (3, ()), (4, ())), ((2, 2),)):
+            raise ValueError("保留引用顺序，拒绝记录只写一次旧编号")
+        return ("旧行 1 引用的 4、3 改为 2、1。拒绝记录中的 2 仍指旧行 2。",)
+    propagate = policy.propagate_claim_cuts
+    if propagate is None:
+        raise ValueError("需要 LAB-610")
+    claims = ((None, (1, 2)), (("n",), ()), (None, (3,)), (None, ()))
+    risks = propagate(iter(claims))
+    probe = (("n",), 1)
+    if risks != (probe, probe, None, None):
+        raise ValueError("综合诊断受探测票号 n 影响")
+    deps = tuple(refs for _, refs in claims)
+    if scope(deps, iter(risks), iter((0, 2)), 1) != (((2, (1,)), (3, ())), ((0, 1),)):
+        raise ValueError("应保留独立请求的日志及其前置，指出综合诊断被探测阻断")
+    return ("综合诊断暂缓，原始来源是探测结论 1。报告只保留超时日志及其时间依据。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimscope-"):
+        return receipt_claimscope_scene(policy, case)
     if case.startswith("checkpoint-claimdeps-"):
         return receipt_claimdeps_scene(policy, case)
     if case.startswith("checkpoint-faultset-"):
