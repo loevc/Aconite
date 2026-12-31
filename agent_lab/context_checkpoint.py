@@ -238,7 +238,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-outage-demo": (), "checkpoint-outage-duplicate": (528,),
          "checkpoint-outage-flow": (527, 528),
          "checkpoint-suspect-demo": (), "checkpoint-suspect-group": (529,),
-         "checkpoint-suspect-flow": (528, 529)}
+         "checkpoint-suspect-flow": (528, 529),
+         "checkpoint-dispute-demo": (), "checkpoint-dispute-source": (530,),
+         "checkpoint-dispute-flow": (529, 530)}
 
 
 def checkpoint_edges():
@@ -4017,7 +4019,36 @@ def receipt_suspect_scene(policy, case):
     return ("模拟排除 a 后有三种解释，排除 b 后有两种。两份记录都通过复核，仍需独立证据。",)
 
 
+def receipt_dispute_scene(policy, case):
+    if case == "checkpoint-dispute-demo":
+        return ("排除 a 后可能跳过下标 4 至 6，排除 b 后可能跳过 0 或 1。"
+                "查前一步和查前三步，哪一种保证区分两个假设？",)
+    choose = policy.choose_receipt_referee
+    if choose is None:
+        raise ValueError("需要 LAB-530")
+    state = (False, (0, 9))
+    rows = ((2, "a", 1), (4, "b", 4), (7, "c", 6))
+    offers = ((2, 0, frozenset({"mirror", "c"})), (5, 1, frozenset({"d"})))
+    if case == "checkpoint-dispute-source":
+        if choose(state, rows, ("a", "b"), iter(offers)) is not None:
+            raise ValueError("镜像依赖原节点 c，独立的前五步计数又可能相同")
+        return ("现有报价无法保证区分，保留两个假设。",)
+    find = policy.find_receipt_suspects
+    if find is None:
+        raise ValueError("需要 LAB-529")
+    candidates = find(state, iter(rows))
+    if candidates != (("a", 3), ("b", 2)):
+        raise ValueError("先核对两组候选及各自的解释数")
+    pair = tuple(node for node, _ in candidates)
+    offers += ((3, 2, frozenset({"d"})), (4, 3, frozenset({"e"})))
+    if choose(state, rows, pair, iter(offers)) != (3, "b", "a"):
+        raise ValueError("检查费用、来源，以及读数对应的是被排除的节点")
+    return ("选择独立的前三步计数。读到 2 时复查 b，读到 3 时复查 a。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-dispute-"):
+        return receipt_dispute_scene(policy, case)
     if case.startswith("checkpoint-suspect-"):
         return receipt_suspect_scene(policy, case)
     if case.startswith("checkpoint-outage-"):

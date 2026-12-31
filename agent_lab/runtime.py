@@ -550,6 +550,7 @@ class Policies:
     bound_receipt_outages: Callable | None = None
     replay_receipt_outage: Callable | None = None
     find_receipt_suspects: Callable | None = None
+    choose_receipt_referee: Callable | None = None
 
 
 class SelectionStopped(Exception):

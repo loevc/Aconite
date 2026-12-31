@@ -554,6 +554,7 @@
 | 527 | [核算归档节点离线的影响](lab527_bound_receipt_outages.py) | 同一节点上的查询一起丢失，求剩余解释数的最坏上界 |
 | 528 | [复核归档故障记录](lab528_replay_receipt_outage.py) | 逐项核销在线查询，检查具体读数能否支持报告中的解释数 |
 | 529 | [定位需要复查的归档节点](lab529_find_receipt_suspects.py) | 按节点汇总约束，逐组排除并保留所有可行假设 |
+| 530 | [为冲突读数选择独立证据](lab530_choose_receipt_referee.py) | 排除共享来源，比较两组假设的全部可能读数和查询费用 |
 
 ## 故障演练
 
@@ -2557,6 +2558,9 @@
 | checkpoint-suspect-demo | 无 | 两个节点的读数冲突时能否判定故障归属 |
 | checkpoint-suspect-group | 529 | 观察读数相同但所属节点变化时的候选差异 |
 | checkpoint-suspect-flow | 528、529 | 分别模拟候选节点离线，复核剩余证据与解释数 |
+| checkpoint-dispute-demo | 无 | 比较两个前缀能否区分所有候选解释 |
+| checkpoint-dispute-source | 530 | 拒绝依赖原归档的镜像和无法保证区分的查询 |
+| checkpoint-dispute-flow | 529、530 | 从候选节点规划独立查询，给出每种读数对应的复查对象 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4200,6 +4204,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-suspect-demo`，分别列出支持两个节点读数的解释。
 用 `python -m agent_lab 529` 单练，再运行 `python -m agent_lab practice checkpoint-suspect-group`。
 完成 528 后运行 `python -m agent_lab practice checkpoint-suspect-flow`，思考为何候选仍需独立证据确认。
+
+运行 `python -m agent_lab practice checkpoint-dispute-demo`，列出每种假设下可能读到的计数。
+用 `python -m agent_lab 530` 单练，再运行 `python -m agent_lab practice checkpoint-dispute-source`。
+完成 529 后运行 `python -m agent_lab practice checkpoint-dispute-flow`，核对两种读数分别指向哪个复查对象。
 
 ### 用户说“只改这一次”
 

@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_dispute_flow_passes_candidates_and_all_offers(self):
+        find = Mock(return_value=(("a", 3), ("b", 2)))
+        choose = Mock(return_value=(3, "b", "a"))
+        policy = Policies(find_receipt_suspects=find, choose_receipt_referee=choose)
+        self.assertIn("复查 b", play(policy, "checkpoint-dispute-flow")[0])
+        state, rows, pair, offers = choose.call_args.args
+        self.assertEqual((state, rows), (find.call_args.args[0], tuple(find.call_args.args[1])))
+        self.assertEqual(pair, ("a", "b"))
+        self.assertEqual(tuple(offers), ((2, 0, {"mirror", "c"}), (5, 1, {"d"}),
+                                         (3, 2, {"d"}), (4, 3, {"e"})))
+
+    def test_dispute_rejects_shared_archive(self):
+        policy = Policies(choose_receipt_referee=Mock(return_value=(2, "b", "a")))
+        with self.assertRaisesRegex(ValueError, "镜像"):
+            play(policy, "checkpoint-dispute-source")
+
     def test_suspect_flow_replays_each_hypothesis_separately(self):
         find = Mock(return_value=(("a", 3), ("b", 2)))
         seen = []
