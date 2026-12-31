@@ -624,6 +624,7 @@ class Policies:
     plan_citation_pages: Callable | None = None
     dispatch_citation_pages: Callable | None = None
     collect_citation_pages: Callable | None = None
+    trace_citation_gaps: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

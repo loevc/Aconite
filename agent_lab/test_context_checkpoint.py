@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_impact_flow_passes_full_gap_to_citation_filter(self):
+        collect = Mock(return_value=(((0, "p0"), (4, "p4")), (("t", 1, 3),)))
+        trace = Mock(return_value=(((0, 4, 0, "p4"), (2, 0, 0, "p0")), (("t", 2, (1, 3)),)))
+        policy = Policies(collect_citation_pages=collect, trace_citation_gaps=trace)
+        self.assertIn("只有第 2 页", play(policy, "checkpoint-impact-flow")[0])
+        rows, size, pages, gaps = trace.call_args.args
+        self.assertEqual((tuple(pages), tuple(gaps)), collect.return_value)
+        self.assertEqual((tuple(rows), size), (((0, 8), (1, 5), (2, 0), (3, 4)), 2))
+
+    def test_impact_rejects_duplicate_fetch_for_shared_page(self):
+        ready = ((0, 4, 0, "p"), (2, 0, 0, "p"))
+        trace = Mock(return_value=(ready, (("t", 2, (1,)), ("t", 2, (3,)))))
+        with self.assertRaisesRegex(ValueError, "合并补读"):
+            play(Policies(trace_citation_gaps=trace), "checkpoint-impact-shared")
+
     def test_pagegap_flow_binds_receipts_to_dispatched_tickets(self):
         dispatch = Mock(return_value=("t0", "t2"))
         collect = Mock(return_value=(((0, "p0"), (2, "p2"), (4, "p4")), (("t2", 3, 3),)))

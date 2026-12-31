@@ -629,6 +629,7 @@
 | 602 | [规划审计引用的分页读取](lab602_plan_citation_pages.py) | 在请求次数和单次页数限制下尽量少读无关页 |
 | 603 | [执行前核验分页计划](lab603_dispatch_citation_pages.py) | 在首批读取前检查所有请求，防止越权、超预算和漏读 |
 | 604 | [核验分页回执并定位缺页](lab604_collect_citation_pages.py) | 处理乱序和重复投递，识别错票、过期快照与缺页区间 |
+| 605 | [追踪缺页影响的审计引用](lab605_trace_citation_gaps.py) | 保留就绪引用的原始顺序，按缺失页汇总待补读的行号 |
 
 ## 故障演练
 
@@ -2857,6 +2858,9 @@
 | checkpoint-pagegap-demo | 无 | 回执数量与请求页数相同时判断是否收齐 |
 | checkpoint-pagegap-stale | 604 | 拒绝收齐后到达的旧快照回执 |
 | checkpoint-pagegap-flow | 603、604 | 按实际票号归集乱序回执，定位重复投递掩盖的缺页 |
+| checkpoint-impact-demo | 无 | 从缺页区间判断哪些页含有引用 |
+| checkpoint-impact-shared | 605 | 合并同页补读需求，区分共用缓存引用的不同页 |
+| checkpoint-impact-flow | 604、605 | 将整批缺页与引用映射关联，跳过无关缺页 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4800,6 +4804,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-pagegap-demo`，分别统计回执条数和不同页号数。
 用 `python -m agent_lab 604` 单练，再运行 `python -m agent_lab practice checkpoint-pagegap-stale`。
 完成 603 后运行 `python -m agent_lab practice checkpoint-pagegap-flow`，核对缺失页号及其所属票号。
+
+先运行 `python -m agent_lab practice checkpoint-impact-demo`，把新行号换算成页号和页内偏移。
+用 `python -m agent_lab 605` 单练，再运行 `python -m agent_lab practice checkpoint-impact-shared`。
+完成 604 后运行 `python -m agent_lab practice checkpoint-impact-flow`，解释为什么只补读一页就能定位剩余引用。
 
 ### 用户说“只改这一次”
 

@@ -442,7 +442,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-preflight-flow": (602, 603),
          "checkpoint-pagegap-demo": (),
          "checkpoint-pagegap-stale": (604,),
-         "checkpoint-pagegap-flow": (603, 604)}
+         "checkpoint-pagegap-flow": (603, 604),
+         "checkpoint-impact-demo": (),
+         "checkpoint-impact-shared": (605,),
+         "checkpoint-impact-flow": (604, 605)}
 
 
 def checkpoint_edges():
@@ -6586,7 +6589,35 @@ def receipt_pagegap_scene(policy, case):
     return ("四条回执只覆盖三页，票号 t2 仍缺第 3 页。",)
 
 
+def receipt_impact_scene(policy, case):
+    if case == "checkpoint-impact-demo":
+        return ("每页两行，引用在新行号 0、4、5、8。第 1 至 3 页尚未收到。"
+                "要定位全部引用，最少还需补读哪几页？",)
+    trace = policy.trace_citation_gaps
+    if trace is None:
+        raise ValueError("需要 LAB-605")
+    rows = ((0, 8), (1, 5), (2, 0), (3, 4))
+    if case == "checkpoint-impact-shared":
+        result = trace(iter(rows), 2, iter(((0, "p"), (4, "p"))), iter((("t", 1, 3),)))
+        if result != (((0, 4, 0, "p"), (2, 0, 0, "p")), (("t", 2, (1, 3)),)):
+            raise ValueError("同页引用合并补读，已收页即使引用相同也要保留页号")
+        return ("只需补第 2 页，同时解锁旧行号 1、3。",)
+    collect = policy.collect_citation_pages
+    if collect is None:
+        raise ValueError("需要 LAB-604")
+    events = (("t", "s", 4, "p4"), ("t", "s", 0, "p0"))
+    pages, gaps = collect(((0, 4),), ("t",), "s", iter(events))
+    if (pages, gaps) != (((0, "p0"), (4, "p4")), (("t", 1, 3),)):
+        raise ValueError("核对第 0、4 页之间的完整缺口")
+    ready, pending = trace(iter(rows), 2, iter(pages), iter(gaps))
+    if ready != ((0, 4, 0, "p4"), (2, 0, 0, "p0")) or pending != (("t", 2, (1, 3)),):
+        raise ValueError("缺三页，但只有第 2 页包含待定位的引用")
+    return ("票号 t 仍缺三页，只有第 2 页阻塞引用，另外两页无需补读。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-impact-"):
+        return receipt_impact_scene(policy, case)
     if case.startswith("checkpoint-pagegap-"):
         return receipt_pagegap_scene(policy, case)
     if case.startswith("checkpoint-preflight-"):
