@@ -577,6 +577,7 @@
 | 550 | [重新分配矛盾对的证明份额](lab550_rebalance_peak_proof.py) | 在两侧费用额度内用最大流提高可证明的费用下界 |
 | 551 | [从份额恢复复查计划](lab551_recover_peak_plan.py) | 用残量图识别下界缺口，从最小割恢复计划 |
 | 552 | [区分必查与可选证据](lab552_classify_peak_reviews.py) | 从残量图两端分析所有最低费用计划的共同选择 |
+| 553 | [同时满足多项复查与保留要求](lab553_constrain_peak_plan.py) | 沿残量图传播约束，保持原最低费用 |
 
 ## 故障演练
 
@@ -2649,6 +2650,9 @@
 | checkpoint-roles-demo | 无 | 同价时本次选中的证据是否必查 |
 | checkpoint-roles-chain | 552 | 追踪零份额矛盾对如何影响其他证据 |
 | checkpoint-roles-flow | 551、552 | 对照本次计划与所有最低费用计划的共同选择 |
+| checkpoint-pins-demo | 无 | 跳过便宜的证据会怎样影响预算 |
+| checkpoint-pins-budget | 553 | 拒绝超支并检查调整后的要求 |
+| checkpoint-pins-flow | 552、553 | 判断可单独跳过的证据能否一起跳过 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4384,6 +4388,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-roles-demo`，思考报告中何时能用“必须”。
 用 `python -m agent_lab 552` 单练，再运行 `python -m agent_lab practice checkpoint-roles-chain`。
 完成 551 后运行 `python -m agent_lab practice checkpoint-roles-flow`，找出同价时可以替换的证据。
+
+运行 `python -m agent_lab practice checkpoint-pins-demo`，计算保留指定证据后的最低费用。
+用 `python -m agent_lab 553` 单练，再运行 `python -m agent_lab practice checkpoint-pins-budget`。
+完成 552 后运行 `python -m agent_lab practice checkpoint-pins-flow`，比较两组保留要求。
 
 ### 用户说“只改这一次”
 

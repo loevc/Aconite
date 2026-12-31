@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_pins_flow_checks_both_requests_on_same_proof(self):
+        classify = Mock(return_value=(frozenset(), frozenset(range(1, 7)), frozenset()))
+        constrain = Mock(side_effect=[None, frozenset({1, 2, 6})])
+        policy = Policies(classify_peak_reviews=classify, constrain_peak_plan=constrain)
+        self.assertIn("不能同时保留 1 和 6", play(policy, "checkpoint-pins-flow")[0])
+        self.assertEqual([c.args for c in constrain.call_args_list], [
+            (*classify.call_args.args, frozenset(), frozenset(keep))
+            for keep in ({1, 6}, {3, 4})
+        ])
+
+    def test_pins_rejects_plan_over_original_budget(self):
+        policy = Policies(constrain_peak_plan=Mock(return_value=frozenset({8})))
+        with self.assertRaisesRegex(ValueError, "超出原预算"):
+            play(policy, "checkpoint-pins-budget")
+
     def test_roles_flow_distinguishes_selected_from_required(self):
         recover = Mock(return_value=(2, 3))
         classify = Mock(return_value=tuple(map(frozenset, ({3}, {2, 4}, {1}))))
