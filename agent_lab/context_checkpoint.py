@@ -307,7 +307,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-prefix-flow": (557, 558),
          "checkpoint-record-demo": (),
          "checkpoint-record-failure": (559,),
-         "checkpoint-record-flow": (557, 558, 559)}
+         "checkpoint-record-flow": (557, 558, 559),
+         "checkpoint-extend-demo": (),
+         "checkpoint-extend-conflict": (560,),
+         "checkpoint-extend-flow": (558, 559, 560)}
 
 
 def checkpoint_edges():
@@ -5030,7 +5033,76 @@ def receipt_record_scene(policy, case):
     return ("首轮实际试算一次，记录两次逻辑查询。回放两条记录后，再试算一次得到建议。",)
 
 
+def receipt_extend_scene(policy, case):
+    from .lab560_extend_peak_history import HistoryConflict
+
+    if case == "checkpoint-extend-demo":
+        return ("日志已有 A、B，本轮依次交付 A、B、A。最后一个 A 是否要写入？"
+                "如果按内容去重，下次恢复会漏掉哪次查询？",)
+    extend = policy.extend_peak_history
+    if extend is None:
+        raise ValueError("需要 LAB-560")
+    empty, both, one = frozenset(), frozenset({1, 5}), frozenset({1})
+    first, second = (empty, both, (1, 5)), (empty, one, None)
+    log = [first]
+
+    def append(index, record):
+        if index != len(log):
+            raise ValueError("请使用日志绝对位置")
+        log.append(record)
+
+    if case == "checkpoint-extend-conflict":
+        try:
+            extend(tuple(log), lambda emit: emit((empty, both, None)), append)
+        except HistoryConflict:
+            if log != [first]:
+                raise ValueError("前缀冲突时不应追加")
+            return ("查询参数相同，但冲突链变成了可行结果。停止追加，原日志未变。",)
+        raise ValueError("必须比对历史结果")
+    replay, record = policy.replay_peak_trials, policy.record_peak_trials
+    if replay is None or record is None:
+        raise ValueError("需要 LAB-558 和 LAB-559")
+    interrupted = TimeoutError("第三次查询中断")
+    calls = []
+
+    def search(trial):
+        for r, k, expected in (first, second, first):
+            if trial(r, k) != expected:
+                raise ValueError("试算结果与预期不符")
+        return ()
+
+    def live(r, k):
+        calls.append((r, k))
+        if len(calls) == 2:
+            raise interrupted
+        return (1, 5) if k == both else None
+
+    def attempt():
+        history = tuple(log)
+
+        def run(emit):
+            logged = record(search, emit)
+            return replay(logged, "v1", "v1", history)(live)
+
+        return extend(history, run, append)
+
+    try:
+        attempt()
+    except TimeoutError as exc:
+        if exc is not interrupted:
+            raise
+    else:
+        raise ValueError("首次恢复应在第三条查询中断")
+    if log != [first, second] or attempt() != ((), 3) or log != [first, second, first]:
+        raise ValueError("恢复时应跳过已写前缀，保留末尾重复查询")
+    if calls != [(empty, one), (empty, both), (empty, both)]:
+        raise ValueError("已提交的前缀不应重新试算")
+    return ("两轮恢复各追加一条，最终日志为 A、B、A。中断时已写入的 B 无需重算。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-extend-"):
+        return receipt_extend_scene(policy, case)
     if case.startswith("checkpoint-record-"):
         return receipt_record_scene(policy, case)
     if case.startswith("checkpoint-prefix-"):

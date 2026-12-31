@@ -584,6 +584,7 @@
 | 557 | [控制试算次数](lab557_meter_peak_trials.py) | 在单次搜索内缓存结果，区分找到建议、确认无解与额度耗尽 |
 | 558 | [回放中断前的试算记录](lab558_replay_peak_trials.py) | 核对版本和查询顺序，只为后续试算消耗新额度 |
 | 559 | [记录可回放的试算历史](lab559_record_peak_trials.py) | 先记录再交付，区分缓存命中与未完成的查询 |
+| 560 | [连续恢复时接续试算日志](lab560_extend_peak_history.py) | 按位置核对完整记录，保留新位置上的重复查询 |
 
 ## 故障演练
 
@@ -2677,6 +2678,9 @@
 | checkpoint-record-demo | 无 | 识别中断前需要回放的逻辑查询 |
 | checkpoint-record-failure | 559 | 追加失败时阻止结果交付 |
 | checkpoint-record-flow | 557、558、559 | 记录缓存命中，耗尽额度后回放并继续试算 |
+| checkpoint-extend-demo | 无 | 相同内容出现在新位置时是否追加 |
+| checkpoint-extend-conflict | 560 | 参数一致但结果变化时拒绝追加 |
+| checkpoint-extend-flow | 558、559、560 | 连续两次恢复，复用中断前已提交的新记录 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4440,6 +4444,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-record-demo`，写下中断时应保留的查询顺序。
 用 `python -m agent_lab 559` 单练，再运行 `python -m agent_lab practice checkpoint-record-failure`。
 完成 557、558 后运行 `python -m agent_lab practice checkpoint-record-flow`，比较日志条数与实际试算次数。
+
+运行 `python -m agent_lab practice checkpoint-extend-demo`，对比按位置和按内容去重。
+用 `python -m agent_lab 560` 单练，再运行 `python -m agent_lab practice checkpoint-extend-conflict`。
+完成 558、559 后运行 `python -m agent_lab practice checkpoint-extend-flow`，核对两轮恢复各自追加的记录。
 
 ### 用户说“只改这一次”
 

@@ -579,6 +579,7 @@ class Policies:
     meter_peak_trials: Callable | None = None
     replay_peak_trials: Callable | None = None
     record_peak_trials: Callable | None = None
+    extend_peak_history: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

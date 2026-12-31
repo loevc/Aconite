@@ -13,6 +13,38 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_extend_flow_uses_updated_snapshot_after_timeout(self):
+        snapshots = []
+        empty, both, one = frozenset(), frozenset({1, 5}), frozenset({1})
+        a, b = (empty, both, (1, 5)), (empty, one, None)
+
+        def extend(history, run, append):
+            snapshots.append(history)
+            return run(lambda entry: append(len(history), entry)), 3
+
+        def replay(logged, revision, saved, history):
+            self.assertEqual(history, snapshots[-1])
+            self.assertEqual(revision, saved)
+
+            def scripted(live):
+                if history == (a,):
+                    logged((empty, one, live(empty, one)))
+                    live(empty, both)
+                    self.fail("第三条应中断")
+                logged((empty, both, live(empty, both)))
+                return ()
+            return scripted
+
+        policy = Policies(extend_peak_history=extend, record_peak_trials=lambda search, emit: emit,
+                          replay_peak_trials=replay)
+        self.assertIn("A、B、A", play(policy, "checkpoint-extend-flow")[0])
+        self.assertEqual(snapshots, [(a,), (a, b)])
+
+    def test_extend_rejects_ignored_result_change(self):
+        policy = Policies(extend_peak_history=Mock(return_value=(None, 1)))
+        with self.assertRaisesRegex(ValueError, "比对历史结果"):
+            play(policy, "checkpoint-extend-conflict")
+
     def test_record_flow_replays_duplicate_query_before_new_trial(self):
         empty, both = frozenset(), frozenset({1, 5})
         entry = (empty, both, (1, 5))
