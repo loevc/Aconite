@@ -274,7 +274,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakplan-demo": (), "checkpoint-peakplan-tie": (546,),
          "checkpoint-peakplan-flow": (545, 546),
          "checkpoint-peakcost-demo": (), "checkpoint-peakcost-overlap": (547,),
-         "checkpoint-peakcost-flow": (546, 547)}
+         "checkpoint-peakcost-flow": (546, 547),
+         "checkpoint-reprice-demo": (), "checkpoint-reprice-recover": (548,),
+         "checkpoint-reprice-flow": (547, 548)}
 
 
 def checkpoint_edges():
@@ -4599,7 +4601,42 @@ def receipt_peakcost_scene(policy, case):
     return ("同一份计划，第一份证明只能保证至少花费 2。第二份证明将下界提高到 3，确认费用最低。",)
 
 
+def receipt_reprice_scene(policy, case):
+    if case == "checkpoint-reprice-demo":
+        return ("计划只复查证据 2，证明却要求证据 1 和 3 各承担 3/2。"
+                "若证据 1 的报价从 2 降到 1，计划没变，证明还能沿用吗？",)
+    reprice = policy.reprice_peak_proof
+    if reprice is None:
+        raise ValueError("需要 LAB-548")
+    costs = {1: 2, 2: 3, 3: 2}
+    plan = (2,)
+    groups = (frozenset({1, 2}), frozenset({2, 3}))
+    proof = tuple((g, Fraction(3, 2)) for g in groups)
+    if case == "checkpoint-reprice-recover":
+        updates = (((1, 1), (3, 1)), ((1, 2),), ((3, 2),))
+        if list(reprice(costs, plan, iter(proof), iter(updates))) != ["invalid", "invalid", "optimal"]:
+            raise ValueError("两个编号超额，只修复一个还不能恢复证明")
+        return ("第三批修复最后一个超额编号，原证明恢复有效。",)
+    verify = policy.verify_peak_cost
+    if verify is None:
+        raise ValueError("需要 LAB-547")
+    updates = (((2, 4),), ((1, 1),), ((1, 2), (2, 5), (2, 3)))
+    current = costs.copy()
+    expected = []
+    for batch in updates:
+        current.update(batch)
+        expected.append(verify(current.copy(), plan, iter(proof),
+                               lambda remaining: not any(g <= remaining for g in groups)))
+    if expected != ["inconclusive", "invalid", "optimal"]:
+        raise ValueError("先检查每批调价后的完整证明")
+    if list(reprice(costs, plan, iter(proof), iter(updates))) != expected:
+        raise ValueError("增量判断必须与逐批完整核验一致")
+    return ("计划涨价后下界不足，其他证据降价后证明失效，末批恢复最优性证明。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-reprice-"):
+        return receipt_reprice_scene(policy, case)
     if case.startswith("checkpoint-peakcost-"):
         return receipt_peakcost_scene(policy, case)
     if case.startswith("checkpoint-peakplan-"):

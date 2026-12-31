@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_reprice_flow_compares_atomic_batches_to_full_checks(self):
+        states = ["inconclusive", "invalid", "optimal"]
+        verify = Mock(side_effect=states)
+        reprice = Mock(return_value=iter(states))
+        policy = Policies(verify_peak_cost=verify, reprice_peak_proof=reprice)
+        self.assertIn("恢复最优性", play(policy, "checkpoint-reprice-flow")[0])
+        self.assertEqual([c.args[0] for c in verify.call_args_list],
+                         [{1: 2, 2: 4, 3: 2}, {1: 1, 2: 4, 3: 2}, {1: 2, 2: 3, 3: 2}])
+        costs, plan, proof, updates = reprice.call_args.args
+        self.assertEqual((costs, plan), ({1: 2, 2: 3, 3: 2}, (2,)))
+        entries = tuple(proof)
+        self.assertEqual([tuple(c.args[2]) for c in verify.call_args_list], [entries] * 3)
+        self.assertEqual(tuple(updates)[-1], ((1, 2), (2, 5), (2, 3)))
+
+    def test_reprice_rejects_partial_recovery(self):
+        policy = Policies(reprice_peak_proof=Mock(return_value=iter(["invalid", "optimal", "optimal"])))
+        with self.assertRaisesRegex(ValueError, "只修复一个"):
+            play(policy, "checkpoint-reprice-recover")
+
     def test_peakcost_flow_strengthens_proof_without_replanning(self):
         plan = Mock(return_value=(2,))
         shares = []
