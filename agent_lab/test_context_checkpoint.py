@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_amplify_flow_shares_one_window_across_failures(self):
+        triage = Mock(side_effect=[("retry", ()), ("retry", ()), ("inspect", ())])
+
+        def limit(events, window, numerator, denominator):
+            self.assertEqual((window, numerator, denominator), (10, 1, 2))
+            self.assertEqual(list(events), [(0, "original")] * 3 + [(1, "retry"), (1, "retry"), (1, "inspect")])
+            return iter((("original", 1, 0), ("original", 2, 0), ("original", 3, 0),
+                         ("retry", 3, 1), ("defer", 3, 1), ("inspect", 3, 1)))
+
+        policy = Policies(triage_peak_failure=triage, limit_peak_retries=limit)
+        self.assertIn("第二条重试建议推迟", play(policy, "checkpoint-amplify-flow")[0])
+        self.assertEqual([c.args[1] for c in triage.call_args_list], [False, False, True])
+
+    def test_amplify_rejects_early_retry_expiration(self):
+        rows = [("original", 1, 0), ("retry", 1, 1), ("original", 1, 0),
+                ("retry", 1, 1), ("defer", 1, 1)]
+        with self.assertRaisesRegex(ValueError, "第 13 毫秒"):
+            play(Policies(limit_peak_retries=Mock(return_value=iter(rows))), "checkpoint-amplify-expiry")
+
     def test_triage_flow_preserves_stage_group_and_cleanup_origin(self):
         def stage(start, stop, rows, save, publish, discard):
             with self.assertRaises(ExceptionGroup) as main:

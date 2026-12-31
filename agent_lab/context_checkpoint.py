@@ -328,7 +328,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-stage-flow": (564, 565),
          "checkpoint-triage-demo": (),
          "checkpoint-triage-pair": (566,),
-         "checkpoint-triage-flow": (565, 566)}
+         "checkpoint-triage-flow": (565, 566),
+         "checkpoint-amplify-demo": (),
+         "checkpoint-amplify-expiry": (567,),
+         "checkpoint-amplify-flow": (566, 567)}
 
 
 def checkpoint_edges():
@@ -5373,7 +5376,39 @@ def receipt_triage_scene(policy, case):
     raise ValueError("暂存和清理均失败时应保留异常组")
 
 
+def receipt_amplify_scene(policy, case):
+    if case == "checkpoint-amplify-demo":
+        return ("窗口内只有两次初始请求，重试比例上限为一半。两个分片都超时，"
+                "分类器都建议重试。第二个分片还能立即重试吗？",)
+    limit = policy.limit_peak_retries
+    if limit is None:
+        raise ValueError("需要 LAB-567")
+    if case == "checkpoint-amplify-expiry":
+        events = ((0, "original"), (3, "retry"), (10, "original"), (10, "retry"), (13, "retry"))
+        expected = [("original", 1, 0), ("retry", 1, 1), ("original", 1, 1),
+                    ("defer", 1, 1), ("retry", 1, 1)]
+        if list(limit(iter(events), 10, 1, 1)) != expected:
+            raise ValueError("初始请求在第 10 毫秒过期，已放行的重试在第 13 毫秒才过期")
+        return ("第 10 毫秒仍需推迟。第 13 毫秒旧重试离开窗口，新建议才可放行。",)
+    triage = policy.triage_peak_failure
+    if triage is None:
+        raise ValueError("需要 LAB-566")
+    failures = ((TimeoutError(), False), (ConnectionResetError(), False),
+                (ExceptionGroup("暂存", [TimeoutError(), TimeoutError()]), True))
+    actions = [triage(error, dirty)[0] for error, dirty in failures]
+    if actions != ["retry", "retry", "inspect"]:
+        raise ValueError("请先核对分片失败与清理失败的处理建议")
+    events = [(0, "original")] * 3 + [(1, action) for action in actions]
+    expected = [("original", i, 0) for i in (1, 2, 3)]
+    expected.extend([("retry", 3, 1), ("defer", 3, 1), ("inspect", 3, 1)])
+    if list(limit(iter(events), 10, 1, 2)) != expected:
+        raise ValueError("三个分片共享一个窗口，清理失败仍需检查")
+    return ("三次初始请求只允许一次重试。第二条重试建议推迟，清理失败交给人工检查。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-amplify-"):
+        return receipt_amplify_scene(policy, case)
     if case.startswith("checkpoint-triage-"):
         return receipt_triage_scene(policy, case)
     if case.startswith("checkpoint-stage-"):

@@ -591,6 +591,7 @@
 | 564 | [拼接独立压缩的日志片段](lab564_splice_peak_trials.py) | 比对重叠区的实际记录，只追加重写引用后的新行 |
 | 565 | [暂存并发布拼接结果](lab565_stage_peak_trials.py) | 核对清单与流结束信号，失败时同时保留主异常和清理异常 |
 | 566 | [分析暂存失败的异常组](lab566_triage_peak_failure.py) | 区分主操作与清理失败，给出重试、拒绝或人工检查建议 |
+| 567 | [限制跨分片重试比例](lab567_limit_peak_retries.py) | 分别计算窗口内的初始请求和获准重试，避免请求量被放大 |
 
 ## 故障演练
 
@@ -2705,6 +2706,9 @@
 | checkpoint-triage-demo | 无 | 两个超时为何可能需要不同处理 |
 | checkpoint-triage-pair | 566 | 用清理状态区分结构相同的异常组 |
 | checkpoint-triage-flow | 565、566 | 从暂存失败中定位嵌套异常并检查重试建议 |
+| checkpoint-amplify-demo | 无 | 两个分片同时超时能否都重试 |
+| checkpoint-amplify-expiry | 567 | 观察初始请求与重试独立过期 |
+| checkpoint-amplify-flow | 566、567 | 将异常处理建议交给共享窗口判断 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4496,6 +4500,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-triage-demo`，列出判断重试前需要的运行时信息。
 用 `python -m agent_lab 566` 单练，再运行 `python -m agent_lab practice checkpoint-triage-pair`。
 完成 565 后运行 `python -m agent_lab practice checkpoint-triage-flow`，核对三条异常路径与最终建议。
+
+运行 `python -m agent_lab practice checkpoint-amplify-demo`，先计算可以放行的重试次数。
+用 `python -m agent_lab 567` 单练，再运行 `python -m agent_lab practice checkpoint-amplify-expiry`。
+完成 566 后运行 `python -m agent_lab practice checkpoint-amplify-flow`，对比单个分片的建议和整体放行结果。
 
 ### 用户说“只改这一次”
 
