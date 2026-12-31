@@ -13,6 +13,20 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_joint_flow_accepts_all_optimal_ties_on_same_schedule(self):
+        for target in (4, 8):
+            for tail in ((None, 0), (0, None)):
+                marginal = Mock(return_value=(0, 1, 1))
+                joint = Mock(return_value=(target, 4, 8, *tail))
+                policy = Policies(marginal_peak_slots=marginal, joint_peak_slots=joint)
+                self.assertIn("只能让位一次", play(policy, "checkpoint-joint-flow")[0])
+                joint.assert_called_once_with(*marginal.call_args.args, (0, 1, 1))
+
+    def test_joint_rejects_greedy_move_that_blocks_second_waiter(self):
+        joint = Mock(return_value=(4, 4, 8, 0, None, 0))
+        with self.assertRaisesRegex(ValueError, "分片 6"):
+            play(Policies(joint_peak_slots=joint), "checkpoint-joint-reroute")
+
     def test_marginal_flow_evaluates_only_verified_plan(self):
         verify = Mock(return_value="optimal")
         marginal = Mock(return_value=(0, 1, 2, None))

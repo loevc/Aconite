@@ -594,6 +594,7 @@ class Policies:
     pack_peak_deficits: Callable | None = None
     verify_peak_schedule: Callable | None = None
     marginal_peak_slots: Callable | None = None
+    joint_peak_slots: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

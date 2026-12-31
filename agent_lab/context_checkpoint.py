@@ -352,7 +352,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-certify-flow": (570, 572, 573),
          "checkpoint-marginal-demo": (),
          "checkpoint-marginal-backward": (574,),
-         "checkpoint-marginal-flow": (573, 574)}
+         "checkpoint-marginal-flow": (573, 574),
+         "checkpoint-joint-demo": (),
+         "checkpoint-joint-reroute": (575,),
+         "checkpoint-joint-flow": (574, 575)}
 
 
 def checkpoint_edges():
@@ -5621,7 +5624,36 @@ def receipt_marginal_scene(policy, case):
     return ("前三批各自增加一个名额时，分别需移动 0、1、2 个原有分片。末批扩容无效。",)
 
 
+def receipt_joint_scene(policy, case):
+    if case == "checkpoint-joint-demo":
+        return ("两个等待者只能在第 0 毫秒重试。该批唯一的占用者可以移到 4 或 8。"
+                "若 4 和 8 各新增一个名额，能让几个等待者加入？",)
+    joint = policy.joint_peak_slots
+    if joint is None:
+        raise ValueError("需要 LAB-575")
+    jobs = ((1, 0, 9), (2, 4, 5), (3, 8, 9), (4, 0, 1), (5, 0, 1))
+    old = (0, 4, 8, None, None)
+    if case == "checkpoint-joint-reroute":
+        slots = ((0, 2), (4, 1), (8, 1))
+        plan = joint(slots, jobs + ((6, 0, 5),), old + (0,), (0, 1, 1))
+        if plan != (8, 4, 8, 0, 0, 4):
+            raise ValueError("分片 6 只能移到 4，分片 1 需要让出这个新增名额")
+        return ("分片 1 改到 8，分片 6 改到 4。两个等待者都能在 0 重试。",)
+    marginal = policy.marginal_peak_slots
+    if marginal is None:
+        raise ValueError("需要 LAB-574")
+    slots = ((0, 1), (4, 1), (8, 1))
+    if marginal(slots, jobs, old) != (0, 1, 1):
+        raise ValueError("请核对两个后续批次单独扩容时的换位数")
+    plan = joint(slots, jobs, old, (0, 1, 1))
+    if plan not in tuple((t, 4, 8, *tail) for t in (4, 8) for tail in ((0, None), (None, 0))):
+        raise ValueError("两次独立评估都依赖分片 1 让位，不能重复计算")
+    return ("后两批单独扩容都能多安排一条。同时扩容仍只能多安排一条，因为分片 1 只能让位一次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-joint-"):
+        return receipt_joint_scene(policy, case)
     if case.startswith("checkpoint-marginal-"):
         return receipt_marginal_scene(policy, case)
     if case.startswith("checkpoint-certify-"):

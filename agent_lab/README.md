@@ -599,6 +599,7 @@
 | 572 | [组合多段名额缺口证据](lab572_pack_peak_deficits.py) | 在缺口总和最大的前提下减少证据条数与覆盖范围 |
 | 573 | [核验重试调度最优性](lab573_verify_peak_schedule.py) | 分别检查计划可行性、证据有效性与下界是否达到 |
 | 574 | [评估单个新增名额的作用](lab574_marginal_peak_slots.py) | 保留已安排分片，计算各批次扩容后的最少换位数 |
+| 575 | [规划多个批次同时扩容](lab575_joint_peak_slots.py) | 识别多个新增名额共享的换位条件，避免高估收益 |
 
 ## 故障演练
 
@@ -2737,6 +2738,9 @@
 | checkpoint-marginal-demo | 无 | 等待者无法直接使用新名额时能否受益 |
 | checkpoint-marginal-backward | 574 | 提前两个分片，为末批腾出名额 |
 | checkpoint-marginal-flow | 573、574 | 先核验原计划最优，再比较不同批次扩容效果 |
+| checkpoint-joint-demo | 无 | 两个扩容方案都需要同一分片让位 |
+| checkpoint-joint-reroute | 575 | 调整先前选择，给受限分片留出名额 |
+| checkpoint-joint-flow | 574、575 | 对比单独扩容与联合扩容的实际收益 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4560,6 +4564,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-marginal-demo`，画出等待者与已安排分片的可用批次。
 用 `python -m agent_lab 574` 单练，再运行 `python -m agent_lab practice checkpoint-marginal-backward`。
 完成 573 后运行 `python -m agent_lab practice checkpoint-marginal-flow`，比较四个批次各自扩容的作用。
+
+运行 `python -m agent_lab practice checkpoint-joint-demo`，判断两次独立评估的收益能否相加。
+用 `python -m agent_lab 575` 单练，再运行 `python -m agent_lab practice checkpoint-joint-reroute`。
+完成 574 后运行 `python -m agent_lab practice checkpoint-joint-flow`，核对联合扩容能增加多少条重试。
 
 ### 用户说“只改这一次”
 
