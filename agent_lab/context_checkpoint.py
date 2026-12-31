@@ -301,7 +301,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-penalty-flow": (554, 556),
          "checkpoint-meter-demo": (),
          "checkpoint-meter-cache": (557,),
-         "checkpoint-meter-flow": (556, 557)}
+         "checkpoint-meter-flow": (556, 557),
+         "checkpoint-prefix-demo": (),
+         "checkpoint-prefix-drift": (558,),
+         "checkpoint-prefix-flow": (557, 558)}
 
 
 def checkpoint_edges():
@@ -4929,7 +4932,50 @@ def receipt_meter_scene(policy, case):
     return ("一次额度只能发现冲突。新一轮两次试算确认可以建议撤回保留 5。",)
 
 
+def receipt_prefix_scene(policy, case):
+    from .lab558_replay_peak_trials import ReplayMismatch
+
+    if case == "checkpoint-prefix-demo":
+        return ("上次依次查询 A、B、A，本次先查询 B。虽然记录里有 B 的答案，"
+                "还能确认搜索沿着原路径执行吗？",)
+    replay = policy.replay_peak_trials
+    if replay is None:
+        raise ValueError("需要 LAB-558")
+    empty, both, one = frozenset(), frozenset({1, 5}), frozenset({1})
+    history = ((empty, both, (1, 5)),)
+    calls = []
+
+    def live(review, keep):
+        calls.append((review, keep))
+        return None
+
+    if case == "checkpoint-prefix-drift":
+        resume = replay(lambda trial: trial(empty, one), "v1", "v1", history)
+        try:
+            resume(live)
+        except ReplayMismatch:
+            if calls:
+                raise ValueError("发现偏移前不应消耗试算额度")
+            return ("首条查询已变，停止回放，未消耗新额度。",)
+        raise ValueError("查询顺序发生变化时应拒绝回放")
+    meter = policy.meter_peak_trials
+    if meter is None:
+        raise ValueError("需要 LAB-557")
+
+    def search(trial):
+        if trial(empty, both) != (1, 5) or trial(empty, one) is not None:
+            raise ValueError("请核对历史冲突与新增试算的返回值")
+        return (("keep", 5),)
+
+    resume = replay(search, "v1", "v1", history)
+    if meter(resume, live, 1) != ("found", (("keep", 5),), 1) or calls != [(empty, one)]:
+        raise ValueError("只应为历史之后的新查询消耗一次额度")
+    return ("回放原冲突后，仅新增一次试算，确认可建议撤回保留 5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-prefix-"):
+        return receipt_prefix_scene(policy, case)
     if case.startswith("checkpoint-meter-"):
         return receipt_meter_scene(policy, case)
     if case.startswith("checkpoint-penalty-"):

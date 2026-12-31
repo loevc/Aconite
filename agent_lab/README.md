@@ -582,6 +582,7 @@
 | 555 | [提出单项撤回建议](lab555_suggest_peak_relief.py) | 利用冲突链缩小候选范围，最多试算五次 |
 | 556 | [比较多项撤回建议](lab556_rank_peak_relief.py) | 保护不可撤回的要求，按影响分、条数和字典序选择组合 |
 | 557 | [控制试算次数](lab557_meter_peak_trials.py) | 在单次搜索内缓存结果，区分找到建议、确认无解与额度耗尽 |
+| 558 | [回放中断前的试算记录](lab558_replay_peak_trials.py) | 核对版本和查询顺序，只为后续试算消耗新额度 |
 
 ## 故障演练
 
@@ -2669,6 +2670,9 @@
 | checkpoint-meter-demo | 无 | 余额为零时哪些查询仍可继续 |
 | checkpoint-meter-cache | 557 | 缓存可行结果，正确保留空建议 |
 | checkpoint-meter-flow | 556、557 | 比较一次与两次试算能支持的结论 |
+| checkpoint-prefix-demo | 无 | 记录里有答案时为何还要核对顺序 |
+| checkpoint-prefix-drift | 558 | 拒绝偏离历史的查询，保留新额度 |
+| checkpoint-prefix-flow | 557、558 | 回放已有冲突后只计量新增试算 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4424,6 +4428,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-meter-demo`，区分查询次数与实际试算次数。
 用 `python -m agent_lab 557` 单练，再运行 `python -m agent_lab practice checkpoint-meter-cache`。
 完成 556 后运行 `python -m agent_lab practice checkpoint-meter-flow`，观察为何额度耗尽时不能报告无解。
+
+运行 `python -m agent_lab practice checkpoint-prefix-demo`，比较按键缓存与顺序回放。
+用 `python -m agent_lab 558` 单练，再运行 `python -m agent_lab practice checkpoint-prefix-drift`。
+完成 557 后运行 `python -m agent_lab practice checkpoint-prefix-flow`，核对新增试算的次数。
 
 ### 用户说“只改这一次”
 

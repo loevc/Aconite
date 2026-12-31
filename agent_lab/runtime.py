@@ -577,6 +577,7 @@ class Policies:
     suggest_peak_relief: Callable | None = None
     rank_peak_relief: Callable | None = None
     meter_peak_trials: Callable | None = None
+    replay_peak_trials: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

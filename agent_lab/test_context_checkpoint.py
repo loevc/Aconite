@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_prefix_flow_meters_only_new_query(self):
+        def replay(search, revision, saved, history):
+            self.assertEqual(revision, saved)
+            self.assertEqual(history, ((set(), {1, 5}, (1, 5)),))
+            return lambda live: search(lambda r, k: (1, 5) if k == {1, 5} else live(r, k))
+
+        def meter(resume, live, budget):
+            self.assertEqual(budget, 1)
+            return "found", resume(live), 1
+
+        policy = Policies(replay_peak_trials=replay, meter_peak_trials=meter)
+        self.assertIn("仅新增一次", play(policy, "checkpoint-prefix-flow")[0])
+
+    def test_prefix_drift_rejects_silent_fallback(self):
+        policy = Policies(replay_peak_trials=lambda search, *args: search)
+        with self.assertRaisesRegex(ValueError, "拒绝回放"):
+            play(policy, "checkpoint-prefix-drift")
+
     def test_meter_flow_retries_with_two_calls_after_exhaustion(self):
         def scripted_rank(review, keep, costs, limit, trial):
             self.assertEqual(trial(review, keep), (1, 5))
