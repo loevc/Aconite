@@ -268,7 +268,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakproof-demo": (), "checkpoint-peakproof-tie": (543,),
          "checkpoint-peakproof-flow": (542, 543),
          "checkpoint-peakmust-demo": (), "checkpoint-peakmust-pair": (544,),
-         "checkpoint-peakmust-flow": (543, 544)}
+         "checkpoint-peakmust-flow": (543, 544),
+         "checkpoint-peakcore-demo": (), "checkpoint-peakcore-order": (545,),
+         "checkpoint-peakcore-flow": (544, 545)}
 
 
 def checkpoint_edges():
@@ -4495,7 +4497,42 @@ def receipt_peakmust_scene(policy, case):
     return ("若报告成立，权重 7 必须命中，权重 1 必须未命中。中间三项有两种搭配，仍需取证。",)
 
 
+def receipt_peakcore_scene(policy, case):
+    if case == "checkpoint-peakcore-demo":
+        return ("两组权重都为 2，报告要求恰好命中一组。两条记录分别证明各自命中。"
+                "只引用其中一条足以反驳报告吗？",)
+    reduce = policy.reduce_peak_conflict
+    if reduce is None:
+        raise ValueError("需要 LAB-545")
+    if case == "checkpoint-peakcore-order":
+        def feasible(group):
+            return 8 not in group and not {1, 2, 4} <= group
+
+        if reduce((4, 8, 1, 2), feasible) != (1, 2, 4):
+            raise ValueError("先试删 8，余下三条仍然矛盾")
+        return ("按指定顺序保留 1、2、4。三条都不可再删，但单独引用 8 也能反驳报告。",)
+    required = policy.required_peak_outcomes
+    if required is None:
+        raise ValueError("需要 LAB-544")
+    weights = {1: 2, 2: 2, 3: 5}
+    facts = {1: True, 2: True, 3: False}
+    claim = Fraction(2, 9)
+    if required(9, 0, (2, 2, 5), claim) != (None, None, False):
+        raise ValueError("两个等权组合各自都可能命中")
+
+    def compatible(group):
+        hit = sum(weights[i] for i in group if facts[i])
+        remaining = tuple(w for i, w in weights.items() if i not in group)
+        return required(9, hit, remaining, claim) is not None
+
+    if reduce(tuple(facts), compatible) != (1, 2):
+        raise ValueError("两条命中记录合起来才推翻报告，第三条无需引用")
+    return ("记录 1 和 2 同时命中，合计权重 4 已超过目标 2。记录 3 可从说明中省去。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakcore-"):
+        return receipt_peakcore_scene(policy, case)
     if case.startswith("checkpoint-peakmust-"):
         return receipt_peakmust_scene(policy, case)
     if case.startswith("checkpoint-peakproof-"):

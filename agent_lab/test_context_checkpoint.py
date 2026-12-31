@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakcore_flow_releases_omitted_evidence(self):
+        required = Mock(side_effect=[(None, None, False), None, None, (False, False), (False, False)])
+
+        def reduce(ids, compatible):
+            self.assertEqual(ids, (1, 2, 3))
+            for group in (ids, (1, 2), (1,), (2,)):
+                self.assertEqual(compatible(frozenset(group)), len(group) == 1)
+            return (1, 2)
+
+        policy = Policies(required_peak_outcomes=required, reduce_peak_conflict=reduce)
+        self.assertIn("超过目标", play(policy, "checkpoint-peakcore-flow")[0])
+        self.assertEqual([c.args[1:3] for c in required.call_args_list],
+                         [(0, (2, 2, 5)), (4, ()), (4, (5,)), (2, (2, 5)), (2, (2, 5))])
+
+    def test_peakcore_order_rejects_shorter_alternative(self):
+        policy = Policies(reduce_peak_conflict=Mock(return_value=(8,)))
+        with self.assertRaisesRegex(ValueError, "先试删"):
+            play(policy, "checkpoint-peakcore-order")
+
     def test_peakmust_flow_rejects_copying_one_supporting_scenario(self):
         example = (True, False, True, True, False)
         witness = Mock(return_value=(example, (False,) * 5))

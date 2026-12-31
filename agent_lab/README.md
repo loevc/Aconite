@@ -569,6 +569,7 @@
 | 542 | [提前停止峰值概率复核](lab542_stop_peak_review.py) | 利用组合权重不可拆分的性质，区分已确认、不可能与待核实 |
 | 543 | [解释峰值概率为何待核实](lab543_witness_pending_peaks.py) | 从可达权重还原两种相反的假设，区分实测记录与假想结果 |
 | 544 | [找出峰值报告成立的必要条件](lab544_required_peak_outcomes.py) | 逐项区分必须命中、必须未命中和仍未确定的结果 |
+| 545 | [精简反驳峰值报告的证据](lab545_reduce_peak_conflict.py) | 按固定顺序试删引用，保留不可再删的矛盾集合 |
 
 ## 故障演练
 
@@ -2617,6 +2618,9 @@
 | checkpoint-peakmust-demo | 无 | 同权重组合可以互换时，示例能证明什么 |
 | checkpoint-peakmust-pair | 544 | 区分无解和每一项都能替换 |
 | checkpoint-peakmust-flow | 543、544 | 比较一个支持示例与所有支持假设共有的条件 |
+| checkpoint-peakcore-demo | 无 | 单条证据可行时为何仍需联合复核 |
+| checkpoint-peakcore-order | 545 | 比较不可再删与条数最少的区别 |
+| checkpoint-peakcore-flow | 544、545 | 每次试删后重新计算剩余权重的可行性 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4320,6 +4324,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakmust-demo`，列出两组等权样本的合法搭配。
 用 `python -m agent_lab 544` 单练，再运行 `python -m agent_lab practice checkpoint-peakmust-pair`。
 完成 543 后运行 `python -m agent_lab practice checkpoint-peakmust-flow`，检查哪些结论只在选出的示例中成立。
+
+运行 `python -m agent_lab practice checkpoint-peakcore-demo`，分别检查一条记录和两条记录的影响。
+用 `python -m agent_lab 545` 单练，再运行 `python -m agent_lab practice checkpoint-peakcore-order`。
+完成 544 后运行 `python -m agent_lab practice checkpoint-peakcore-flow`，观察试删证据后哪些组合重新变为未定。
 
 ### 用户说“只改这一次”
 
