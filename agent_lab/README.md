@@ -564,6 +564,7 @@
 | 537 | [找全可能的首次峰值时刻](lab537_possible_receipt_peaks.py) | 压缩等效的关闭时间，检查不同页面分别延长时的峰值变化 |
 | 538 | [计算首次峰值时刻的概率](lab538_weight_receipt_peaks.py) | 在独立均匀假设下还原代表组合的权重，用分数汇总结果 |
 | 539 | [找出整类漏报的峰值样本](lab539_find_receipt_gap.py) | 对照独立保存的代表时刻，定位字典序最小的缺失组合 |
+| 540 | [补算期间报告峰值概率范围](lab540_bound_partial_peaks.py) | 按计划权重逐条收窄区间，区分无影响和未上报 |
 
 ## 故障演练
 
@@ -2597,6 +2598,9 @@
 | checkpoint-peakgrid-demo | 无 | 从已收样本反推计划会漏掉什么 |
 | checkpoint-peakgrid-axis | 539 | 定位整类缺失时最先需要补算的组合 |
 | checkpoint-peakgrid-flow | 538、539 | 从内存归档逐次补齐样本，确认完整后重新加权 |
+| checkpoint-peakrange-demo | 无 | 尚无命中时能否断言概率为零 |
+| checkpoint-peakrange-none | 540 | 将无影响作为已确认的目标结果 |
+| checkpoint-peakrange-flow | 539、540 | 定位遗漏组合，观察每次补算后的概率范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4280,6 +4284,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakgrid-demo`，对照计划和已收样本分别列出每页的代表。
 用 `python -m agent_lab 539` 单练，再运行 `python -m agent_lab practice checkpoint-peakgrid-axis`。
 完成 538 后运行 `python -m agent_lab practice checkpoint-peakgrid-flow`，观察整类漏报如何改变概率分布。
+
+运行 `python -m agent_lab practice checkpoint-peakrange-demo`，分别假设待查样本全命中和全未命中。
+用 `python -m agent_lab 540` 单练，再运行 `python -m agent_lab practice checkpoint-peakrange-none`。
+完成 539 后运行 `python -m agent_lab practice checkpoint-peakrange-flow`，观察哪次补算让上下界相等。
 
 ### 用户说“只改这一次”
 

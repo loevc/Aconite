@@ -258,7 +258,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakmass-demo": (), "checkpoint-peakmass-hole": (538,),
          "checkpoint-peakmass-flow": (535, 537, 538),
          "checkpoint-peakgrid-demo": (), "checkpoint-peakgrid-axis": (539,),
-         "checkpoint-peakgrid-flow": (538, 539)}
+         "checkpoint-peakgrid-flow": (538, 539),
+         "checkpoint-peakrange-demo": (), "checkpoint-peakrange-none": (540,),
+         "checkpoint-peakrange-flow": (539, 540)}
 
 
 def checkpoint_edges():
@@ -4330,7 +4332,42 @@ def receipt_peakgrid_scene(policy, case):
     return ("补回两条记录后，首次峰值在时刻 2 的概率为 1/3。漏报不能当作概率为零。",)
 
 
+def receipt_peakrange_scene(policy, case):
+    if case == "checkpoint-peakrange-demo":
+        return ("九份等权的原始取值中，已确认四份首次峰值在时刻 0，其余待查。"
+                "时刻 2 还没有命中记录，能直接报告概率为零吗？",)
+    bound = policy.bound_partial_peaks
+    if bound is None:
+        raise ValueError("需要 LAB-540")
+    if case == "checkpoint-peakrange-none":
+        axes = (((0, 3), (3, 1)),)
+        rows = (((0,), None), ((3,), 2))
+        p = Fraction(3, 4)
+        if list(bound(axes, iter(rows), None)) != [(p, 1), (p, p)]:
+            raise ValueError("无影响是已知结果，应计入命中权重")
+        return ("确认无影响的概率下界为 3/4，第二条返回后上界也降到 3/4。",)
+    gap = policy.find_receipt_gap
+    if gap is None:
+        raise ValueError("需要 LAB-539")
+    axes = (((1, 2), (3, 1)), ((3, 1),), ((5, 2), (7, 1)), ((7, 1),))
+    plan = tuple(tuple(t for t, _ in axis) for axis in axes)
+    samples = {(1, 3, 5, 7): 0, (1, 3, 7, 7): 6}
+    for expected in ((3, 3, 5, 7), (3, 3, 7, 7)):
+        missing = gap(plan, iter(samples))
+        if missing != expected:
+            raise ValueError("请按计划顺序定位缺失样本")
+        samples[missing] = 2
+    p = Fraction(1, 3)
+    if list(bound(axes, iter(samples.items()), 2)) != [
+        (0, Fraction(5, 9)), (0, p), (Fraction(2, 9), p), (p, p)
+    ]:
+        raise ValueError("两次补算分别确认 2/9 和 1/9 的命中权重")
+    return ("补算前时刻 2 的概率为 0 至 1/3。补回两条记录后，区间收敛到 1/3。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakrange-"):
+        return receipt_peakrange_scene(policy, case)
     if case.startswith("checkpoint-peakgrid-"):
         return receipt_peakgrid_scene(policy, case)
     if case.startswith("checkpoint-peakmass-"):

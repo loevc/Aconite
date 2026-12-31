@@ -13,6 +13,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakrange_flow_weights_recovered_samples(self):
+        sizes = []
+        missing = iter(((3, 3, 5, 7), (3, 3, 7, 7)))
+
+        def gap(plan, seen):
+            self.assertEqual(plan, ((1, 3), (3,), (5, 7), (7,)))
+            sizes.append(len(tuple(seen)))
+            return next(missing)
+
+        p = Fraction(1, 3)
+        bound = Mock(return_value=iter([(0, Fraction(5, 9)), (0, p), (Fraction(2, 9), p), (p, p)]))
+        policy = Policies(find_receipt_gap=gap, bound_partial_peaks=bound)
+        self.assertIn("收敛", play(policy, "checkpoint-peakrange-flow")[0])
+        self.assertEqual(sizes, [2, 3])
+        axes, rows, target = bound.call_args.args
+        self.assertEqual(axes[0], ((1, 2), (3, 1)))
+        self.assertEqual(target, 2)
+        self.assertEqual(tuple(rows)[2:], (((3, 3, 5, 7), 2), ((3, 3, 7, 7), 2)))
+
+    def test_peakrange_rejects_treating_none_as_missing(self):
+        policy = Policies(bound_partial_peaks=Mock(return_value=iter([(0, 1), (0, Fraction(3, 4))])))
+        with self.assertRaisesRegex(ValueError, "已知结果"):
+            play(policy, "checkpoint-peakrange-none")
+
     def test_peakgrid_flow_rechecks_before_weighting(self):
         sizes = []
         missing = iter(((3, 3, 5, 7), (3, 3, 7, 7), None))
