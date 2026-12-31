@@ -13,6 +13,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_return_flow_translates_rollout_ids_into_moves(self):
+        def release(state, moves):
+            self.assertEqual(state, ((0, 1, 1, 0), (4, 2, 2, 0), (8, 1, 1, 1)))
+            self.assertEqual(tuple(moves), ((4, 8), (0, 4), (4, 0), (8, 4)))
+            return ((4, 8, 1),)
+
+        policy = Policies(buffer_peak_slots=Mock(return_value=(2, (8,))),
+                          rollout_peak_slots=Mock(return_value=(3, 1, 2, 4)),
+                          release_peak_slots=release)
+        self.assertIn("第 4 步后", play(policy, "checkpoint-return-flow")[0])
+        self.assertEqual(policy.rollout_peak_slots.call_args.args[0], ((0, 1), (4, 2), (8, 2)))
+
+    def test_return_rejects_temporary_idle_slot(self):
+        policy = Policies(release_peak_slots=Mock(return_value=((0, 4, 1), (2, 0, 1))))
+        with self.assertRaisesRegex(ValueError, "复用"):
+            play(policy, "checkpoint-return-reuse")
+
     def test_buffer_flow_rechecks_rollout_with_one_extra_slot(self):
         rollout = Mock(side_effect=[None, (3, 1, 2, 4)])
         buffer = Mock(return_value=(2, (8,)))

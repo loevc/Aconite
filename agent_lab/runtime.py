@@ -597,6 +597,7 @@ class Policies:
     joint_peak_slots: Callable | None = None
     rollout_peak_slots: Callable | None = None
     buffer_peak_slots: Callable | None = None
+    release_peak_slots: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

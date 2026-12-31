@@ -602,6 +602,7 @@
 | 575 | [规划多个批次同时扩容](lab575_joint_peak_slots.py) | 识别多个新增名额共享的换位条件，避免高估收益 |
 | 576 | [预演扩容后的切换顺序](lab576_rollout_peak_slots.py) | 跟踪空位转移，判断能否逐条安全切换到目标计划 |
 | 577 | [选择临时借用的名额](lab577_buffer_peak_slots.py) | 识别可共享空位的批次，最小化切换费用 |
+| 578 | [计算临时名额归还时间](lab578_release_peak_slots.py) | 区分暂时空闲与永久空闲，按步骤归还不再需要的名额 |
 
 ## 故障演练
 
@@ -2749,6 +2750,9 @@
 | checkpoint-buffer-demo | 无 | 两个交换环能否共用一个空位 |
 | checkpoint-buffer-isolated | 577 | 识别无法传递给满员批次的空位 |
 | checkpoint-buffer-flow | 576、577 | 比较借用前后的切换顺序并核对归还位置 |
+| checkpoint-return-demo | 无 | 两轮交换之间的空位能否归还 |
+| checkpoint-return-reuse | 578 | 识别从未用到和后续仍需复用的名额 |
+| checkpoint-return-flow | 576、577、578 | 从借用方案和切换顺序推导最早归还步骤 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4584,6 +4588,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-buffer-demo`，画出两个交换环共享的批次。
 用 `python -m agent_lab 577` 单练，再运行 `python -m agent_lab practice checkpoint-buffer-isolated`。
 完成 576 后运行 `python -m agent_lab practice checkpoint-buffer-flow`，确认最低费用方案能完成切换并归还名额。
+
+运行 `python -m agent_lab practice checkpoint-return-demo`，判断第一轮结束后能否归还空位。
+用 `python -m agent_lab 578` 单练，再运行 `python -m agent_lab practice checkpoint-return-reuse`。
+完成 576、577 后运行 `python -m agent_lab practice checkpoint-return-flow`，核对临时名额的占用和归还步骤。
 
 ### 用户说“只改这一次”
 

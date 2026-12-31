@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–577 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–578 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -466,6 +466,7 @@
 | [575](lab575_joint_peak_slots.py) | checkpoint-joint-demo、checkpoint-joint-reroute、checkpoint-joint-flow | 联合扩容时优先增加重试数量，再减少原计划换位 |
 | [576](lab576_rollout_peak_slots.py) | checkpoint-rollout-demo、checkpoint-rollout-cycle、checkpoint-rollout-flow | 规划逐条切换顺序，确保中间状态不超额 |
 | [577](lab577_buffer_peak_slots.py) | checkpoint-buffer-demo、checkpoint-buffer-isolated、checkpoint-buffer-flow | 定位无法启动的换位环，选择费用最低的临时名额 |
+| [578](lab578_release_peak_slots.py) | checkpoint-return-demo、checkpoint-return-reuse、checkpoint-return-flow | 根据后续占用峰值计算临时名额最早归还步骤 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

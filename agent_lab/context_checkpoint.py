@@ -361,7 +361,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-rollout-flow": (575, 576),
          "checkpoint-buffer-demo": (),
          "checkpoint-buffer-isolated": (577,),
-         "checkpoint-buffer-flow": (576, 577)}
+         "checkpoint-buffer-flow": (576, 577),
+         "checkpoint-return-demo": (),
+         "checkpoint-return-reuse": (578,),
+         "checkpoint-return-flow": (576, 577, 578)}
 
 
 def checkpoint_edges():
@@ -5713,7 +5716,40 @@ def receipt_buffer_scene(policy, case):
     return ("建议在批次 8 借一个名额，费用为 2。按 3、1、2、4 切换后，空位回到 8，可归还。",)
 
 
+def receipt_return_scene(policy, case):
+    if case == "checkpoint-return-demo":
+        return ("两轮交换都需要批次 0 的临时名额。第一轮结束后名额空闲，"
+                "若归还后不能再借，最早应在哪一轮结束时归还？",)
+    release = policy.release_peak_slots
+    if release is None:
+        raise ValueError("需要 LAB-578")
+    if case == "checkpoint-return-reuse":
+        slots = ((0, 1, 1, 1), (4, 1, 1, 1))
+        if release(slots, iter(((4, 0), (0, 4)) * 2)) != ((0, 4, 1), (4, 0, 1)):
+            raise ValueError("批次 4 的借用量从未用到，批次 0 的空位还要复用")
+        return ("开始前可归还批次 4 的名额。批次 0 在第 2 步暂时空闲，第 4 步才可归还。",)
+    buffer, rollout = policy.buffer_peak_slots, policy.rollout_peak_slots
+    if buffer is None or rollout is None:
+        raise ValueError("需要 LAB-576 和 LAB-577")
+    slots = ((0, 1), (4, 2), (8, 1))
+    old, target = (0, 4, 4, 8), (4, 0, 8, 4)
+    proposal = buffer(slots, old, target, {0: 5, 4: 9, 8: 2})
+    if proposal != (2, (8,)):
+        raise ValueError("请先核对临时名额的借用位置")
+    state = tuple((t, cap, old.count(t), int(t in proposal[1])) for t, cap in slots)
+    expanded = tuple((t, cap + extra) for t, cap, _, extra in state)
+    order = rollout(expanded, (1, 2, 3, 4), old, target)
+    if order != (3, 1, 2, 4):
+        raise ValueError("请检查临时空位的转移顺序")
+    moves = ((old[i - 1], target[i - 1]) for i in order)
+    if release(state, moves) != ((4, 8, 1),):
+        raise ValueError("第 4 步前批次 8 仍占用临时名额")
+    return ("只借批次 8 的一个名额，完成第 4 步后即可永久归还。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-return-"):
+        return receipt_return_scene(policy, case)
     if case.startswith("checkpoint-buffer-"):
         return receipt_buffer_scene(policy, case)
     if case.startswith("checkpoint-rollout-"):
