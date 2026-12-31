@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakrank_flow_sends_only_budgeted_samples(self):
+        rank = Mock(return_value=((1, 5), (1, 7)))
+        low = Fraction(1, 9)
+        bound = Mock(return_value=iter([(low, 1), (low, Fraction(5, 9)), (low, Fraction(1, 3))]))
+        policy = Policies(rank_missing_peaks=rank, bound_partial_peaks=bound)
+        self.assertIn("缩至 2/9", play(policy, "checkpoint-peakrank-flow")[0])
+        axes, samples, target = bound.call_args.args
+        rank.assert_called_once_with(axes, frozenset({(3, 7)}), 2)
+        self.assertEqual(target, 2)
+        self.assertEqual(tuple(samples), (((3, 7), 2), ((1, 5), 0), ((1, 7), 6)))
+
+    def test_peakrank_rejects_input_order_for_equal_weights(self):
+        rank = Mock(return_value=((3, 7), (1, 5)))
+        with self.assertRaisesRegex(ValueError, "实际代表时刻"):
+            play(Policies(rank_missing_peaks=rank), "checkpoint-peakrank-tie")
+
     def test_peakrange_flow_weights_recovered_samples(self):
         sizes = []
         missing = iter(((3, 3, 5, 7), (3, 3, 7, 7)))

@@ -260,7 +260,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakgrid-demo": (), "checkpoint-peakgrid-axis": (539,),
          "checkpoint-peakgrid-flow": (538, 539),
          "checkpoint-peakrange-demo": (), "checkpoint-peakrange-none": (540,),
-         "checkpoint-peakrange-flow": (539, 540)}
+         "checkpoint-peakrange-flow": (539, 540),
+         "checkpoint-peakrank-demo": (), "checkpoint-peakrank-tie": (541,),
+         "checkpoint-peakrank-flow": (540, 541)}
 
 
 def checkpoint_edges():
@@ -4365,7 +4367,37 @@ def receipt_peakrange_scene(policy, case):
     return ("补算前时刻 2 的概率为 0 至 1/3。补回两条记录后，区间收敛到 1/3。",)
 
 
+def receipt_peakrank_scene(policy, case):
+    if case == "checkpoint-peakrank-demo":
+        return ("剩余三组样本的权重分别为 4、2、2。只能补算两组，若最重的一组没有命中，"
+                "它对缩小概率区间还有帮助吗？",)
+    rank = policy.rank_missing_peaks
+    if rank is None:
+        raise ValueError("需要 LAB-541")
+    if case == "checkpoint-peakrank-tie":
+        axes = (((3, 3), (1, 2)), ((7, 2), (5, 3)))
+        if rank(axes, frozenset({(3, 5)}), 2) != ((1, 5), (3, 7)):
+            raise ValueError("最重组合已确认，两组权重同为 6，按实际代表时刻排序")
+        return ("跳过已确认组合后，先补 (1, 5)，再补 (3, 7)。",)
+    bound = policy.bound_partial_peaks
+    if bound is None:
+        raise ValueError("需要 LAB-540")
+    axes = (((1, 2), (3, 1)), ((5, 2), (7, 1)))
+    archive = {(1, 5): 0, (1, 7): 6, (3, 5): 2, (3, 7): 2}
+    prior = (3, 7)
+    plan = rank(axes, frozenset({prior}), 2)
+    if plan != ((1, 5), (1, 7)):
+        raise ValueError("两次预算应先覆盖权重 4，再按字典序选择权重 2 的组合")
+    samples = ((point, archive[point]) for point in (prior, *plan))
+    low = Fraction(1, 9)
+    if list(bound(axes, samples, 2)) != [(low, 1), (low, Fraction(5, 9)), (low, Fraction(1, 3))]:
+        raise ValueError("两条补算结果均未命中，只有概率上界下降")
+    return ("两次补算都未命中时刻 2，概率区间宽度仍从 8/9 缩至 2/9。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakrank-"):
+        return receipt_peakrank_scene(policy, case)
     if case.startswith("checkpoint-peakrange-"):
         return receipt_peakrange_scene(policy, case)
     if case.startswith("checkpoint-peakgrid-"):
