@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rebalance_flow_verifies_new_shares(self):
+        scale = Mock(return_value=(Fraction(2, 3), 2, (1,)))
+        rebalance = Mock(return_value=(1, 2))
+        verify = Mock(return_value="optimal")
+        policy = Policies(rescale_peak_proof=scale, rebalance_peak_proof=rebalance, verify_peak_cost=verify)
+        self.assertIn("下界为 3", play(policy, "checkpoint-rebalance-flow")[0])
+        rebalance.assert_called_once_with({1: 1, 3: 2}, {2: 3}, ((1, 2), (3, 2)))
+        costs, plan, proof, feasible = verify.call_args.args
+        self.assertEqual((costs, plan), ({1: 1, 2: 3, 3: 2}, (2,)))
+        self.assertEqual(tuple(proof), (({1, 2}, Fraction(1)), ({2, 3}, Fraction(2))))
+        self.assertTrue(feasible(frozenset({1, 3})))
+        self.assertFalse(feasible(frozenset({2, 3})))
+
+    def test_rebalance_rejects_greedy_allocation(self):
+        policy = Policies(rebalance_peak_proof=Mock(return_value=(3, 1, 0)))
+        with self.assertRaisesRegex(ValueError, "让出"):
+            play(policy, "checkpoint-rebalance-reroute")
+
     def test_rescale_flow_passes_new_shares_to_verifier(self):
         reprice = Mock(return_value=iter(["inconclusive"]))
         scale = Mock(return_value=(Fraction(4, 3), Fraction(4), (1, 2, 3)))

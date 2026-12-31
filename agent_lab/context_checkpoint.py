@@ -278,7 +278,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-reprice-demo": (), "checkpoint-reprice-recover": (548,),
          "checkpoint-reprice-flow": (547, 548),
          "checkpoint-rescale-demo": (), "checkpoint-rescale-tight": (549,),
-         "checkpoint-rescale-flow": (547, 548, 549)}
+         "checkpoint-rescale-flow": (547, 548, 549),
+         "checkpoint-rebalance-demo": (), "checkpoint-rebalance-reroute": (550,),
+         "checkpoint-rebalance-flow": (547, 549, 550)}
 
 
 def checkpoint_edges():
@@ -4668,7 +4670,40 @@ def receipt_rescale_scene(policy, case):
     return ("两个份额分别从 3/2 增至 2，核验后确认复查编号 2 的新费用 4 仍为最低。",)
 
 
+def receipt_rebalance_scene(policy, case):
+    if case == "checkpoint-rebalance-demo":
+        return ("四个编号各有额度 2，矛盾对为 (1, 3)、(1, 4)、(2, 3)。"
+                "把第一对分满后还有哪对能分？换一种顺序能否提高下界？",)
+    rebalance = policy.rebalance_peak_proof
+    if rebalance is None:
+        raise ValueError("需要 LAB-550")
+    if case == "checkpoint-rebalance-reroute":
+        pairs = ((1, 3), (2, 3), (1, 4))
+        if rebalance({1: 3, 2: 2}, {3: 4, 4: 1}, pairs) != (2, 2, 1):
+            raise ValueError("第一对需让出一份额度，才能同时用满两侧额度")
+        return ("第一对保留 2 份，另外两对分别分到 2 和 1，下界提高至 5。",)
+    scale = policy.rescale_peak_proof
+    verify = policy.verify_peak_cost
+    if scale is None or verify is None:
+        raise ValueError("需要 LAB-547 和 LAB-549")
+    left, right = {1: 1, 3: 2}, {2: 3}
+    costs = left | right
+    pairs = ((1, 2), (3, 2))
+    groups = tuple(map(frozenset, pairs))
+    if scale(costs, ((g, Fraction(3, 2)) for g in groups)) != (Fraction(2, 3), 2, (1,)):
+        raise ValueError("请先核对等比缩放的下界")
+    amounts = rebalance(left, right, pairs)
+    if amounts != (1, 2):
+        raise ValueError("请检查编号 3 的闲置额度")
+    proof = ((g, Fraction(v)) for g, v in zip(groups, amounts) if v)
+    if verify(costs, (2,), proof, lambda rest: not any(g <= rest for g in groups)) != "optimal":
+        raise ValueError("重新分配后应能证明复查编号 2 的费用最低")
+    return ("等比缩放只能证明下界 2。重新分配后下界为 3，与复查编号 2 的费用相等。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rebalance-"):
+        return receipt_rebalance_scene(policy, case)
     if case.startswith("checkpoint-rescale-"):
         return receipt_rescale_scene(policy, case)
     if case.startswith("checkpoint-reprice-"):
