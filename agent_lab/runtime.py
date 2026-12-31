@@ -558,6 +558,7 @@ class Policies:
     bound_receipt_exposure: Callable | None = None
     possible_receipt_peaks: Callable | None = None
     weight_receipt_peaks: Callable | None = None
+    find_receipt_gap: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

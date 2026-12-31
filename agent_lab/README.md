@@ -563,6 +563,7 @@
 | 536 | [关闭事件缺失时估算影响范围](lab536_bound_receipt_exposure.py) | 核对同一页面的多份观察，分别统计最早和最晚关闭时的影响 |
 | 537 | [找全可能的首次峰值时刻](lab537_possible_receipt_peaks.py) | 压缩等效的关闭时间，检查不同页面分别延长时的峰值变化 |
 | 538 | [计算首次峰值时刻的概率](lab538_weight_receipt_peaks.py) | 在独立均匀假设下还原代表组合的权重，用分数汇总结果 |
+| 539 | [找出整类漏报的峰值样本](lab539_find_receipt_gap.py) | 对照独立保存的代表时刻，定位字典序最小的缺失组合 |
 
 ## 故障演练
 
@@ -2593,6 +2594,9 @@
 | checkpoint-peakmass-demo | 无 | 代表时刻数量与原始取值数量有何区别 |
 | checkpoint-peakmass-hole | 538 | 识别样本总数正确但有重复和缺失的组合 |
 | checkpoint-peakmass-flow | 535、537、538 | 收集实际统计器的输入和输出，计算各首次峰值时刻的概率 |
+| checkpoint-peakgrid-demo | 无 | 从已收样本反推计划会漏掉什么 |
+| checkpoint-peakgrid-axis | 539 | 定位整类缺失时最先需要补算的组合 |
+| checkpoint-peakgrid-flow | 538、539 | 从内存归档逐次补齐样本，确认完整后重新加权 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4272,6 +4276,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakmass-demo`，数一数每个代表覆盖的整数时刻。
 用 `python -m agent_lab 538` 单练，再运行 `python -m agent_lab practice checkpoint-peakmass-hole`。
 完成 535、537 后运行 `python -m agent_lab practice checkpoint-peakmass-flow`，解释独立均匀假设如何影响结论。
+
+运行 `python -m agent_lab practice checkpoint-peakgrid-demo`，对照计划和已收样本分别列出每页的代表。
+用 `python -m agent_lab 539` 单练，再运行 `python -m agent_lab practice checkpoint-peakgrid-axis`。
+完成 538 后运行 `python -m agent_lab practice checkpoint-peakgrid-flow`，观察整类漏报如何改变概率分布。
 
 ### 用户说“只改这一次”
 

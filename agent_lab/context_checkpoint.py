@@ -256,7 +256,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakset-demo": (), "checkpoint-peakset-gap": (537,),
          "checkpoint-peakset-flow": (535, 536, 537),
          "checkpoint-peakmass-demo": (), "checkpoint-peakmass-hole": (538,),
-         "checkpoint-peakmass-flow": (535, 537, 538)}
+         "checkpoint-peakmass-flow": (535, 537, 538),
+         "checkpoint-peakgrid-demo": (), "checkpoint-peakgrid-axis": (539,),
+         "checkpoint-peakgrid-flow": (538, 539)}
 
 
 def checkpoint_edges():
@@ -4298,7 +4300,39 @@ def receipt_peakmass_scene(policy, case):
     return ("在独立均匀假设下，首次峰值出现在时刻 6 的概率为 2/9，四种组合的权重不同。",)
 
 
+def receipt_peakgrid_scene(policy, case):
+    if case == "checkpoint-peakgrid-demo":
+        return ("第一页计划代表为 1 和 3，第二页为 5 和 7。只收到 (1, 5) 与 (1, 7)。"
+                "如果从已收样本反推计划，会遗漏什么？",)
+    gap = policy.find_receipt_gap
+    if gap is None:
+        raise ValueError("需要 LAB-539")
+    if case == "checkpoint-peakgrid-axis":
+        if gap(((1, 3), (5, 7)), iter(((1, 7), (1, 5)))) != (3, 5):
+            raise ValueError("代表 3 整类缺失，应先补字典序最小的组合")
+        return ("计划里有四组，代表 3 对应的两组全部缺失。先补 (3, 5)。",)
+    weight = policy.weight_receipt_peaks
+    if weight is None:
+        raise ValueError("需要 LAB-538")
+    axes = ((1, 3), (3,), (5, 7), (7,))
+    samples = {(1, 3, 5, 7): 0, (1, 3, 7, 7): 6}
+    archive = {(3, 3, 5, 7): 2, (3, 3, 7, 7): 2}
+    for expected in archive:
+        missing = gap(axes, iter(samples))
+        if missing != expected:
+            raise ValueError("按独立计划逐次定位下一条缺失组合")
+        samples[missing] = archive[missing]
+    if gap(axes, iter(samples)) is not None:
+        raise ValueError("补齐后应确认没有缺失组合")
+    windows = ((1, 3), (3, 3), (5, 7), (7, 7))
+    if weight(windows, iter(samples.items())) != {0: Fraction(4, 9), 2: Fraction(1, 3), 6: Fraction(2, 9)}:
+        raise ValueError("请对补齐后的四条样本重新加权")
+    return ("补回两条记录后，首次峰值在时刻 2 的概率为 1/3。漏报不能当作概率为零。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakgrid-"):
+        return receipt_peakgrid_scene(policy, case)
     if case.startswith("checkpoint-peakmass-"):
         return receipt_peakmass_scene(policy, case)
     if case.startswith("checkpoint-peakset-"):

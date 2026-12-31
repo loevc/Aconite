@@ -13,6 +13,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakgrid_flow_rechecks_before_weighting(self):
+        sizes = []
+        missing = iter(((3, 3, 5, 7), (3, 3, 7, 7), None))
+
+        def gap(axes, seen):
+            self.assertEqual(axes, ((1, 3), (3,), (5, 7), (7,)))
+            sizes.append(len(set(seen)))
+            return next(missing)
+
+        def weight(windows, samples):
+            self.assertEqual(sizes, [2, 3, 4])
+            self.assertEqual(sorted(dict(samples).values()), [0, 2, 2, 6])
+            return {0: Fraction(4, 9), 2: Fraction(1, 3), 6: Fraction(2, 9)}
+
+        policy = Policies(find_receipt_gap=gap, weight_receipt_peaks=weight)
+        self.assertIn("1/3", play(policy, "checkpoint-peakgrid-flow")[0])
+
+    def test_peakgrid_flow_stops_on_false_completeness(self):
+        weight = Mock()
+        policy = Policies(find_receipt_gap=Mock(return_value=None), weight_receipt_peaks=weight)
+        with self.assertRaisesRegex(ValueError, "独立计划"):
+            play(policy, "checkpoint-peakgrid-flow")
+        weight.assert_not_called()
+
     def test_peakmass_flow_collects_actual_sample_times(self):
         ends = ((1, 3, 5, 7), (3, 3, 5, 7), (1, 3, 7, 7), (3, 3, 7, 7))
 
