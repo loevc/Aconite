@@ -601,6 +601,7 @@
 | 574 | [评估单个新增名额的作用](lab574_marginal_peak_slots.py) | 保留已安排分片，计算各批次扩容后的最少换位数 |
 | 575 | [规划多个批次同时扩容](lab575_joint_peak_slots.py) | 识别多个新增名额共享的换位条件，避免高估收益 |
 | 576 | [预演扩容后的切换顺序](lab576_rollout_peak_slots.py) | 跟踪空位转移，判断能否逐条安全切换到目标计划 |
+| 577 | [选择临时借用的名额](lab577_buffer_peak_slots.py) | 识别可共享空位的批次，最小化切换费用 |
 
 ## 故障演练
 
@@ -2745,6 +2746,9 @@
 | checkpoint-rollout-demo | 无 | 两个满员批次能否逐条互换分片 |
 | checkpoint-rollout-cycle | 576 | 先让空位经过交换环，再接纳等待者 |
 | checkpoint-rollout-flow | 575、576 | 将联合扩容计划转化为逐步可行的换位顺序 |
+| checkpoint-buffer-demo | 无 | 两个交换环能否共用一个空位 |
+| checkpoint-buffer-isolated | 577 | 识别无法传递给满员批次的空位 |
+| checkpoint-buffer-flow | 576、577 | 比较借用前后的切换顺序并核对归还位置 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4576,6 +4580,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-rollout-demo`，判断两个满员批次能否启动切换。
 用 `python -m agent_lab 576` 单练，再运行 `python -m agent_lab practice checkpoint-rollout-cycle`。
 完成 575 后运行 `python -m agent_lab practice checkpoint-rollout-flow`，按顺序标出每一步释放的空位。
+
+运行 `python -m agent_lab practice checkpoint-buffer-demo`，画出两个交换环共享的批次。
+用 `python -m agent_lab 577` 单练，再运行 `python -m agent_lab practice checkpoint-buffer-isolated`。
+完成 576 后运行 `python -m agent_lab practice checkpoint-buffer-flow`，确认最低费用方案能完成切换并归还名额。
 
 ### 用户说“只改这一次”
 

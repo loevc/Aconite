@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_buffer_flow_rechecks_rollout_with_one_extra_slot(self):
+        rollout = Mock(side_effect=[None, (3, 1, 2, 4)])
+        buffer = Mock(return_value=(2, (8,)))
+        policy = Policies(rollout_peak_slots=rollout, buffer_peak_slots=buffer)
+        self.assertIn("可归还", play(policy, "checkpoint-buffer-flow")[0])
+        before, after = (call.args for call in rollout.call_args_list)
+        self.assertEqual(before[0], ((0, 1), (4, 2), (8, 1)))
+        self.assertEqual(after, (((0, 1), (4, 2), (8, 2)), *before[1:]))
+        buffer.assert_called_once_with(before[0], *before[2:], {0: 5, 4: 9, 8: 2})
+
+    def test_buffer_rejects_slot_outside_swap_component(self):
+        policy = Policies(buffer_peak_slots=Mock(return_value=(1, (8,))))
+        with self.assertRaisesRegex(ValueError, "没有参与换位"):
+            play(policy, "checkpoint-buffer-isolated")
+
     def test_rollout_flow_uses_expanded_capacity_and_joint_target(self):
         joint = Mock(return_value=(4, 8, 8, 0))
         rollout = Mock(return_value=(2, 1, 4))
