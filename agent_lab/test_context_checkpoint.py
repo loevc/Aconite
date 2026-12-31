@@ -13,6 +13,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_triage_flow_preserves_stage_group_and_cleanup_origin(self):
+        def stage(start, stop, rows, save, publish, discard):
+            with self.assertRaises(ExceptionGroup) as main:
+                save(*next(rows))
+            with self.assertRaises(ConnectionResetError) as cleanup:
+                discard()
+            raise ExceptionGroup("暂存失败", [main.exception, cleanup.exception])
+
+        triage = Mock(return_value=("inspect", (
+            ((0, 0), "transient"), ((0, 1), "invalid"), ((1,), "cleanup"),
+        )))
+        policy = Policies(stage_peak_trials=stage, triage_peak_failure=triage)
+        self.assertIn("未自动重试", play(policy, "checkpoint-triage-flow")[0])
+        triage.assert_called_once()
+        group, failed = triage.call_args.args
+        self.assertIs(failed, True)
+        self.assertEqual(tuple(map(type, group.exceptions[0].exceptions)), (TimeoutError, ValueError))
+        self.assertIsInstance(group.exceptions[1], ConnectionResetError)
+
+    def test_triage_rejects_retry_when_cleanup_timed_out(self):
+        triage = Mock(return_value=("retry", (((0,), "transient"), ((1,), "transient"))))
+        with self.assertRaisesRegex(ValueError, "清理超时"):
+            play(Policies(triage_peak_failure=triage), "checkpoint-triage-pair")
+
     def test_stage_flow_discards_first_fragment_before_retry(self):
         from .lab564_splice_peak_trials import SpliceConflict
 

@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–565 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–566 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -454,6 +454,7 @@
 | [563](lab563_relocate_peak_trials.py) | checkpoint-relocate-demo、checkpoint-relocate-collision、checkpoint-relocate-flow | 重定位截取片段中的引用，使其独立回放 |
 | [564](lab564_splice_peak_trials.py) | checkpoint-splice-demo、checkpoint-splice-conflict、checkpoint-splice-flow | 核对独立压缩片段的重叠内容并恢复全局引用 |
 | [565](lab565_stage_peak_trials.py) | checkpoint-stage-demo、checkpoint-stage-late、checkpoint-stage-flow | 逐行暂存拼接结果，确认流正常结束后一次发布 |
+| [566](lab566_triage_peak_failure.py) | checkpoint-triage-demo、checkpoint-triage-pair、checkpoint-triage-flow | 保留嵌套异常路径，结合清理结果判断能否重试 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

@@ -325,7 +325,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-splice-flow": (562, 563, 564),
          "checkpoint-stage-demo": (),
          "checkpoint-stage-late": (565,),
-         "checkpoint-stage-flow": (564, 565)}
+         "checkpoint-stage-flow": (564, 565),
+         "checkpoint-triage-demo": (),
+         "checkpoint-triage-pair": (566,),
+         "checkpoint-triage-flow": (565, 566)}
 
 
 def checkpoint_edges():
@@ -5329,7 +5332,50 @@ def receipt_stage_scene(policy, case):
     return ("首轮冲突时日志仍为 A。修正片段后一次发布 B 和引用 0，可回放 A、B、A。",)
 
 
+def receipt_triage_scene(policy, case):
+    if case == "checkpoint-triage-demo":
+        return ("同样是两次超时，一次来自两个分片，另一次来自读取和清理。"
+                "只看异常类型，能判断暂存区是否清理干净吗？",)
+    triage = policy.triage_peak_failure
+    if triage is None:
+        raise ValueError("需要 LAB-566")
+    if case == "checkpoint-triage-pair":
+        pair = ExceptionGroup("读取", [TimeoutError(), TimeoutError()])
+        if triage(pair, False) != ("retry", (((0,), "transient"), ((1,), "transient"))):
+            raise ValueError("两个主操作超时不代表清理失败")
+        if triage(pair, True) != ("inspect", (((0,), "transient"), ((1,), "cleanup"))):
+            raise ValueError("清理超时应先检查暂存区")
+        return ("两个分片超时可建议重试。若第二次超时来自清理，则先检查暂存区。",)
+    stage = policy.stage_peak_trials
+    if stage is None:
+        raise ValueError("需要 LAB-565")
+    primary = ExceptionGroup("分片", [TimeoutError(), ValueError()])
+    cleanup = ConnectionResetError()
+    events = []
+
+    def save(index, payload):
+        events.append("stage")
+        raise primary
+
+    def discard():
+        events.append("discard")
+        raise cleanup
+
+    try:
+        stage(1, 2, iter(((1, 0),)), save, lambda: events.append("publish"), discard)
+    except ExceptionGroup as exc:
+        if events != ["stage", "discard"] or exc.exceptions != (primary, cleanup):
+            raise ValueError("请核对暂存和清理的异常顺序") from exc
+        result = triage(exc, events[-1] == "discard")
+        if result != ("inspect", (((0, 0), "transient"), ((0, 1), "invalid"), ((1,), "cleanup"))):
+            raise ValueError("请保留主异常内的两条路径和清理异常路径")
+        return ("分片超时和数据错误均已定位。清理也失败，建议人工检查，未自动重试。",)
+    raise ValueError("暂存和清理均失败时应保留异常组")
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-triage-"):
+        return receipt_triage_scene(policy, case)
     if case.startswith("checkpoint-stage-"):
         return receipt_stage_scene(policy, case)
     if case.startswith("checkpoint-splice-"):

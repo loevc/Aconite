@@ -585,6 +585,7 @@ class Policies:
     relocate_peak_trials: Callable | None = None
     splice_peak_trials: Callable | None = None
     stage_peak_trials: Callable | None = None
+    triage_peak_failure: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
