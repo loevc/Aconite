@@ -355,7 +355,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-marginal-flow": (573, 574),
          "checkpoint-joint-demo": (),
          "checkpoint-joint-reroute": (575,),
-         "checkpoint-joint-flow": (574, 575)}
+         "checkpoint-joint-flow": (574, 575),
+         "checkpoint-rollout-demo": (),
+         "checkpoint-rollout-cycle": (576,),
+         "checkpoint-rollout-flow": (575, 576)}
 
 
 def checkpoint_edges():
@@ -5651,7 +5654,36 @@ def receipt_joint_scene(policy, case):
     return ("后两批单独扩容都能多安排一条。同时扩容仍只能多安排一条，因为分片 1 只能让位一次。",)
 
 
+def receipt_rollout_scene(policy, case):
+    if case == "checkpoint-rollout-demo":
+        return ("两个满员批次各有一个名额，两个分片需要互换。"
+                "若每次只允许移动一个分片，第一步的空位在哪里？",)
+    rollout = policy.rollout_peak_slots
+    if rollout is None:
+        raise ValueError("需要 LAB-576")
+    if case == "checkpoint-rollout-cycle":
+        order = rollout(((0, 2), (4, 1)), (0, 8, 2), (None, 0, 4), (0, 4, 0))
+        if order != (2, 8, 0):
+            raise ValueError("先给分片 0 名额会卡住交换，请先让空位经过两个批次")
+        return ("先移动 2，再移动 8，最后接纳 0。唯一的空位足以完成交换。",)
+    joint = policy.joint_peak_slots
+    if joint is None:
+        raise ValueError("需要 LAB-575")
+    slots = ((0, 1), (4, 1), (8, 1))
+    jobs = ((1, 0, 5), (2, 4, 9), (3, 8, 9), (4, 0, 1))
+    old, extra = (0, 4, 8, None), (0, 0, 1)
+    target = joint(slots, jobs, old, extra)
+    if target != (4, 8, 8, 0):
+        raise ValueError("请核对末批扩容后的目标计划")
+    expanded = tuple((t, cap + delta) for (t, cap), delta in zip(slots, extra))
+    if rollout(expanded, tuple(j[0] for j in jobs), old, target) != (2, 1, 4):
+        raise ValueError("应从末批新增空位开始，未换位的分片 3 不参与切换")
+    return ("分片 2 先移到 8，分片 1 再移到 4，最后把分片 4 安排到 0。全程不超额。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rollout-"):
+        return receipt_rollout_scene(policy, case)
     if case.startswith("checkpoint-joint-"):
         return receipt_joint_scene(policy, case)
     if case.startswith("checkpoint-marginal-"):

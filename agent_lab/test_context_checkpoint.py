@@ -13,6 +13,20 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rollout_flow_uses_expanded_capacity_and_joint_target(self):
+        joint = Mock(return_value=(4, 8, 8, 0))
+        rollout = Mock(return_value=(2, 1, 4))
+        policy = Policies(joint_peak_slots=joint, rollout_peak_slots=rollout)
+        self.assertIn("全程不超额", play(policy, "checkpoint-rollout-flow")[0])
+        joint.assert_called_once()
+        rollout.assert_called_once_with(((0, 1), (4, 1), (8, 2)), (1, 2, 3, 4),
+                                        (0, 4, 8, None), joint.return_value)
+
+    def test_rollout_rejects_consuming_only_free_slot_before_swap(self):
+        policy = Policies(rollout_peak_slots=Mock(return_value=(0, 2, 8)))
+        with self.assertRaisesRegex(ValueError, "卡住交换"):
+            play(policy, "checkpoint-rollout-cycle")
+
     def test_joint_flow_accepts_all_optimal_ties_on_same_schedule(self):
         for target in (4, 8):
             for tail in ((None, 0), (0, None)):
