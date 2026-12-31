@@ -611,6 +611,7 @@ class Policies:
     critical_quote_ranges: Callable | None = None
     verify_quote_frontier: Callable | None = None
     index_quote_risks: Callable | None = None
+    reassess_quote_risk: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

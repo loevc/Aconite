@@ -403,7 +403,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-omission-flow": (589, 590),
          "checkpoint-witness-demo": (),
          "checkpoint-witness-overlap": (591,),
-         "checkpoint-witness-flow": (590, 591)}
+         "checkpoint-witness-flow": (590, 591),
+         "checkpoint-recap-demo": (),
+         "checkpoint-recap-gap": (592,),
+         "checkpoint-recap-flow": (591, 592)}
 
 
 def checkpoint_edges():
@@ -6125,7 +6128,37 @@ def receipt_witness_scene(policy, case):
     return ("第 9 步单独撤回已无解。[2,6] 的证据只能保证至少增加 2。",)
 
 
+def receipt_recap_scene(policy, case):
+    if case == "checkpoint-recap-demo":
+        return ("第 2、5 步一起撤回会涨价 7。用户将上限调到 7，"
+                "若还要撤回第 9 步，现有证据能保证费用仍在上限内吗？",)
+    build = policy.reassess_quote_risk
+    if build is None:
+        raise ValueError("需要 LAB-592")
+    steps = (2, 5, 9, 12)
+    if case == "checkpoint-recap-gap":
+        def lookup(a, b):
+            if (a, b) != (2, 5):
+                raise ValueError("请先定位实际撤回的首末报价步骤")
+            return 1, (2, 5, 7)
+
+        assess = build(iter(steps), 4, lookup)
+        if assess(3, 4, 0) != "safe" or assess(1, 8, 7) != "safe":
+            raise ValueError("空集合增量为零，精确增量等于上限也安全")
+        return ("[3,4] 没有报价，[1,8] 恰好撤回第 2、5 步，增量为 7。",)
+    index = policy.index_quote_risks
+    if index is None:
+        raise ValueError("需要 LAB-591")
+    lookup = index(iter(((2, 5, 7), (12, 12, None))))
+    assess = build(iter(steps), 4, lookup)
+    if (assess(2, 9, 6), assess(2, 9, 7), assess(2, 12, 99)) != ("risk", "unknown", "impossible"):
+        raise ValueError("区分有限下界、证据不足和已证实无解")
+    return ("[2,9] 至少涨价 7，上限为 6 时有风险，上限为 7 时仍待确认。含第 12 步则无解。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-recap-"):
+        return receipt_recap_scene(policy, case)
     if case.startswith("checkpoint-witness-"):
         return receipt_witness_scene(policy, case)
     if case.startswith("checkpoint-omission-"):

@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_recap_flow_reuses_index_when_cap_changes(self):
+        lookup = Mock()
+        index = Mock(return_value=lookup)
+        assess = Mock(side_effect=["risk", "unknown", "impossible"])
+        build = Mock(return_value=assess)
+        policy = Policies(index_quote_risks=index, reassess_quote_risk=build)
+        self.assertIn("仍待确认", play(policy, "checkpoint-recap-flow")[0])
+        steps, old_cap, callback = build.call_args.args
+        self.assertEqual((tuple(steps), old_cap), ((2, 5, 9, 12), 4))
+        self.assertIs(callback, lookup)
+        self.assertEqual([c.args for c in assess.call_args_list], [(2, 9, 6), (2, 9, 7), (2, 12, 99)])
+
+    def test_recap_rejects_lookup_for_empty_gap(self):
+        def build(steps, cap, lookup):
+            return lambda lo, hi, limit: lookup(lo, hi)
+
+        with self.assertRaisesRegex(ValueError, "首末报价"):
+            play(Policies(reassess_quote_risk=build), "checkpoint-recap-gap")
+
     def test_witness_refuses_unverified_index(self):
         index = Mock()
         policy = Policies(verify_quote_frontier=Mock(return_value=False), index_quote_risks=index)

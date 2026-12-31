@@ -616,6 +616,7 @@
 | 589 | [定位极小风险区间](lab589_critical_quote_ranges.py) | 利用单调性和双指针，在有限次查询内保留所有极小风险区间 |
 | 590 | [核验风险清单是否漏报](lab590_verify_quote_frontier.py) | 用至多 2K+1 次查询独立核验 K 条风险报告 |
 | 591 | [为风险清单建立只读索引](lab591_index_quote_risks.py) | 结合二分查找和线段树，统计完整包含的风险区间并引用最强证据 |
+| 592 | [费用上限变化后重估风险](lab592_reassess_quote_risk.py) | 对齐实际撤回范围，用精确值、上下界区分确定结论与证据不足 |
 
 ## 故障演练
 
@@ -2805,6 +2806,9 @@
 | checkpoint-witness-demo | 无 | 判断部分重叠的风险记录能否作为证据 |
 | checkpoint-witness-overlap | 591 | 筛选完整包含的证据并处理同价记录 |
 | checkpoint-witness-flow | 590、591 | 核验清单后建立索引，区分无解证据与费用下界 |
+| checkpoint-recap-demo | 无 | 判断放宽费用上限后能否保证安全 |
+| checkpoint-recap-gap | 592 | 处理报价间隙和恰好达到上限的精确增量 |
+| checkpoint-recap-flow | 591、592 | 复用同一索引，区分有风险、待确认和无解 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4696,6 +4700,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-witness-demo`，画出追问区间和两条证据的端点。
 用 `python -m agent_lab 591` 单练，再运行 `python -m agent_lab practice checkpoint-witness-overlap`。
 完成 590 后运行 `python -m agent_lab practice checkpoint-witness-flow`，解释为何仅凭清单无法断言整段的精确涨价金额。
+
+先运行 `python -m agent_lab practice checkpoint-recap-demo`，比较新上限和现有证据的覆盖范围。
+用 `python -m agent_lab 592` 单练，再运行 `python -m agent_lab practice checkpoint-recap-gap`。
+完成 591 后运行 `python -m agent_lab practice checkpoint-recap-flow`，说明同一份证据在不同上限下能支持哪些结论。
 
 ### 用户说“只改这一次”
 
