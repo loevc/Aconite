@@ -13,6 +13,30 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_expand_flow_checks_absolute_positions(self):
+        def intern(history, append):
+            self.assertEqual(history, ())
+            return lambda i, row: append(i, {1: 0, 3: 2, 4: 0}.get(i, row))
+
+        def expand(rows):
+            a, zero, b, two, last = list(rows)
+            self.assertEqual((zero, two, last), ((1, 0), (3, 2), (4, 0)))
+            return iter((a[1], a[1], b[1], b[1], a[1]))
+
+        policy = Policies(intern_peak_trials=intern, expand_peak_trials=expand)
+        self.assertIn("A、A、B、B、A", play(policy, "checkpoint-expand-flow")[0])
+
+    def test_expand_rejects_read_ahead_after_indirect_reference(self):
+        from .lab562_expand_peak_trials import BadTrialRow
+
+        def expand(rows):
+            a, _, b, _, _ = list(rows)
+            yield from (a[1], a[1], b[1])
+            raise BadTrialRow(3)
+
+        with self.assertRaisesRegex(ValueError, "预读"):
+            play(Policies(expand_peak_trials=expand), "checkpoint-expand-indirect")
+
     def test_intern_flow_preserves_absolute_offsets(self):
         def intern(history, append):
             self.assertEqual(history, ((set(), {1}, None),) * 2)

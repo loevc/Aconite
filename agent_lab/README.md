@@ -586,6 +586,7 @@
 | 559 | [记录可回放的试算历史](lab559_record_peak_trials.py) | 先记录再交付，区分缓存命中与未完成的查询 |
 | 560 | [连续恢复时接续试算日志](lab560_extend_peak_history.py) | 按位置核对完整记录，保留新位置上的重复查询 |
 | 561 | [压缩重复试算记录](lab561_intern_peak_trials.py) | 保留逻辑位置，重复查询引用首次完整记录 |
+| 562 | [逐条还原压缩试算日志](lab562_expand_peak_trials.py) | 验证连续位置与直接引用，遇到错误不预读 |
 
 ## 故障演练
 
@@ -2685,6 +2686,9 @@
 | checkpoint-intern-demo | 无 | 比较首次位置与最近一次位置 |
 | checkpoint-intern-drift | 561 | 拒绝同版结果变化并保留待写位置 |
 | checkpoint-intern-flow | 560、561 | 接续旧日志并引用跨轮次的完整记录 |
+| checkpoint-expand-demo | 无 | 区分完整记录的序号与逻辑位置 |
+| checkpoint-expand-indirect | 562 | 拒绝间接引用并保留未读尾部 |
+| checkpoint-expand-flow | 561、562 | 比较压缩前后每次查询的顺序与结果 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4456,6 +4460,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-intern-demo`，标出重复记录对应的首次位置。
 用 `python -m agent_lab 561` 单练，再运行 `python -m agent_lab practice checkpoint-intern-drift`。
 完成 560 后运行 `python -m agent_lab practice checkpoint-intern-flow`，比较完整记录数与逻辑查询数。
+
+运行 `python -m agent_lab practice checkpoint-expand-demo`，标出可直接引用的位置。
+用 `python -m agent_lab 562` 单练，再运行 `python -m agent_lab practice checkpoint-expand-indirect`。
+完成 561 后运行 `python -m agent_lab practice checkpoint-expand-flow`，核对压缩与展开能否还原原始查询序列。
 
 ### 用户说“只改这一次”
 

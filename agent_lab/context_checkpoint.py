@@ -313,7 +313,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-extend-flow": (558, 559, 560),
          "checkpoint-intern-demo": (),
          "checkpoint-intern-drift": (561,),
-         "checkpoint-intern-flow": (560, 561)}
+         "checkpoint-intern-flow": (560, 561),
+         "checkpoint-expand-demo": (),
+         "checkpoint-expand-indirect": (562,),
+         "checkpoint-expand-flow": (561, 562)}
 
 
 def checkpoint_edges():
@@ -5147,7 +5150,53 @@ def receipt_intern_scene(policy, case):
     return ("跳过两条旧记录，追加完整 B、引用 0、引用 2。五次逻辑查询只需两条完整记录。",)
 
 
+def receipt_expand_scene(policy, case):
+    from .lab562_expand_peak_trials import BadTrialRow
+
+    if case == "checkpoint-expand-demo":
+        return ("载荷依次是完整记录 A、引用 0、完整记录 B、引用 1。"
+                "最后一条直接指向完整记录吗？若想复用 B 应填写哪个位置？",)
+    expand = policy.expand_peak_trials
+    if expand is None:
+        raise ValueError("需要 LAB-562")
+    a = (frozenset(), frozenset({1}), None)
+    b = (frozenset(), frozenset({1, 5}), (1, 5))
+    if case == "checkpoint-expand-indirect":
+        reads = []
+
+        def rows():
+            for i, value in enumerate((a, 0, b, 1, 2)):
+                reads.append(i)
+                yield i, value
+
+        output = expand(rows())
+        if (next(output), next(output), next(output)) != (a, a, b):
+            raise ValueError("应先还原三条有效记录")
+        try:
+            next(output)
+        except BadTrialRow as exc:
+            if exc.args != (3,) or reads != [0, 1, 2, 3]:
+                raise ValueError("应停在位置 3，不能预读位置 4") from exc
+            return ("位置 3 引用了位置 1 的引用，已停止。前三条有效，位置 4 尚未读取。",)
+        raise ValueError("不能接受间接引用")
+    intern = policy.intern_peak_trials
+    if intern is None:
+        raise ValueError("需要 LAB-561")
+    rows = []
+    write = intern((), lambda i, value: rows.append((i, value)))
+    history = (a, a, b, b, a)
+    for i, entry in enumerate(history):
+        write(i, entry)
+    if rows != list(enumerate((a, 0, b, 2, 0))):
+        raise ValueError("请先核对完整记录的绝对位置")
+    if tuple(expand(iter(rows))) != history:
+        raise ValueError("压缩和展开必须保留全部查询及其顺序")
+    return ("两条完整记录和三条直接引用还原为 A、A、B、B、A，顺序与结果一致。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-expand-"):
+        return receipt_expand_scene(policy, case)
     if case.startswith("checkpoint-intern-"):
         return receipt_intern_scene(policy, case)
     if case.startswith("checkpoint-extend-"):
