@@ -13,6 +13,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakstop_flow_checks_actual_probe_count(self):
+        rank = Mock(return_value=((1,), (6,), (10,)))
+
+        def stop(total, hit, plan, claim, budget, probe):
+            self.assertEqual((total, hit, claim, budget), (12, 0, Fraction(5, 12), 3))
+            self.assertEqual(plan, (((1,), 5), ((6,), 4), ((10,), 3)))
+            self.assertFalse(probe((1,)))
+            return "impossible", 1
+
+        policy = Policies(rank_missing_peaks=rank, stop_peak_review=stop)
+        self.assertIn("节省两次", play(policy, "checkpoint-peakstop-flow")[0])
+        fake = Policies(rank_missing_peaks=rank, stop_peak_review=Mock(return_value=("impossible", 1)))
+        with self.assertRaisesRegex(ValueError, "首组"):
+            play(fake, "checkpoint-peakstop-flow")
+
+    def test_peakstop_hole_requires_no_reads(self):
+        policy = Policies(stop_peak_review=lambda *args: args[-1]((6,)))
+        with self.assertRaisesRegex(ValueError, "不应继续查询"):
+            play(policy, "checkpoint-peakstop-hole")
+
     def test_peakrank_flow_sends_only_budgeted_samples(self):
         rank = Mock(return_value=((1, 5), (1, 7)))
         low = Fraction(1, 9)

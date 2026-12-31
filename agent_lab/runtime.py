@@ -561,6 +561,7 @@ class Policies:
     find_receipt_gap: Callable | None = None
     bound_partial_peaks: Callable | None = None
     rank_missing_peaks: Callable | None = None
+    stop_peak_review: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

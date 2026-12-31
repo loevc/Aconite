@@ -566,6 +566,7 @@
 | 539 | [找出整类漏报的峰值样本](lab539_find_receipt_gap.py) | 对照独立保存的代表时刻，定位字典序最小的缺失组合 |
 | 540 | [补算期间报告峰值概率范围](lab540_bound_partial_peaks.py) | 按计划权重逐条收窄区间，区分无影响和未上报 |
 | 541 | [安排峰值样本的补算顺序](lab541_rank_missing_peaks.py) | 从巨大组合空间中选出权重最高的未确认样本 |
+| 542 | [提前停止峰值概率复核](lab542_stop_peak_review.py) | 利用组合权重不可拆分的性质，区分已确认、不可能与待核实 |
 
 ## 故障演练
 
@@ -2605,6 +2606,9 @@
 | checkpoint-peakrank-demo | 无 | 未命中的样本能否缩小概率区间 |
 | checkpoint-peakrank-tie | 541 | 跳过已确认组合，按代表时刻打破权重平局 |
 | checkpoint-peakrank-flow | 540、541 | 按预算补算两组样本，核对区间宽度的变化 |
+| checkpoint-peakstop-demo | 无 | 概率区间内的分数是否都能达到 |
+| checkpoint-peakstop-hole | 542 | 不读取样本就排除无法凑出的权重 |
+| checkpoint-peakstop-flow | 541、542 | 按权重排序后逐项复核，结论确定就停止 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4296,6 +4300,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakrank-demo`，比较命中与未命中对区间宽度的影响。
 用 `python -m agent_lab 541` 单练，再运行 `python -m agent_lab practice checkpoint-peakrank-tie`。
 完成 540 后运行 `python -m agent_lab practice checkpoint-peakrank-flow`，核对两次补算分别排除了多少不确定性。
+
+运行 `python -m agent_lab practice checkpoint-peakstop-demo`，列出两组样本可能贡献的命中权重。
+用 `python -m agent_lab 542` 单练，再运行 `python -m agent_lab practice checkpoint-peakstop-hole`。
+完成 541 后运行 `python -m agent_lab practice checkpoint-peakstop-flow`，观察首次未命中为何能节省后续查询。
 
 ### 用户说“只改这一次”
 

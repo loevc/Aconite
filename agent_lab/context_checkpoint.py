@@ -262,7 +262,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakrange-demo": (), "checkpoint-peakrange-none": (540,),
          "checkpoint-peakrange-flow": (539, 540),
          "checkpoint-peakrank-demo": (), "checkpoint-peakrank-tie": (541,),
-         "checkpoint-peakrank-flow": (540, 541)}
+         "checkpoint-peakrank-flow": (540, 541),
+         "checkpoint-peakstop-demo": (), "checkpoint-peakstop-hole": (542,),
+         "checkpoint-peakstop-flow": (541, 542)}
 
 
 def checkpoint_edges():
@@ -4395,7 +4397,44 @@ def receipt_peakrank_scene(policy, case):
     return ("两次补算都未命中时刻 2，概率区间宽度仍从 8/9 缩至 2/9。",)
 
 
+def receipt_peakstop_scene(policy, case):
+    if case == "checkpoint-peakstop-demo":
+        return ("剩余组合权重为 4 和 3，总权重 12，之前没有命中。"
+                "5/12 位于 0 和 7/12 之间，能否由这两组凑出？",)
+    stop = policy.stop_peak_review
+    if stop is None:
+        raise ValueError("需要 LAB-542")
+    if case == "checkpoint-peakstop-hole":
+        def forbidden(point):
+            raise ValueError("现有信息已经足够，不应继续查询")
+
+        plan = (((6,), 4), ((10,), 3))
+        if stop(12, 0, plan, Fraction(5, 12), 2, forbidden) != ("impossible", 0):
+            raise ValueError("检查剩余权重能否精确凑出 5")
+        return ("剩余命中权重只能为 0、3、4 或 7，无需补算即可排除 5/12。",)
+    rank = policy.rank_missing_peaks
+    if rank is None:
+        raise ValueError("需要 LAB-541")
+    axis = ((10, 3), (1, 5), (6, 4))
+    order = rank((axis,), frozenset(), 3)
+    if order != ((1,), (6,), (10,)):
+        raise ValueError("需要按权重排列全部未确认组合")
+    weights = dict(axis)
+    plan = tuple((point, weights[point[0]]) for point in order)
+    reads = []
+
+    def probe(point):
+        reads.append(point)
+        return False
+
+    if stop(12, 0, plan, Fraction(5, 12), 3, probe) != ("impossible", 1) or reads != [(1,)]:
+        raise ValueError("首组未命中后应停止，不能继续读取后两组")
+    return ("权重 5 的组合未命中，余下两组凑不出 5。提前停止，节省两次查询。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakstop-"):
+        return receipt_peakstop_scene(policy, case)
     if case.startswith("checkpoint-peakrank-"):
         return receipt_peakrank_scene(policy, case)
     if case.startswith("checkpoint-peakrange-"):
