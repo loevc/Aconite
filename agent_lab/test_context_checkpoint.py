@@ -13,6 +13,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_bisect_flow_uses_reassessment_and_one_exact_probe(self):
+        assess = Mock(side_effect=["safe", "unknown", "unknown", "impossible"])
+        build = Mock(return_value=assess)
+
+        def probe(spans, cap, budget, prior, query):
+            self.assertIs(prior, assess)
+            self.assertEqual((cap, budget), (7, 1))
+            self.assertEqual([prior(a, b, cap) for a, b in spans],
+                             ["safe", "unknown", "unknown", "impossible"])
+            self.assertEqual(query(2, 9), 8)
+            return "safe", "risk", "risk", "risk"
+
+        policy = Policies(reassess_quote_risk=build, probe_quote_chain=probe)
+        self.assertIn("增量 8", play(policy, "checkpoint-bisect-flow")[0])
+
+    def test_bisect_rejects_guessed_answer_without_probe(self):
+        probe = Mock(return_value=("safe", "safe", "safe", "unknown", "unknown"))
+        with self.assertRaisesRegex(ValueError, "只能补查"):
+            play(Policies(probe_quote_chain=probe), "checkpoint-bisect-partial")
+
     def test_recap_flow_reuses_index_when_cap_changes(self):
         lookup = Mock()
         index = Mock(return_value=lookup)

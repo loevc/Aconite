@@ -406,7 +406,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-witness-flow": (590, 591),
          "checkpoint-recap-demo": (),
          "checkpoint-recap-gap": (592,),
-         "checkpoint-recap-flow": (591, 592)}
+         "checkpoint-recap-flow": (591, 592),
+         "checkpoint-bisect-demo": (),
+         "checkpoint-bisect-partial": (593,),
+         "checkpoint-bisect-flow": (592, 593)}
 
 
 def checkpoint_edges():
@@ -6156,7 +6159,49 @@ def receipt_recap_scene(policy, case):
     return ("[2,9] 至少涨价 7，上限为 6 时有风险，上限为 7 时仍待确认。含第 12 步则无解。",)
 
 
+def receipt_bisect_scene(policy, case):
+    if case == "checkpoint-bisect-demo":
+        return ("五个逐步扩大的撤回范围都待确认。只够查一次，若中间一段恰好达到上限，"
+                "哪些更小的范围也能确认安全？",)
+    probe = policy.probe_quote_chain
+    if probe is None:
+        raise ValueError("需要 LAB-593")
+    if case == "checkpoint-bisect-partial":
+        spans = ((2, 2), (2, 5), (2, 9), (2, 11), (2, 12))
+        calls = []
+
+        def query(lo, hi):
+            calls.append((lo, hi))
+            return {2: 1, 5: 3, 9: 7, 11: 8, 12: None}[hi]
+
+        result = probe(iter(spans), 7, 1, lambda *_: "unknown", query)
+        if calls != [(2, 9)] or result != ("safe", "safe", "safe", "unknown", "unknown"):
+            raise ValueError("只能补查中间一段，达到上限仍安全，更大范围保持未知")
+        return ("一次补查确认前三段安全，后两段仍待确认。",)
+    build = policy.reassess_quote_risk
+    if build is None:
+        raise ValueError("需要 LAB-592")
+
+    def lookup(lo, hi):
+        return (2, (12, 12, None)) if hi == 12 else (1, (2, 5, 7))
+
+    assess = build(iter((2, 5, 9, 11, 12)), 4, lookup)
+    spans = ((2, 5), (2, 9), (2, 11), (2, 12))
+    calls = []
+
+    def exact(lo, hi):
+        calls.append((lo, hi))
+        return {5: 7, 9: 8, 11: 10, 12: None}[hi]
+
+    result = probe(iter(spans), 7, 1, assess, exact)
+    if calls != [(2, 9)] or result != ("safe", "risk", "risk", "risk"):
+        raise ValueError("先排除已知首尾，只查两个未知区间中靠前的一段")
+    return ("旧证据确认首尾，补查 [2,9] 得到增量 8，后续更大范围都有风险。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-bisect-"):
+        return receipt_bisect_scene(policy, case)
     if case.startswith("checkpoint-recap-"):
         return receipt_recap_scene(policy, case)
     if case.startswith("checkpoint-witness-"):

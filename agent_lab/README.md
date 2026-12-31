@@ -617,6 +617,7 @@
 | 590 | [核验风险清单是否漏报](lab590_verify_quote_frontier.py) | 用至多 2K+1 次查询独立核验 K 条风险报告 |
 | 591 | [为风险清单建立只读索引](lab591_index_quote_risks.py) | 结合二分查找和线段树，统计完整包含的风险区间并引用最强证据 |
 | 592 | [费用上限变化后重估风险](lab592_reassess_quote_risk.py) | 对齐实际撤回范围，用精确值、上下界区分确定结论与证据不足 |
+| 593 | [为嵌套撤回范围补充证据](lab593_probe_quote_chain.py) | 复用旧结论，按剩余预算二分补查并保留未知状态 |
 
 ## 故障演练
 
@@ -2809,6 +2810,9 @@
 | checkpoint-recap-demo | 无 | 判断放宽费用上限后能否保证安全 |
 | checkpoint-recap-gap | 592 | 处理报价间隙和恰好达到上限的精确增量 |
 | checkpoint-recap-flow | 591、592 | 复用同一索引，区分有风险、待确认和无解 |
+| checkpoint-bisect-demo | 无 | 判断中间范围的结果可以推及哪些范围 |
+| checkpoint-bisect-partial | 593 | 一次补查后保留无法判断的区间 |
+| checkpoint-bisect-flow | 592、593 | 先用旧证据确定首尾，再补查中间的未知范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4704,6 +4708,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-recap-demo`，比较新上限和现有证据的覆盖范围。
 用 `python -m agent_lab 592` 单练，再运行 `python -m agent_lab practice checkpoint-recap-gap`。
 完成 591 后运行 `python -m agent_lab practice checkpoint-recap-flow`，说明同一份证据在不同上限下能支持哪些结论。
+
+先运行 `python -m agent_lab practice checkpoint-bisect-demo`，判断一次查询能确认多少段安全。
+用 `python -m agent_lab 593` 单练，再运行 `python -m agent_lab practice checkpoint-bisect-partial`。
+完成 592 后运行 `python -m agent_lab practice checkpoint-bisect-flow`，解释为什么补查一次就能判断剩余两段。
 
 ### 用户说“只改这一次”
 

@@ -612,6 +612,7 @@ class Policies:
     verify_quote_frontier: Callable | None = None
     index_quote_risks: Callable | None = None
     reassess_quote_risk: Callable | None = None
+    probe_quote_chain: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
