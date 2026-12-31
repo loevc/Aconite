@@ -568,6 +568,7 @@
 | 541 | [安排峰值样本的补算顺序](lab541_rank_missing_peaks.py) | 从巨大组合空间中选出权重最高的未确认样本 |
 | 542 | [提前停止峰值概率复核](lab542_stop_peak_review.py) | 利用组合权重不可拆分的性质，区分已确认、不可能与待核实 |
 | 543 | [解释峰值概率为何待核实](lab543_witness_pending_peaks.py) | 从可达权重还原两种相反的假设，区分实测记录与假想结果 |
+| 544 | [找出峰值报告成立的必要条件](lab544_required_peak_outcomes.py) | 逐项区分必须命中、必须未命中和仍未确定的结果 |
 
 ## 故障演练
 
@@ -2613,6 +2614,9 @@
 | checkpoint-peakproof-demo | 无 | 一条实测命中能否证明最终概率 |
 | checkpoint-peakproof-tie | 543 | 多种组合都能支持报告时按计划顺序决定取舍 |
 | checkpoint-peakproof-flow | 542、543 | 预算耗尽后只补全未查部分，说明判断为何仍会改变 |
+| checkpoint-peakmust-demo | 无 | 同权重组合可以互换时，示例能证明什么 |
+| checkpoint-peakmust-pair | 544 | 区分无解和每一项都能替换 |
+| checkpoint-peakmust-flow | 543、544 | 比较一个支持示例与所有支持假设共有的条件 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4312,6 +4316,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-peakproof-demo`，列出实测结果相同但判断相反的两种后续情形。
 用 `python -m agent_lab 543` 单练，再运行 `python -m agent_lab practice checkpoint-peakproof-tie`。
 完成 542 后运行 `python -m agent_lab practice checkpoint-peakproof-flow`，检查两份假设是否都保留了已查结果。
+
+运行 `python -m agent_lab practice checkpoint-peakmust-demo`，列出两组等权样本的合法搭配。
+用 `python -m agent_lab 544` 单练，再运行 `python -m agent_lab practice checkpoint-peakmust-pair`。
+完成 543 后运行 `python -m agent_lab practice checkpoint-peakmust-flow`，检查哪些结论只在选出的示例中成立。
 
 ### 用户说“只改这一次”
 

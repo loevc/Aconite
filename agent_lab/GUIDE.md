@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–543 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–544 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -432,6 +432,7 @@
 | [541](lab541_rank_missing_peaks.py) | checkpoint-peakrank-demo、checkpoint-peakrank-tie、checkpoint-peakrank-flow | 在有限预算内优先补算最能缩小概率区间的组合 |
 | [542](lab542_stop_peak_review.py) | checkpoint-peakstop-demo、checkpoint-peakstop-hole、checkpoint-peakstop-flow | 检查剩余权重可达性，提前排除不可能的精确概率 |
 | [543](lab543_witness_pending_peaks.py) | checkpoint-peakproof-demo、checkpoint-peakproof-tie、checkpoint-peakproof-flow | 保留已查结果，构造分别支持和反驳报告的两种假设 |
+| [544](lab544_required_peak_outcomes.py) | checkpoint-peakmust-demo、checkpoint-peakmust-pair、checkpoint-peakmust-flow | 在所有支持报告的假设中找出取值固定的组合 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

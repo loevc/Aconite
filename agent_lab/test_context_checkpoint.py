@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakmust_flow_rejects_copying_one_supporting_scenario(self):
+        example = (True, False, True, True, False)
+        witness = Mock(return_value=(example, (False,) * 5))
+        required = Mock(side_effect=[example, (True, None, None, None, False)])
+        policy = Policies(witness_pending_peaks=witness, required_peak_outcomes=required)
+        with self.assertRaisesRegex(ValueError, "必要条件"):
+            play(policy, "checkpoint-peakmust-flow")
+        self.assertIn("两种搭配", play(policy, "checkpoint-peakmust-flow")[0])
+        self.assertEqual(witness.call_args, required.call_args)
+        self.assertEqual(required.call_args.args, (16, 0, (7, 4, 2, 2, 1), Fraction(11, 16)))
+
+    def test_peakmust_pair_distinguishes_flexible_from_impossible(self):
+        policy = Policies(required_peak_outcomes=Mock(return_value=(None, None)))
+        with self.assertRaisesRegex(ValueError, "无解"):
+            play(policy, "checkpoint-peakmust-pair")
+
     def test_peakproof_flow_preserves_observed_hit(self):
         def stop(total, hit, plan, claim, budget, probe):
             self.assertEqual((total, hit, claim, budget), (12, 0, Fraction(5, 12), 1))

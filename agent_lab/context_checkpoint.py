@@ -266,7 +266,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-peakstop-demo": (), "checkpoint-peakstop-hole": (542,),
          "checkpoint-peakstop-flow": (541, 542),
          "checkpoint-peakproof-demo": (), "checkpoint-peakproof-tie": (543,),
-         "checkpoint-peakproof-flow": (542, 543)}
+         "checkpoint-peakproof-flow": (542, 543),
+         "checkpoint-peakmust-demo": (), "checkpoint-peakmust-pair": (544,),
+         "checkpoint-peakmust-flow": (543, 544)}
 
 
 def checkpoint_edges():
@@ -4467,7 +4469,35 @@ def receipt_peakproof_scene(policy, case):
     return ("首组命中是实测结果。余下两组都未命中时为 5/12，仅末组命中时为 8/12，均为假设。",)
 
 
+def receipt_peakmust_scene(policy, case):
+    if case == "checkpoint-peakmust-demo":
+        return ("两组权重都为 2，恰好需要再命中权重 2。某个例子选中第二组，"
+                "这能证明第二组必须命中吗？两组能同时命中吗？",)
+    required = policy.required_peak_outcomes
+    if required is None:
+        raise ValueError("需要 LAB-544")
+    if case == "checkpoint-peakmust-pair":
+        if required(4, 0, (2, 2), Fraction(1, 2)) != (None, None):
+            raise ValueError("两项都可替换，不能指定其中一项必须命中")
+        if required(4, 0, (2, 2), Fraction(1, 4)) is not None:
+            raise ValueError("无解与两项均未定要分开表示")
+        return ("命中一组即可达到 1/2，两项各自未定。目标改为 1/4 后无解。",)
+    witness = policy.witness_pending_peaks
+    if witness is None:
+        raise ValueError("需要 LAB-543")
+    args = (16, 0, (7, 4, 2, 2, 1), Fraction(11, 16))
+    pair = witness(*args)
+    if pair != ((True, False, True, True, False), (False,) * 5):
+        raise ValueError("先核对按字典序选出的支持和反驳假设")
+    fixed = required(*args)
+    if fixed != (True, None, None, None, False):
+        raise ValueError("权重 4 可以替换两项权重 2，不能把示例中间三项当成必要条件")
+    return ("若报告成立，权重 7 必须命中，权重 1 必须未命中。中间三项有两种搭配，仍需取证。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakmust-"):
+        return receipt_peakmust_scene(policy, case)
     if case.startswith("checkpoint-peakproof-"):
         return receipt_peakproof_scene(policy, case)
     if case.startswith("checkpoint-peakstop-"):

@@ -563,6 +563,7 @@ class Policies:
     rank_missing_peaks: Callable | None = None
     stop_peak_review: Callable | None = None
     witness_pending_peaks: Callable | None = None
+    required_peak_outcomes: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
