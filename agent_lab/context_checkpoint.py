@@ -430,7 +430,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-consensus-flow": (598, 599),
          "checkpoint-brief-demo": (),
          "checkpoint-brief-unknown": (600,),
-         "checkpoint-brief-flow": (599, 600)}
+         "checkpoint-brief-flow": (599, 600),
+         "checkpoint-rebind-demo": (),
+         "checkpoint-rebind-drift": (601,),
+         "checkpoint-rebind-flow": (600, 601)}
 
 
 def checkpoint_edges():
@@ -6453,7 +6456,41 @@ def receipt_brief_scene(policy, case):
     return ("提交已确认。只引用第 0、3 行，无需展示其他任务的回执。",)
 
 
+def receipt_rebind_scene(policy, case):
+    if case == "checkpoint-rebind-demo":
+        return ("旧报告引用来源 x 的第二条相同记录。重新排序后，x 的记录位于第 1、4 行，"
+                "第 0 行来自 y，业务内容相同。应引用哪一行？",)
+    rebind = policy.rebind_quote_citations
+    if rebind is None:
+        raise ValueError("需要 LAB-601")
+    a = ("a", 8, ("job-7", 4), "append", (4, None))
+    x, y, z = ("x", a), ("y", a), ("z", a)
+    rows = (x, x, y, z)
+    if case == "checkpoint-rebind-drift":
+        if rebind(iter(rows), iter((x, y, y, z)), (0, 2)) is not None:
+            raise ValueError("来源集合没变，但各来源的投递次数已变，不能复用旧报告")
+        return ("引用行仍存在，来源 x 少一条、y 多一条，需要重新核验。",)
+    explain = policy.explain_quote_outcome
+    if explain is None:
+        raise ValueError("需要 LAB-600")
+
+    def infer(target, stream):
+        sources = {source for source, record in stream if record == target}
+        if len(sources) >= 2:
+            return "committed", (len(sources) + 1, 0, 0)
+        return "unknown", (len(sources), 0, 1)
+
+    verdict, ids = explain(a, iter(rows), infer)
+    if (verdict, ids) != ("committed", (0, 2)):
+        raise ValueError("旧报告应选择最早的两个独立来源")
+    if rebind(iter(rows), iter((z, y, x, x)), ids) != ((0, 2), (2, 1)):
+        raise ValueError("保留旧报告的来源和引用顺序，不能改选新导出的前两行")
+    return ("旧报告第 0、2 行分别对应新导出的第 2、1 行，来源仍是 x 和 y。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rebind-"):
+        return receipt_rebind_scene(policy, case)
     if case.startswith("checkpoint-brief-"):
         return receipt_brief_scene(policy, case)
     if case.startswith("checkpoint-consensus-"):

@@ -13,6 +13,21 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rebind_flow_preserves_original_sources_and_order(self):
+        explain = Mock(return_value=("committed", (0, 2)))
+        rebind = Mock(return_value=((0, 2), (2, 1)))
+        policy = Policies(explain_quote_outcome=explain, rebind_quote_citations=rebind)
+        self.assertIn("第 2、1 行", play(policy, "checkpoint-rebind-flow")[0])
+        old, new, ids = rebind.call_args.args
+        self.assertEqual(tuple(old), tuple(explain.call_args.args[1]))
+        self.assertEqual([src for src, _ in new], ["z", "y", "x", "x"])
+        self.assertEqual(ids, (0, 2))
+
+    def test_rebind_rejects_changed_duplicate_counts(self):
+        rebind = Mock(return_value=((0, 0), (2, 1)))
+        with self.assertRaisesRegex(ValueError, "投递次数"):
+            play(Policies(rebind_quote_citations=rebind), "checkpoint-rebind-drift")
+
     def test_brief_flow_passes_original_inference_hook(self):
         infer = Mock()
         explain = Mock(return_value=("committed", (0, 3)))

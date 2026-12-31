@@ -625,6 +625,7 @@
 | 598 | [交叉核验多来源审计记录](lab598_corroborate_quote_audit.py) | 用跨版本冲突筛选可能出错的来源，提取共同证据 |
 | 599 | [从不同审计解释推断提交结果](lab599_infer_quote_outcome.py) | 区分记录交集与结论一致性，统计成功、未提交和未知的解释数 |
 | 600 | [为提交结论选择最少引用](lab600_explain_quote_outcome.py) | 先核验完整审计，再按最小披露原则选择能独立证明结论的行号 |
+| 601 | [重排后重新定位审计引用](lab601_rebind_quote_citations.py) | 核对来源、内容和重复次数，保留原证据对应关系 |
 
 ## 故障演练
 
@@ -2841,6 +2842,9 @@
 | checkpoint-brief-demo | 无 | 判断逐行删除能否保证引用最少 |
 | checkpoint-brief-unknown | 600 | 全量结论未知时停止挑选证据 |
 | checkpoint-brief-flow | 599、600 | 比较两行和三行证明，保留最短引用 |
+| checkpoint-rebind-demo | 无 | 区分同一来源的重复投递与其他来源的相同载荷 |
+| checkpoint-rebind-drift | 601 | 拒绝复用来源投递次数发生变化的报告 |
+| checkpoint-rebind-flow | 600、601 | 将最短证明中的原始引用映射到重排后的行号 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4768,6 +4772,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-brief-demo`，思考删除顺序会怎样影响保留的引用。
 用 `python -m agent_lab 600` 单练，再运行 `python -m agent_lab practice checkpoint-brief-unknown`。
 完成 599 后运行 `python -m agent_lab practice checkpoint-brief-flow`，核对引用子集能否独立证明原结论。
+
+先运行 `python -m agent_lab practice checkpoint-rebind-demo`，手工定位第二次出现的同源记录。
+用 `python -m agent_lab 601` 单练，再运行 `python -m agent_lab practice checkpoint-rebind-drift`。
+完成 600 后运行 `python -m agent_lab practice checkpoint-rebind-flow`，检查新行号是否仍指向原先的来源。
 
 ### 用户说“只改这一次”
 
