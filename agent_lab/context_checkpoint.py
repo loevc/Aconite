@@ -242,7 +242,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-dispute-demo": (), "checkpoint-dispute-source": (530,),
          "checkpoint-dispute-flow": (529, 530),
          "checkpoint-lineage-demo": (), "checkpoint-lineage-cycle": (531,),
-         "checkpoint-lineage-flow": (530, 531)}
+         "checkpoint-lineage-flow": (530, 531),
+         "checkpoint-cluster-demo": (), "checkpoint-cluster-bridge": (532,),
+         "checkpoint-cluster-flow": (531, 532)}
 
 
 def checkpoint_edges():
@@ -4081,7 +4083,35 @@ def receipt_lineage_scene(policy, case):
     return ("前三步读到 2 时，原路径支持复查 b。改走 c 后即使读数相同，也要保留两个假设。",)
 
 
+def receipt_cluster_scene(policy, case):
+    if case == "checkpoint-cluster-demo":
+        return ("甲、乙分别读取 a 和 b，都支持同一假设。丙同时读取 a 和 b，也表示支持。"
+                "按共享来源分组，丙到达前后各有几票？",)
+    track = policy.track_receipt_groups
+    if track is None:
+        raise ValueError("需要 LAB-532")
+    if case == "checkpoint-cluster-bridge":
+        rows = ((True, frozenset({"a"})), (True, frozenset({"b"})),
+                (True, frozenset({"a", "b"})), (False, frozenset({"b"})))
+        if list(track(iter(rows))) != [(1, 0, 0), (2, 0, 0), (1, 0, 0), (0, 0, 1)]:
+            raise ValueError("先合并两个支持组，再把整个关联组转为冲突")
+        return ("第三条响应把两票合为一票。第四条意见相反，整组停止计票。",)
+    check = policy.check_receipt_lineage
+    if check is None:
+        raise ValueError("需要 LAB-531")
+    graph = {"a": (), "b": (), "left": ("a",), "right": ("b",),
+             "bad": ("a", "b", "bad"), "both": ("a", "b")}
+    allowed = frozenset(graph)
+    inputs = ((True, "left"), (False, "right"), (True, "bad"), (True, "both"))
+    rows = ((vote, check(root, allowed, graph.get)) for vote, root in inputs)
+    if list(track(rows)) != [(1, 0, 0), (1, 1, 0), (1, 1, 0), (0, 0, 1)]:
+        raise ValueError("循环引用不能合并两组，只有核验通过的共同来源才能建立关联")
+    return ("循环引用未参与计票。最后一份响应确认共享上游，两组意见合为一个冲突组。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-cluster-"):
+        return receipt_cluster_scene(policy, case)
     if case.startswith("checkpoint-lineage-"):
         return receipt_lineage_scene(policy, case)
     if case.startswith("checkpoint-dispute-"):

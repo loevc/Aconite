@@ -556,6 +556,7 @@
 | 529 | [定位需要复查的归档节点](lab529_find_receipt_suspects.py) | 按节点汇总约束，逐组排除并保留所有可行假设 |
 | 530 | [为冲突读数选择独立证据](lab530_choose_receipt_referee.py) | 排除共享来源，比较两组假设的全部可能读数和查询费用 |
 | 531 | [核验取证时的实际来源](lab531_check_receipt_lineage.py) | 沿响应的依赖图核对批准范围，拒绝循环引用和缺失记录 |
+| 532 | [按共享来源动态计票](lab532_track_receipt_groups.py) | 用并查集追踪来源的传递关联，撤销重复票并保留冲突 |
 
 ## 故障演练
 
@@ -2565,6 +2566,9 @@
 | checkpoint-lineage-demo | 无 | 比较两条路径汇合和上游回指的区别 |
 | checkpoint-lineage-cycle | 531 | 共享来源改为循环引用后拒绝采信 |
 | checkpoint-lineage-flow | 530、531 | 规划独立查询后检查镜像是否转向原归档节点 |
+| checkpoint-cluster-demo | 无 | 新增一条支持意见，支持票为什么反而减少 |
+| checkpoint-cluster-bridge | 532 | 合并两个支持组，随后处理组内反对意见 |
+| checkpoint-cluster-flow | 531、532 | 仅用通过来源核验的响应建立关联 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4216,6 +4220,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-lineage-demo`，画出镜像切换前后的上游关系。
 用 `python -m agent_lab 531` 单练，再运行 `python -m agent_lab practice checkpoint-lineage-cycle`。
 完成 530 后运行 `python -m agent_lab practice checkpoint-lineage-flow`，观察相同读数为何不再支持原判断。
+
+运行 `python -m agent_lab practice checkpoint-cluster-demo`，画出每次响应到达后的来源分组。
+用 `python -m agent_lab 532` 单练，再运行 `python -m agent_lab practice checkpoint-cluster-bridge`。
+完成 531 后运行 `python -m agent_lab practice checkpoint-cluster-flow`，比较循环引用与已核验来源对计票的影响。
 
 ### 用户说“只改这一次”
 

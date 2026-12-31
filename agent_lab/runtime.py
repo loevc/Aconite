@@ -552,6 +552,7 @@ class Policies:
     find_receipt_suspects: Callable | None = None
     choose_receipt_referee: Callable | None = None
     check_receipt_lineage: Callable | None = None
+    track_receipt_groups: Callable | None = None
 
 
 class SelectionStopped(Exception):

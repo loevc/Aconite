@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_cluster_flow_preserves_unverified_response_position(self):
+        sources = (frozenset({"left", "a"}), frozenset({"right", "b"}), None,
+                   frozenset({"both", "a", "b"}))
+        check = Mock(side_effect=sources)
+
+        def track(rows):
+            self.assertEqual(tuple(rows), tuple(zip((True, False, True, True), sources)))
+            return iter(((1, 0, 0), (1, 1, 0), (1, 1, 0), (0, 0, 1)))
+
+        policy = Policies(check_receipt_lineage=check, track_receipt_groups=track)
+        self.assertIn("冲突组", play(policy, "checkpoint-cluster-flow")[0])
+        self.assertEqual([c.args[0] for c in check.call_args_list], ["left", "right", "bad", "both"])
+        self.assertEqual(check.call_args.args[2]("bad"), ("a", "b", "bad"))
+
+    def test_cluster_bridge_rejects_stale_votes(self):
+        track = Mock(return_value=iter(((1, 0, 0), (2, 0, 0), (2, 0, 0), (0, 0, 1))))
+        with self.assertRaisesRegex(ValueError, "合并"):
+            play(Policies(track_receipt_groups=track), "checkpoint-cluster-bridge")
+
     def test_lineage_detects_reroute_after_planning(self):
         choose = Mock(return_value=(3, "b", "a"))
         allowed = frozenset({"mirror", "d"})
