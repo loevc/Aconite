@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_reprobe_flow_replays_actual_receipts_and_duplicate(self):
+        states = ("safe",) * 3 + ("unknown", "risk", "risk")
+
+        def probe(spans, cap, budget, assess, query):
+            spans = tuple(spans)
+            self.assertEqual((cap, budget), (7, 2))
+            self.assertEqual([query(*spans[i]) for i in (2, 4)], [7, None])
+            return states
+
+        resume = Mock(return_value=(states, 1, 3))
+        policy = Policies(probe_quote_chain=probe, resume_quote_chain=resume)
+        self.assertIn("剩一次", play(policy, "checkpoint-reprobe-flow")[0])
+        n, cap, budget, rows = resume.call_args.args
+        self.assertEqual((n, cap, budget), (6, 7, 3))
+        self.assertEqual(tuple(rows), ((2, 7), (4, None), (2, 7)))
+
+    def test_reprobe_rejects_silent_acceptance_of_decreasing_values(self):
+        with self.assertRaisesRegex(ValueError, "单调"):
+            play(Policies(resume_quote_chain=Mock()), "checkpoint-reprobe-conflict")
+        policy = Policies(resume_quote_chain=Mock(side_effect=ValueError))
+        self.assertIn("拒绝恢复", play(policy, "checkpoint-reprobe-conflict")[0])
+
     def test_bisect_flow_uses_reassessment_and_one_exact_probe(self):
         assess = Mock(side_effect=["safe", "unknown", "unknown", "impossible"])
         build = Mock(return_value=assess)

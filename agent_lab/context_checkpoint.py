@@ -409,7 +409,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-recap-flow": (591, 592),
          "checkpoint-bisect-demo": (),
          "checkpoint-bisect-partial": (593,),
-         "checkpoint-bisect-flow": (592, 593)}
+         "checkpoint-bisect-flow": (592, 593),
+         "checkpoint-reprobe-demo": (),
+         "checkpoint-reprobe-conflict": (594,),
+         "checkpoint-reprobe-flow": (593, 594)}
 
 
 def checkpoint_edges():
@@ -6199,7 +6202,43 @@ def receipt_bisect_scene(policy, case):
     return ("旧证据确认首尾，补查 [2,9] 得到增量 8，后续更大范围都有风险。",)
 
 
+def receipt_reprobe_scene(policy, case):
+    if case == "checkpoint-reprobe-demo":
+        return ("预算 3 次，先后收到下标 2、4 的结果，随后下标 2 的相同回执又到一次。"
+                "重启后还剩几次查询？",)
+    resume = policy.resume_quote_chain
+    if resume is None:
+        raise ValueError("需要 LAB-594")
+    if case == "checkpoint-reprobe-conflict":
+        try:
+            resume(6, 7, 3, iter(((2, 7), (4, 6))))
+        except ValueError:
+            return ("两次都安全，但范围扩大后增量从 7 降至 6，拒绝恢复。",)
+        raise ValueError("两次都安全也要核对增量是否单调")
+    probe = policy.probe_quote_chain
+    if probe is None:
+        raise ValueError("需要 LAB-593")
+    spans = tuple((1, end) for end in range(1, 7))
+    journal = []
+
+    def query(lo, hi):
+        i = spans.index((lo, hi))
+        value = (1, 3, 7, 8, None, None)[i]
+        journal.append((i, value))
+        return value
+
+    states = probe(iter(spans), 7, 2, lambda *_: "unknown", query)
+    if journal != [(2, 7), (4, None)] or states != ("safe",) * 3 + ("unknown", "risk", "risk"):
+        raise ValueError("先核对中断前两次查询的下标与状态")
+    journal.append(journal[0])
+    if resume(len(spans), 7, 3, iter(journal)) != (states, 1, 3):
+        raise ValueError("重复回执不扣预算，恢复后应继续查下标 3")
+    return ("三条回执对应两次查询，恢复后剩一次，下一步查下标 3。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-reprobe-"):
+        return receipt_reprobe_scene(policy, case)
     if case.startswith("checkpoint-bisect-"):
         return receipt_bisect_scene(policy, case)
     if case.startswith("checkpoint-recap-"):
