@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_withdraw_flow_distinguishes_costly_and_impossible_replacement(self):
+        classify = Mock(return_value=((1, 5), (), (3, 6)))
+        withdraw = Mock(return_value=(5, ((1, 6), (3, 0), (5, None), (6, 0))))
+        policy = Policies(classify_release_marks=classify, quote_withdrawals=withdraw)
+        self.assertIn("撤回后者无解", play(policy, "checkpoint-withdraw-flow")[0])
+        rows, offers, budget = classify.call_args.args
+        records, prices, limit = withdraw.call_args.args
+        self.assertEqual(tuple(rows), tuple(records))
+        self.assertEqual(tuple(offers), tuple(prices))
+        self.assertEqual((budget, limit), (2, 2))
+
+    def test_withdraw_rejects_total_instead_of_delta(self):
+        withdraw = Mock(return_value=(4, ((2, 0), (5, 5), (6, 0))))
+        with self.assertRaisesRegex(ValueError, "增量"):
+            play(Policies(quote_withdrawals=withdraw), "checkpoint-withdraw-split")
+
     def test_essential_flow_classifies_even_when_count_wraps(self):
         count = Mock(return_value=(5, 0, False))
         classify = Mock(return_value=((5,), (1, 3), (6,)))

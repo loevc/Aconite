@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–586 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–587 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -475,6 +475,7 @@
 | [584](lab584_price_release_barriers.py) | checkpoint-tariff-demo、checkpoint-tariff-unavailable、checkpoint-tariff-flow | 在部分检查点无法加固时求最低加固费用 |
 | [585](lab585_count_release_plans.py) | checkpoint-options-demo、checkpoint-options-residue、checkpoint-options-flow | 统计所有最低费用加固方案并判断唯一性 |
 | [586](lab586_classify_release_marks.py) | checkpoint-essential-demo、checkpoint-essential-free、checkpoint-essential-flow | 找出所有最低费用方案共享的必选点和可替代点 |
+| [587](lab587_quote_withdrawals.py) | checkpoint-withdraw-demo、checkpoint-withdraw-split、checkpoint-withdraw-flow | 批量评估单份报价撤回后的费用增量与可行性 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

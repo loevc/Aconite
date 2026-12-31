@@ -388,7 +388,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-options-flow": (584, 585),
          "checkpoint-essential-demo": (),
          "checkpoint-essential-free": (586,),
-         "checkpoint-essential-flow": (585, 586)}
+         "checkpoint-essential-flow": (585, 586),
+         "checkpoint-withdraw-demo": (),
+         "checkpoint-withdraw-split": (587,),
+         "checkpoint-withdraw-flow": (586, 587)}
 
 
 def checkpoint_edges():
@@ -5968,7 +5971,34 @@ def receipt_essential_scene(policy, case):
     return ("两套方案都必须加固第 5 步，第 1、3 步二选一，第 6 步未入选。",)
 
 
+def receipt_withdraw_scene(policy, case):
+    if case == "checkpoint-withdraw-demo":
+        return ("原方案花 4 加固第 5 步。报价撤回后，改为加固第 2、6 步，分别花 2 和 3。"
+                "新的总费用和相对原方案的增量各是多少？",)
+    withdraw = policy.quote_withdrawals
+    if withdraw is None:
+        raise ValueError("需要 LAB-587")
+    if case == "checkpoint-withdraw-split":
+        rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1))
+        offers = ((2, 2), (5, 4), (6, 3), (10, 0))
+        if withdraw(iter(rows), iter(offers), 6) != (4, ((2, 0), (5, 1), (6, 0))):
+            raise ValueError("每份报价独立撤回，第 5 步可以由两端共同替代，请报告增量")
+        return ("第 5 步报价撤回后改为加固两端，总费用从 4 涨到 5，增量为 1。",)
+    classify = policy.classify_release_marks
+    if classify is None:
+        raise ValueError("需要 LAB-586")
+    rows = ((1, 0, 1), (5, 0, 3))
+    offers = ((1, 1), (3, 7), (5, 4), (6, 2), (9, 0))
+    if classify(iter(rows), iter(offers), 2) != ((1, 5), (), (3, 6)):
+        raise ValueError("先核对原最低费用方案中的两个必选点")
+    if withdraw(iter(rows), iter(offers), 2) != (5, ((1, 6), (3, 0), (5, None), (6, 0))):
+        raise ValueError("第 1 步可由第 3 步替代，第 5 步单独失败就会超预算")
+    return ("第 1、5 步都是必选点。撤回前者多花 6，撤回后者无解。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-withdraw-"):
+        return receipt_withdraw_scene(policy, case)
     if case.startswith("checkpoint-essential-"):
         return receipt_essential_scene(policy, case)
     if case.startswith("checkpoint-options-"):
