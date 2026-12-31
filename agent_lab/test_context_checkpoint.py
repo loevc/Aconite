@@ -13,6 +13,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_rollback_flow_passes_forward_releases_and_confirmed_progress(self):
+        release = Mock(return_value=((2, 0, 1), (4, 4, 1)))
+
+        def guard(rows, marks):
+            self.assertEqual(tuple(rows), release.return_value)
+            self.assertEqual(tuple(marks), ((2, 1), (3, 2), (4, 4)))
+            return ((3, 0, 1), (4, 4, 1))
+
+        policy = Policies(release_peak_slots=release, guard_peak_releases=guard)
+        self.assertIn("延至第 3 步", play(policy, "checkpoint-rollback-flow")[0])
+        self.assertEqual(tuple(release.call_args.args[1]), ((4, 0), (0, 4), (0, 4), (4, 0)))
+
+    def test_rollback_rejects_unmerged_releases(self):
+        guard = Mock(return_value=((5, 0, 1), (5, 8, 1), (5, 8, 1)))
+        with self.assertRaisesRegex(ValueError, "合并"):
+            play(Policies(guard_peak_releases=guard), "checkpoint-rollback-merge")
+
     def test_return_flow_translates_rollout_ids_into_moves(self):
         def release(state, moves):
             self.assertEqual(state, ((0, 1, 1, 0), (4, 2, 2, 0), (8, 1, 1, 1)))

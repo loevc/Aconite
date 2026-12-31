@@ -603,6 +603,7 @@
 | 576 | [预演扩容后的切换顺序](lab576_rollout_peak_slots.py) | 跟踪空位转移，判断能否逐条安全切换到目标计划 |
 | 577 | [选择临时借用的名额](lab577_buffer_peak_slots.py) | 识别可共享空位的批次，最小化切换费用 |
 | 578 | [计算临时名额归还时间](lab578_release_peak_slots.py) | 区分暂时空闲与永久空闲，按步骤归还不再需要的名额 |
+| 579 | [为回滚保留临时名额](lab579_guard_peak_releases.py) | 根据已确认进度推迟归还，合并同一步同批次的数量 |
 
 ## 故障演练
 
@@ -2753,6 +2754,9 @@
 | checkpoint-return-demo | 无 | 两轮交换之间的空位能否归还 |
 | checkpoint-return-reuse | 578 | 识别从未用到和后续仍需复用的名额 |
 | checkpoint-return-flow | 576、577、578 | 从借用方案和切换顺序推导最早归还步骤 |
+| checkpoint-rollback-demo | 无 | 提前归还会阻碍哪一步撤销 |
+| checkpoint-rollback-merge | 579 | 合并一次确认覆盖的多条归还记录 |
+| checkpoint-rollback-flow | 578、579 | 比较只考虑正向执行与保留回滚能力的归还计划 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4592,6 +4596,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-return-demo`，判断第一轮结束后能否归还空位。
 用 `python -m agent_lab 578` 单练，再运行 `python -m agent_lab practice checkpoint-return-reuse`。
 完成 576、577 后运行 `python -m agent_lab practice checkpoint-return-flow`，核对临时名额的占用和归还步骤。
+
+运行 `python -m agent_lab practice checkpoint-rollback-demo`，找出回滚时仍会占用临时名额的状态。
+用 `python -m agent_lab 579` 单练，再运行 `python -m agent_lab practice checkpoint-rollback-merge`。
+完成 578 后运行 `python -m agent_lab practice checkpoint-rollback-flow`，比较两个批次的归还时间。
 
 ### 用户说“只改这一次”
 

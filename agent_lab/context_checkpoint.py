@@ -364,7 +364,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-buffer-flow": (576, 577),
          "checkpoint-return-demo": (),
          "checkpoint-return-reuse": (578,),
-         "checkpoint-return-flow": (576, 577, 578)}
+         "checkpoint-return-flow": (576, 577, 578),
+         "checkpoint-rollback-demo": (),
+         "checkpoint-rollback-merge": (579,),
+         "checkpoint-rollback-flow": (578, 579)}
 
 
 def checkpoint_edges():
@@ -5747,7 +5750,36 @@ def receipt_return_scene(policy, case):
     return ("只借批次 8 的一个名额，完成第 4 步后即可永久归还。",)
 
 
+def receipt_rollback_scene(policy, case):
+    if case == "checkpoint-rollback-demo":
+        return ("第 2 步后正向执行不再需要临时名额，但仍可退回第 1 步。"
+                "第 1 步占用过这个名额，现在归还会影响哪次撤销？",)
+    guard = policy.guard_peak_releases
+    if guard is None:
+        raise ValueError("需要 LAB-579")
+    if case == "checkpoint-rollback-merge":
+        rows = ((2, 8, 1), (3, 0, 1), (4, 8, 1))
+        marks = ((2, 1), (5, 4), (6, 6))
+        if guard(iter(rows), iter(marks)) != ((5, 0, 1), (5, 8, 2)):
+            raise ValueError("第 5 步才确认到第 4 步，同批数量要合并并按时刻排序")
+        return ("第 5 步可归还批次 0 的一个名额和批次 8 的两个名额。",)
+    release = policy.release_peak_slots
+    if release is None:
+        raise ValueError("需要 LAB-578")
+    slots = ((0, 1, 1, 1), (4, 1, 1, 1))
+    moves = ((4, 0), (0, 4), (0, 4), (4, 0))
+    forward = release(slots, iter(moves))
+    if forward != ((2, 0, 1), (4, 4, 1)):
+        raise ValueError("请先核对两个批次的正向归还时刻")
+    marks = ((2, 1), (3, 2), (4, 4))
+    if guard(iter(forward), iter(marks)) != ((3, 0, 1), (4, 4, 1)):
+        raise ValueError("第 2 步仍可回滚到第 1 步，批次 0 需要多保留一步")
+    return ("批次 0 的归还从第 2 步延至第 3 步，批次 4 仍在第 4 步归还。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-rollback-"):
+        return receipt_rollback_scene(policy, case)
     if case.startswith("checkpoint-return-"):
         return receipt_return_scene(policy, case)
     if case.startswith("checkpoint-buffer-"):
