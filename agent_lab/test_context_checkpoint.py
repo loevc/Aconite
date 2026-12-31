@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakset_flow_requires_mixed_closure_times(self):
+        measure = Mock()
+        bound = Mock(return_value=((4, 8), (1, 2)))
+        peaks = Mock(side_effect=[frozenset({0, 2}), frozenset({0, 2, 6})])
+        policy = Policies(measure_receipt_exposure=measure, bound_receipt_exposure=bound,
+                          possible_receipt_peaks=peaks)
+        with self.assertRaisesRegex(ValueError, "时刻 6"):
+            play(policy, "checkpoint-peakset-flow")
+        self.assertIn("漏掉", play(policy, "checkpoint-peakset-flow")[0])
+        pauses, pages, callback = peaks.call_args.args
+        self.assertIs(callback, measure)
+        self.assertEqual(bound.call_args.args[0], pauses)
+        self.assertEqual(tuple(row[1:] for row in bound.call_args.args[1]), pages)
+
+    def test_peakset_rejects_noncanonical_end(self):
+        def peaks(pauses, pages, measure):
+            return frozenset(measure(pauses, [("甲", 0, end)])[2] for end in (1, 8))
+
+        with self.assertRaisesRegex(ValueError, "最早覆盖"):
+            play(Policies(possible_receipt_peaks=peaks), "checkpoint-peakset-gap")
+
     def test_censor_flow_preserves_observations_and_reader_counter(self):
         measure = Mock()
         bound = Mock(return_value=((9, 11), (1, 2)))

@@ -252,7 +252,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-exposure-demo": (), "checkpoint-exposure-tabs": (535,),
          "checkpoint-exposure-flow": (534, 535),
          "checkpoint-censor-demo": (), "checkpoint-censor-clash": (536,),
-         "checkpoint-censor-flow": (535, 536)}
+         "checkpoint-censor-flow": (535, 536),
+         "checkpoint-peakset-demo": (), "checkpoint-peakset-gap": (537,),
+         "checkpoint-peakset-flow": (535, 536, 537)}
 
 
 def checkpoint_edges():
@@ -4226,7 +4228,42 @@ def receipt_censor_scene(policy, case):
     return ("累计影响为 9 至 11 人时，人数峰值为 1 至 2 人。",)
 
 
+def receipt_peakset_scene(policy, case):
+    if case == "checkpoint-peakset-demo":
+        return ("两对页面分别可能在时刻 2 和 6 重叠。如果只有后一对重叠，"
+                "首次两人峰值会出现在何时？所有页面一起延长还能看到这个答案吗？",)
+    peaks = policy.possible_receipt_peaks
+    if peaks is None:
+        raise ValueError("需要 LAB-537")
+    if case == "checkpoint-peakset-gap":
+        calls = []
+
+        def measure(pauses, views):
+            ((_, _, end),) = views
+            calls.append(end)
+            return (0, 0, None) if end <= 5 else (min(end, 8) - 5, 1, 5)
+
+        times = peaks(((5, 8),), (("甲", 0, 1, 10**15),), measure)
+        if times != frozenset({None, 5}) or sorted(calls) != [1, 6]:
+            raise ValueError("关闭时刻 5 不含时刻 5，最早覆盖暂停起点的是 6")
+        return ("只需两次统计，可能没有影响，也可能在时刻 5 首次达到峰值。",)
+    bound = policy.bound_receipt_exposure
+    measure = policy.measure_receipt_exposure
+    if bound is None or measure is None:
+        raise ValueError("需要 LAB-535 和 LAB-536")
+    pauses = ((0, 8),)
+    pages = (("甲", 0, 1, 3), ("乙", 2, 3, 3), ("丙", 4, 5, 7), ("丁", 6, 7, 7))
+    rows = ((i, *page) for i, page in enumerate(pages))
+    if bound(pauses, rows, measure) != ((4, 8), (1, 2)):
+        raise ValueError("请先核对累计人时和峰值人数范围")
+    if peaks(pauses, pages, measure) != frozenset({0, 2, 6}):
+        raise ValueError("只延长丙的展示时，首次峰值会移到时刻 6")
+    return ("峰值为一至两人。只看最早和最晚关闭会漏掉首次峰值时刻 6。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakset-"):
+        return receipt_peakset_scene(policy, case)
     if case.startswith("checkpoint-censor-"):
         return receipt_censor_scene(policy, case)
     if case.startswith("checkpoint-exposure-"):

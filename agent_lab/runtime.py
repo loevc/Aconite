@@ -556,6 +556,7 @@ class Policies:
     receipt_lapses: Callable | None = None
     measure_receipt_exposure: Callable | None = None
     bound_receipt_exposure: Callable | None = None
+    possible_receipt_peaks: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

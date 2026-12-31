@@ -561,6 +561,7 @@
 | 534 | [确定报告暂停展示的时段](lab534_receipt_lapses.py) | 合并同一时刻的更新，失去支持时立即暂停，持续达标后恢复 |
 | 535 | [量化暂停期间的展示影响](lab535_measure_receipt_exposure.py) | 按读者合并重叠页面，计算累计人时与首次达到峰值的时刻 |
 | 536 | [关闭事件缺失时估算影响范围](lab536_bound_receipt_exposure.py) | 核对同一页面的多份观察，分别统计最早和最晚关闭时的影响 |
+| 537 | [找全可能的首次峰值时刻](lab537_possible_receipt_peaks.py) | 压缩等效的关闭时间，检查不同页面分别延长时的峰值变化 |
 
 ## 故障演练
 
@@ -2585,6 +2586,9 @@
 | checkpoint-censor-demo | 无 | 判断两份关闭记录共同允许的时刻 |
 | checkpoint-censor-clash | 536 | 关闭窗口冲突时阻止统计 |
 | checkpoint-censor-flow | 535、536 | 按页面收窄时间范围，再按读者去重计算上下界 |
+| checkpoint-peakset-demo | 无 | 比较两对页面分别重叠时的首次峰值 |
+| checkpoint-peakset-gap | 537 | 用两次统计覆盖跨度极大的关闭窗口 |
+| checkpoint-peakset-flow | 535–537 | 对比峰值人数上下界和首次峰值时刻集合 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4256,6 +4260,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-censor-demo`，先画出两个关闭窗口的交集。
 用 `python -m agent_lab 536` 单练，再运行 `python -m agent_lab practice checkpoint-censor-clash`。
 完成 535 后运行 `python -m agent_lab practice checkpoint-censor-flow`，比较两种关闭时刻下的读者人数峰值。
+
+运行 `python -m agent_lab practice checkpoint-peakset-demo`，比较单独延长和一起延长页面展示的结果。
+用 `python -m agent_lab 537` 单练，再运行 `python -m agent_lab practice checkpoint-peakset-gap`。
+完成 535、536 后运行 `python -m agent_lab practice checkpoint-peakset-flow`，找出只看两个极端场景会漏掉的时刻。
 
 ### 用户说“只改这一次”
 
