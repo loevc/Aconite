@@ -13,6 +13,19 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_chain_flow_rechecks_explanation_when_request_changes(self):
+        constrain = Mock(side_effect=[None, frozenset({1, 2, 6})])
+        explain = Mock(side_effect=[(1, 5, 2, 6), None])
+        policy = Policies(constrain_peak_plan=constrain, explain_peak_conflict=explain)
+        self.assertIn("1 → 5 → 2 → 6", play(policy, "checkpoint-chain-flow")[0])
+        self.assertEqual(explain.call_args_list, constrain.call_args_list)
+        self.assertEqual([c.args[-1] for c in explain.call_args_list], [{1, 6}, {3, 4}])
+
+    def test_chain_rejects_input_order_tie_break(self):
+        policy = Policies(explain_peak_conflict=Mock(return_value=(1, 6, 3, 7)))
+        with self.assertRaisesRegex(ValueError, "字典序"):
+            play(policy, "checkpoint-chain-tie")
+
     def test_pins_flow_checks_both_requests_on_same_proof(self):
         classify = Mock(return_value=(frozenset(), frozenset(range(1, 7)), frozenset()))
         constrain = Mock(side_effect=[None, frozenset({1, 2, 6})])

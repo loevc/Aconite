@@ -289,7 +289,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-roles-flow": (551, 552),
          "checkpoint-pins-demo": (),
          "checkpoint-pins-budget": (553,),
-         "checkpoint-pins-flow": (552, 553)}
+         "checkpoint-pins-flow": (552, 553),
+         "checkpoint-chain-demo": (),
+         "checkpoint-chain-tie": (554,),
+         "checkpoint-chain-flow": (553, 554)}
 
 
 def checkpoint_edges():
@@ -4794,7 +4797,38 @@ def receipt_pins_scene(policy, case):
             "但能同时保留 3 和 4，复查 1、2、6。",)
 
 
+def receipt_chain_scene(policy, case):
+    if case == "checkpoint-chain-demo":
+        return ("左侧 8 复查费为 4，右侧 9 为 2，两者矛盾且分到 2 份。"
+                "用户要跳过 9。预算 2 迫使谁也必须跳过？",)
+    explain = policy.explain_peak_conflict
+    if explain is None:
+        raise ValueError("需要 LAB-554")
+    if case == "checkpoint-chain-tie":
+        pairs = ((1, 6), (3, 6), (3, 7), (1, 5), (2, 5), (2, 7), (1, 4), (8, 7))
+        shares = (0, 1, 0, 0, 1, 0, 1, 1)
+        chain = explain({1: 1, 2: 1, 3: 1, 8: 1}, {4: 1, 5: 1, 6: 1, 7: 1},
+                        pairs, shares, frozenset(), frozenset({1, 7}))
+        if chain != (1, 5, 2, 7):
+            raise ValueError("同长冲突链要比较字典序，请检查第二个编号")
+        return ("跳过 1 迫使复查 5，因而跳过 2，进而必须复查 7，与跳过 7 的要求冲突。",)
+    constrain = policy.constrain_peak_plan
+    if constrain is None:
+        raise ValueError("需要 LAB-553")
+    args = ({1: 1, 2: 1, 3: 1}, {4: 1, 5: 1, 6: 1},
+            ((1, 4), (1, 5), (2, 5), (2, 6), (3, 6)), (1, 0, 1, 0, 1), frozenset())
+    for keep, plan, chain in (({1, 6}, None, (1, 5, 2, 6)), ({3, 4}, {1, 2, 6}, None)):
+        request = (*args, frozenset(keep))
+        if constrain(*request) != plan:
+            raise ValueError("请先核对 LAB-553 的预算判断")
+        if explain(*request) != chain:
+            raise ValueError("冲突链必须解释当前要求，可行时不应报告冲突")
+    return ("保留 1 和 6 的冲突链为 1 → 5 → 2 → 6。改为保留 3 和 4 后，预算内可行。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-chain-"):
+        return receipt_chain_scene(policy, case)
     if case.startswith("checkpoint-pins-"):
         return receipt_pins_scene(policy, case)
     if case.startswith("checkpoint-roles-"):

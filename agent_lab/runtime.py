@@ -573,6 +573,7 @@ class Policies:
     recover_peak_plan: Callable | None = None
     classify_peak_reviews: Callable | None = None
     constrain_peak_plan: Callable | None = None
+    explain_peak_conflict: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
