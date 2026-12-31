@@ -292,7 +292,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-pins-flow": (552, 553),
          "checkpoint-chain-demo": (),
          "checkpoint-chain-tie": (554,),
-         "checkpoint-chain-flow": (553, 554)}
+         "checkpoint-chain-flow": (553, 554),
+         "checkpoint-relief-demo": (),
+         "checkpoint-relief-overlap": (555,),
+         "checkpoint-relief-flow": (554, 555)}
 
 
 def checkpoint_edges():
@@ -4826,7 +4829,34 @@ def receipt_chain_scene(policy, case):
     return ("保留 1 和 6 的冲突链为 1 → 5 → 2 → 6。改为保留 3 和 4 后，预算内可行。",)
 
 
+def receipt_relief_scene(policy, case):
+    if case == "checkpoint-relief-demo":
+        return ("保留 1 与保留 5 冲突，保留 1 与保留 6 也冲突。"
+                "若只撤回保留 5，另一条冲突会消失吗？",)
+    suggest = policy.suggest_peak_relief
+    if suggest is None:
+        raise ValueError("需要 LAB-555")
+    if case == "checkpoint-relief-overlap":
+        def explain(review, keep):
+            return (8,) if 8 in review else None
+
+        if suggest(frozenset({8}), frozenset({8}), explain) != {("review", 8)}:
+            raise ValueError("预算限制仍在，请分别试算同一编号的两类要求")
+        return ("预算要求跳过 8。可建议撤回复查 8 的要求，撤回保留要求仍会超支。",)
+    explain_chain = policy.explain_peak_conflict
+    if explain_chain is None:
+        raise ValueError("需要 LAB-554")
+    args = ({1: 1, 2: 1, 3: 1}, {4: 1, 5: 1, 6: 1},
+            ((1, 4), (1, 5), (2, 5), (2, 6), (3, 6)), (1, 0, 1, 0, 1))
+    options = suggest(frozenset(), frozenset({1, 5, 6}), lambda r, k: explain_chain(*args, r, k))
+    if options != {("keep", 1)}:
+        raise ValueError("撤回保留 5 后，保留 1 和 6 仍有冲突")
+    return ("唯一可行的单项建议是撤回保留 1 的要求。等待用户选择，原要求未变。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-relief-"):
+        return receipt_relief_scene(policy, case)
     if case.startswith("checkpoint-chain-"):
         return receipt_chain_scene(policy, case)
     if case.startswith("checkpoint-pins-"):

@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_relief_flow_passes_trials_to_same_chain_checker(self):
+        explain = Mock(side_effect=[(1, 5), (1, 5, 2, 6), None])
+
+        def suggest(review, keep, trial):
+            self.assertEqual(trial(review, keep), (1, 5))
+            self.assertEqual(trial(review, keep - {5}), (1, 5, 2, 6))
+            self.assertIsNone(trial(review, keep - {1}))
+            return frozenset({("keep", 1)})
+
+        policy = Policies(suggest_peak_relief=suggest, explain_peak_conflict=explain)
+        self.assertIn("原要求未变", play(policy, "checkpoint-relief-flow")[0])
+        self.assertEqual([c.args[-1] for c in explain.call_args_list], [{1, 5, 6}, {1, 6}, {5, 6}])
+        self.assertTrue(all(c.args[:-1] == explain.call_args.args[:-1] for c in explain.call_args_list))
+
+    def test_relief_rejects_withdrawing_wrong_requirement(self):
+        policy = Policies(suggest_peak_relief=Mock(return_value=frozenset({("keep", 8)})))
+        with self.assertRaisesRegex(ValueError, "两类要求"):
+            play(policy, "checkpoint-relief-overlap")
+
     def test_chain_flow_rechecks_explanation_when_request_changes(self):
         constrain = Mock(side_effect=[None, frozenset({1, 2, 6})])
         explain = Mock(side_effect=[(1, 5, 2, 6), None])
