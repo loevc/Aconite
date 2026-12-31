@@ -558,6 +558,7 @@
 | 531 | [核验取证时的实际来源](lab531_check_receipt_lineage.py) | 沿响应的依赖图核对批准范围，拒绝循环引用和缺失记录 |
 | 532 | [按共享来源动态计票](lab532_track_receipt_groups.py) | 用并查集追踪来源的传递关联，撤销重复票并保留冲突 |
 | 533 | [回放证据撤回历史](lab533_replay_receipt_withdrawals.py) | 用只支持新增的计票器处理关联组拆分和重复撤回 |
+| 534 | [确定报告暂停展示的时段](lab534_receipt_lapses.py) | 合并同一时刻的更新，失去支持时立即暂停，持续达标后恢复 |
 
 ## 故障演练
 
@@ -2573,6 +2574,9 @@
 | checkpoint-unlink-demo | 无 | 预测撤回共同来源后冲突组如何拆分 |
 | checkpoint-unlink-repeat | 533 | 重复撤回同一记录，检查逆序补回顺序和统计点 |
 | checkpoint-unlink-flow | 532、533 | 逐条撤回内容相同的两份响应，观察冲突何时消失 |
+| checkpoint-lapse-demo | 无 | 恢复期限与新冲突同时到达，报告能展示多久 |
+| checkpoint-lapse-boundary | 534 | 合并相接的暂停区间，避免同批中间状态重置等待 |
+| checkpoint-lapse-flow | 532–534 | 从撤回历史还原计票变化，计算报告可展示的时间 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4232,6 +4236,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-unlink-demo`，画出撤回前后的证据组。
 用 `python -m agent_lab 533` 单练，再运行 `python -m agent_lab practice checkpoint-unlink-repeat`。
 完成 532 后运行 `python -m agent_lab practice checkpoint-unlink-flow`，区分重复撤回与撤回两条同内容记录。
+
+运行 `python -m agent_lab practice checkpoint-lapse-demo`，在时间线上标出达标时刻和恢复期限。
+用 `python -m agent_lab 534` 单练，再运行 `python -m agent_lab practice checkpoint-lapse-boundary`。
+完成 532、533 后运行 `python -m agent_lab practice checkpoint-lapse-flow`，观察撤回证据怎样改变展示时段。
 
 ### 用户说“只改这一次”
 

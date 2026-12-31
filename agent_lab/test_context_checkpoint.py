@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_lapse_flow_uses_withdrawal_times_and_history(self):
+        history = ((0, 0, 1), (2, 0, 0), (1, 0, 0), (0, 0, 0))
+        replay = Mock(return_value=history)
+        track = Mock()
+        lapses = Mock(return_value=((0, 5), (8, 12)))
+        policy = Policies(track_receipt_groups=track, replay_receipt_withdrawals=replay,
+                          receipt_lapses=lapses)
+        self.assertIn("[5, 8)", play(policy, "checkpoint-lapse-flow")[0])
+        self.assertEqual(replay.call_args.args[1:], ((2, 0, 1), track))
+        events, wait, end = lapses.call_args.args
+        self.assertEqual(tuple(events), tuple(zip((0, 2, 8, 10), history)))
+        self.assertEqual((wait, end), (3, 12))
+
+    def test_lapse_boundary_rejects_adjacent_pauses(self):
+        policy = Policies(receipt_lapses=Mock(return_value=((0, 5), (5, 9))))
+        with self.assertRaisesRegex(ValueError, "展示时长"):
+            play(policy, "checkpoint-lapse-boundary")
+
     def test_unlink_repeat_rejects_restoring_on_last_withdrawal(self):
         def replay(rows, drops, track):
             a, b, bridge = rows

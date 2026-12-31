@@ -246,7 +246,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-cluster-demo": (), "checkpoint-cluster-bridge": (532,),
          "checkpoint-cluster-flow": (531, 532),
          "checkpoint-unlink-demo": (), "checkpoint-unlink-repeat": (533,),
-         "checkpoint-unlink-flow": (532, 533)}
+         "checkpoint-unlink-flow": (532, 533),
+         "checkpoint-lapse-demo": (), "checkpoint-lapse-boundary": (534,),
+         "checkpoint-lapse-flow": (532, 533, 534)}
 
 
 def checkpoint_edges():
@@ -4141,7 +4143,35 @@ def receipt_unlink_scene(policy, case):
     return ("撤回第一条连接记录后仍有冲突，第二条撤回后才拆组。全部撤回后计数归零。",)
 
 
+def receipt_lapse_scene(policy, case):
+    if case == "checkpoint-lapse-demo":
+        return ("报告起初暂停，时刻 2 达标，需持续 3 个时间单位。时刻 5 又出现冲突。"
+                "两次暂停之间有没有可展示的时间？",)
+    lapses = policy.receipt_lapses
+    if lapses is None:
+        raise ValueError("需要 LAB-534")
+    if case == "checkpoint-lapse-boundary":
+        ok, clash = (2, 0, 0), (2, 0, 1)
+        events = ((0, clash), (2, ok), (5, clash), (6, ok), (7, clash), (7, ok))
+        if lapses(iter(events), 3, 12) != ((0, 9),):
+            raise ValueError("时刻 5 没有展示时长，时刻 7 的批次最终仍达标")
+        return ("暂停区间为 [0, 9)，同一时刻的中间状态未重置恢复期限。",)
+    track = policy.track_receipt_groups
+    replay = policy.replay_receipt_withdrawals
+    if track is None or replay is None:
+        raise ValueError("需要 LAB-532 和 LAB-533")
+    rows = ((True, frozenset({"a"})), (True, frozenset({"b"})), (False, frozenset({"a", "b"})))
+    history = replay(rows, (2, 0, 1), track)
+    if history != ((0, 0, 1), (2, 0, 0), (1, 0, 0), (0, 0, 0)):
+        raise ValueError("撤回反对意见后应拆成两个支持组")
+    if lapses(zip((0, 2, 8, 10), history, strict=True), 3, 12) != ((0, 5), (8, 12)):
+        raise ValueError("时刻 2 开始等待，时刻 8 支持不足须立即暂停")
+    return ("撤回冲突证据后连续达标三单位，报告仅在 [5, 8) 可展示。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-lapse-"):
+        return receipt_lapse_scene(policy, case)
     if case.startswith("checkpoint-unlink-"):
         return receipt_unlink_scene(policy, case)
     if case.startswith("checkpoint-cluster-"):
