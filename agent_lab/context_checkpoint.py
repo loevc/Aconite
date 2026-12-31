@@ -394,7 +394,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-withdraw-flow": (586, 587),
          "checkpoint-bundle-demo": (),
          "checkpoint-bundle-repeat": (588,),
-         "checkpoint-bundle-flow": (587, 588)}
+         "checkpoint-bundle-flow": (587, 588),
+         "checkpoint-frontier-demo": (),
+         "checkpoint-frontier-overlap": (589,),
+         "checkpoint-frontier-flow": (588, 589)}
 
 
 def checkpoint_edges():
@@ -6026,7 +6029,37 @@ def receipt_bundle_scene(policy, case):
     return ("两份同价报价单独撤回都不涨价，一起撤回却要多花 7。",)
 
 
+def receipt_frontier_scene(policy, case):
+    if case == "checkpoint-frontier-demo":
+        return ("三个报价单独撤回都安全，撤回相邻两份都会超预算。"
+                "两段风险共享中间报价，合并后还能看出哪些撤回是多余的吗？",)
+    scan = policy.critical_quote_ranges
+    if scan is None:
+        raise ValueError("需要 LAB-589")
+    steps = (2, 5, 6)
+    if case == "checkpoint-frontier-overlap":
+        def query(lo, hi):
+            return sum(lo <= t <= hi for t in steps)
+
+        if scan(iter(steps), query, 1) != ((2, 5, 2), (5, 6, 2)):
+            raise ValueError("两段极小风险区间可以共享第 5 步，不能合并")
+        return ("第 2 至 5 步和第 5 至 6 步分别超预算，删掉任一端就安全。",)
+    build = policy.withdraw_quote_ranges
+    if build is None:
+        raise ValueError("需要 LAB-588")
+    rows = ((1, 2, 2), (4, 1, 1), (5, 3, 3), (6, 1, 1))
+    offers = ((2, 2), (5, 5), (6, 3), (10, 0))
+    base, query = build(iter(rows), iter(offers), 6)
+    if base != 5:
+        raise ValueError("请核对撤回前的最低费用")
+    if scan(iter(steps), query, 0) != ((2, 5, None), (5, 6, None)):
+        raise ValueError("单份撤回仍有同价方案，撤回相邻两份才会无解")
+    return ("两段极小风险区间都包含第 5 步，分别撤回任一整段都会无解。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-frontier-"):
+        return receipt_frontier_scene(policy, case)
     if case.startswith("checkpoint-bundle-"):
         return receipt_bundle_scene(policy, case)
     if case.startswith("checkpoint-withdraw-"):

@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_frontier_flow_passes_index_and_excludes_terminal(self):
+        query = Mock()
+        build = Mock(return_value=(5, query))
+        scan = Mock(return_value=((2, 5, None), (5, 6, None)))
+        policy = Policies(withdraw_quote_ranges=build, critical_quote_ranges=scan)
+        self.assertIn("无解", play(policy, "checkpoint-frontier-flow")[0])
+        steps, callback, cap = scan.call_args.args
+        self.assertEqual(tuple(steps), (2, 5, 6))
+        self.assertIs(callback, query)
+        self.assertEqual((build.call_args.args[2], cap), (6, 0))
+
+    def test_frontier_rejects_merged_risks(self):
+        policy = Policies(critical_quote_ranges=Mock(return_value=((2, 6, 3),)))
+        with self.assertRaisesRegex(ValueError, "不能合并"):
+            play(policy, "checkpoint-frontier-overlap")
+
     def test_bundle_flow_compares_singletons_before_joint_withdrawal(self):
         query = Mock(side_effect=[0, 0, 0, 7])
         build = Mock(return_value=(2, query))

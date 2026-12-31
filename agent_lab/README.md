@@ -613,6 +613,7 @@
 | 586 | [识别必选加固点](lab586_classify_release_marks.py) | 结合双向最低费用和区间覆盖，区分必选、可选和未选点 |
 | 587 | [评估报价撤回的代价](lab587_quote_withdrawals.py) | 复用前后缀费用，计算每份报价单独撤回后的最低费用增量 |
 | 588 | [查询区间报价撤回成本](lab588_withdraw_quote_ranges.py) | 用可持久化线段树支持任意顺序的独立区间查询 |
+| 589 | [定位极小风险区间](lab589_critical_quote_ranges.py) | 利用单调性和双指针，在有限次查询内保留所有极小风险区间 |
 
 ## 故障演练
 
@@ -2793,6 +2794,9 @@
 | checkpoint-bundle-demo | 无 | 判断两份同价报价一起撤回的影响 |
 | checkpoint-bundle-repeat | 588 | 穿插无解查询，检查重复查询的结果是否一致 |
 | checkpoint-bundle-flow | 587、588 | 核对单点结果，再比较联合撤回与逐份撤回的代价 |
+| checkpoint-frontier-demo | 无 | 判断合并风险区间会丢失哪些信息 |
+| checkpoint-frontier-overlap | 589 | 保留共享端点的两个极小风险区间 |
+| checkpoint-frontier-flow | 588、589 | 用报价索引找出撤回后无解的极小区间 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4672,6 +4676,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-bundle-demo`，比较单独撤回和同时撤回的成本。
 用 `python -m agent_lab 588` 单练，再运行 `python -m agent_lab practice checkpoint-bundle-repeat`。
 完成 587 后运行 `python -m agent_lab practice checkpoint-bundle-flow`，解释为何区间增量不能直接累加单点增量。
+
+先运行 `python -m agent_lab practice checkpoint-frontier-demo`，画出两段风险区间的公共端点。
+用 `python -m agent_lab 589` 单练，再运行 `python -m agent_lab practice checkpoint-frontier-overlap`。
+完成 588 后运行 `python -m agent_lab practice checkpoint-frontier-flow`，检查删掉任一端报价后是否恢复可行。
 
 ### 用户说“只改这一次”
 
