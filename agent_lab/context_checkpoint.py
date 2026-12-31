@@ -322,7 +322,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-relocate-flow": (562, 563),
          "checkpoint-splice-demo": (),
          "checkpoint-splice-conflict": (564,),
-         "checkpoint-splice-flow": (562, 563, 564)}
+         "checkpoint-splice-flow": (562, 563, 564),
+         "checkpoint-stage-demo": (),
+         "checkpoint-stage-late": (565,),
+         "checkpoint-stage-flow": (564, 565)}
 
 
 def checkpoint_edges():
@@ -5267,7 +5270,68 @@ def receipt_splice_scene(policy, case):
     return ("核对两条重叠记录后只追加五条，独立解码得到 A、B、B、A、B、C、C、A。",)
 
 
+def receipt_stage_scene(policy, case):
+    if case == "checkpoint-stage-demo":
+        return ("清单要求新增一行。拼接器刚交付这一行，还没有报告结束。"
+                "此时发布会漏掉哪些错误？",)
+    stage = policy.stage_peak_trials
+    if stage is None:
+        raise ValueError("需要 LAB-565")
+    a = (frozenset(), frozenset({1}), None)
+    b = (frozenset(), frozenset({1, 5}), (1, 5))
+    pending, visible, events = [], [a], []
+
+    def save(index, payload):
+        events.append(index)
+        pending.append(payload)
+
+    def publish():
+        events.append("publish")
+        visible.extend(pending)
+        pending.clear()
+
+    def discard():
+        events.append("discard")
+        pending.clear()
+
+    if case == "checkpoint-stage-late":
+        error = OSError("尾部读取失败")
+
+        def late():
+            yield 1, b
+            raise error
+
+        try:
+            stage(1, 2, late(), save, publish, discard)
+        except OSError as exc:
+            if exc is not error or events != [1, "discard"] or visible != [a] or pending:
+                raise ValueError("尾部失败时只能丢弃本轮暂存内容") from exc
+            return ("已收到清单要求的一行，但尾部读取失败。暂存已清理，只能回放旧记录 A。",)
+        raise ValueError("必须确认流正常结束")
+    splice = policy.splice_peak_trials
+    if splice is None:
+        raise ValueError("需要 LAB-564")
+    from .lab564_splice_peak_trials import SpliceConflict
+
+    try:
+        rows = splice((a,), 1, iter((b, (a[0], a[1], (1,)))))
+        stage(1, 3, rows, save, publish, discard)
+    except SpliceConflict as exc:
+        if exc.args != (2,) or events != [1, "discard"] or visible != [a] or pending:
+            raise ValueError("位置 2 冲突后，位置 1 也不能对外可见") from exc
+    else:
+        raise ValueError("请保留拼接器的冲突异常")
+    events.clear()
+    rows = splice((a,), 1, iter((b, a)))
+    count = stage(1, 3, rows, save, publish, discard)
+    if count != 2 or events != [1, 2, "publish"] or visible != [a, b, 0]:
+        raise ValueError("修正后应一次发布两条新记录")
+    return ("首轮冲突时日志仍为 A。修正片段后一次发布 B 和引用 0，可回放 A、B、A。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-stage-"):
+        return receipt_stage_scene(policy, case)
     if case.startswith("checkpoint-splice-"):
         return receipt_splice_scene(policy, case)
     if case.startswith("checkpoint-relocate-"):

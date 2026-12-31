@@ -13,6 +13,39 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_stage_flow_discards_first_fragment_before_retry(self):
+        from .lab564_splice_peak_trials import SpliceConflict
+
+        def splice(left, start, right):
+            yield start, next(right)
+            if next(right) != left[0]:
+                raise SpliceConflict(2)
+            yield 2, 0
+
+        def stage(start, stop, rows, save, publish, discard):
+            self.assertEqual((start, stop), (1, 3))
+            save(*next(rows))
+            try:
+                save(*next(rows))
+            except SpliceConflict:
+                discard()
+                raise
+            self.assertIsNone(next(rows, None))
+            publish()
+            return 2
+
+        policy = Policies(splice_peak_trials=splice, stage_peak_trials=stage)
+        self.assertIn("一次发布", play(policy, "checkpoint-stage-flow")[0])
+
+    def test_stage_rejects_publication_before_end(self):
+        def early(start, stop, rows, save, publish, discard):
+            save(*next(rows))
+            publish()
+            return 1
+
+        with self.assertRaisesRegex(ValueError, "正常结束"):
+            play(Policies(stage_peak_trials=early), "checkpoint-stage-late")
+
     def test_splice_flow_passes_local_references_and_expands_global_rows(self):
         def relocate(start, rows, fetch):
             self.assertEqual(start, 1)
