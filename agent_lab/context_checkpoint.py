@@ -319,7 +319,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-expand-flow": (561, 562),
          "checkpoint-relocate-demo": (),
          "checkpoint-relocate-collision": (563,),
-         "checkpoint-relocate-flow": (562, 563)}
+         "checkpoint-relocate-flow": (562, 563),
+         "checkpoint-splice-demo": (),
+         "checkpoint-splice-conflict": (564,),
+         "checkpoint-splice-flow": (562, 563, 564)}
 
 
 def checkpoint_edges():
@@ -5228,7 +5231,45 @@ def receipt_relocate_scene(policy, case):
     return ("只回查两条旧记录，片段可独立还原为 B、C、A、B、C、A。",)
 
 
+def receipt_splice_scene(policy, case):
+    from .lab564_splice_peak_trials import SpliceConflict
+
+    if case == "checkpoint-splice-demo":
+        return ("左段为 A、B、引用 0，右段从全局位置 1 开始，为 B、引用 0。"
+                "两段末尾的整数相同，展开后是否一致？",)
+    splice = policy.splice_peak_trials
+    if splice is None:
+        raise ValueError("需要 LAB-564")
+    empty = frozenset()
+    a = (empty, frozenset({1}), None)
+    b = (empty, frozenset({1, 5}), (1, 5))
+    if case == "checkpoint-splice-conflict":
+        right = iter((b, 0, a))
+        try:
+            list(splice((a, b, 0), 1, right))
+        except SpliceConflict as exc:
+            if exc.args != (2,) or next(right, None) != a:
+                raise ValueError("应停在全局位置 2，保留后续输入") from exc
+            return ("全局位置 2 的两个引用 0 分别代表 A 和 B，拒绝接续。",)
+        raise ValueError("不能只比较引用数字")
+    relocate, expand = policy.relocate_peak_trials, policy.expand_peak_trials
+    if relocate is None or expand is None:
+        raise ValueError("需要 LAB-562 和 LAB-563")
+    c = (frozenset({2}), empty, None)
+    left = (a, b, 1)
+    right = relocate(1, enumerate((b, 1, 0, 1, c, 5, 0), 1), {0: a}.__getitem__)
+    suffix = tuple(splice(left, 1, (payload for _, payload in right)))
+    if suffix != tuple(enumerate((0, 1, c, 5, 0), 3)):
+        raise ValueError("请核对重叠区长度和全局首次位置")
+    merged = (*enumerate(left), *suffix)
+    if tuple(expand(iter(merged))) != (a, b, b, a, b, c, c, a):
+        raise ValueError("合并后的逻辑查询顺序有误")
+    return ("核对两条重叠记录后只追加五条，独立解码得到 A、B、B、A、B、C、C、A。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-splice-"):
+        return receipt_splice_scene(policy, case)
     if case.startswith("checkpoint-relocate-"):
         return receipt_relocate_scene(policy, case)
     if case.startswith("checkpoint-expand-"):

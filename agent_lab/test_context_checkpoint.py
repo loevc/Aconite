@@ -13,6 +13,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_splice_flow_passes_local_references_and_expands_global_rows(self):
+        def relocate(start, rows, fetch):
+            self.assertEqual(start, 1)
+            b, _, _, _, c, _, _ = list(rows)
+            return enumerate((b[1], 0, fetch(0), 0, c[1], 4, 2))
+
+        def splice(left, start, right):
+            a, b, _ = left
+            local = tuple(right)
+            self.assertEqual(local, (b, 0, a, 0, local[4], 4, 2))
+            return enumerate((0, 1, local[4], 5, 0), 3)
+
+        def expand(rows):
+            data = dict(rows)
+            self.assertEqual(list(data), list(range(8)))
+            return iter(data[i] for i in (0, 1, 1, 0, 1, 5, 5, 0))
+
+        policy = Policies(relocate_peak_trials=relocate, splice_peak_trials=splice, expand_peak_trials=expand)
+        self.assertIn("只追加五条", play(policy, "checkpoint-splice-flow")[0])
+
+    def test_splice_rejects_equal_offsets_with_different_targets(self):
+        policy = Policies(splice_peak_trials=Mock(return_value=iter(())))
+        with self.assertRaisesRegex(ValueError, "引用数字"):
+            play(policy, "checkpoint-splice-conflict")
+
     def test_relocate_flow_passes_local_offsets_to_expander(self):
         def relocate(start, rows, fetch):
             self.assertEqual(start, 3)

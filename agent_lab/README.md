@@ -588,6 +588,7 @@
 | 561 | [压缩重复试算记录](lab561_intern_peak_trials.py) | 保留逻辑位置，重复查询引用首次完整记录 |
 | 562 | [逐条还原压缩试算日志](lab562_expand_peak_trials.py) | 验证连续位置与直接引用，遇到错误不预读 |
 | 563 | [重定位试算日志片段](lab563_relocate_peak_trials.py) | 按需回查旧记录，让截取的片段可独立解码 |
+| 564 | [拼接独立压缩的日志片段](lab564_splice_peak_trials.py) | 比对重叠区的实际记录，只追加重写引用后的新行 |
 
 ## 故障演练
 
@@ -2693,6 +2694,9 @@
 | checkpoint-relocate-demo | 无 | 判断哪些引用需要改写成完整记录 |
 | checkpoint-relocate-collision | 563 | 识别新旧位置相同却指向不同记录的情况 |
 | checkpoint-relocate-flow | 562、563 | 独立展开重定位后的片段并核对回查次数 |
+| checkpoint-splice-demo | 无 | 相同的引用数字是否表示同一次查询 |
+| checkpoint-splice-conflict | 564 | 在重叠区定位首处内容冲突 |
+| checkpoint-splice-flow | 562、563、564 | 截取并重新拼接日志，解码核对原始顺序 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4472,6 +4476,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 运行 `python -m agent_lab practice checkpoint-relocate-demo`，画出截取前后的引用位置。
 用 `python -m agent_lab 563` 单练，再运行 `python -m agent_lab practice checkpoint-relocate-collision`。
 完成 562 后运行 `python -m agent_lab practice checkpoint-relocate-flow`，检查片段是否仍依赖旧日志。
+
+运行 `python -m agent_lab practice checkpoint-splice-demo`，分别展开两个片段中的引用 0。
+用 `python -m agent_lab 564` 单练，再运行 `python -m agent_lab practice checkpoint-splice-conflict`。
+完成 562、563 后运行 `python -m agent_lab practice checkpoint-splice-flow`，核对重叠区和追加条数。
 
 ### 用户说“只改这一次”
 

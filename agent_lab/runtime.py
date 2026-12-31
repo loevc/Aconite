@@ -583,6 +583,7 @@ class Policies:
     intern_peak_trials: Callable | None = None
     expand_peak_trials: Callable | None = None
     relocate_peak_trials: Callable | None = None
+    splice_peak_trials: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
