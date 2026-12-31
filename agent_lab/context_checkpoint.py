@@ -346,7 +346,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-overload-flow": (570, 571),
          "checkpoint-deficit-demo": (),
          "checkpoint-deficit-merge": (572,),
-         "checkpoint-deficit-flow": (570, 571, 572)}
+         "checkpoint-deficit-flow": (570, 571, 572),
+         "checkpoint-certify-demo": (),
+         "checkpoint-certify-duplicate": (573,),
+         "checkpoint-certify-flow": (570, 572, 573)}
 
 
 def checkpoint_edges():
@@ -5561,7 +5564,37 @@ def receipt_deficit_scene(policy, case):
     return ("首尾各缺一个名额，编号 5 无候选。三条未安排均有依据，重新排序无法改善。",)
 
 
+def receipt_certify_scene(policy, case):
+    if case == "checkpoint-certify-demo":
+        return ("两个时段各缺一个名额。报告却列了两次第一个时段。"
+                "即使缺口总和与未安排数相等，也能据此确认最优吗？",)
+    verify = policy.verify_peak_schedule
+    if verify is None:
+        raise ValueError("需要 LAB-573")
+    slots = ((0, 1), (4, 3), (8, 1))
+    jobs = ((1, 0, 1), (2, 0, 1), (3, 8, 9), (4, 8, 9), (5, 0, 9), (0, 1, 4))
+    if case == "checkpoint-certify-duplicate":
+        plan = (None, 0, None, 8, 4, None)
+        if verify(slots, jobs, plan, frozenset({0}), ((0, 1, 1),) * 2) != "invalid_proof":
+            raise ValueError("同一批次的缺口不能重复计数")
+        return ("数字相等，但首批缺口被重复计算。拒绝证据，保留可行计划。",)
+    assign, pack = policy.assign_peak_bursts, policy.pack_peak_deficits
+    if assign is None or pack is None:
+        raise ValueError("需要 LAB-570 和 LAB-572")
+    plan = assign(slots, jobs)
+    missing, spans = pack(slots, jobs)
+    if plan != (0, None, 8, None, 4, None) or (missing, spans) != ({0}, ((0, 1, 1), (2, 3, 1))):
+        raise ValueError("请核对分片安排与两段缺口证据")
+    if verify(slots, jobs, plan, missing, spans[:1]) != "inconclusive":
+        raise ValueError("仅有一段证据时还不能确认最优")
+    if verify(slots, jobs, plan, missing, spans) != "optimal":
+        raise ValueError("完整证据应能解释全部三条未安排记录")
+    return ("计划未变。补齐末批缺口后，未安排数与下界均为 3，可以确认最优。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-certify-"):
+        return receipt_certify_scene(policy, case)
     if case.startswith("checkpoint-deficit-"):
         return receipt_deficit_scene(policy, case)
     if case.startswith("checkpoint-overload-"):

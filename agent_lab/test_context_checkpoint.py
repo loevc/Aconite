@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_certify_flow_adds_evidence_without_changing_schedule(self):
+        plan = (0, None, 8, None, 4, None)
+        proof = (frozenset({0}), ((0, 1, 1), (2, 3, 1)))
+        assign, pack = Mock(return_value=plan), Mock(return_value=proof)
+        verify = Mock(side_effect=["inconclusive", "optimal"])
+        policy = Policies(assign_peak_bursts=assign, pack_peak_deficits=pack, verify_peak_schedule=verify)
+        self.assertIn("确认最优", play(policy, "checkpoint-certify-flow")[0])
+        assign.assert_called_once()
+        pack.assert_called_once_with(*assign.call_args.args)
+        self.assertEqual([call.args for call in verify.call_args_list], [
+            (*assign.call_args.args, plan, proof[0], proof[1][:k]) for k in (1, 2)
+        ])
+
+    def test_certify_rejects_count_only_verdict(self):
+        policy = Policies(verify_peak_schedule=Mock(return_value="optimal"))
+        with self.assertRaisesRegex(ValueError, "重复计数"):
+            play(policy, "checkpoint-certify-duplicate")
+
     def test_deficit_flow_uses_same_jobs_for_all_three_checks(self):
         assign = Mock(return_value=(0, None, 8, None, None))
         overload = Mock(return_value=(frozenset({5}), (0, 1, 1)))
