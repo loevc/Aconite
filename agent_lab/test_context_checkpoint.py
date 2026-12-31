@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_cas_flow_reconciles_again_after_conflict(self):
+        reconcile = Mock(side_effect=[("append", 1, (4, None)), ("clear", 1, None)])
+
+        def commit(key, rounds, read, decide, cas):
+            self.assertEqual(rounds, 2)
+            for expected in (False, True):
+                version, intent, rows = read()
+                action, _, receipt = decide(intent, rows)
+                self.assertIs(cas(version, key, action, receipt), expected)
+            return action
+
+        policy = Policies(commit_quote_recovery=commit, reconcile_quote_intent=reconcile)
+        self.assertIn("只清理意图", play(policy, "checkpoint-cas-flow")[0])
+        self.assertEqual([tuple(c.args[1]) for c in reconcile.call_args_list],
+                         [((2, 7),), ((2, 7), (4, None))])
+
+    def test_cas_rejects_retry_for_replaced_intent(self):
+        policy = Policies(commit_quote_recovery=Mock(return_value="retry"))
+        with self.assertRaisesRegex(ValueError, "幂等键已变"):
+            play(policy, "checkpoint-cas-replaced")
+
     def test_inflight_flow_checks_only_missing_receipt(self):
         replay = Mock(return_value=((), 1, 3))
 

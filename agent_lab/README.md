@@ -620,6 +620,7 @@
 | 593 | [为嵌套撤回范围补充证据](lab593_probe_quote_chain.py) | 复用旧结论，按剩余预算二分补查并保留未知状态 |
 | 594 | [从补查回执恢复进度](lab594_resume_quote_chain.py) | 幂等回放查询日志，拒绝顺序或读数冲突，恢复剩余预算 |
 | 595 | [核对中断时的补查意图](lab595_reconcile_quote_intent.py) | 按受理状态决定等待、重试、补入回执或清理意图 |
+| 596 | [并发恢复时提交补查建议](lab596_commit_quote_recovery.py) | 用比较并交换提交建议，区分版本冲突、意图替换和提交超时 |
 
 ## 故障演练
 
@@ -2821,6 +2822,9 @@
 | checkpoint-inflight-demo | 无 | 判断状态查询超时后能否释放预留预算 |
 | checkpoint-inflight-unknown | 595 | 受理状态未知时保留预算并等待 |
 | checkpoint-inflight-flow | 594、595 | 模拟补入无解回执后再次中断，核对预算和对账次数 |
+| checkpoint-cas-demo | 无 | 判断旧建议能否套用新版本号 |
+| checkpoint-cas-replaced | 596 | 下标相同但幂等键变化时退出旧任务 |
+| checkpoint-cas-flow | 595、596 | 版本冲突后重读日志，将追加回执改为清理意图 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4728,6 +4732,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-inflight-demo`，区分受理状态未知和确定未受理。
 用 `python -m agent_lab 595` 单练，再运行 `python -m agent_lab practice checkpoint-inflight-unknown`。
 完成 594 后运行 `python -m agent_lab practice checkpoint-inflight-flow`，比较两次恢复分别需要哪些证据。
+
+先运行 `python -m agent_lab practice checkpoint-cas-demo`，想想两次读取之间可能发生了什么。
+用 `python -m agent_lab 596` 单练，再运行 `python -m agent_lab practice checkpoint-cas-replaced`。
+完成 595 后运行 `python -m agent_lab practice checkpoint-cas-flow`，核对版本冲突前后两次提交的动作和载荷。
 
 ### 用户说“只改这一次”
 

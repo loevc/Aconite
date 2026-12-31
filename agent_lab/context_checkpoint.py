@@ -415,7 +415,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-reprobe-flow": (593, 594),
          "checkpoint-inflight-demo": (),
          "checkpoint-inflight-unknown": (595,),
-         "checkpoint-inflight-flow": (594, 595)}
+         "checkpoint-inflight-flow": (594, 595),
+         "checkpoint-cas-demo": (),
+         "checkpoint-cas-replaced": (596,),
+         "checkpoint-cas-flow": (595, 596)}
 
 
 def checkpoint_edges():
@@ -6277,7 +6280,52 @@ def receipt_inflight_scene(policy, case):
     return ("首次恢复补入无解回执，再次恢复只清理意图，仍剩一次预算。",)
 
 
+def receipt_cas_scene(policy, case):
+    if case == "checkpoint-cas-demo":
+        return ("版本 8 的日志缺少回执，准备追加时版本已变成 11。"
+                "幂等键没变，能直接拿新版本号提交旧建议吗？",)
+    commit = policy.commit_quote_recovery
+    if commit is None:
+        raise ValueError("需要 LAB-596")
+    key = ("job-7", 4)
+    before = ((2, 7),)
+    after = (*before, (4, None))
+    writes = []
+
+    def cas(*args):
+        writes.append(args)
+        return len(writes) == 2
+
+    if case == "checkpoint-cas-replaced":
+        reads = iter(((8, key, before), (9, ("job-8", 4), before)))
+        result = commit(key, 2, reads.__next__, lambda *_: ("retry", 1, None), cas)
+        if result != "retired" or writes != [(8, key, "retry", None)]:
+            raise ValueError("下标相同但幂等键已变，旧任务应退出")
+        return ("版本 9 已属于新任务，旧任务没有再次申请重试。",)
+    reconcile = policy.reconcile_quote_intent
+    if reconcile is None:
+        raise ValueError("需要 LAB-595")
+    reads = iter(((8, key, before), (11, key, after)))
+
+    def resume(rows):
+        if rows == before:
+            return ("safe",) * 3 + ("unknown",) * 3, 2, 4
+        if rows == after:
+            return ("safe",) * 3 + ("unknown", "risk", "risk"), 1, 3
+        raise ValueError("回执重复或内容异常")
+
+    def decide(intent, journal):
+        return reconcile(intent, iter(journal), resume, lambda *_: ("done", None))
+
+    result = commit(key, 2, reads.__next__, decide, cas)
+    if result != "clear" or writes != [(8, key, "append", (4, None)), (11, key, "clear", None)]:
+        raise ValueError("版本冲突后要重新对账，回执已存在时只清理意图")
+    return ("版本 8 的追加未提交，版本 11 已有回执，只清理意图。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-cas-"):
+        return receipt_cas_scene(policy, case)
     if case.startswith("checkpoint-inflight-"):
         return receipt_inflight_scene(policy, case)
     if case.startswith("checkpoint-reprobe-"):
