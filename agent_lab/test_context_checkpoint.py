@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_lineage_detects_reroute_after_planning(self):
+        choose = Mock(return_value=(3, "b", "a"))
+        allowed = frozenset({"mirror", "d"})
+        check = Mock(side_effect=[allowed, None])
+        policy = Policies(choose_receipt_referee=choose, check_receipt_lineage=check)
+        self.assertIn("保留两个假设", play(policy, "checkpoint-lineage-flow")[0])
+        self.assertEqual(tuple(choose.call_args.args[3]), ((3, 2, allowed),))
+        self.assertEqual(check.call_count, 2)
+        for call, source in zip(check.call_args_list, ((), ("c",))):
+            root, approved, parents = call.args
+            self.assertEqual((root, approved, parents(root), parents("d")),
+                             ("mirror", allowed, ("d",), source))
+
+    def test_lineage_rejects_cycle_after_shared_source(self):
+        check = Mock(return_value=frozenset({"r", "a", "b", "s"}))
+        with self.assertRaisesRegex(ValueError, "循环引用"):
+            play(Policies(check_receipt_lineage=check), "checkpoint-lineage-cycle")
+
     def test_dispute_flow_passes_candidates_and_all_offers(self):
         find = Mock(return_value=(("a", 3), ("b", 2)))
         choose = Mock(return_value=(3, "b", "a"))

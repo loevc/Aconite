@@ -240,7 +240,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-suspect-demo": (), "checkpoint-suspect-group": (529,),
          "checkpoint-suspect-flow": (528, 529),
          "checkpoint-dispute-demo": (), "checkpoint-dispute-source": (530,),
-         "checkpoint-dispute-flow": (529, 530)}
+         "checkpoint-dispute-flow": (529, 530),
+         "checkpoint-lineage-demo": (), "checkpoint-lineage-cycle": (531,),
+         "checkpoint-lineage-flow": (530, 531)}
 
 
 def checkpoint_edges():
@@ -4046,7 +4048,42 @@ def receipt_dispute_scene(policy, case):
     return ("选择独立的前三步计数。读到 2 时复查 b，读到 3 时复查 a。",)
 
 
+def receipt_lineage_scene(policy, case):
+    if case == "checkpoint-lineage-demo":
+        return ("镜像 a 和 b 都读取原始来源 s。若 s 又改为读取 a，"
+                "前后两张图都重复遇到节点，哪张图无法追溯到原始来源？",)
+    check = policy.check_receipt_lineage
+    if check is None:
+        raise ValueError("需要 LAB-531")
+    if case == "checkpoint-lineage-cycle":
+        graph = {"r": ("a", "b"), "a": ("s",), "b": ("s",), "s": ()}
+        allowed = frozenset(graph)
+        if check("r", allowed, graph.get) != allowed:
+            raise ValueError("两条路径汇合到 s，不能误判为环")
+        graph["s"] = ("a",)
+        if check("r", allowed, graph.get) is not None:
+            raise ValueError("a 和 s 循环引用，不能采信")
+        return ("共享上游可以追溯，循环引用无法通过核验。",)
+    choose = policy.choose_receipt_referee
+    if choose is None:
+        raise ValueError("需要 LAB-530")
+    rows = ((2, "a", 1), (4, "b", 4), (7, "c", 6))
+    allowed = frozenset({"mirror", "d"})
+    plan = choose((False, (0, 9)), rows, ("a", "b"), iter(((3, 2, allowed),)))
+    if plan != (3, "b", "a"):
+        raise ValueError("请核对独立取证计划")
+    original = {"mirror": ("d",), "d": ()}
+    rerouted = {"mirror": ("d",), "d": ("c",)}
+    if check("mirror", allowed, original.get) != allowed:
+        raise ValueError("原始路径应通过核验")
+    if check("mirror", allowed, rerouted.__getitem__) is not None:
+        raise ValueError("实际路径回到原节点 c，必须撤回对该读数的采信")
+    return ("前三步读到 2 时，原路径支持复查 b。改走 c 后即使读数相同，也要保留两个假设。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-lineage-"):
+        return receipt_lineage_scene(policy, case)
     if case.startswith("checkpoint-dispute-"):
         return receipt_dispute_scene(policy, case)
     if case.startswith("checkpoint-suspect-"):
