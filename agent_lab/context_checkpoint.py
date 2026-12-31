@@ -254,7 +254,9 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-censor-demo": (), "checkpoint-censor-clash": (536,),
          "checkpoint-censor-flow": (535, 536),
          "checkpoint-peakset-demo": (), "checkpoint-peakset-gap": (537,),
-         "checkpoint-peakset-flow": (535, 536, 537)}
+         "checkpoint-peakset-flow": (535, 536, 537),
+         "checkpoint-peakmass-demo": (), "checkpoint-peakmass-hole": (538,),
+         "checkpoint-peakmass-flow": (535, 537, 538)}
 
 
 def checkpoint_edges():
@@ -4261,7 +4263,44 @@ def receipt_peakset_scene(policy, case):
     return ("峰值为一至两人。只看最早和最晚关闭会漏掉首次峰值时刻 6。",)
 
 
+def receipt_peakmass_scene(policy, case):
+    if case == "checkpoint-peakmass-demo":
+        return ("关闭时刻在 1、2、3 中等概率取值，1 和 2 共用代表 1，3 单独一类。"
+                "两个代表各占一半吗？",)
+    weight = policy.weight_receipt_peaks
+    if weight is None:
+        raise ValueError("需要 LAB-538")
+    if case == "checkpoint-peakmass-hole":
+        rows = (((1, 5), 0), ((3, 5), 2), ((1, 7), 6), ((1, 5), 0))
+        try:
+            weight(((1, 3), (5, 7)), iter(rows))
+        except ValueError:
+            return ("四条记录中有一条重复，缺少组合 (3, 7)，拒绝发布概率。",)
+        raise ValueError("样本总数正确也可能同时有重复和缺失")
+    peaks = policy.possible_receipt_peaks
+    measure = policy.measure_receipt_exposure
+    if peaks is None or measure is None:
+        raise ValueError("需要 LAB-535 和 LAB-537")
+    pages = (("甲", 0, 1, 3), ("乙", 2, 3, 3), ("丙", 4, 5, 7), ("丁", 6, 7, 7))
+    samples = []
+
+    def observe(pauses, views):
+        rows = tuple(views)
+        result = measure(pauses, iter(rows))
+        samples.append((tuple(row[2] for row in rows), result[2]))
+        return result
+
+    if peaks(((0, 8),), pages, observe) != frozenset({0, 2, 6}) or len(samples) != 4:
+        raise ValueError("请核对四种代表组合和三种首次峰值时刻")
+    windows = tuple(page[2:] for page in pages)
+    if weight(windows, iter(samples)) != {0: Fraction(4, 9), 2: Fraction(1, 3), 6: Fraction(2, 9)}:
+        raise ValueError("应按原始整数取值数加权，再合并相同峰值时刻")
+    return ("在独立均匀假设下，首次峰值出现在时刻 6 的概率为 2/9，四种组合的权重不同。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-peakmass-"):
+        return receipt_peakmass_scene(policy, case)
     if case.startswith("checkpoint-peakset-"):
         return receipt_peakset_scene(policy, case)
     if case.startswith("checkpoint-censor-"):

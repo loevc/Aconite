@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_peakmass_flow_collects_actual_sample_times(self):
+        ends = ((1, 3, 5, 7), (3, 3, 5, 7), (1, 3, 7, 7), (3, 3, 7, 7))
+
+        def peaks(pauses, pages, observe):
+            for times in ends:
+                observe(pauses, ((*p[:2], t) for p, t in zip(pages, times)))
+            return frozenset({0, 2, 6})
+
+        measure = Mock(side_effect=[(4, 1, 0), (6, 2, 2), (6, 2, 6), (8, 2, 2)])
+        weight = Mock(return_value={0: Fraction(4, 9), 2: Fraction(1, 3), 6: Fraction(2, 9)})
+        policy = Policies(possible_receipt_peaks=peaks, measure_receipt_exposure=measure,
+                          weight_receipt_peaks=weight)
+        self.assertIn("2/9", play(policy, "checkpoint-peakmass-flow")[0])
+        windows, samples = weight.call_args.args
+        self.assertEqual(windows, ((1, 3), (3, 3), (5, 7), (7, 7)))
+        self.assertEqual(tuple(samples), tuple(zip(ends, (0, 2, 6, 2))))
+
+    def test_peakmass_rejects_normalizing_incomplete_samples(self):
+        with self.assertRaisesRegex(ValueError, "重复和缺失"):
+            play(Policies(weight_receipt_peaks=Mock(return_value={})), "checkpoint-peakmass-hole")
+
     def test_peakset_flow_requires_mixed_closure_times(self):
         measure = Mock()
         bound = Mock(return_value=((4, 8), (1, 2)))
