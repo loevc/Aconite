@@ -448,7 +448,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-impact-flow": (604, 605),
          "checkpoint-unlock-demo": (),
          "checkpoint-unlock-pair": (606,),
-         "checkpoint-unlock-flow": (605, 606)}
+         "checkpoint-unlock-flow": (605, 606),
+         "checkpoint-resilient-demo": (),
+         "checkpoint-resilient-shared": (607,),
+         "checkpoint-resilient-flow": (606, 607)}
 
 
 def checkpoint_edges():
@@ -6644,7 +6647,33 @@ def receipt_unlock_scene(policy, case):
     return ("补读第 4、8 页后预计有三条结论可核验，总权重 15。",)
 
 
+def receipt_resilient_scene(policy, case):
+    if case == "checkpoint-resilient-demo":
+        return ("第 1、4 页共用票号 a，第 8 页使用票号 b。只能选两页，"
+                "若选第 1、4 页，票号 a 故障后还能收到几页？",)
+    hedge = policy.hedge_citation_pages
+    if hedge is None:
+        raise ValueError("需要 LAB-607")
+    pages = (("a", 1, (0, 3)), ("a", 4, (1,)), ("b", 8, (2,)))
+    if case == "checkpoint-resilient-shared":
+        claims = ((4, (0,)), (4, (1,)), (4, (2,)))
+        if hedge(iter(pages), iter(claims), 2) != (4, 8, (1, 8), "a"):
+            raise ValueError("同票号的页面会一起失败，平局时分别核对页号和票号")
+        return ("分开选择第 1、8 页，任一票号故障仍能保住 4 分。",)
+    plan = policy.prioritize_citation_pages
+    if plan is None:
+        raise ValueError("需要 LAB-606")
+    claims = ((6, (0, 3)), (5, (1,)), (4, (2,)), (10, (0, 1)), (2, (9,)))
+    if plan(iter(pages), iter(claims), 2) != (23, (1, 4), (0, 1, 3, 4)):
+        raise ValueError("先核对全成功时共用票号 a 的两页收益")
+    if hedge(iter(pages), iter(claims), 2) != (6, 12, (1, 8), "a"):
+        raise ValueError("票号 a 故障时，第 8 页和原本就绪的材料都要计分")
+    return ("选第 1、4 页全成功得 23 分，保底 2 分。改选第 1、8 页全成功得 12 分，保底 6 分。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-resilient-"):
+        return receipt_resilient_scene(policy, case)
     if case.startswith("checkpoint-unlock-"):
         return receipt_unlock_scene(policy, case)
     if case.startswith("checkpoint-impact-"):

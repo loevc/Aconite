@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_resilient_flow_compares_plans_under_same_budget(self):
+        plan = Mock(return_value=(23, (1, 4), (0, 1, 3, 4)))
+        hedge = Mock(return_value=(6, 12, (1, 8), "a"))
+        policy = Policies(prioritize_citation_pages=plan, hedge_citation_pages=hedge)
+        self.assertIn("保底 6 分", play(policy, "checkpoint-resilient-flow")[0])
+        pages, claims, budget = plan.call_args.args
+        other, items, limit = hedge.call_args.args
+        self.assertEqual(tuple(pages), tuple(other))
+        self.assertEqual(tuple(claims), tuple(items))
+        self.assertEqual((budget, limit), (2, 2))
+
+    def test_resilient_rejects_independent_page_failure_assumption(self):
+        hedge = Mock(return_value=(4, 8, (1, 4), "a"))
+        with self.assertRaisesRegex(ValueError, "一起失败"):
+            play(Policies(hedge_citation_pages=hedge), "checkpoint-resilient-shared")
+
     def test_unlock_flow_shares_missing_pages_between_claims(self):
         pending = (("a", 1, (0, 3)), ("a", 4, (1,)), ("b", 8, (2,)))
         trace = Mock(return_value=(((4, 0, 0, "p0"),), pending))

@@ -631,6 +631,7 @@
 | 604 | [核验分页回执并定位缺页](lab604_collect_citation_pages.py) | 处理乱序和重复投递，识别错票、过期快照与缺页区间 |
 | 605 | [追踪缺页影响的审计引用](lab605_trace_citation_gaps.py) | 保留就绪引用的原始顺序，按缺失页汇总待补读的行号 |
 | 606 | [按结论权重选择补读页](lab606_prioritize_citation_pages.py) | 用子集求和处理共享页面和多页依赖，在预算内凑齐核验材料 |
+| 607 | [单票故障下的补读规划](lab607_hedge_citation_pages.py) | 按票号模拟关联故障，优先最大化可核验结论的保底分 |
 
 ## 故障演练
 
@@ -2865,6 +2866,9 @@
 | checkpoint-unlock-demo | 无 | 比较单页收益与两页组合的收益 |
 | checkpoint-unlock-pair | 606 | 找出单独补读都不得分的最优组合 |
 | checkpoint-unlock-flow | 605、606 | 结合待补页和已就绪引用计算可核验结论的总权重 |
+| checkpoint-resilient-demo | 无 | 判断同票号故障影响的页数 |
+| checkpoint-resilient-shared | 607 | 在单页收益相同时分散票号风险 |
+| checkpoint-resilient-flow | 606、607 | 比较两种选页计划的全成功分和保底分 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4816,6 +4820,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-unlock-demo`，手算不同两页组合的收益。
 用 `python -m agent_lab 606` 单练，再运行 `python -m agent_lab practice checkpoint-unlock-pair`。
 完成 605 后运行 `python -m agent_lab practice checkpoint-unlock-flow`，核对哪些结论共享引用，哪些已经具备核验条件。
+
+先运行 `python -m agent_lab practice checkpoint-resilient-demo`，按票号标出会一起失败的页面。
+用 `python -m agent_lab 607` 单练，再运行 `python -m agent_lab practice checkpoint-resilient-shared`。
+完成 606 后运行 `python -m agent_lab practice checkpoint-resilient-flow`，计算提高保底分需要放弃多少全成功收益。
 
 ### 用户说“只改这一次”
 

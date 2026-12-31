@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–606 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–607 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -495,6 +495,7 @@
 | [604](lab604_collect_citation_pages.py) | checkpoint-pagegap-demo、checkpoint-pagegap-stale、checkpoint-pagegap-flow | 核对分页回执的票号与快照，按请求列出缺页区间 |
 | [605](lab605_trace_citation_gaps.py) | checkpoint-impact-demo、checkpoint-impact-shared、checkpoint-impact-flow | 从整批缺页中筛出影响审计引用的页面 |
 | [606](lab606_prioritize_citation_pages.py) | checkpoint-unlock-demo、checkpoint-unlock-pair、checkpoint-unlock-flow | 在补读预算内最大化可核验结论的总权重 |
+| [607](lab607_hedge_citation_pages.py) | checkpoint-resilient-demo、checkpoint-resilient-shared、checkpoint-resilient-flow | 在同票号页面同时失败时保障最低核验收益 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 
