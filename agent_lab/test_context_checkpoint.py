@@ -13,6 +13,48 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_record_flow_replays_duplicate_query_before_new_trial(self):
+        empty, both = frozenset(), frozenset({1, 5})
+        entry = (empty, both, (1, 5))
+
+        class Exhausted(Exception):
+            pass
+
+        def record(search, append):
+            def run(live):
+                answer = live(empty, both)
+                replies = iter([answer, answer])
+
+                def scripted(r, k):
+                    if k != both:
+                        raise Exhausted
+                    append(entry)
+                    return next(replies)
+
+                return search(scripted)
+            return run
+
+        def meter(search, live, budget):
+            self.assertEqual(budget, 1)
+            try:
+                return "found", search(live), 1
+            except Exhausted:
+                return "exhausted", None, 1
+
+        def resume(search, revision, saved, history):
+            self.assertEqual(history, (entry, entry))
+            return lambda live: search(lambda r, k: (1, 5) if k == both else live(r, k))
+
+        replay = Mock(side_effect=resume)
+        policy = Policies(record_peak_trials=record, meter_peak_trials=meter, replay_peak_trials=replay)
+        self.assertIn("记录两次", play(policy, "checkpoint-record-flow")[0])
+        self.assertEqual(replay.call_args.args[-1], (entry, entry))
+
+    def test_record_failure_rejects_unlogged_delivery(self):
+        policy = Policies(record_peak_trials=lambda search, append: search)
+        with self.assertRaisesRegex(ValueError, "不得交付"):
+            play(policy, "checkpoint-record-failure")
+
     def test_prefix_flow_meters_only_new_query(self):
         def replay(search, revision, saved, history):
             self.assertEqual(revision, saved)

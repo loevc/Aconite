@@ -304,7 +304,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-meter-flow": (556, 557),
          "checkpoint-prefix-demo": (),
          "checkpoint-prefix-drift": (558,),
-         "checkpoint-prefix-flow": (557, 558)}
+         "checkpoint-prefix-flow": (557, 558),
+         "checkpoint-record-demo": (),
+         "checkpoint-record-failure": (559,),
+         "checkpoint-record-flow": (557, 558, 559)}
 
 
 def checkpoint_edges():
@@ -4973,7 +4976,63 @@ def receipt_prefix_scene(policy, case):
     return ("回放原冲突后，仅新增一次试算，确认可建议撤回保留 5。",)
 
 
+def receipt_record_scene(policy, case):
+    if case == "checkpoint-record-demo":
+        return ("搜索依次查询 A、A、B。第二次 A 命中缓存，B 因额度耗尽而中断。"
+                "重启时应按什么顺序回放？",)
+    record = policy.record_peak_trials
+    if record is None:
+        raise ValueError("需要 LAB-559")
+    empty, both, one = frozenset(), frozenset({1, 5}), frozenset({1})
+    if case == "checkpoint-record-failure":
+        error = OSError("日志写入失败")
+        attempts = []
+
+        def reject(entry):
+            attempts.append(entry)
+            raise error
+
+        def probe(trial):
+            trial(empty, one)
+            raise ValueError("日志写入失败后不得交付结果")
+
+        try:
+            record(probe, reject)(lambda r, k: None)
+        except OSError as exc:
+            if exc is error and attempts == [(empty, one, None)]:
+                return ("可行结果未写入，已中断搜索，未交付该结果。",)
+            raise ValueError("应只追加一次并保留原异常") from exc
+        raise ValueError("请传播日志写入异常")
+    meter, replay = policy.meter_peak_trials, policy.replay_peak_trials
+    if meter is None or replay is None:
+        raise ValueError("需要 LAB-557 和 LAB-558")
+    log, calls = [], []
+
+    def search(trial):
+        for _ in range(2):
+            if trial(empty, both) != (1, 5):
+                raise ValueError("原要求应有冲突")
+        if trial(empty, one) is not None:
+            raise ValueError("仅保留 1 应可行")
+        return (("keep", 5),)
+
+    def live(r, k):
+        calls.append((r, k))
+        return (1, 5) if k == both else None
+
+    if meter(record(search, log.append), live, 1) != ("exhausted", None, 1):
+        raise ValueError("首轮应因额度不足而中断")
+    if log != [(empty, both, (1, 5))] * 2 or calls != [(empty, both)]:
+        raise ValueError("缓存命中也要记录，中断的查询不能记录")
+    resume = replay(search, "v1", "v1", tuple(log))
+    if meter(resume, live, 1) != ("found", (("keep", 5),), 1) or calls != [(empty, both), (empty, one)]:
+        raise ValueError("第二轮应仅试算剩余查询")
+    return ("首轮实际试算一次，记录两次逻辑查询。回放两条记录后，再试算一次得到建议。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-record-"):
+        return receipt_record_scene(policy, case)
     if case.startswith("checkpoint-prefix-"):
         return receipt_prefix_scene(policy, case)
     if case.startswith("checkpoint-meter-"):
