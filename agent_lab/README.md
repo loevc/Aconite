@@ -626,6 +626,7 @@
 | 599 | [从不同审计解释推断提交结果](lab599_infer_quote_outcome.py) | 区分记录交集与结论一致性，统计成功、未提交和未知的解释数 |
 | 600 | [为提交结论选择最少引用](lab600_explain_quote_outcome.py) | 先核验完整审计，再按最小披露原则选择能独立证明结论的行号 |
 | 601 | [重排后重新定位审计引用](lab601_rebind_quote_citations.py) | 核对来源、内容和重复次数，保留原证据对应关系 |
+| 602 | [规划审计引用的分页读取](lab602_plan_citation_pages.py) | 在请求次数和单次页数限制下尽量少读无关页 |
 
 ## 故障演练
 
@@ -2845,6 +2846,9 @@
 | checkpoint-rebind-demo | 无 | 区分同一来源的重复投递与其他来源的相同载荷 |
 | checkpoint-rebind-drift | 601 | 拒绝复用来源投递次数发生变化的报告 |
 | checkpoint-rebind-flow | 600、601 | 将最短证明中的原始引用映射到重排后的行号 |
+| checkpoint-pages-demo | 无 | 比较读满一批和按引用分批的页数 |
+| checkpoint-pages-blocked | 602 | 避免请求跨过禁读页 |
+| checkpoint-pages-flow | 601、602 | 根据重排后的行号规划分页请求 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4776,6 +4780,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-rebind-demo`，手工定位第二次出现的同源记录。
 用 `python -m agent_lab 601` 单练，再运行 `python -m agent_lab practice checkpoint-rebind-drift`。
 完成 600 后运行 `python -m agent_lab practice checkpoint-rebind-flow`，检查新行号是否仍指向原先的来源。
+
+先运行 `python -m agent_lab practice checkpoint-pages-demo`，找出读满第一批时多读的页面。
+用 `python -m agent_lab 602` 单练，再运行 `python -m agent_lab practice checkpoint-pages-blocked`。
+完成 601 后运行 `python -m agent_lab practice checkpoint-pages-flow`，按新行号核对每个请求覆盖的引用。
 
 ### 用户说“只改这一次”
 

@@ -13,6 +13,20 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_pages_flow_uses_reordered_rows(self):
+        rebind = Mock(return_value=((0, 6), (1, 0), (2, 4)))
+        plan = Mock(return_value=(3, ((0, 0), (2, 3))))
+        policy = Policies(rebind_quote_citations=rebind, plan_citation_pages=plan)
+        self.assertIn("跳过无关", play(policy, "checkpoint-pages-flow")[0])
+        mapping, size, width, limit, blocked = plan.call_args.args
+        self.assertEqual(tuple(mapping), rebind.return_value)
+        self.assertEqual((size, width, limit, tuple(blocked)), (2, 3, 2, ()))
+
+    def test_pages_rejects_forbidden_interior(self):
+        plan = Mock(return_value=(4, ((0, 0), (2, 4))))
+        with self.assertRaisesRegex(ValueError, "禁读"):
+            play(Policies(plan_citation_pages=plan), "checkpoint-pages-blocked")
+
     def test_rebind_flow_preserves_original_sources_and_order(self):
         explain = Mock(return_value=("committed", (0, 2)))
         rebind = Mock(return_value=((0, 2), (2, 1)))

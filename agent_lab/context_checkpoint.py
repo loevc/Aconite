@@ -433,7 +433,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-brief-flow": (599, 600),
          "checkpoint-rebind-demo": (),
          "checkpoint-rebind-drift": (601,),
-         "checkpoint-rebind-flow": (600, 601)}
+         "checkpoint-rebind-flow": (600, 601),
+         "checkpoint-pages-demo": (),
+         "checkpoint-pages-blocked": (602,),
+         "checkpoint-pages-flow": (601, 602)}
 
 
 def checkpoint_edges():
@@ -6488,7 +6491,34 @@ def receipt_rebind_scene(policy, case):
     return ("旧报告第 0、2 行分别对应新导出的第 2、1 行，来源仍是 x 和 y。",)
 
 
+def receipt_pages_scene(policy, case):
+    if case == "checkpoint-pages-demo":
+        return ("引用位于第 0、2、3 页，允许两次请求，每次最多三页。"
+                "若第一次读第 0 至 2 页，会多读哪一页？",)
+    plan = policy.plan_citation_pages
+    if plan is None:
+        raise ValueError("需要 LAB-602")
+    if case == "checkpoint-pages-blocked":
+        mapping = ((0, 4), (1, 0), (2, 2))
+        if plan(iter(mapping), 1, 3, 2, iter((3,))) != (4, ((0, 2), (4, 4))):
+            raise ValueError("第 3 页禁读，检查请求内部经过的每一页")
+        return ("合并第 0 至 2 页，单独读第 4 页，避开禁读页。",)
+    rebind = policy.rebind_quote_citations
+    if rebind is None:
+        raise ValueError("需要 LAB-601")
+    rows = tuple((src, ("a", 8, ("job-7", 4), "append", (4, None))) for src in "abcdefgh")
+    exported = tuple(rows[i] for i in (1, 3, 4, 5, 2, 6, 0, 7))
+    mapping = rebind(iter(rows), iter(exported), (0, 1, 2))
+    if mapping != ((0, 6), (1, 0), (2, 4)):
+        raise ValueError("先核对重排后的三个新行号")
+    if plan(iter(mapping), 2, 3, 2, iter(())) != (3, ((0, 0), (2, 3))):
+        raise ValueError("按新行号所在页规划，单独读第 0 页就能跳过第 1 页")
+    return ("两次请求共读三页，覆盖新行号 6、0、4，跳过无关的第 1 页。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-pages-"):
+        return receipt_pages_scene(policy, case)
     if case.startswith("checkpoint-rebind-"):
         return receipt_rebind_scene(policy, case)
     if case.startswith("checkpoint-brief-"):

@@ -621,6 +621,7 @@ class Policies:
     infer_quote_outcome: Callable | None = None
     explain_quote_outcome: Callable | None = None
     rebind_quote_citations: Callable | None = None
+    plan_citation_pages: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
