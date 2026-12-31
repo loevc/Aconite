@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_witness_refuses_unverified_index(self):
+        index = Mock()
+        policy = Policies(verify_quote_frontier=Mock(return_value=False), index_quote_risks=index)
+        with self.assertRaisesRegex(ValueError, "未通过核验"):
+            play(policy, "checkpoint-witness-flow")
+        index.assert_not_called()
+
+    def test_witness_reuses_verified_report_for_followups(self):
+        rows = ((2, 5, 2), (5, 6, 2), (9, 9, None))
+        lookup = Mock(side_effect=[(3, rows[2]), (2, rows[0])])
+        index = Mock(return_value=lookup)
+        verify = Mock(return_value=True)
+        policy = Policies(verify_quote_frontier=verify, index_quote_risks=index)
+        self.assertIn("至少增加 2", play(policy, "checkpoint-witness-flow")[0])
+        self.assertEqual(tuple(verify.call_args.args[3]), rows)
+        self.assertEqual(tuple(index.call_args.args[0]), rows)
+        self.assertEqual([c.args for c in lookup.call_args_list], [(2, 9), (2, 6)])
+        index.assert_called_once()
+
     def test_omission_flow_rechecks_truncated_report(self):
         report = ((2, 5, 2), (5, 6, 2), (6, 9, 2))
         scan = Mock(return_value=report)

@@ -400,7 +400,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-frontier-flow": (588, 589),
          "checkpoint-omission-demo": (),
          "checkpoint-omission-middle": (590,),
-         "checkpoint-omission-flow": (589, 590)}
+         "checkpoint-omission-flow": (589, 590),
+         "checkpoint-witness-demo": (),
+         "checkpoint-witness-overlap": (591,),
+         "checkpoint-witness-flow": (590, 591)}
 
 
 def checkpoint_edges():
@@ -6090,7 +6093,41 @@ def receipt_omission_scene(policy, case):
     return ("三条报告全部通过，删除首条后核验发现前缀漏报。",)
 
 
+def receipt_witness_scene(policy, case):
+    if case == "checkpoint-witness-demo":
+        return ("清单中有 [1,8] 和 [3,10] 两段风险。用户追问 [2,9] 时，"
+                "两条都与它重叠，哪条能证明这次撤回有风险？",)
+    index = policy.index_quote_risks
+    if index is None:
+        raise ValueError("需要 LAB-591")
+    if case == "checkpoint-witness-overlap":
+        report = ((1, 8, 7), (3, 10, 9), (8, 11, 9))
+        lookup = index(iter(report))
+        if lookup(2, 9) != (0, None):
+            raise ValueError("部分重叠不能证明整条风险记录被包含")
+        if lookup(1, 11) != (3, report[1]):
+            raise ValueError("同为 9 的两条证据，选左端较早的那条")
+        return ("[2,9] 安全。[1,11] 包含三条证据，最低费用至少增加 9。",)
+    verify = policy.verify_quote_frontier
+    if verify is None:
+        raise ValueError("需要 LAB-590")
+    steps = (2, 5, 6, 9)
+    report = ((2, 5, 2), (5, 6, 2), (9, 9, None))
+
+    def query(lo, hi):
+        return None if hi == 9 else sum(lo <= t <= hi for t in steps)
+
+    if verify(iter(steps), query, 1, iter(report)) is not True:
+        raise ValueError("清单未通过核验，不能建立索引")
+    lookup = index(iter(report))
+    if lookup(2, 9) != (3, report[2]) or lookup(2, 6) != (2, report[0]):
+        raise ValueError("优先引用无解证据，只有有限增量时保留原始区间")
+    return ("第 9 步单独撤回已无解。[2,6] 的证据只能保证至少增加 2。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-witness-"):
+        return receipt_witness_scene(policy, case)
     if case.startswith("checkpoint-omission-"):
         return receipt_omission_scene(policy, case)
     if case.startswith("checkpoint-frontier-"):
