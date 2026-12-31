@@ -418,7 +418,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-inflight-flow": (594, 595),
          "checkpoint-cas-demo": (),
          "checkpoint-cas-replaced": (596,),
-         "checkpoint-cas-flow": (595, 596)}
+         "checkpoint-cas-flow": (595, 596),
+         "checkpoint-ambiguous-demo": (),
+         "checkpoint-ambiguous-peer": (597,),
+         "checkpoint-ambiguous-flow": (596, 597)}
 
 
 def checkpoint_edges():
@@ -6323,7 +6326,46 @@ def receipt_cas_scene(policy, case):
     return ("版本 8 的追加未提交，版本 11 已有回执，只清理意图。",)
 
 
+def receipt_ambiguous_scene(policy, case):
+    if case == "checkpoint-ambiguous-demo":
+        return ("版本 8 的提交超时，审计只返回从版本 9 到 10 的成功记录。"
+                "能据此判断是谁把版本 8 改到了 9 吗？",)
+    resolve = policy.resolve_quote_commit
+    if resolve is None:
+        raise ValueError("需要 LAB-597")
+    key = ("job-7", 4)
+    attempt = ("a", 8, key, "append", (4, None))
+    if case == "checkpoint-ambiguous-peer":
+        peer = ("b", *attempt[1:])
+        if resolve(attempt, iter((peer, peer))) != "rejected":
+            raise ValueError("动作相同但尝试号不同，版本 8 已被另一方占用")
+        return ("尝试 b 完成相同动作，尝试 a 未提交。",)
+    commit = policy.commit_quote_recovery
+    if commit is None:
+        raise ValueError("需要 LAB-596")
+    audit = []
+
+    def cas(version, intent, action, receipt):
+        audit.append(("a", version, intent, action, receipt))
+        raise TimeoutError("提交成功后响应丢失")
+
+    try:
+        commit(key, 2, lambda: (8, key, ((2, 7),)), lambda *_: ("append", 1, (4, None)), cas)
+    except TimeoutError:
+        if audit != [attempt]:
+            raise ValueError("写入超时后不能直接重发")
+    else:
+        raise ValueError("提交超时应交给上层查证")
+    if resolve(attempt, iter(())) != "unknown":
+        raise ValueError("空审计不能证明写入失败")
+    if resolve(attempt, iter(audit)) != "committed":
+        raise ValueError("审计补齐后应识别本次提交")
+    return ("响应超时后先保留未知，审计补齐后确认成功，全程只写入一次。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-ambiguous-"):
+        return receipt_ambiguous_scene(policy, case)
     if case.startswith("checkpoint-cas-"):
         return receipt_cas_scene(policy, case)
     if case.startswith("checkpoint-inflight-"):

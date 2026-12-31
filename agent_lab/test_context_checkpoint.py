@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_ambiguous_flow_checks_empty_then_complete_audit(self):
+        def commit(key, rounds, read, decide, cas):
+            version, intent, rows = read()
+            action, _, receipt = decide(intent, rows)
+            cas(version, key, action, receipt)
+
+        resolve = Mock(side_effect=["unknown", "committed"])
+        policy = Policies(commit_quote_recovery=commit, resolve_quote_commit=resolve)
+        self.assertIn("只写入一次", play(policy, "checkpoint-ambiguous-flow")[0])
+        attempt = ("a", 8, ("job-7", 4), "append", (4, None))
+        self.assertEqual([(c.args[0], tuple(c.args[1])) for c in resolve.call_args_list],
+                         [(attempt, ()), (attempt, (attempt,))])
+
+    def test_ambiguous_rejects_attribution_by_business_key(self):
+        policy = Policies(resolve_quote_commit=Mock(return_value="committed"))
+        with self.assertRaisesRegex(ValueError, "尝试号不同"):
+            play(policy, "checkpoint-ambiguous-peer")
+
     def test_cas_flow_reconciles_again_after_conflict(self):
         reconcile = Mock(side_effect=[("append", 1, (4, None)), ("clear", 1, None)])
 

@@ -621,6 +621,7 @@
 | 594 | [从补查回执恢复进度](lab594_resume_quote_chain.py) | 幂等回放查询日志，拒绝顺序或读数冲突，恢复剩余预算 |
 | 595 | [核对中断时的补查意图](lab595_reconcile_quote_intent.py) | 按受理状态决定等待、重试、补入回执或清理意图 |
 | 596 | [并发恢复时提交补查建议](lab596_commit_quote_recovery.py) | 用比较并交换提交建议，区分版本冲突、意图替换和提交超时 |
+| 597 | [查证超时提交的结果](lab597_resolve_quote_commit.py) | 核对尝试号与旧版本的唯一性，区分成功、未提交和证据不足 |
 
 ## 故障演练
 
@@ -2825,6 +2826,9 @@
 | checkpoint-cas-demo | 无 | 判断旧建议能否套用新版本号 |
 | checkpoint-cas-replaced | 596 | 下标相同但幂等键变化时退出旧任务 |
 | checkpoint-cas-flow | 595、596 | 版本冲突后重读日志，将追加回执改为清理意图 |
+| checkpoint-ambiguous-demo | 无 | 判断后续版本能否证明本次写入成功 |
+| checkpoint-ambiguous-peer | 597 | 识别其他执行者提交的相同业务动作 |
+| checkpoint-ambiguous-flow | 596、597 | 模拟提交后响应丢失，审计补齐后确认结果 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4736,6 +4740,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-cas-demo`，想想两次读取之间可能发生了什么。
 用 `python -m agent_lab 596` 单练，再运行 `python -m agent_lab practice checkpoint-cas-replaced`。
 完成 595 后运行 `python -m agent_lab practice checkpoint-cas-flow`，核对版本冲突前后两次提交的动作和载荷。
+
+先运行 `python -m agent_lab practice checkpoint-ambiguous-demo`，指出确认提交者还缺哪条证据。
+用 `python -m agent_lab 597` 单练，再运行 `python -m agent_lab practice checkpoint-ambiguous-peer`。
+完成 596 后运行 `python -m agent_lab practice checkpoint-ambiguous-flow`，比较审计补齐前后的结论和实际写入次数。
 
 ### 用户说“只改这一次”
 

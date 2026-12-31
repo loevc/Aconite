@@ -616,6 +616,7 @@ class Policies:
     resume_quote_chain: Callable | None = None
     reconcile_quote_intent: Callable | None = None
     commit_quote_recovery: Callable | None = None
+    resolve_quote_commit: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
