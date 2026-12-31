@@ -609,6 +609,7 @@ class Policies:
     quote_withdrawals: Callable | None = None
     withdraw_quote_ranges: Callable | None = None
     critical_quote_ranges: Callable | None = None
+    verify_quote_frontier: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

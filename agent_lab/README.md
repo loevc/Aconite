@@ -614,6 +614,7 @@
 | 587 | [评估报价撤回的代价](lab587_quote_withdrawals.py) | 复用前后缀费用，计算每份报价单独撤回后的最低费用增量 |
 | 588 | [查询区间报价撤回成本](lab588_withdraw_quote_ranges.py) | 用可持久化线段树支持任意顺序的独立区间查询 |
 | 589 | [定位极小风险区间](lab589_critical_quote_ranges.py) | 利用单调性和双指针，在有限次查询内保留所有极小风险区间 |
+| 590 | [核验风险清单是否漏报](lab590_verify_quote_frontier.py) | 用至多 2K+1 次查询独立核验 K 条风险报告 |
 
 ## 故障演练
 
@@ -2797,6 +2798,9 @@
 | checkpoint-frontier-demo | 无 | 判断合并风险区间会丢失哪些信息 |
 | checkpoint-frontier-overlap | 589 | 保留共享端点的两个极小风险区间 |
 | checkpoint-frontier-flow | 588、589 | 用报价索引找出撤回后无解的极小区间 |
+| checkpoint-omission-demo | 无 | 寻找两段已报风险之间可能遗漏的组合 |
+| checkpoint-omission-middle | 590 | 拒绝每条增量正确但遗漏中间区间的报告 |
+| checkpoint-omission-flow | 589、590 | 对比完整扫描结果与删除首条后的核验结论 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4680,6 +4684,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-frontier-demo`，画出两段风险区间的公共端点。
 用 `python -m agent_lab 589` 单练，再运行 `python -m agent_lab practice checkpoint-frontier-overlap`。
 完成 588 后运行 `python -m agent_lab practice checkpoint-frontier-flow`，检查删掉任一端报价后是否恢复可行。
+
+先运行 `python -m agent_lab practice checkpoint-omission-demo`，找出还需要复查的报价组合。
+用 `python -m agent_lab 590` 单练，再运行 `python -m agent_lab practice checkpoint-omission-middle`。
+完成 589 后运行 `python -m agent_lab practice checkpoint-omission-flow`，观察删除首条记录后核验结果如何变化。
 
 ### 用户说“只改这一次”
 

@@ -13,6 +13,22 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_omission_flow_rechecks_truncated_report(self):
+        report = ((2, 5, 2), (5, 6, 2), (6, 9, 2))
+        scan = Mock(return_value=report)
+        verify = Mock(side_effect=[True, False])
+        policy = Policies(critical_quote_ranges=scan, verify_quote_frontier=verify)
+        self.assertIn("前缀漏报", play(policy, "checkpoint-omission-flow")[0])
+        self.assertEqual([tuple(c.args[3]) for c in verify.call_args_list], [report, report[1:]])
+        for call in verify.call_args_list:
+            self.assertIs(call.args[1], scan.call_args.args[1])
+            self.assertEqual(tuple(call.args[0]), (2, 5, 6, 9))
+
+    def test_omission_rejects_unconditional_approval(self):
+        policy = Policies(verify_quote_frontier=Mock(return_value=True))
+        with self.assertRaisesRegex(ValueError, "遗漏"):
+            play(policy, "checkpoint-omission-middle")
+
     def test_frontier_flow_passes_index_and_excludes_terminal(self):
         query = Mock()
         build = Mock(return_value=(5, query))

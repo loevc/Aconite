@@ -397,7 +397,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-bundle-flow": (587, 588),
          "checkpoint-frontier-demo": (),
          "checkpoint-frontier-overlap": (589,),
-         "checkpoint-frontier-flow": (588, 589)}
+         "checkpoint-frontier-flow": (588, 589),
+         "checkpoint-omission-demo": (),
+         "checkpoint-omission-middle": (590,),
+         "checkpoint-omission-flow": (589, 590)}
 
 
 def checkpoint_edges():
@@ -6057,7 +6060,39 @@ def receipt_frontier_scene(policy, case):
     return ("两段极小风险区间都包含第 5 步，分别撤回任一整段都会无解。",)
 
 
+def receipt_omission_scene(policy, case):
+    if case == "checkpoint-omission-demo":
+        return ("报价步骤是 2、5、6、9，报告只列出 [2,5] 和 [6,9]。"
+                "两条增量都正确，还需要检查哪个跨越两段边界的相邻组合？",)
+    verify = policy.verify_quote_frontier
+    if verify is None:
+        raise ValueError("需要 LAB-590")
+    steps = (2, 5, 6, 9)
+
+    def query(lo, hi):
+        return sum(lo <= t <= hi for t in steps)
+
+    if case == "checkpoint-omission-middle":
+        partial = ((2, 5, 2), (6, 9, 2))
+        if verify(iter(steps), query, 1, iter(partial)) is not False:
+            raise ValueError("两条增量都正确，但遗漏了跨边界的 [5,6]")
+        return ("核验拒绝了漏报 [5,6] 的清单。",)
+    scan = policy.critical_quote_ranges
+    if scan is None:
+        raise ValueError("需要 LAB-589")
+    report = scan(iter(steps), query, 1)
+    if report != ((2, 5, 2), (5, 6, 2), (6, 9, 2)):
+        raise ValueError("先核对扫描器的三段极小风险区间")
+    if verify(iter(steps), query, 1, iter(report)) is not True:
+        raise ValueError("完整清单应通过核验")
+    if verify(iter(steps), query, 1, iter(report[1:])) is not False:
+        raise ValueError("删除首条后必须识别前缀漏报")
+    return ("三条报告全部通过，删除首条后核验发现前缀漏报。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-omission-"):
+        return receipt_omission_scene(policy, case)
     if case.startswith("checkpoint-frontier-"):
         return receipt_frontier_scene(policy, case)
     if case.startswith("checkpoint-bundle-"):
