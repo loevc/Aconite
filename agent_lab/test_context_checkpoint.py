@@ -13,6 +13,29 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimread_flow_passes_full_manifest(self):
+        def fetch(requests, versions, manifest, read):
+            self.assertEqual(tuple(requests), screen.return_value)
+            self.assertEqual(manifest["log", 4], {0, 1})
+            for page in (4, 7):
+                header = read("log", page, versions["log"])
+                self.assertEqual(header[:3], ("log", page, 7))
+            return ((0, "passed"), (2, "failed"))
+
+        screen = Mock(return_value=(("log", 4, (0,)), ("log", 7, (2,))))
+        policy = Policies(screen_claim_pages=screen, read_claim_pages=fetch)
+        self.assertIn("不输出", play(policy, "checkpoint-claimread-flow")[0])
+
+    def test_claimread_drift_requires_rejection_after_second_read(self):
+        def fetch(requests, versions, manifest, read):
+            self.assertEqual([read(s, p, versions[s])[2] for s, p, _ in requests], [7, 8])
+            raise ValueError("version")
+
+        policy = Policies(read_claim_pages=fetch)
+        self.assertIn("整批拒绝", play(policy, "checkpoint-claimread-drift")[0])
+        with self.assertRaisesRegex(ValueError, "混合版本"):
+            play(Policies(read_claim_pages=Mock(return_value=())), "checkpoint-claimread-drift")
+
     def test_claimgate_flow_preserves_physical_pages(self):
         plan = Mock(return_value=(3, 1, (0, 2)))
         screen = Mock(return_value=(("log", 4, (0,)), ("log", 7, (2,))))

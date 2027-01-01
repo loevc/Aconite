@@ -493,7 +493,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimrepair-flow": (619, 620),
          "checkpoint-claimgate-demo": (),
          "checkpoint-claimgate-neighbor": (621,),
-         "checkpoint-claimgate-flow": (620, 621)}
+         "checkpoint-claimgate-flow": (620, 621),
+         "checkpoint-claimread-demo": (),
+         "checkpoint-claimread-drift": (622,),
+         "checkpoint-claimread-flow": (621, 622)}
 
 
 def checkpoint_edges():
@@ -7095,7 +7098,48 @@ def receipt_claimgate_scene(policy, case):
     return ("预算 3 恰好覆盖日志来源。请求第 4、7 页，只复核第 0、2 行。",)
 
 
+def receipt_claimread_scene(policy, case):
+    if case == "checkpoint-claimread-demo":
+        return ("日志预检锁定版本 7。第 4 页返回版本 7，第 7 页返回版本 8。"
+                "即使行号都匹配，能把两页一起交给报告吗？",)
+    fetch = policy.read_claim_pages
+    if fetch is None:
+        raise ValueError("需要 LAB-622")
+    versions = {"log": 7}
+    manifest = {("log", 4): frozenset({0, 1}), ("log", 7): frozenset({2})}
+    calls = []
+    drift = case == "checkpoint-claimread-drift"
+
+    def read(source, page, version):
+        calls.append((source, page, version))
+        if page == 4:
+            return "log", 4, 7, iter(((1, "ready"), (0, "passed")))
+        return "log", 7, 8 if drift else 7, iter(((2, "failed"),))
+
+    expected = [("log", 4, 7), ("log", 7, 7)]
+    if drift:
+        try:
+            fetch(iter((("log", 4, (0,)), ("log", 7, (2,)))), versions, manifest, read)
+        except ValueError:
+            if calls == expected:
+                return ("第 7 页版本变化，整批拒绝，第 4 页结果也不交付。",)
+        raise ValueError("必须按锁定版本读取并拒绝混合版本")
+    screen = policy.screen_claim_pages
+    if screen is None:
+        raise ValueError("需要 LAB-621")
+    rows = (("log", 4, None), ("log", 4, (0, 1)), ("log", 7, None))
+    requests = screen(1, iter(rows), (3, 0, (0, 2)), {"log": 3}, 3, frozenset({0, 1, 2}))
+    if requests != (("log", 4, (0,)), ("log", 7, (2,))):
+        raise ValueError("第 1 行无需复核")
+    result = fetch(iter(requests), versions, manifest, read)
+    if calls != expected or result != ((0, "passed"), (2, "failed")):
+        raise ValueError("核对两页完整内容后只返回目标行")
+    return ("两页都来自版本 7。第 0 行通过，第 2 行未通过，同页的第 1 行不输出。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimread-"):
+        return receipt_claimread_scene(policy, case)
     if case.startswith("checkpoint-claimgate-"):
         return receipt_claimgate_scene(policy, case)
     if case.startswith("checkpoint-claimrepair-"):

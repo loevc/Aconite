@@ -646,6 +646,7 @@
 | 619 | [定位报告中的最小冲突](lab619_locate_claim_clash.py) | 区分从未成立的单行与无法同时成立的行对，按行号稳定选择 |
 | 620 | [按来源计费安排报告复核](lab620_plan_claim_recheck.py) | 在候选时点间比较复核成本和待复核行数 |
 | 621 | [复核前检查整页读取权限](lab621_screen_claim_pages.py) | 核对计划和预算，按来源及页号分组，拒绝越权读取 |
+| 622 | [按锁定版本读取复核页](lab622_read_claim_pages.py) | 核对响应头和整页行号清单，拒绝混用不同版本 |
 
 ## 故障演练
 
@@ -2925,6 +2926,9 @@
 | checkpoint-claimgate-demo | 无 | 区分允许展示的行与实际读取的页面 |
 | checkpoint-claimgate-neighbor | 621 | 同页有未授权行时拒绝整份计划 |
 | checkpoint-claimgate-flow | 620、621 | 将同一来源的复核计划拆成两页只读请求 |
+| checkpoint-claimread-demo | 无 | 判断版本不同的页面能否合并 |
+| checkpoint-claimread-drift | 622 | 第二页版本变化时拒绝整批结果 |
+| checkpoint-claimread-flow | 621、622 | 从授权请求读取完整页面，只交付待复核行 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4936,6 +4940,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimgate-demo`，列出整页读取会接触的所有行。
 用 `python -m agent_lab 621` 单练，再运行 `python -m agent_lab practice checkpoint-claimgate-neighbor`。
 完成 620 后运行 `python -m agent_lab practice checkpoint-claimgate-flow`，说明两页日志为何只计算一次来源费用。
+
+先运行 `python -m agent_lab practice checkpoint-claimread-demo`，列出读取行流前应检查的字段。
+用 `python -m agent_lab 622` 单练，再运行 `python -m agent_lab practice checkpoint-claimread-drift`。
+完成 621 后运行 `python -m agent_lab practice checkpoint-claimread-flow`，对比整页清单和实际输出的行号。
 
 ### 用户说“只改这一次”
 
