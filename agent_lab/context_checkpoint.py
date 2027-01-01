@@ -499,7 +499,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimread-flow": (621, 622),
          "checkpoint-claimmerge-demo": (),
          "checkpoint-claimmerge-stale": (623,),
-         "checkpoint-claimmerge-flow": (622, 623)}
+         "checkpoint-claimmerge-flow": (622, 623),
+         "checkpoint-claimproof-demo": (),
+         "checkpoint-claimproof-atomic": (624,),
+         "checkpoint-claimproof-flow": (623, 624)}
 
 
 def checkpoint_edges():
@@ -7170,7 +7173,36 @@ def receipt_claimmerge_scene(policy, case):
     return ("三行归并为两条结论。探测 5 已通过，诊断 9 仅具备送审条件。",)
 
 
+def receipt_claimproof_scene(policy, case):
+    if case == "checkpoint-claimproof-demo":
+        return ("探测 5 通过和探测 7 撤销通过在同一批提交。此前只有 7 通过。"
+                "如果逐行回放时短暂看到两项通过，能据此确认报告吗？",)
+    replay = policy.replay_claim_history
+    if replay is None:
+        raise ValueError("需要 LAB-624")
+    start = {5: "failed", 7: "passed"}
+    swap = ((5, "failed", "passed"), (7, "passed", "failed"))
+    if case == "checkpoint-claimproof-atomic":
+        report = ((5, "passed"), (7, "passed"))
+        if replay(start, iter(report), iter((iter(swap),))) != ():
+            raise ValueError("批内短暂同时通过，提交前后均不成立")
+        return ("两项同时通过只出现在批内，不能作为已提交的报告依据。",)
+    merge = policy.merge_claim_states
+    if merge is None:
+        raise ValueError("需要 LAB-623")
+    report = merge(iter(start.items()), {5: (), 7: ()}, (0,), iter(((0, "passed"),)))
+    if report != ((5, "passed"), (7, "passed")):
+        raise ValueError("两项探测独立，合并后均为通过")
+    batches = (swap, ((7, "failed", "passed"),), (), ((5, "passed", "failed"),),
+               ((5, "failed", "passed"),))
+    if replay(start, iter(report), (iter(batch) for batch in batches)) != ((2, 3), (5, 5)):
+        raise ValueError("空批延续匹配，撤销通过会断开区间")
+    return ("两项探测在时点 2、3、5 同时通过。时点 4 撤销过一次，不能合成连续区间。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimproof-"):
+        return receipt_claimproof_scene(policy, case)
     if case.startswith("checkpoint-claimmerge-"):
         return receipt_claimmerge_scene(policy, case)
     if case.startswith("checkpoint-claimread-"):

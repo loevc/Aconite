@@ -648,6 +648,7 @@
 | 621 | [复核前检查整页读取权限](lab621_screen_claim_pages.py) | 核对计划和预算，按来源及页号分组，拒绝越权读取 |
 | 622 | [按锁定版本读取复核页](lab622_read_claim_pages.py) | 核对响应头和整页行号清单，拒绝混用不同版本 |
 | 623 | [合并跨页复核状态](lab623_merge_claim_states.py) | 按行号替换后检查整份报告，拒绝重复结论冲突和失效的跳过原因 |
+| 624 | [回放报告的提交历史](lab624_replay_claim_history.py) | 忽略批内中间状态，保留撤销和重新通过造成的区间间断 |
 
 ## 故障演练
 
@@ -2933,6 +2934,9 @@
 | checkpoint-claimmerge-demo | 无 | 判断探测更新后哪些旧状态仍需核对 |
 | checkpoint-claimmerge-stale | 623 | 拒绝沿用已失效的跳过原因 |
 | checkpoint-claimmerge-flow | 622、623 | 将按页返回的三行归并为两条结论 |
+| checkpoint-claimproof-demo | 无 | 判断批内短暂匹配能否作为报告依据 |
+| checkpoint-claimproof-atomic | 624 | 排除从未提交的中间状态 |
+| checkpoint-claimproof-flow | 623、624 | 合并复核结果后定位全部历史匹配区间 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4952,6 +4956,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimmerge-demo`，检查前置变化对旧报告的影响。
 用 `python -m agent_lab 623` 单练，再运行 `python -m agent_lab practice checkpoint-claimmerge-stale`。
 完成 622 后运行 `python -m agent_lab practice checkpoint-claimmerge-flow`，对比页面交付顺序、报告行号和结论编号。
+
+先运行 `python -m agent_lab practice checkpoint-claimproof-demo`，对比提交前后两项探测的状态。
+用 `python -m agent_lab 624` 单练，再运行 `python -m agent_lab practice checkpoint-claimproof-atomic`。
+完成 623 后运行 `python -m agent_lab practice checkpoint-claimproof-flow`，解释为什么空批和撤销对区间的影响不同。
 
 ### 用户说“只改这一次”
 

@@ -643,6 +643,7 @@ class Policies:
     screen_claim_pages: Callable | None = None
     read_claim_pages: Callable | None = None
     merge_claim_states: Callable | None = None
+    replay_claim_history: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

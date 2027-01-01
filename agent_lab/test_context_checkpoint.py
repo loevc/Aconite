@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimproof_flow_preserves_empty_batch_and_gaps(self):
+        merge = Mock(return_value=((5, "passed"), (7, "passed")))
+        replay = Mock(return_value=((2, 3), (5, 5)))
+        policy = Policies(merge_claim_states=merge, replay_claim_history=replay)
+        self.assertIn("撤销", play(policy, "checkpoint-claimproof-flow")[0])
+        start, report, batches = replay.call_args.args
+        self.assertEqual(start, {5: "failed", 7: "passed"})
+        self.assertEqual(tuple(report), merge.return_value)
+        self.assertEqual([len(tuple(batch)) for batch in batches], [2, 1, 0, 1, 1])
+        replay.return_value = ((2, 5),)
+        with self.assertRaisesRegex(ValueError, "断开区间"):
+            play(policy, "checkpoint-claimproof-flow")
+
+    def test_claimproof_rejects_transient_match(self):
+        replay = Mock(return_value=((1, 1),))
+        policy = Policies(replay_claim_history=replay)
+        with self.assertRaisesRegex(ValueError, "批内"):
+            play(policy, "checkpoint-claimproof-atomic")
+        replay.return_value = ()
+        self.assertIn("不能作为", play(policy, "checkpoint-claimproof-atomic")[0])
+
     def test_claimmerge_flow_keeps_page_order_separate_from_targets(self):
         fetch = Mock(return_value=((0, "passed"), (2, "passed"), (1, "ready")))
         merge = Mock(return_value=((5, "passed"), (9, "ready")))
