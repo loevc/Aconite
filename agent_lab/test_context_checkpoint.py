@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimdiff_flow_compares_only_retained_rows(self):
+        old = ((0, ()), (1, (2,)), (2, ()))
+        new = ((1, (1,)), (2, ()))
+        scope = Mock(side_effect=[(old, ()), (new, ((0, 0),))])
+        diff = Mock(return_value=((), (0,), (), ()))
+        policy = Policies(scope_claim_report=scope, diff_claim_reports=diff)
+        self.assertIn("同一份日志", play(policy, "checkpoint-claimdiff-flow")[0])
+        self.assertEqual([call.args[3] for call in scope.call_args_list], [0, 1])
+        self.assertEqual(tuple(map(tuple, diff.call_args.args)), (old, new))
+
+    def test_claimdiff_rejects_missed_indirect_change(self):
+        diff = Mock(return_value=((5,), (4,), (2,), (8,)))
+        policy = Policies(diff_claim_reports=diff)
+        with self.assertRaisesRegex(ValueError, "两条路径"):
+            play(policy, "checkpoint-claimdiff-replace")
+        diff.return_value = ((5,), (4,), (2,), (8, 9))
+        self.assertIn("间接复核", play(policy, "checkpoint-claimdiff-replace")[0])
+
     def test_claimscope_flow_passes_risk_and_requested_ids(self):
         probe = (("n",), 1)
         propagate = Mock(return_value=(probe, probe, None, None))

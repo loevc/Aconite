@@ -631,6 +631,7 @@ class Policies:
     minimum_ticket_cut: Callable | None = None
     propagate_claim_cuts: Callable | None = None
     scope_claim_report: Callable | None = None
+    diff_claim_reports: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

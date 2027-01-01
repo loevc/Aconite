@@ -463,7 +463,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimdeps-flow": (609, 610),
          "checkpoint-claimscope-demo": (),
          "checkpoint-claimscope-remap": (611,),
-         "checkpoint-claimscope-flow": (610, 611)}
+         "checkpoint-claimscope-flow": (610, 611),
+         "checkpoint-claimdiff-demo": (),
+         "checkpoint-claimdiff-replace": (612,),
+         "checkpoint-claimdiff-flow": (611, 612)}
 
 
 def checkpoint_edges():
@@ -6791,7 +6794,36 @@ def receipt_claimscope_scene(policy, case):
     return ("综合诊断暂缓，原始来源是探测结论 1。报告只保留超时日志及其时间依据。",)
 
 
+def receipt_claimdiff_scene(policy, case):
+    if case == "checkpoint-claimdiff-demo":
+        return ("两版报告的诊断都引用第 1 行（从 0 编号）。旧版第 1 行是探测 4，"
+                "新版是探测 5。只比较行号会漏掉什么？",)
+    diff = policy.diff_claim_reports
+    if diff is None:
+        raise ValueError("需要 LAB-612")
+    if case == "checkpoint-claimdiff-replace":
+        old = ((2, (1,)), (4, ()), (8, (0,)), (9, (0, 2)))
+        new = ((2, (1,)), (5, ()), (8, (0,)), (9, (0, 2)))
+        if diff(iter(old), iter(new)) != ((5,), (4,), (2,), (8, 9)):
+            raise ValueError("探测替换直接影响 2，沿两条路径抵达 9 也只记录一次")
+        return ("结论 2 改用了探测 5，结论 8、9 需要间接复核。",)
+    scope = policy.scope_claim_report
+    if scope is None:
+        raise ValueError("需要 LAB-611")
+    deps = ((), (2,), ())
+    risks = ((("n",), 0), None, None)
+    old = scope(deps, iter(risks), iter((0, 1)), 0)
+    new = scope(deps, iter(risks), iter((0, 1)), 1)
+    if old != (((0, ()), (1, (2,)), (2, ())), ()) or new != (((1, (1,)), (2, ())), ((0, 0),)):
+        raise ValueError("提高容错要求后只应移除观察 0 并重排引用")
+    if diff(iter(old[0]), iter(new[0])) != ((), (0,), (), ()):
+        raise ValueError("两版结论 1 引用的原始编号都是 2")
+    return ("移除观察 0 后，结论 1 的前置行号从 2 变成 1，仍指向同一份日志。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimdiff-"):
+        return receipt_claimdiff_scene(policy, case)
     if case.startswith("checkpoint-claimscope-"):
         return receipt_claimscope_scene(policy, case)
     if case.startswith("checkpoint-claimdeps-"):

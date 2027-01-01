@@ -636,6 +636,7 @@
 | 609 | [最少几张票同时失效会阻断核验](lab609_minimum_ticket_cut.py) | 用位掩码表示受影响的证据组，找出最小故障组合 |
 | 610 | [追溯诊断结论的核验缺口](lab610_propagate_claim_cuts.py) | 沿依赖图传递故障组合及原始来源，拒绝循环论证 |
 | 611 | [按容错要求裁剪诊断报告](lab611_scope_claim_report.py) | 保留合格目标的全部依赖，重排引用并记录拒绝来源 |
+| 612 | [比较两版诊断报告的依据](lab612_diff_claim_reports.py) | 用原始编号区分行号移动和引用变更，追踪间接影响 |
 
 ## 故障演练
 
@@ -2885,6 +2886,9 @@
 | checkpoint-claimscope-demo | 无 | 区分综合诊断和单独请求的日志 |
 | checkpoint-claimscope-remap | 611 | 核对报告新编号和拒绝记录旧编号 |
 | checkpoint-claimscope-flow | 610、611 | 暂缓综合诊断，保留日志及其时间依据 |
+| checkpoint-claimdiff-demo | 无 | 判断相同行号是否指向同一份探测记录 |
+| checkpoint-claimdiff-replace | 612 | 追踪探测替换后需要复核的结论 |
+| checkpoint-claimdiff-flow | 611、612 | 比较两次裁剪结果，排除行号移动造成的误报 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4856,6 +4860,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimscope-demo`，列出满足单票容错要求的目标。
 用 `python -m agent_lab 611` 单练，再运行 `python -m agent_lab practice checkpoint-claimscope-remap`。
 完成 610 后运行 `python -m agent_lab practice checkpoint-claimscope-flow`，核对保留的引用和拒绝来源。
+
+先运行 `python -m agent_lab practice checkpoint-claimdiff-demo`，对照两版探测编号。
+用 `python -m agent_lab 612` 单练，再运行 `python -m agent_lab practice checkpoint-claimdiff-replace`。
+完成 611 后运行 `python -m agent_lab practice checkpoint-claimdiff-flow`，解释为何引用行号变化后仍可沿用原依据。
 
 ### 用户说“只改这一次”
 
