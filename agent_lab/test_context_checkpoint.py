@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimfresh_flow_uses_latest_matching_interval(self):
+        replay = Mock(return_value=((0, 1), (3, 5)))
+        check = Mock(return_value=("current", 3))
+        policy = Policies(replay_claim_history=replay, check_claim_freshness=check)
+        self.assertIn("恰好", play(policy, "checkpoint-claimfresh-flow")[0])
+        last, matches, ttl, samples, minimum = check.call_args.args
+        self.assertEqual(tuple(matches), replay.return_value)
+        self.assertEqual((last, ttl, minimum), (5, {"log": 6, "probe": 2}, 3))
+        self.assertEqual(tuple(samples), ((0, "log"), (0, "probe"), (2, "probe"), (4, "probe")))
+
+    def test_claimfresh_gap_resets_coverage(self):
+        check = Mock(return_value=("current", 0))
+        policy = Policies(check_claim_freshness=check)
+        with self.assertRaisesRegex(ValueError, "重新计数"):
+            play(policy, "checkpoint-claimfresh-gap")
+        check.return_value = ("warming", 4)
+        self.assertIn("尚未达到", play(policy, "checkpoint-claimfresh-gap")[0])
+
     def test_claimproof_flow_preserves_empty_batch_and_gaps(self):
         merge = Mock(return_value=((5, "passed"), (7, "passed")))
         replay = Mock(return_value=((2, 3), (5, 5)))

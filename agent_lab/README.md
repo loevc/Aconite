@@ -649,6 +649,7 @@
 | 622 | [按锁定版本读取复核页](lab622_read_claim_pages.py) | 核对响应头和整页行号清单，拒绝混用不同版本 |
 | 623 | [合并跨页复核状态](lab623_merge_claim_states.py) | 按行号替换后检查整份报告，拒绝重复结论冲突和失效的跳过原因 |
 | 624 | [回放报告的提交历史](lab624_replay_claim_history.py) | 忽略批内中间状态，保留撤销和重新通过造成的区间间断 |
+| 625 | [核对诊断证据的连续有效期](lab625_check_claim_freshness.py) | 结合历史匹配区间和多来源采样，区分过期、刚恢复和持续有效 |
 
 ## 故障演练
 
@@ -2937,6 +2938,9 @@
 | checkpoint-claimproof-demo | 无 | 判断批内短暂匹配能否作为报告依据 |
 | checkpoint-claimproof-atomic | 624 | 排除从未提交的中间状态 |
 | checkpoint-claimproof-flow | 623、624 | 合并复核结果后定位全部历史匹配区间 |
+| checkpoint-claimfresh-demo | 无 | 找出报告匹配期间的采样缺口 |
+| checkpoint-claimfresh-gap | 625 | 采样中断后重新计算连续覆盖时长 |
+| checkpoint-claimfresh-flow | 624、625 | 综合历史回放和两路证据，核对连续时长门槛 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4960,6 +4964,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimproof-demo`，对比提交前后两项探测的状态。
 用 `python -m agent_lab 624` 单练，再运行 `python -m agent_lab practice checkpoint-claimproof-atomic`。
 完成 623 后运行 `python -m agent_lab practice checkpoint-claimproof-flow`，解释为什么空批和撤销对区间的影响不同。
+
+先运行 `python -m agent_lab practice checkpoint-claimfresh-demo`，标出每份探测样本覆盖的时点。
+用 `python -m agent_lab 625` 单练，再运行 `python -m agent_lab practice checkpoint-claimfresh-gap`。
+完成 624 后运行 `python -m agent_lab practice checkpoint-claimfresh-flow`，解释为什么证据持续有效时仍要考虑报告撤销。
 
 ### 用户说“只改这一次”
 
