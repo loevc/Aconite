@@ -643,6 +643,7 @@
 | 616 | [补审通过后恢复送审](lab616_resume_claim_reviews.py) | 去重通过回执，按完整前置关系更新待送审名单 |
 | 617 | [回看报告当时的复核状态](lab617_query_claim_state.py) | 对齐回执和送审名单，按任意时点区分可送审与已通过 |
 | 618 | [反查报告的共同可行时段](lab618_find_claim_window.py) | 限制历史查询次数，识别混用不同时点的报告 |
+| 619 | [定位报告中的最小冲突](lab619_locate_claim_clash.py) | 区分从未成立的单行与无法同时成立的行对，按行号稳定选择 |
 
 ## 故障演练
 
@@ -2913,6 +2914,9 @@
 | checkpoint-claimwindow-demo | 无 | 判断两行状态能否同时成立 |
 | checkpoint-claimwindow-mixed | 618 | 识别各行单独有效但没有共同历史时点的报告 |
 | checkpoint-claimwindow-flow | 617、618 | 从历史查询中保留所有符合报告的相邻时点 |
+| checkpoint-claimclash-demo | 无 | 判断最少引用几行可以证明报告存在矛盾 |
+| checkpoint-claimclash-order | 619 | 比较冲突发现顺序和行号字典序 |
+| checkpoint-claimclash-flow | 618、619 | 逐行反查状态区间，定位从未成立的观察 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4912,6 +4916,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimwindow-demo`，分别标出两行状态成立的时点。
 用 `python -m agent_lab 618` 单练，再运行 `python -m agent_lab practice checkpoint-claimwindow-mixed`。
 完成 617 后运行 `python -m agent_lab practice checkpoint-claimwindow-flow`，解释为何不能唯一确定归档时点。
+
+先运行 `python -m agent_lab practice checkpoint-claimclash-demo`，找出足以证明矛盾的最少行号。
+用 `python -m agent_lab 619` 单练，再运行 `python -m agent_lab practice checkpoint-claimclash-order`。
+完成 618 后运行 `python -m agent_lab practice checkpoint-claimclash-flow`，区分观察被跳过与送审未通过。
 
 ### 用户说“只改这一次”
 

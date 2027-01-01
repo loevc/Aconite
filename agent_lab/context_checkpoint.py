@@ -484,7 +484,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimstate-flow": (616, 617),
          "checkpoint-claimwindow-demo": (),
          "checkpoint-claimwindow-mixed": (618,),
-         "checkpoint-claimwindow-flow": (617, 618)}
+         "checkpoint-claimwindow-flow": (617, 618),
+         "checkpoint-claimclash-demo": (),
+         "checkpoint-claimclash-order": (619,),
+         "checkpoint-claimclash-flow": (618, 619)}
 
 
 def checkpoint_edges():
@@ -7009,7 +7012,34 @@ def receipt_claimwindow_scene(policy, case):
     return ("时点 1 和 2 都符合报告。仅凭这两行无法确定具体归档时点。",)
 
 
+def receipt_claimclash_scene(policy, case):
+    if case == "checkpoint-claimclash-demo":
+        return ("第 0 行只在时点 0 成立，第 1 行只在时点 1 成立，第 2 行从未成立。"
+                "若只需证明报告存在矛盾，最少要引用哪几行？",)
+    locate = policy.locate_claim_clash
+    if locate is None:
+        raise ValueError("需要 LAB-619")
+    if case == "checkpoint-claimclash-order":
+        windows = ((2, 6), (0, 2), (6, 7), (8, 9))
+        if locate(iter(windows)) != (0, 3):
+            raise ValueError("先发现的 (1, 2) 仍须与后来的 (0, 3) 比较")
+        return ("第 0 行与第 1、2 行分别在端点相交，与第 3 行冲突。选取 (0, 3)。",)
+    find = policy.find_claim_window
+    if find is None:
+        raise ValueError("需要 LAB-618")
+    history = {5: ("failed", "passed", "passed"), 9: ("skipped", "ready", "passed")}
+    report = ((5, "failed"), (9, "ready"), (9, "failed"))
+    windows = tuple(find(2, iter((row,)), lambda t, i: history[i][t]) for row in report)
+    if windows != ((0, 0), (1, 1), None):
+        raise ValueError("逐行核对观察 9 是否曾处于 failed 状态")
+    if locate(iter(windows)) != (2,):
+        raise ValueError("从未成立的单行优先于冲突行对")
+    return ("第 2 行称观察 9 未通过，但历史中它从跳过变为可送审再通过。仅此一行就足以指出矛盾。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimclash-"):
+        return receipt_claimclash_scene(policy, case)
     if case.startswith("checkpoint-claimwindow-"):
         return receipt_claimwindow_scene(policy, case)
     if case.startswith("checkpoint-claimstate-"):

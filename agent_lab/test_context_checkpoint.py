@@ -13,6 +13,23 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimclash_flow_preserves_impossible_single_row(self):
+        find = Mock(side_effect=[(0, 0), (1, 1), None])
+        locate = Mock(return_value=(2,))
+        policy = Policies(find_claim_window=find, locate_claim_clash=locate)
+        self.assertIn("仅此一行", play(policy, "checkpoint-claimclash-flow")[0])
+        self.assertEqual(tuple(locate.call_args.args[0]), ((0, 0), (1, 1), None))
+        self.assertEqual([tuple(call.args[1]) for call in find.call_args_list],
+                         [((5, "failed"),), ((9, "ready"),), ((9, "failed"),)])
+
+    def test_claimclash_prefers_lexicographic_pair(self):
+        locate = Mock(return_value=(1, 2))
+        policy = Policies(locate_claim_clash=locate)
+        with self.assertRaisesRegex(ValueError, "先发现"):
+            play(policy, "checkpoint-claimclash-order")
+        locate.return_value = (0, 3)
+        self.assertIn("端点相交", play(policy, "checkpoint-claimclash-order")[0])
+
     def test_claimwindow_flow_replays_history_for_each_lookup(self):
         def find(last, report, lookup):
             self.assertEqual(last, 3)

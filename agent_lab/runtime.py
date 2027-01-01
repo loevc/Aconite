@@ -638,6 +638,7 @@ class Policies:
     resume_claim_reviews: Callable | None = None
     query_claim_state: Callable | None = None
     find_claim_window: Callable | None = None
+    locate_claim_clash: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
