@@ -481,7 +481,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimresume-flow": (615, 616),
          "checkpoint-claimstate-demo": (),
          "checkpoint-claimstate-skew": (617,),
-         "checkpoint-claimstate-flow": (616, 617)}
+         "checkpoint-claimstate-flow": (616, 617),
+         "checkpoint-claimwindow-demo": (),
+         "checkpoint-claimwindow-mixed": (618,),
+         "checkpoint-claimwindow-flow": (617, 618)}
 
 
 def checkpoint_edges():
@@ -6980,7 +6983,35 @@ def receipt_claimstate_scene(policy, case):
     return ("观察 9 在时点 2 仍待送审确认，时点 3 已通过。诊断 2 刚具备送审条件。",)
 
 
+def receipt_claimwindow_scene(policy, case):
+    if case == "checkpoint-claimwindow-demo":
+        return ("探测 5 在时点 1 通过，观察 9 同时变为可送审。"
+                "报告写着探测未通过、观察可送审，这两行能来自同一时点吗？",)
+    find = policy.find_claim_window
+    if find is None:
+        raise ValueError("需要 LAB-618")
+    if case == "checkpoint-claimwindow-mixed":
+        history = {5: ("failed", "passed", "passed"), 9: ("skipped", "ready", "passed")}
+        report = ((5, "failed"), (9, "ready"))
+        if find(2, iter(report), lambda t, i: history[i][t]) is not None:
+            raise ValueError("两行各自成立的时点没有交集")
+        return ("探测仅在时点 0 未通过，观察仅在时点 1 可送审，报告混用了两个时点。",)
+    query = policy.query_claim_state
+    if query is None:
+        raise ValueError("需要 LAB-617")
+    states = ((5, "failed"), (9, "skipped"))
+
+    def lookup(t, i):
+        return query(iter(states), iter((5, 5, 9)), iter(((9,), (), ())), iter(((t, i),)))[0]
+
+    if find(3, iter(((5, "passed"), (9, "ready"))), lookup) != (1, 2):
+        raise ValueError("重复回执未改变状态，两个相邻时点都应保留")
+    return ("时点 1 和 2 都符合报告。仅凭这两行无法确定具体归档时点。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimwindow-"):
+        return receipt_claimwindow_scene(policy, case)
     if case.startswith("checkpoint-claimstate-"):
         return receipt_claimstate_scene(policy, case)
     if case.startswith("checkpoint-claimresume-"):

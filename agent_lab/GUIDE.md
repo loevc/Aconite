@@ -94,7 +94,7 @@
 | 连接池诊断 | 381–390 | 怎样定位连接持有者、核对同步等待，并在引用权限改变后重新核验报告？ |
 | 联合诊断 | 391–404 | 时钟偏移和查询重试怎样影响跨工具记录的关联？ |
 | 轨迹采样 | 405–420 | 如何从采样估计走到可核验、可授权展示的修复报告？ |
-| 上下文恢复 | 421–617 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
+| 上下文恢复 | 421–618 | 多条日志落盘进度不同，重启时怎样保留完整依赖？ |
 
 ## 从一次查询到多工单运行
 
@@ -506,6 +506,7 @@
 | [615](lab615_explain_skipped_claims.py) | checkpoint-claimwhy-demo、checkpoint-claimwhy-merge、checkpoint-claimwhy-flow | 追溯跳过原因，合并不同分支共享的复核失败点 |
 | [616](lab616_resume_claim_reviews.py) | checkpoint-claimresume-demo、checkpoint-claimresume-replay、checkpoint-claimresume-flow | 逐条处理补审回执，找出刚具备送审条件的结论 |
 | [617](lab617_query_claim_state.py) | checkpoint-claimstate-demo、checkpoint-claimstate-skew、checkpoint-claimstate-flow | 按回执时点查询复核状态，避免后续结果影响旧报告 |
+| [618](lab618_find_claim_window.py) | checkpoint-claimwindow-demo、checkpoint-claimwindow-mixed、checkpoint-claimwindow-flow | 反查报告各行状态能同时成立的时点区间 |
 
 如果熟悉 Go 的 context，可以先做 [122](lab122_publish_result.py)。如果熟悉 Java 线程池，可以先做 [119](lab119_tick.py)。两道单题均可独立验收，组合场景需要补齐对应策略。
 

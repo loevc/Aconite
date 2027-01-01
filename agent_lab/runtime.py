@@ -637,6 +637,7 @@ class Policies:
     explain_skipped_claims: Callable | None = None
     resume_claim_reviews: Callable | None = None
     query_claim_state: Callable | None = None
+    find_claim_window: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

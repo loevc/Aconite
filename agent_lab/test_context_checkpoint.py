@@ -13,6 +13,28 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimwindow_flow_replays_history_for_each_lookup(self):
+        def find(last, report, lookup):
+            self.assertEqual(last, 3)
+            self.assertEqual(tuple(report), ((5, "passed"), (9, "ready")))
+            self.assertEqual((lookup(2, 9), lookup(0, 5)), ("ready", "failed"))
+            return (1, 2)
+
+        query = Mock(side_effect=[("ready",), ("failed",)])
+        policy = Policies(find_claim_window=find, query_claim_state=query)
+        self.assertIn("无法确定", play(policy, "checkpoint-claimwindow-flow")[0])
+        for call, point in zip(query.call_args_list, ((2, 9), (0, 5)), strict=True):
+            self.assertEqual(tuple(call.args[1]), (5, 5, 9))
+            self.assertEqual(tuple(call.args[3]), (point,))
+
+    def test_claimwindow_rejects_mixed_snapshot(self):
+        find = Mock(return_value=(0, 1))
+        policy = Policies(find_claim_window=find)
+        with self.assertRaisesRegex(ValueError, "没有交集"):
+            play(policy, "checkpoint-claimwindow-mixed")
+        find.return_value = None
+        self.assertIn("混用", play(policy, "checkpoint-claimwindow-mixed")[0])
+
     def test_claimstate_flow_preserves_event_positions(self):
         resume = Mock(return_value=((9,), (), (2,)))
         query = Mock(return_value=("passed", "ready", "skipped", "ready"))
