@@ -487,7 +487,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimwindow-flow": (617, 618),
          "checkpoint-claimclash-demo": (),
          "checkpoint-claimclash-order": (619,),
-         "checkpoint-claimclash-flow": (618, 619)}
+         "checkpoint-claimclash-flow": (618, 619),
+         "checkpoint-claimrepair-demo": (),
+         "checkpoint-claimrepair-shared": (620,),
+         "checkpoint-claimrepair-flow": (619, 620)}
 
 
 def checkpoint_edges():
@@ -7037,7 +7040,33 @@ def receipt_claimclash_scene(policy, case):
     return ("第 2 行称观察 9 未通过，但历史中它从跳过变为可送审再通过。仅此一行就足以指出矛盾。",)
 
 
+def receipt_claimrepair_scene(policy, case):
+    if case == "checkpoint-claimrepair-demo":
+        return ("时点 0 需复核一条探测，费用 5。时点 1 需复核两条同源日志，"
+                "整批费用 3。若按来源计费，哪个时点更省？",)
+    plan = policy.plan_claim_recheck
+    if plan is None:
+        raise ValueError("需要 LAB-620")
+    costs = {"log": 3, "probe": 5}
+    if case == "checkpoint-claimrepair-shared":
+        rows = (("log", (0, 0)), ("log", (0, 0)), ("probe", (1, 1)))
+        if plan(1, iter(rows), costs) != (3, 1, (0, 1)):
+            raise ValueError("两条日志只产生一次费用，但两行都要列出")
+        return ("选时点 1，复核第 0、1 行日志，合计费用 3。",)
+    locate = policy.locate_claim_clash
+    if locate is None:
+        raise ValueError("需要 LAB-619")
+    rows = (("log", None), ("probe", (2, 4)), ("log", (4, 6)), ("log", (0, 1)))
+    if locate(window for _, window in rows) != (0,):
+        raise ValueError("第 0 行自身就能证明报告有矛盾")
+    if plan(6, iter(rows), costs) != (3, 4, (0, 3)):
+        raise ValueError("日志必须复核，保留探测的同时还要尽量减少待复核行数")
+    return ("第 0 行足以证明矛盾。选时点 4，复核第 0、3 行，共用一次日志读取。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimrepair-"):
+        return receipt_claimrepair_scene(policy, case)
     if case.startswith("checkpoint-claimclash-"):
         return receipt_claimclash_scene(policy, case)
     if case.startswith("checkpoint-claimwindow-"):

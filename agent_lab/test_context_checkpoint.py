@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimrepair_flow_uses_all_rows_after_clash(self):
+        locate = Mock(return_value=(0,))
+        plan = Mock(return_value=(3, 4, (0, 3)))
+        policy = Policies(locate_claim_clash=locate, plan_claim_recheck=plan)
+        self.assertIn("共用一次", play(policy, "checkpoint-claimrepair-flow")[0])
+        last, rows, costs = plan.call_args.args
+        self.assertEqual((last, costs), (6, {"log": 3, "probe": 5}))
+        windows = tuple(window for _, window in rows)
+        self.assertEqual(windows, (None, (2, 4), (4, 6), (0, 1)))
+        self.assertEqual(tuple(locate.call_args.args[0]), windows)
+
+    def test_claimrepair_rejects_per_row_charging(self):
+        plan = Mock(return_value=(5, 0, (2,)))
+        policy = Policies(plan_claim_recheck=plan)
+        with self.assertRaisesRegex(ValueError, "一次费用"):
+            play(policy, "checkpoint-claimrepair-shared")
+        plan.return_value = (3, 1, (0, 1))
+        self.assertIn("合计费用 3", play(policy, "checkpoint-claimrepair-shared")[0])
+
     def test_claimclash_flow_preserves_impossible_single_row(self):
         find = Mock(side_effect=[(0, 0), (1, 1), None])
         locate = Mock(return_value=(2,))

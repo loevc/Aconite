@@ -644,6 +644,7 @@
 | 617 | [回看报告当时的复核状态](lab617_query_claim_state.py) | 对齐回执和送审名单，按任意时点区分可送审与已通过 |
 | 618 | [反查报告的共同可行时段](lab618_find_claim_window.py) | 限制历史查询次数，识别混用不同时点的报告 |
 | 619 | [定位报告中的最小冲突](lab619_locate_claim_clash.py) | 区分从未成立的单行与无法同时成立的行对，按行号稳定选择 |
+| 620 | [按来源计费安排报告复核](lab620_plan_claim_recheck.py) | 在候选时点间比较复核成本和待复核行数 |
 
 ## 故障演练
 
@@ -2917,6 +2918,9 @@
 | checkpoint-claimclash-demo | 无 | 判断最少引用几行可以证明报告存在矛盾 |
 | checkpoint-claimclash-order | 619 | 比较冲突发现顺序和行号字典序 |
 | checkpoint-claimclash-flow | 618、619 | 逐行反查状态区间，定位从未成立的观察 |
+| checkpoint-claimrepair-demo | 无 | 比较一条探测与两条同源日志的费用 |
+| checkpoint-claimrepair-shared | 620 | 合并同源费用并保留每个待复核行号 |
+| checkpoint-claimrepair-flow | 619、620 | 从最小冲突回到完整报告，确定复核范围 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4920,6 +4924,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimclash-demo`，找出足以证明矛盾的最少行号。
 用 `python -m agent_lab 619` 单练，再运行 `python -m agent_lab practice checkpoint-claimclash-order`。
 完成 618 后运行 `python -m agent_lab practice checkpoint-claimclash-flow`，区分观察被跳过与送审未通过。
+
+先运行 `python -m agent_lab practice checkpoint-claimrepair-demo`，分别计算两个时点的来源费用。
+用 `python -m agent_lab 620` 单练，再运行 `python -m agent_lab practice checkpoint-claimrepair-shared`。
+完成 619 后运行 `python -m agent_lab practice checkpoint-claimrepair-flow`，解释为何只复核最小冲突中的行可能遗漏其他问题。
 
 ### 用户说“只改这一次”
 
