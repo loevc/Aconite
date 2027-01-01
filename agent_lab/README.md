@@ -640,6 +640,7 @@
 | 613 | [分批复核修订后的诊断结论](lab613_plan_claim_waves.py) | 在批末确认结果，让新就绪任务与积压任务按编号竞争名额 |
 | 614 | [执行复核计划并核对回执](lab614_run_claim_waves.py) | 区分复核未通过与回执异常，保留可继续执行的独立分支 |
 | 615 | [解释诊断为何被跳过](lab615_explain_skipped_claims.py) | 沿前置关系追溯失败项，去重后保留两个最小编号 |
+| 616 | [补审通过后恢复送审](lab616_resume_claim_reviews.py) | 去重通过回执，按完整前置关系更新待送审名单 |
 
 ## 故障演练
 
@@ -2901,6 +2902,9 @@
 | checkpoint-claimwhy-demo | 无 | 判断被跳过的观察是否各有独立的失败来源 |
 | checkpoint-claimwhy-merge | 615 | 合并两个分支的失败样本，避免重复计数 |
 | checkpoint-claimwhy-flow | 614、615 | 从复核结果追溯三个跳过项的共同来源 |
+| checkpoint-claimresume-demo | 无 | 判断重复回执能否补齐两条观察 |
+| checkpoint-claimresume-replay | 616 | 避免重复投递导致诊断提前送审 |
+| checkpoint-claimresume-flow | 615、616 | 核对报告未展示的第三个失败点是否已通过补审 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4888,6 +4892,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimwhy-demo`，区分未送审和送审未通过。
 用 `python -m agent_lab 615` 单练，再运行 `python -m agent_lab practice checkpoint-claimwhy-merge`。
 完成 614 后运行 `python -m agent_lab practice checkpoint-claimwhy-flow`，解释多个跳过项为何可以共享一个失败来源。
+
+先运行 `python -m agent_lab practice checkpoint-claimresume-demo`，列出诊断还缺的通过回执。
+用 `python -m agent_lab 616` 单练，再运行 `python -m agent_lab practice checkpoint-claimresume-replay`。
+完成 615 后运行 `python -m agent_lab practice checkpoint-claimresume-flow`，解释为何不能仅凭失败样本决定何时恢复送审。
 
 ### 用户说“只改这一次”
 

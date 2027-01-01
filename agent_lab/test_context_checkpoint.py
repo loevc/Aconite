@@ -13,6 +13,27 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimresume_flow_uses_full_dependencies(self):
+        explain = Mock(return_value=((2, (5, 7)),))
+        resume = Mock(return_value=((), (), (2,)))
+        policy = Policies(explain_skipped_claims=explain, resume_claim_reviews=resume)
+        self.assertIn("第三份", play(policy, "checkpoint-claimresume-flow")[0])
+        rows, states, events = resume.call_args.args
+        self.assertEqual(tuple(rows), tuple(explain.call_args.args[0]))
+        self.assertEqual(tuple(states), tuple(explain.call_args.args[1]))
+        self.assertEqual(tuple(events), (5, 7, 11))
+        resume.return_value = ((), (2,), ())
+        with self.assertRaisesRegex(ValueError, "仍须等待"):
+            play(policy, "checkpoint-claimresume-flow")
+
+    def test_claimresume_rejects_counting_duplicate_confirmation(self):
+        resume = Mock(return_value=((8, 9), (), (2,), ()))
+        policy = Policies(resume_claim_reviews=resume)
+        with self.assertRaisesRegex(ValueError, "重复"):
+            play(policy, "checkpoint-claimresume-replay")
+        resume.return_value = ((8, 9), (), (), (2,))
+        self.assertIn("直到 9", play(policy, "checkpoint-claimresume-replay")[0])
+
     def test_claimwhy_flow_traces_shared_failure(self):
         run = Mock(return_value=((5, "failed"), (8, "skipped"), (9, "skipped"), (2, "skipped")))
         explain = Mock(return_value=((8, (5,)), (9, (5,)), (2, (5,))))
