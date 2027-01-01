@@ -645,6 +645,7 @@ class Policies:
     merge_claim_states: Callable | None = None
     replay_claim_history: Callable | None = None
     check_claim_freshness: Callable | None = None
+    decide_diagnosis: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

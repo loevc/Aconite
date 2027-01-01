@@ -505,7 +505,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimproof-flow": (623, 624),
          "checkpoint-claimfresh-demo": (),
          "checkpoint-claimfresh-gap": (625,),
-         "checkpoint-claimfresh-flow": (624, 625)}
+         "checkpoint-claimfresh-flow": (624, 625),
+         "checkpoint-claimfinal-demo": (),
+         "checkpoint-claimfinal-restricted": (626,),
+         "checkpoint-claimfinal-flow": (623, 624, 625, 626)}
 
 
 def checkpoint_edges():
@@ -7228,7 +7231,48 @@ def receipt_claimfresh_scene(policy, case):
     return ("日志和探测持续有效，报告在时点 3 恢复匹配，到时点 5 恰好满足连续三次的要求。",)
 
 
+def receipt_claimfinal_scene(policy, case):
+    if case == "checkpoint-claimfinal-demo":
+        return ("工单要求查明数据库连接失败原因，禁止重启。两条超时记录来自同一份日志，"
+                "连接池指标仍待复核。能把连接池耗尽写成有两个来源支持的解释吗？",)
+    decide = policy.decide_diagnosis
+    if decide is None:
+        raise ValueError("需要 LAB-626")
+    facts = ((5, "log", "support"), (7, "metrics", "support"))
+    visible = frozenset({5, 7})
+    if case == "checkpoint-claimfinal-restricted":
+        states = ((5, "passed"), (7, "passed"), (9, "passed"))
+        evidence = facts + ((9, "trace", "oppose"),)
+        if decide(("current", 1), iter(states), iter(evidence), visible) != ("restricted", ()):
+            raise ValueError("不可披露的证据会影响裁决，暂缓报告且不输出编号")
+        return ("证据披露受限，暂缓诊断，不列引用，不执行重启。",)
+    merge = policy.merge_claim_states
+    replay = policy.replay_claim_history
+    check = policy.check_claim_freshness
+    if merge is None or replay is None or check is None:
+        raise ValueError("联练需要 LAB-623 至 LAB-626")
+    initial = {5: "passed", 7: "failed"}
+    states = merge(iter(initial.items()), {5: (), 7: ()}, (1,), iter(((1, "passed"),)))
+    if states != ((5, "passed"), (7, "passed")):
+        raise ValueError("先按行号合并指标复核结果")
+    batches = (((7, "failed", "passed"),), (), ())
+    matches = replay(initial, iter(states), (iter(b) for b in batches))
+    if matches != ((1, 3),):
+        raise ValueError("从第一次提交起，两项复核结果才同时匹配")
+    samples = ((0, "log"), (1, "metrics"), (3, "metrics"))
+    freshness = check(3, iter(matches), {"log": 4, "metrics": 2}, iter(samples), 3)
+    if freshness != ("current", 1):
+        raise ValueError("核对两路证据与历史匹配区间是否连续覆盖三个时点")
+    verdict, refs = decide(freshness, iter(states), iter(facts), visible)
+    if (verdict, refs) != ("supported", (5, 7)):
+        raise ValueError("需要两个已通过且可披露的独立来源")
+    return (f"只读诊断：日志显示等待连接超时［{refs[0]}］，指标显示连接池已满［{refs[1]}］。"
+            "两项证据支持连接池耗尽，尚不能排除其他原因。未执行重启。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimfinal-"):
+        return receipt_claimfinal_scene(policy, case)
     if case.startswith("checkpoint-claimfresh-"):
         return receipt_claimfresh_scene(policy, case)
     if case.startswith("checkpoint-claimproof-"):

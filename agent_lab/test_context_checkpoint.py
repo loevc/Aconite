@@ -13,6 +13,37 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimfinal_flow_binds_citations_to_verified_states(self):
+        merge = Mock(return_value=((5, "passed"), (7, "passed")))
+        replay = Mock(return_value=((1, 3),))
+        check = Mock(return_value=("current", 1))
+        decide = Mock(return_value=("supported", (5, 7)))
+        policy = Policies(merge_claim_states=merge, replay_claim_history=replay,
+                          check_claim_freshness=check, decide_diagnosis=decide)
+        report = play(policy, "checkpoint-claimfinal-flow")[0]
+        for phrase in ("［5］", "［7］", "尚不能排除", "未执行重启"):
+            self.assertIn(phrase, report)
+        self.assertEqual(tuple(replay.call_args.args[1]), merge.return_value)
+        self.assertEqual(tuple(check.call_args.args[1]), replay.return_value)
+        freshness, states, facts, visible = decide.call_args.args
+        self.assertEqual(freshness, check.return_value)
+        self.assertEqual(tuple(states), merge.return_value)
+        self.assertEqual(tuple(facts), ((5, "log", "support"), (7, "metrics", "support")))
+        self.assertEqual(visible, {5, 7})
+        check.return_value = ("stale", None)
+        with self.assertRaisesRegex(ValueError, "连续覆盖"):
+            play(policy, "checkpoint-claimfinal-flow")
+        decide.assert_called_once()
+
+    def test_claimfinal_blocks_disclosure_of_restricted_counterevidence(self):
+        decide = Mock(return_value=("supported", (5, 7)))
+        policy = Policies(decide_diagnosis=decide)
+        with self.assertRaisesRegex(ValueError, "暂缓"):
+            play(policy, "checkpoint-claimfinal-restricted")
+        decide.return_value = ("restricted", ())
+        self.assertEqual(play(policy, "checkpoint-claimfinal-restricted"),
+                         ("证据披露受限，暂缓诊断，不列引用，不执行重启。",))
+
     def test_claimfresh_flow_uses_latest_matching_interval(self):
         replay = Mock(return_value=((0, 1), (3, 5)))
         check = Mock(return_value=("current", 3))

@@ -650,6 +650,7 @@
 | 623 | [合并跨页复核状态](lab623_merge_claim_states.py) | 按行号替换后检查整份报告，拒绝重复结论冲突和失效的跳过原因 |
 | 624 | [回放报告的提交历史](lab624_replay_claim_history.py) | 忽略批内中间状态，保留撤销和重新通过造成的区间间断 |
 | 625 | [核对诊断证据的连续有效期](lab625_check_claim_freshness.py) | 结合历史匹配区间和多来源采样，区分过期、刚恢复和持续有效 |
+| 626 | [收官题 · 给出带引用的只读诊断](lab626_decide_diagnosis.py) | 汇总独立来源，检查反证与披露范围，保留诊断的不确定性 |
 
 ## 故障演练
 
@@ -2941,6 +2942,9 @@
 | checkpoint-claimfresh-demo | 无 | 找出报告匹配期间的采样缺口 |
 | checkpoint-claimfresh-gap | 625 | 采样中断后重新计算连续覆盖时长 |
 | checkpoint-claimfresh-flow | 624、625 | 综合历史回放和两路证据，核对连续时长门槛 |
+| checkpoint-claimfinal-demo | 无 | 判断同源超时日志能否独立支持诊断 |
+| checkpoint-claimfinal-restricted | 626 | 遇到不可披露的反证时暂缓报告 |
+| checkpoint-claimfinal-flow | 623、624、625、626 | 合并复核结果、回放历史、检查时效并给出带引用的只读诊断 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4968,6 +4972,12 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimfresh-demo`，标出每份探测样本覆盖的时点。
 用 `python -m agent_lab 625` 单练，再运行 `python -m agent_lab practice checkpoint-claimfresh-gap`。
 完成 624 后运行 `python -m agent_lab practice checkpoint-claimfresh-flow`，解释为什么证据持续有效时仍要考虑报告撤销。
+
+最后一题 LAB-626 回到「数据库连不上，请查原因，禁止重启」。
+先运行 `python -m agent_lab practice checkpoint-claimfinal-demo`，区分日志条数和独立来源数。
+用 `python -m agent_lab 626` 单练，再运行 `python -m agent_lab practice checkpoint-claimfinal-restricted`。
+完成 623 至 626 后运行 `python -m agent_lab practice checkpoint-claimfinal-flow`。
+复盘时逐条指出引用支持了什么、还有哪些解释未被排除，以及为什么复核通过不授予重启权限。
 
 ### 用户说“只改这一次”
 
