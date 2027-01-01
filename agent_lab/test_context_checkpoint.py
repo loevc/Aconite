@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimstate_flow_preserves_event_positions(self):
+        resume = Mock(return_value=((9,), (), (2,)))
+        query = Mock(return_value=("passed", "ready", "skipped", "ready"))
+        policy = Policies(resume_claim_reviews=resume, query_claim_state=query)
+        self.assertIn("时点 2", play(policy, "checkpoint-claimstate-flow")[0])
+        states, events, released, queries = query.call_args.args
+        self.assertEqual(tuple(states), tuple(resume.call_args.args[1]))
+        self.assertEqual(tuple(events), (5, 5, 9))
+        self.assertEqual(tuple(released), resume.return_value)
+        self.assertEqual(tuple(queries), ((3, 9), (2, 9), (0, 9), (3, 2)))
+
+    def test_claimstate_rejects_truncated_history(self):
+        query = Mock(return_value=("ready",))
+        policy = Policies(query_claim_state=query)
+        with self.assertRaisesRegex(ValueError, "静默截断"):
+            play(policy, "checkpoint-claimstate-skew")
+        query.side_effect = ValueError("incomplete")
+        self.assertIn("末条回执", play(policy, "checkpoint-claimstate-skew")[0])
+
     def test_claimresume_flow_uses_full_dependencies(self):
         explain = Mock(return_value=((2, (5, 7)),))
         resume = Mock(return_value=((), (), (2,)))

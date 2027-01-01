@@ -641,6 +641,7 @@
 | 614 | [执行复核计划并核对回执](lab614_run_claim_waves.py) | 区分复核未通过与回执异常，保留可继续执行的独立分支 |
 | 615 | [解释诊断为何被跳过](lab615_explain_skipped_claims.py) | 沿前置关系追溯失败项，去重后保留两个最小编号 |
 | 616 | [补审通过后恢复送审](lab616_resume_claim_reviews.py) | 去重通过回执，按完整前置关系更新待送审名单 |
+| 617 | [回看报告当时的复核状态](lab617_query_claim_state.py) | 对齐回执和送审名单，按任意时点区分可送审与已通过 |
 
 ## 故障演练
 
@@ -2905,6 +2906,9 @@
 | checkpoint-claimresume-demo | 无 | 判断重复回执能否补齐两条观察 |
 | checkpoint-claimresume-replay | 616 | 避免重复投递导致诊断提前送审 |
 | checkpoint-claimresume-flow | 615、616 | 核对报告未展示的第三个失败点是否已通过补审 |
+| checkpoint-claimstate-demo | 无 | 判断旧报告能否采用后来的通过结果 |
+| checkpoint-claimstate-skew | 617 | 拒绝缺少末条送审名单的记录 |
+| checkpoint-claimstate-flow | 616、617 | 在重复回执前后乱序查询观察和诊断的状态 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4896,6 +4900,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimresume-demo`，列出诊断还缺的通过回执。
 用 `python -m agent_lab 616` 单练，再运行 `python -m agent_lab practice checkpoint-claimresume-replay`。
 完成 615 后运行 `python -m agent_lab practice checkpoint-claimresume-flow`，解释为何不能仅凭失败样本决定何时恢复送审。
+
+先运行 `python -m agent_lab practice checkpoint-claimstate-demo`，标出观察首次可送审和通过的两个时点。
+用 `python -m agent_lab 617` 单练，再运行 `python -m agent_lab practice checkpoint-claimstate-skew`。
+完成 616 后运行 `python -m agent_lab practice checkpoint-claimstate-flow`，核对重复投递是否改变历史查询结果。
 
 ### 用户说“只改这一次”
 

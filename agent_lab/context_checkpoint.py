@@ -478,7 +478,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimwhy-flow": (614, 615),
          "checkpoint-claimresume-demo": (),
          "checkpoint-claimresume-replay": (616,),
-         "checkpoint-claimresume-flow": (615, 616)}
+         "checkpoint-claimresume-flow": (615, 616),
+         "checkpoint-claimstate-demo": (),
+         "checkpoint-claimstate-skew": (617,),
+         "checkpoint-claimstate-flow": (616, 617)}
 
 
 def checkpoint_edges():
@@ -6948,7 +6951,38 @@ def receipt_claimresume_scene(policy, case):
     return ("报告只列 5、7，完整前置还包括 11。第三份通过回执到达后，诊断 2 才可送审。",)
 
 
+def receipt_claimstate_scene(policy, case):
+    if case == "checkpoint-claimstate-demo":
+        return ("第 1 条回执让观察 9 可以送审，第 2 条是重复回执，第 3 条才确认观察 9。"
+                "第 2 条到达时存档的报告能写观察 9 已通过吗？",)
+    query = policy.query_claim_state
+    if query is None:
+        raise ValueError("需要 LAB-617")
+    states = ((5, "failed"), (9, "skipped"), (2, "skipped"))
+    events = (5, 5, 9)
+    if case == "checkpoint-claimstate-skew":
+        try:
+            query(iter(states), iter(events), iter(((9,), ())), iter(((1, 9),)))
+        except ValueError:
+            return ("末条回执缺少对应的送审名单，即使只查早期状态也拒绝这份记录。",)
+        raise ValueError("不能静默截断较长的回执流")
+    resume = policy.resume_claim_reviews
+    if resume is None:
+        raise ValueError("需要 LAB-616")
+    rows = ((2, (2,)), (5, ()), (9, (1,)))
+    released = resume(iter(rows), iter(states), iter(events))
+    if released != ((9,), (), (2,)):
+        raise ValueError("重复回执占一个时点，送审名单为空")
+    queries = ((3, 9), (2, 9), (0, 9), (3, 2))
+    if query(iter(states), iter(events), iter(released), iter(queries)) != (
+            "passed", "ready", "skipped", "ready"):
+        raise ValueError("观察 9 到第三条才通过，诊断 2 此时仅可送审")
+    return ("观察 9 在时点 2 仍待送审确认，时点 3 已通过。诊断 2 刚具备送审条件。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimstate-"):
+        return receipt_claimstate_scene(policy, case)
     if case.startswith("checkpoint-claimresume-"):
         return receipt_claimresume_scene(policy, case)
     if case.startswith("checkpoint-claimwhy-"):
