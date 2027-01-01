@@ -639,6 +639,7 @@
 | 612 | [比较两版诊断报告的依据](lab612_diff_claim_reports.py) | 用原始编号区分行号移动和引用变更，追踪间接影响 |
 | 613 | [分批复核修订后的诊断结论](lab613_plan_claim_waves.py) | 在批末确认结果，让新就绪任务与积压任务按编号竞争名额 |
 | 614 | [执行复核计划并核对回执](lab614_run_claim_waves.py) | 区分复核未通过与回执异常，保留可继续执行的独立分支 |
+| 615 | [解释诊断为何被跳过](lab615_explain_skipped_claims.py) | 沿前置关系追溯失败项，去重后保留两个最小编号 |
 
 ## 故障演练
 
@@ -2897,6 +2898,9 @@
 | checkpoint-claimrun-demo | 无 | 比较探测未通过与探测回执缺失 |
 | checkpoint-claimrun-duplicate | 614 | 拒绝重复回执并停止后续送审 |
 | checkpoint-claimrun-flow | 613、614 | 按计划分批执行，跳过受阻诊断并继续复核独立观察 |
+| checkpoint-claimwhy-demo | 无 | 判断被跳过的观察是否各有独立的失败来源 |
+| checkpoint-claimwhy-merge | 615 | 合并两个分支的失败样本，避免重复计数 |
+| checkpoint-claimwhy-flow | 614、615 | 从复核结果追溯三个跳过项的共同来源 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4880,6 +4884,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimrun-demo`，判断何时可以进入下一批。
 用 `python -m agent_lab 614` 单练，再运行 `python -m agent_lab practice checkpoint-claimrun-duplicate`。
 完成 613 后运行 `python -m agent_lab practice checkpoint-claimrun-flow`，对照计划和实际送审编号。
+
+先运行 `python -m agent_lab practice checkpoint-claimwhy-demo`，区分未送审和送审未通过。
+用 `python -m agent_lab 615` 单练，再运行 `python -m agent_lab practice checkpoint-claimwhy-merge`。
+完成 614 后运行 `python -m agent_lab practice checkpoint-claimwhy-flow`，解释多个跳过项为何可以共享一个失败来源。
 
 ### 用户说“只改这一次”
 

@@ -472,7 +472,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimwaves-flow": (612, 613),
          "checkpoint-claimrun-demo": (),
          "checkpoint-claimrun-duplicate": (614,),
-         "checkpoint-claimrun-flow": (613, 614)}
+         "checkpoint-claimrun-flow": (613, 614),
+         "checkpoint-claimwhy-demo": (),
+         "checkpoint-claimwhy-merge": (615,),
+         "checkpoint-claimwhy-flow": (614, 615)}
 
 
 def checkpoint_edges():
@@ -6890,7 +6893,35 @@ def receipt_claimrun_scene(policy, case):
     return ("探测 5 未通过，诊断 2 跳过。日志 7 通过，第二批只送审观察 9。",)
 
 
+def receipt_claimwhy_scene(policy, case):
+    if case == "checkpoint-claimwhy-demo":
+        return ("探测 5 未通过，引用它的观察 8、9 都被跳过。综合诊断依赖这两条观察。"
+                "报告中应列出几个实际送审未通过的编号？",)
+    explain = policy.explain_skipped_claims
+    if explain is None:
+        raise ValueError("需要 LAB-615")
+    if case == "checkpoint-claimwhy-merge":
+        rows = ((2, (3, 4)), (5, ()), (7, ()), (8, (1, 5)), (9, (1, 2)), (11, ()))
+        results = ((11, "failed"), (5, "failed"), (7, "failed"),
+                   (8, "skipped"), (9, "skipped"), (2, "skipped"))
+        if explain(iter(rows), iter(results)) != ((8, (5, 11)), (9, (5, 7)), (2, (5, 7))):
+            raise ValueError("合并两条分支时先去重，共享的探测 5 只占一个名额")
+        return ("诊断 2 受 5、7、11 阻断，报告只列 5、7，表示至少两个不同失败点。",)
+    run = policy.run_claim_waves
+    if run is None:
+        raise ValueError("需要 LAB-614")
+    rows = ((2, (2, 3)), (5, ()), (8, (1,)), (9, (1,)))
+    results = run(iter(rows), ((5,), (8, 9), (2,)), lambda ids: ((i, False) for i in ids))
+    if results != ((5, "failed"), (8, "skipped"), (9, "skipped"), (2, "skipped")):
+        raise ValueError("探测 5 未通过，三个依赖项均应跳过")
+    if explain(iter(rows), iter(results)) != ((8, (5,)), (9, (5,)), (2, (5,))):
+        raise ValueError("两条路径都指向同一个失败点")
+    return ("观察 8、9 和诊断 2 均未送审。唯一未通过复核的是探测 5。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimwhy-"):
+        return receipt_claimwhy_scene(policy, case)
     if case.startswith("checkpoint-claimrun-"):
         return receipt_claimrun_scene(policy, case)
     if case.startswith("checkpoint-claimwaves-"):

@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimwhy_flow_traces_shared_failure(self):
+        run = Mock(return_value=((5, "failed"), (8, "skipped"), (9, "skipped"), (2, "skipped")))
+        explain = Mock(return_value=((8, (5,)), (9, (5,)), (2, (5,))))
+        policy = Policies(run_claim_waves=run, explain_skipped_claims=explain)
+        self.assertIn("唯一", play(policy, "checkpoint-claimwhy-flow")[0])
+        rows, results = explain.call_args.args
+        self.assertEqual(tuple(rows), tuple(run.call_args.args[0]))
+        self.assertEqual(tuple(results), run.return_value)
+        self.assertEqual(tuple(run.call_args.args[2]((5,))), ((5, False),))
+
+    def test_claimwhy_rejects_truncation_before_deduplication(self):
+        explain = Mock(return_value=((8, (5, 11)), (9, (5, 7)), (2, (5,))))
+        policy = Policies(explain_skipped_claims=explain)
+        with self.assertRaisesRegex(ValueError, "去重"):
+            play(policy, "checkpoint-claimwhy-merge")
+        explain.return_value = ((8, (5, 11)), (9, (5, 7)), (2, (5, 7)))
+        self.assertIn("至少两个", play(policy, "checkpoint-claimwhy-merge")[0])
+
     def test_claimrun_flow_checks_actual_dispatch(self):
         def run(rows, waves, review):
             self.assertEqual(tuple(rows), ((2, (1,)), (5, ()), (7, ()), (9, (2,))))
