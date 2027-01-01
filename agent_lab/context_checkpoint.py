@@ -466,7 +466,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimscope-flow": (610, 611),
          "checkpoint-claimdiff-demo": (),
          "checkpoint-claimdiff-replace": (612,),
-         "checkpoint-claimdiff-flow": (611, 612)}
+         "checkpoint-claimdiff-flow": (611, 612),
+         "checkpoint-claimwaves-demo": (),
+         "checkpoint-claimwaves-barrier": (613,),
+         "checkpoint-claimwaves-flow": (612, 613)}
 
 
 def checkpoint_edges():
@@ -6821,7 +6824,35 @@ def receipt_claimdiff_scene(policy, case):
     return ("移除观察 0 后，结论 1 的前置行号从 2 变成 1，仍指向同一份日志。",)
 
 
+def receipt_claimwaves_scene(policy, case):
+    if case == "checkpoint-claimwaves-demo":
+        return ("两个复核名额，只有探测 5 已就绪。诊断 2 依赖探测 5，结果在批末确认。"
+                "首批的第二个名额能分给诊断 2 吗？",)
+    plan = policy.plan_claim_waves
+    if plan is None:
+        raise ValueError("需要 LAB-613")
+    if case == "checkpoint-claimwaves-barrier":
+        rows = ((2, (1,)), (5, ()), (7, ()), (9, ()), (11, ()))
+        changes = ((2, 5, 7, 9, 11), (), (), ())
+        if plan(iter(rows), changes, 2) != ((5, 7), (2, 9), (11,)):
+            raise ValueError("首批不能提前使用探测 5，次批要让诊断 2 与积压任务重新排序")
+        return ("首批复核 5、7，次批新就绪的 2 优先于 9、11，最后单独复核 11。",)
+    diff = policy.diff_claim_reports
+    if diff is None:
+        raise ValueError("需要 LAB-612")
+    old = ((2, (1, 2)), (4, ()), (6, ()), (8, (0,)), (9, (0,)))
+    new = ((2, (1, 2)), (5, ()), (6, ()), (8, (0,)), (9, (0,)))
+    changes = diff(iter(old), iter(new))
+    if changes != ((5,), (4,), (2,), (8, 9)):
+        raise ValueError("检查探测替换和间接受影响的两条结论")
+    if plan(iter(new), changes, 2) != ((5,), (2,), (8, 9)):
+        raise ValueError("沿用日志 6，依次确认探测 5、诊断 2，再并行复核 8 和 9")
+    return ("日志 6 沿用已有结果。先复核新探测 5，再复核诊断 2，第三批并行复核 8、9。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimwaves-"):
+        return receipt_claimwaves_scene(policy, case)
     if case.startswith("checkpoint-claimdiff-"):
         return receipt_claimdiff_scene(policy, case)
     if case.startswith("checkpoint-claimscope-"):

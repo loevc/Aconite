@@ -13,6 +13,26 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimwaves_flow_schedules_new_report(self):
+        diff = Mock(return_value=((5,), (4,), (2,), (8, 9)))
+        plan = Mock(return_value=((5,), (2,), (8, 9)))
+        policy = Policies(diff_claim_reports=diff, plan_claim_waves=plan)
+        self.assertIn("第三批", play(policy, "checkpoint-claimwaves-flow")[0])
+        rows, changes, slots = plan.call_args.args
+        self.assertEqual(tuple(rows), tuple(diff.call_args.args[1]))
+        self.assertEqual((changes, slots), (diff.return_value, 2))
+        plan.return_value = ((5, 2), (8, 9))
+        with self.assertRaisesRegex(ValueError, "依次确认"):
+            play(policy, "checkpoint-claimwaves-flow")
+
+    def test_claimwaves_reprioritizes_after_barrier(self):
+        plan = Mock(return_value=((5, 7), (9, 11), (2,)))
+        policy = Policies(plan_claim_waves=plan)
+        with self.assertRaisesRegex(ValueError, "重新排序"):
+            play(policy, "checkpoint-claimwaves-barrier")
+        plan.return_value = ((5, 7), (2, 9), (11,))
+        self.assertIn("单独复核", play(policy, "checkpoint-claimwaves-barrier")[0])
+
     def test_claimdiff_flow_compares_only_retained_rows(self):
         old = ((0, ()), (1, (2,)), (2, ()))
         new = ((1, (1,)), (2, ()))

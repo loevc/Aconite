@@ -637,6 +637,7 @@
 | 610 | [追溯诊断结论的核验缺口](lab610_propagate_claim_cuts.py) | 沿依赖图传递故障组合及原始来源，拒绝循环论证 |
 | 611 | [按容错要求裁剪诊断报告](lab611_scope_claim_report.py) | 保留合格目标的全部依赖，重排引用并记录拒绝来源 |
 | 612 | [比较两版诊断报告的依据](lab612_diff_claim_reports.py) | 用原始编号区分行号移动和引用变更，追踪间接影响 |
+| 613 | [分批复核修订后的诊断结论](lab613_plan_claim_waves.py) | 在批末确认结果，让新就绪任务与积压任务按编号竞争名额 |
 
 ## 故障演练
 
@@ -2889,6 +2890,9 @@
 | checkpoint-claimdiff-demo | 无 | 判断相同行号是否指向同一份探测记录 |
 | checkpoint-claimdiff-replace | 612 | 追踪探测替换后需要复核的结论 |
 | checkpoint-claimdiff-flow | 611、612 | 比较两次裁剪结果，排除行号移动造成的误报 |
+| checkpoint-claimwaves-demo | 无 | 判断空闲名额能否用于尚未就绪的诊断 |
+| checkpoint-claimwaves-barrier | 613 | 在批次之间更新依赖并重新排序 |
+| checkpoint-claimwaves-flow | 612、613 | 从报告差异生成复核批次，沿用未变日志 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4864,6 +4868,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimdiff-demo`，对照两版探测编号。
 用 `python -m agent_lab 612` 单练，再运行 `python -m agent_lab practice checkpoint-claimdiff-replace`。
 完成 611 后运行 `python -m agent_lab practice checkpoint-claimdiff-flow`，解释为何引用行号变化后仍可沿用原依据。
+
+先运行 `python -m agent_lab practice checkpoint-claimwaves-demo`，判断首批可复核哪些结论。
+用 `python -m agent_lab 613` 单练，再运行 `python -m agent_lab practice checkpoint-claimwaves-barrier`。
+完成 612 后运行 `python -m agent_lab practice checkpoint-claimwaves-flow`，解释为什么前两批各有一个空闲名额。
 
 ### 用户说“只改这一次”
 
