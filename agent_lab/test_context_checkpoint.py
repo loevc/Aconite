@@ -13,6 +13,25 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimmerge_flow_keeps_page_order_separate_from_targets(self):
+        fetch = Mock(return_value=((0, "passed"), (2, "passed"), (1, "ready")))
+        merge = Mock(return_value=((5, "passed"), (9, "ready")))
+        policy = Policies(read_claim_pages=fetch, merge_claim_states=merge)
+        self.assertIn("两条结论", play(policy, "checkpoint-claimmerge-flow")[0])
+        report, deps, targets, updates = merge.call_args.args
+        self.assertEqual(tuple(report), ((5, "failed"), (9, "skipped"), (5, "failed")))
+        self.assertEqual(deps, {9: (5,), 5: ()})
+        self.assertEqual(targets, (0, 1, 2))
+        self.assertEqual(tuple(updates), fetch.return_value)
+
+    def test_claimmerge_rejects_silent_promotion(self):
+        merge = Mock(return_value=((5, "passed"), (9, "passed")))
+        policy = Policies(merge_claim_states=merge)
+        with self.assertRaisesRegex(ValueError, "不能推定"):
+            play(policy, "checkpoint-claimmerge-stale")
+        merge.side_effect = ValueError("stale")
+        self.assertIn("等待核对", play(policy, "checkpoint-claimmerge-stale")[0])
+
     def test_claimread_flow_passes_full_manifest(self):
         def fetch(requests, versions, manifest, read):
             self.assertEqual(tuple(requests), screen.return_value)

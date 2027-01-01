@@ -642,6 +642,7 @@ class Policies:
     plan_claim_recheck: Callable | None = None
     screen_claim_pages: Callable | None = None
     read_claim_pages: Callable | None = None
+    merge_claim_states: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 

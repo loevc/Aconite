@@ -647,6 +647,7 @@
 | 620 | [按来源计费安排报告复核](lab620_plan_claim_recheck.py) | 在候选时点间比较复核成本和待复核行数 |
 | 621 | [复核前检查整页读取权限](lab621_screen_claim_pages.py) | 核对计划和预算，按来源及页号分组，拒绝越权读取 |
 | 622 | [按锁定版本读取复核页](lab622_read_claim_pages.py) | 核对响应头和整页行号清单，拒绝混用不同版本 |
+| 623 | [合并跨页复核状态](lab623_merge_claim_states.py) | 按行号替换后检查整份报告，拒绝重复结论冲突和失效的跳过原因 |
 
 ## 故障演练
 
@@ -2929,6 +2930,9 @@
 | checkpoint-claimread-demo | 无 | 判断版本不同的页面能否合并 |
 | checkpoint-claimread-drift | 622 | 第二页版本变化时拒绝整批结果 |
 | checkpoint-claimread-flow | 621、622 | 从授权请求读取完整页面，只交付待复核行 |
+| checkpoint-claimmerge-demo | 无 | 判断探测更新后哪些旧状态仍需核对 |
+| checkpoint-claimmerge-stale | 623 | 拒绝沿用已失效的跳过原因 |
+| checkpoint-claimmerge-flow | 622、623 | 将按页返回的三行归并为两条结论 |
 
 ### 让诊断报告遵循回答偏好
 
@@ -4944,6 +4948,10 @@ SQLite 数据库，每次采样都会尝试被动回写。阈值只用于教学�
 先运行 `python -m agent_lab practice checkpoint-claimread-demo`，列出读取行流前应检查的字段。
 用 `python -m agent_lab 622` 单练，再运行 `python -m agent_lab practice checkpoint-claimread-drift`。
 完成 621 后运行 `python -m agent_lab practice checkpoint-claimread-flow`，对比整页清单和实际输出的行号。
+
+先运行 `python -m agent_lab practice checkpoint-claimmerge-demo`，检查前置变化对旧报告的影响。
+用 `python -m agent_lab 623` 单练，再运行 `python -m agent_lab practice checkpoint-claimmerge-stale`。
+完成 622 后运行 `python -m agent_lab practice checkpoint-claimmerge-flow`，对比页面交付顺序、报告行号和结论编号。
 
 ### 用户说“只改这一次”
 

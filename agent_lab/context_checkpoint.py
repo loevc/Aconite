@@ -496,7 +496,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimgate-flow": (620, 621),
          "checkpoint-claimread-demo": (),
          "checkpoint-claimread-drift": (622,),
-         "checkpoint-claimread-flow": (621, 622)}
+         "checkpoint-claimread-flow": (621, 622),
+         "checkpoint-claimmerge-demo": (),
+         "checkpoint-claimmerge-stale": (623,),
+         "checkpoint-claimmerge-flow": (622, 623)}
 
 
 def checkpoint_edges():
@@ -7137,7 +7140,39 @@ def receipt_claimread_scene(policy, case):
     return ("两页都来自版本 7。第 0 行通过，第 2 行未通过，同页的第 1 行不输出。",)
 
 
+def receipt_claimmerge_scene(policy, case):
+    if case == "checkpoint-claimmerge-demo":
+        return ("诊断 9 只依赖探测 5。两页上的探测都已从未通过改为通过，"
+                "诊断仍写着因前置受阻而跳过。这份报告还缺哪项复核？",)
+    merge = policy.merge_claim_states
+    if merge is None:
+        raise ValueError("需要 LAB-623")
+    report = ((5, "failed"), (9, "skipped"), (5, "failed"))
+    deps = {9: (5,), 5: ()}
+    if case == "checkpoint-claimmerge-stale":
+        try:
+            merge(iter(report), deps, (0, 2), iter(((0, "passed"), (2, "passed"))))
+        except ValueError:
+            return ("探测已通过，诊断的跳过原因不再成立。保留原报告，等待核对诊断状态。",)
+        raise ValueError("未更新的诊断也要检查，不能推定它已通过")
+    fetch = policy.read_claim_pages
+    if fetch is None:
+        raise ValueError("需要 LAB-622")
+    requests = (("log", 4, (0, 2)), ("log", 7, (1,)))
+    pages = {4: ((2, "passed"), (0, "passed")), 7: ((1, "ready"),)}
+    manifest = {("log", 4): frozenset({0, 2}), ("log", 7): frozenset({1})}
+    updates = fetch(iter(requests), {"log": 7}, manifest,
+                    lambda s, p, v: (s, p, v, iter(pages[p])))
+    if updates != ((0, "passed"), (2, "passed"), (1, "ready")):
+        raise ValueError("按页面请求顺序交付三行")
+    if merge(iter(report), deps, (0, 1, 2), iter(updates)) != ((5, "passed"), (9, "ready")):
+        raise ValueError("按行号合并后再按结论去重，诊断仍待送审")
+    return ("三行归并为两条结论。探测 5 已通过，诊断 9 仅具备送审条件。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimmerge-"):
+        return receipt_claimmerge_scene(policy, case)
     if case.startswith("checkpoint-claimread-"):
         return receipt_claimread_scene(policy, case)
     if case.startswith("checkpoint-claimgate-"):
