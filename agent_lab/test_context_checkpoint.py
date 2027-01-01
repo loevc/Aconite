@@ -13,6 +13,31 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimrun_flow_checks_actual_dispatch(self):
+        def run(rows, waves, review):
+            self.assertEqual(tuple(rows), ((2, (1,)), (5, ()), (7, ()), (9, (2,))))
+            self.assertEqual(tuple(review(waves[0])), ((7, True), (5, False)))
+            self.assertEqual(tuple(review((9,))), ((9, True),))
+            return ((5, "failed"), (7, "passed"), (2, "skipped"), (9, "passed"))
+
+        plan = Mock(return_value=((5, 7), (2, 9)))
+        policy = Policies(plan_claim_waves=plan, run_claim_waves=run)
+        self.assertIn("只送审观察 9", play(policy, "checkpoint-claimrun-flow")[0])
+
+    def test_claimrun_duplicate_requires_stop_before_next_batch(self):
+        def run(rows, waves, review):
+            self.assertEqual(tuple(review(waves[0])), ((7, True), (7, True)))
+            if late:
+                review(waves[1])
+            raise ValueError("duplicate")
+
+        policy = Policies(run_claim_waves=run)
+        late = False
+        self.assertIn("结果缺失", play(policy, "checkpoint-claimrun-duplicate")[0])
+        late = True
+        with self.assertRaisesRegex(ValueError, "首批报错"):
+            play(policy, "checkpoint-claimrun-duplicate")
+
     def test_claimwaves_flow_schedules_new_report(self):
         diff = Mock(return_value=((5,), (4,), (2,), (8, 9)))
         plan = Mock(return_value=((5,), (2,), (8, 9)))

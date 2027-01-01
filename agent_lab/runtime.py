@@ -633,6 +633,7 @@ class Policies:
     scope_claim_report: Callable | None = None
     diff_claim_reports: Callable | None = None
     plan_claim_waves: Callable | None = None
+    run_claim_waves: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
