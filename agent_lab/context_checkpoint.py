@@ -490,7 +490,10 @@ CASES = {"checkpoint-demo": (), "checkpoint-cascade": (421,), "checkpoint-catchu
          "checkpoint-claimclash-flow": (618, 619),
          "checkpoint-claimrepair-demo": (),
          "checkpoint-claimrepair-shared": (620,),
-         "checkpoint-claimrepair-flow": (619, 620)}
+         "checkpoint-claimrepair-flow": (619, 620),
+         "checkpoint-claimgate-demo": (),
+         "checkpoint-claimgate-neighbor": (621,),
+         "checkpoint-claimgate-flow": (620, 621)}
 
 
 def checkpoint_edges():
@@ -7064,7 +7067,37 @@ def receipt_claimrepair_scene(policy, case):
     return ("第 0 行足以证明矛盾。选时点 4，复核第 0、3 行，共用一次日志读取。",)
 
 
+def receipt_claimgate_scene(policy, case):
+    if case == "checkpoint-claimgate-demo":
+        return ("只允许复核日志第 0 行，但归档按页返回，第一页还包含未授权的第 1 行。"
+                "读取后只展示第 0 行能满足读取权限吗？",)
+    screen = policy.screen_claim_pages
+    if screen is None:
+        raise ValueError("需要 LAB-621")
+    costs = {"log": 3, "probe": 5}
+    if case == "checkpoint-claimgate-neighbor":
+        rows = (("log", 1, None), ("log", 1, (0, 1)))
+        try:
+            screen(1, iter(rows), (3, 0, (0,)), costs, 3, frozenset({0}))
+        except ValueError:
+            return ("第 1 行虽无需复核，整页读取仍会越权。请求已在读取前被拒绝。",)
+        raise ValueError("同页存在未授权行，必须拒绝整份计划")
+    plan = policy.plan_claim_recheck
+    if plan is None:
+        raise ValueError("需要 LAB-620")
+    rows = (("log", 4, None), ("probe", 4, (1, 2)), ("log", 7, (0, 0)), ("log", 4, (1, 2)))
+    proposal = plan(2, ((source, window) for source, _, window in rows), costs)
+    if proposal != (3, 1, (0, 2)):
+        raise ValueError("时点 1 只需复核两行日志")
+    requests = screen(2, iter(rows), proposal, costs, 3, frozenset({0, 2, 3}))
+    if requests != (("log", 4, (0,)), ("log", 7, (2,))):
+        raise ValueError("两页日志共享来源费用，探测的同号页不在请求范围内")
+    return ("预算 3 恰好覆盖日志来源。请求第 4、7 页，只复核第 0、2 行。",)
+
+
 def play(policy, case):
+    if case.startswith("checkpoint-claimgate-"):
+        return receipt_claimgate_scene(policy, case)
     if case.startswith("checkpoint-claimrepair-"):
         return receipt_claimrepair_scene(policy, case)
     if case.startswith("checkpoint-claimclash-"):

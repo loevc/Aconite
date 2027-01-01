@@ -13,6 +13,24 @@ from .runtime import Policies
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_claimgate_flow_preserves_physical_pages(self):
+        plan = Mock(return_value=(3, 1, (0, 2)))
+        screen = Mock(return_value=(("log", 4, (0,)), ("log", 7, (2,))))
+        policy = Policies(plan_claim_recheck=plan, screen_claim_pages=screen)
+        self.assertIn("预算 3", play(policy, "checkpoint-claimgate-flow")[0])
+        last, rows, proposal, costs, budget, allowed = screen.call_args.args
+        self.assertEqual((last, proposal, budget, allowed), (2, plan.return_value, 3, {0, 2, 3}))
+        self.assertEqual(costs, {"log": 3, "probe": 5})
+        self.assertEqual(tuple((s, w) for s, _, w in rows), tuple(plan.call_args.args[1]))
+
+    def test_claimgate_rejects_unauthorized_neighbor(self):
+        screen = Mock(return_value=(("log", 1, (0,)),))
+        policy = Policies(screen_claim_pages=screen)
+        with self.assertRaisesRegex(ValueError, "未授权行"):
+            play(policy, "checkpoint-claimgate-neighbor")
+        screen.side_effect = ValueError("denied")
+        self.assertIn("读取前", play(policy, "checkpoint-claimgate-neighbor")[0])
+
     def test_claimrepair_flow_uses_all_rows_after_clash(self):
         locate = Mock(return_value=(0,))
         plan = Mock(return_value=(3, 4, (0, 3)))

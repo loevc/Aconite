@@ -640,6 +640,7 @@ class Policies:
     find_claim_window: Callable | None = None
     locate_claim_clash: Callable | None = None
     plan_claim_recheck: Callable | None = None
+    screen_claim_pages: Callable | None = None
     replay_receipt_withdrawals: Callable | None = None
 
 
